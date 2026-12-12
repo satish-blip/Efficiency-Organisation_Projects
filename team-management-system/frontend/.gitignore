@@ -1,0 +1,4 @@
+node_modules/
+.next/
+# The lockfile is generated on first install (SheetJS is installed from the official cdn.sheetjs.com tarball).
+package-lock.json

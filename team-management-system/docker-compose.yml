@@ -1,0 +1,47 @@
+# Team Management System: PostgreSQL + FastAPI backend + Next.js frontend.
+#   cp .env.example .env   (then edit secrets)
+#   docker compose up -d --build
+#   open http://localhost:3000
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: tms
+      POSTGRES_USER: tms
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tms}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tms -d tms"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      TMS_DATABASE_URL: postgresql+psycopg://tms:${POSTGRES_PASSWORD:-tms}@db:5432/tms
+      TMS_BACKUP_DIR: /app/data/backups
+    volumes:
+      - backups:/app/data/backups
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        BACKEND_URL: http://backend:8000
+    restart: unless-stopped
+    ports:
+      - "${TMS_PORT:-3000}:3000"
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:
+  backups:
