@@ -1,0 +1,190 @@
+/* ============================================================================
+   One-Page Printable A4 SAS Cheat Sheet (Strict 210mm x 297mm Single Page)
+   ============================================================================ */
+@page {
+  size: A4 portrait;
+  margin: 6mm;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 16px;
+  background: #0f172a;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  color: #0f172a;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.no-print-bar {
+  max-width: 210mm;
+  margin: 0 auto 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #e2e8f0;
+  font-size: 13px;
+}
+.no-print-bar .bar-actions { display: flex; gap: 8px; }
+.no-print-btn {
+  background: #38bdf8; color: #041222; border: none; border-radius: 6px;
+  padding: 7px 14px; font-weight: 700; font-size: 12px; cursor: pointer; text-decoration: none;
+}
+.no-print-btn.secondary { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; }
+
+/* Exact A4 Paper Canvas */
+.a4-sheet {
+  width: 210mm;
+  height: 285mm;
+  max-height: 297mm;
+  margin: 0 auto;
+  background: #ffffff;
+  padding: 5.5mm 6mm;
+  border-radius: 4px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+}
+
+/* Header Banner */
+.sheet-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 2px solid #0284c7;
+  padding-bottom: 3mm;
+  margin-bottom: 2.5mm;
+}
+.sheet-title {
+  margin: 0;
+  font-size: 15pt;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #0f172a;
+}
+.sheet-title span { color: #0284c7; }
+.sheet-sub { font-size: 7.5pt; color: #475569; margin-top: 1px; }
+.sheet-pill {
+  background: #0f172a; color: #38bdf8; font-size: 7pt; font-weight: 700;
+  padding: 3px 8px; border-radius: 99px; letter-spacing: 0.04em; text-transform: uppercase;
+}
+
+/* 3-Column Bento Grid */
+.sheet-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2.6mm;
+  flex: 1;
+}
+.sheet-col {
+  display: flex;
+  flex-direction: column;
+  gap: 2.4mm;
+}
+
+.cs-box {
+  border: 0.8px solid #cbd5e1;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #ffffff;
+}
+.cs-head {
+  background: #0f172a;
+  color: #ffffff;
+  font-size: 7.4pt;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 2.5px 6px;
+}
+.cs-head.cyan { background: #0369a1; }
+.cs-head.emerald { background: #047857; }
+.cs-head.purple { background: #6d28d9; }
+.cs-head.amber { background: #b45309; }
+
+.cs-body {
+  padding: 3.5px 5.5px;
+  font-size: 6.9pt;
+  line-height: 1.3;
+}
+.cs-body pre {
+  margin: 2px 0 3px;
+  padding: 3px 4.5px;
+  background: #f8fafc;
+  border: 0.5px solid #e2e8f0;
+  border-radius: 3px;
+  font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+  font-size: 6.45pt;
+  line-height: 1.28;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: #0f172a;
+}
+.cs-note {
+  font-size: 6.5pt;
+  color: #334155;
+  margin: 1.5px 0;
+}
+.cs-note strong { color: #0f172a; }
+.cs-warn {
+  background: #fef3c7;
+  border-left: 2px solid #d97706;
+  padding: 2px 4px;
+  font-size: 6.4pt;
+  margin-top: 2px;
+}
+
+/* Templates Strip */
+.templates-strip {
+  margin-top: 2.4mm;
+  border: 0.8px solid #0284c7;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.templates-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2.5mm;
+  padding: 3.5px 5.5px;
+}
+.templates-grid pre {
+  margin: 2px 0 0;
+  padding: 3px 4.5px;
+  background: #f8fafc;
+  border: 0.5px solid #e2e8f0;
+  border-radius: 3px;
+  font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+  font-size: 6.35pt;
+  line-height: 1.26;
+}
+.tpl-label { font-size: 6.7pt; font-weight: 800; color: #0369a1; text-transform: uppercase; }
+
+/* Footer Survival Strip */
+.sheet-footer {
+  margin-top: 2.2mm;
+  padding-top: 2mm;
+  border-top: 1px solid #cbd5e1;
+  display: flex;
+  justify-content: space-between;
+  font-size: 6.5pt;
+  color: #334155;
+  font-weight: 600;
+}
+
+@media print {
+  body { background: #ffffff; padding: 0; }
+  .no-print-bar { display: none !important; }
+  .a4-sheet {
+    width: 100%;
+    height: auto;
+    max-height: 285mm;
+    margin: 0;
+    padding: 0;
+    box-shadow: none;
+    border-radius: 0;
+  }
+}

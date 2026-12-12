@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Learn SAS in 3 Hours — Interactive Data Manipulation Course</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- Top Navigation Bar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <button type="button" class="icon-btn mobile-menu-btn" id="mobile-menu-btn" aria-label="Toggle Menu">☰</button>
+      <a href="#home" class="brand">
+        <span class="brand-logo">SAS</span>
+        <span class="brand-text">Learn SAS <span class="brand-accent">in 3 Hours</span></span>
+      </a>
+    </div>
+
+    <div class="topbar-progress" title="Overall course progress">
+      <div class="progress-meta">
+        <span id="progress-label">0% Complete</span>
+        <span id="time-remaining">170 min left</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <button type="button" class="btn btn-secondary btn-sm" id="open-datasets-btn">📊 Datasets</button>
+      <a href="cheatsheet.html" target="_blank" class="btn btn-secondary btn-sm">🖨️ A4 Cheat Sheet</a>
+      <button type="button" class="icon-btn" id="theme-toggle" title="Toggle Dark/Light Mode" aria-label="Toggle Theme">☀️</button>
+    </div>
+  </header>
+
+  <div class="app-shell">
+    <!-- Left Navigation Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <nav class="sidebar-nav" id="sidebar-nav"></nav>
+      <div class="sidebar-footer">
+        <button type="button" class="btn btn-ghost btn-xs" id="reset-progress-btn">Reset Progress</button>
+      </div>
+    </aside>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <!-- Main Content Viewport -->
+    <main class="main-content" id="main-content"></main>
+  </div>
+
+  <!-- Insurance Dataset Explorer Modal -->
+  <div class="modal-overlay hidden" id="datasets-modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2>Insurance &amp; Actuarial Datasets (WORK Library)</h2>
+          <p class="muted">Inspect the 5 realistic tables used across lessons, exercises, and the playground.</p>
+        </div>
+        <button type="button" class="icon-btn" id="close-datasets-btn" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-tabs" id="dataset-modal-tabs"></div>
+      <div class="modal-body" id="dataset-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Ordered Classic Scripts (works over file://, local HTTP, and GitHub Pages) -->
+  <script defer src="js/datasets.js"></script>
+  <script defer src="js/sas-engine.js"></script>
+  <script defer src="js/diagrams.js"></script>
+  <script defer src="js/lessons-part1.js"></script>
+  <script defer src="js/lessons-part2.js"></script>
+  <script defer src="js/exercises.js"></script>
+  <script defer src="js/assessment.js"></script>
+  <script defer src="js/app.js"></script>
+</body>
+</html>

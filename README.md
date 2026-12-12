@@ -1,21 +1,9 @@
 # Efficiency-Organisation_Projects
 
-Organisation & efficiency tools for everyday team work. Each tool lives in its own folder with its own
-README, documentation and setup instructions.
+Organisation & Efficiency building projects for daily tasks.
 
-## Tools
+## Projects
 
-| Tool | Folder | What it does | Stack |
-|---|---|---|---|
-| Team Management System | [`team-management-system/`](team-management-system/) | Team operating system: directory, org chart, projects, tasks, feedback, meeting notes, dashboards, Excel import/export, backups and an AI assistant | Next.js, FastAPI, PostgreSQL |
-
-## Adding a new tool
-
-1. Create a folder at the repository root named after the tool in `kebab-case`.
-2. Give it a `README.md` covering purpose, setup and configuration, and put design notes in a `docs/` folder.
-3. Keep the tool self-contained (its own dependencies, Dockerfiles and tests).
-4. Add a row to the table above.
-
-## Licence
-
-Released under the [MIT License](LICENSE) unless a tool's folder states otherwise.
+- **[Learn SAS in 3 Hours](./learn-sas-in-3-hours/)** — An interactive, browser-based self-learning web application (with an in-browser SAS execution engine, 10 modules, visual PDV & Join simulators, 10 insurance practice exercises, beginner assessment, 10 golden rules, and a standalone single-page A4 printable cheat sheet).
+  - Open `learn-sas-in-3-hours/index.html` to start learning.
+  - Open `learn-sas-in-3-hours/cheatsheet.html` to print or save the one-page A4 SAS reference sheet.

@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SAS One-Page A4 Cheat Sheet — Learn SAS in 3 Hours</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/cheatsheet.css" />
+</head>
+<body>
+  <div class="no-print-bar">
+    <span><strong>SAS One-Page A4 Reference</strong> — Engineered to fit on 1 single A4 page</span>
+    <div class="bar-actions">
+      <a href="index.html" class="no-print-btn secondary">← Back to Course</a>
+      <button type="button" class="no-print-btn" onclick="window.print()">🖨️ Print / Save as A4 PDF</button>
+    </div>
+  </div>
+
+  <main class="a4-sheet" id="a4-sheet">
+    <!-- Header -->
+    <header class="sheet-header">
+      <div>
+        <h1 class="sheet-title">SAS 80/20 <span>One-Page Cheat Sheet</span></h1>
+        <div class="sheet-sub">The 20% of SAS syntax that completes 80% of real-world data manipulation, actuarial &amp; reporting work.</div>
+      </div>
+      <div class="sheet-pill">A4 Single-Page Reference</div>
+    </header>
+
+    <!-- 3-Column Core Reference Grid -->
+    <div class="sheet-grid">
+      <!-- COLUMN 1: DATA STEP + FILTERING + SORTING -->
+      <div class="sheet-col">
+        <section class="cs-box">
+          <div class="cs-head cyan">1. DATA STEP (Build &amp; Transform)</div>
+          <div class="cs-body">
+            <div class="cs-note"><strong>Mental Model:</strong> Factory line — processes 1 row at a time.</div>
+            <pre>DATA work.out_ds;
+  SET work.in_ds;               /* Read table */
+  KEEP policy_id product prem;  /* Keep cols (spaces!) */
+  DROP temp_col;                /* Drop cols */
+  RENAME prem = premium_gbp;    /* Old = New */
+  LENGTH band $ 10;             /* Prevent truncation */
+  net = claim_amount - excess;  /* New numeric var */
+  IF claim_amount > 2000 THEN band = 'High';
+  ELSE band = 'Standard';
+RUN;</pre>
+            <div class="cs-note"><strong>Stack tables vertically:</strong> <code>SET q1_claims q2_claims;</code></div>
+            <div class="cs-note"><strong>Permanent folder:</strong> <code>LIBNAME act '/data/2025';</code></div>
+          </div>
+        </section>
+
+        <section class="cs-box">
+          <div class="cs-head emerald">2. FILTERING (WHERE, IF, IN, BETWEEN)</div>
+          <div class="cs-body">
+            <pre>WHERE product IN ('Motor', 'Home')
+  AND claim_amount BETWEEN 500 AND 5000
+  AND UPCASE(claim_status) = 'SETTLED';
+
+/* Filter newly computed variables with IF */
+net = claim_amount - excess;
+IF net > 1500;</pre>
+            <div class="cs-note"><strong>Text contains:</strong> <code>WHERE peril CONTAINS 'Flood';</code></div>
+            <div class="cs-warn"><strong>Missing Trap:</strong> Numeric missing <code>.</code> is smaller than every negative number! Always write: <code>WHERE amt &lt; 1000 AND amt IS NOT MISSING;</code></div>
+          </div>
+        </section>
+
+        <section class="cs-box">
+          <div class="cs-head">3. SORTING (PROC SORT)</div>
+          <div class="cs-body">
+            <pre>PROC SORT DATA=work.claims OUT=work.clm_s;
+  BY product DESCENDING claim_amount;
+RUN;
+
+/* Deduplicate by key */
+PROC SORT DATA=work.claims OUT=work.uniq NODUPKEY;
+  BY customer_id;
+RUN;</pre>
+            <div class="cs-note"><strong>Rule:</strong> <code>DESCENDING</code> goes <em>before</em> the variable name.</div>
+          </div>
+        </section>
+      </div>
+
+      <!-- COLUMN 2: SUMMARY + JOINS -->
+      <div class="sheet-col">
+        <section class="cs-box">
+          <div class="cs-head purple">4. SUMMARY (PROC MEANS, FREQ, SUMMARY)</div>
+          <div class="cs-body">
+            <pre>/* Numeric stats grouped by CLASS */
+PROC MEANS DATA=work.claims N SUM MEAN MIN MAX;
+  CLASS product;
+  VAR claim_amount;
+RUN;
+
+/* Categorical counts &amp; 2-way cross-tab */
+PROC FREQ DATA=work.policies;
+  TABLES product;
+  TABLES product * status;
+RUN;
+
+/* Save grouped totals to a new dataset */
+PROC SUMMARY DATA=work.claims NWAY;
+  CLASS product;
+  VAR claim_amount;
+  OUTPUT OUT=work.prod_sum SUM=tot MEAN=avg N=cnt;
+RUN;</pre>
+          </div>
+        </section>
+
+        <section class="cs-box">
+          <div class="cs-head amber">5. JOINS (DATA MERGE vs PROC SQL)</div>
+          <div class="cs-body">
+            <div class="cs-note"><strong>SAS MERGE (Zipper):</strong> MUST <code>PROC SORT</code> both tables first!</div>
+            <pre>PROC SORT DATA=work.customers OUT=work.c; BY customer_id; RUN;
+PROC SORT DATA=work.claims    OUT=work.cl; BY customer_id; RUN;
+
+DATA work.joined;
+  MERGE work.c(IN=a) work.cl(IN=b);
+  BY customer_id;
+  IF a;            /* LEFT JOIN (all customers) */
+  /* IF a AND b;       INNER JOIN (matched only) */
+  /* IF a AND NOT b;   ANTI JOIN (0-claim custs) */
+RUN;</pre>
+            <div class="cs-note"><strong>PROC SQL JOIN (No sort needed; safe for M:M):</strong></div>
+            <pre>PROC SQL;
+  CREATE TABLE work.joined AS
+  SELECT a.*, b.claim_id, b.claim_amount
+  FROM work.customers AS a
+  LEFT JOIN work.claims AS b
+    ON a.customer_id = b.customer_id;
+QUIT;  /* <-- Ends with QUIT;, not RUN;! */</pre>
+          </div>
+        </section>
+      </div>
+
+      <!-- COLUMN 3: REPORTING + COMMON DATA CLEANING -->
+      <div class="sheet-col">
+        <section class="cs-box">
+          <div class="cs-head cyan">6. REPORTING (PROC PRINT &amp; REPORT)</div>
+          <div class="cs-body">
+            <pre>TITLE 'Motor Claims Listing';
+PROC PRINT DATA=work.claims(OBS=10) NOOBS;
+  WHERE product = 'Motor';
+  VAR claim_id claim_amount excess;
+  SUM claim_amount;
+  FORMAT claim_amount excess gbp12.2;
+RUN;
+
+/* Executive grouped summary with grand total */
+PROC REPORT DATA=work.claims;
+  COLUMN product claim_amount excess;
+  DEFINE product      / GROUP 'Product';
+  DEFINE claim_amount / ANALYSIS SUM FORMAT=gbp12.2;
+  DEFINE excess       / ANALYSIS SUM FORMAT=gbp12.2;
+  RBREAK AFTER / SUMMARIZE;
+RUN;</pre>
+          </div>
+        </section>
+
+        <section class="cs-box">
+          <div class="cs-head emerald">7. COMMON DATA CLEANING</div>
+          <div class="cs-body">
+            <div class="cs-note"><strong>Missing Values:</strong> Numeric = <code>.</code> | Char = <code>''</code></div>
+            <pre>IF MISSING(claim_amount) THEN flag = 1;
+clean_amt = COALESCE(claim_amount, 0);</pre>
+            <div class="cs-note"><strong>Character Functions:</strong></div>
+            <pre>UPCASE(x)   LOWCASE(x)   PROPCASE(x)
+STRIP(x)    /* remove leading+trailing spaces */
+SUBSTR(policy_id, 1, 2)  /* slice text */
+CATX('-', region, product)</pre>
+            <div class="cs-note"><strong>Date Functions &amp; Literals:</strong></div>
+            <pre>dt = '01JAN2026'd;       /* SAS date literal */
+today_dt = TODAY();
+yr = YEAR(dt);  mo = MONTH(dt);
+yrs = INTCK('year', start_dt, TODAY());
+renew = INTNX('year', start_dt, 1, 's');</pre>
+            <div class="cs-note"><strong>Formatting:</strong></div>
+            <pre>FORMAT claim_amount dollar12.2
+       loss_ratio   percent8.1
+       claim_date   date9.; /* 12APR2025 */</pre>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- Section 8: Copy-Paste Templates -->
+    <section class="templates-strip">
+      <div class="cs-head">8. MOST IMPORTANT COPY-PASTE SYNTAX TEMPLATES</div>
+      <div class="templates-grid">
+        <div>
+          <div class="tpl-label">Clean, Filter &amp; Derive</div>
+          <pre>DATA work.clean;
+  SET work.claims;
+  WHERE claim_status = 'Settled';
+  net_claim = claim_amount - excess;
+  IF net_claim > 1000;
+  KEEP claim_id product net_claim;
+RUN;</pre>
+        </div>
+        <div>
+          <div class="tpl-label">PROC SQL Group &amp; Rank</div>
+          <pre>PROC SQL;
+  CREATE TABLE work.kpis AS
+  SELECT product, COUNT(*) AS n_clm,
+         SUM(claim_amount) AS tot_clm
+  FROM work.claims
+  GROUP BY product
+  ORDER BY tot_clm DESC;
+QUIT;</pre>
+        </div>
+        <div>
+          <div class="tpl-label">Sort + Left Join + Report</div>
+          <pre>PROC SORT DATA=work.customers; BY customer_id; RUN;
+PROC SORT DATA=work.claims;    BY customer_id; RUN;
+DATA work.m; MERGE work.customers(IN=a)
+  work.claims(IN=b); BY customer_id; IF a; RUN;
+PROC MEANS DATA=work.m N SUM MEAN;
+  CLASS region; VAR claim_amount; RUN;</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer Survival Rules -->
+    <footer class="sheet-footer">
+      <span>1. Every statement ends with <strong>;</strong></span>
+      <span>2. DATA builds; PROC analyses</span>
+      <span>3. <code>WHERE</code> = input; <code>IF</code> = after math</span>
+      <span>4. Always <code>PROC SORT</code> before <code>MERGE</code></span>
+      <span>5. Check SAS Log row counts!</span>
+    </footer>
+  </main>
+</body>
+</html>
