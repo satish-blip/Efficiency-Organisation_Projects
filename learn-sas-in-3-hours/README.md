@@ -2,7 +2,12 @@
 
 An interactive, DataCamp / Codecademy / Kaggle Learn–style self-learning web application that turns a complete beginner into someone who can confidently read, write, and modify real-world SAS data manipulation code in **2–3 hours** — focused on the **20% of SAS that drives 80% of daily productivity**.
 
-## Quick Start (Zero Dependencies)
+## Launch Live on GitHub Pages (No Setup Needed)
+
+- **Interactive Course:** https://satish-blip.github.io/Efficiency-Organisation_Projects/learn-sas-in-3-hours/
+- **One-Page A4 Printable Cheat Sheet:** https://satish-blip.github.io/Efficiency-Organisation_Projects/learn-sas-in-3-hours/cheatsheet.html
+
+## Optional Local Run (Zero Dependencies)
 
 No Node.js, build step, or SAS license required.
 

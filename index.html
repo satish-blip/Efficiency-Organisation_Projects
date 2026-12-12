@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Efficiency &amp; Organisation Projects</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      padding: 24px; background: #0b1120; color: #e2e8f0;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, sans-serif;
+    }
+    .wrap { max-width: 720px; width: 100%; }
+    h1 { margin: 0 0 8px; font-size: 1.9rem; letter-spacing: -0.02em; }
+    .sub { color: #94a3b8; margin: 0 0 24px; }
+    .card {
+      background: #182234; border: 1px solid #26334a; border-radius: 14px;
+      padding: 22px; margin-bottom: 16px;
+    }
+    .badge {
+      display: inline-block; font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.06em; color: #38bdf8; background: rgba(56,189,248,0.14);
+      padding: 3px 9px; border-radius: 99px; margin-bottom: 8px;
+    }
+    .card h2 { margin: 0 0 6px; font-size: 1.25rem; }
+    .card p { margin: 0 0 16px; color: #94a3b8; font-size: 0.92rem; line-height: 1.5; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px; padding: 10px 16px;
+      border-radius: 8px; font-weight: 700; font-size: 0.88rem; text-decoration: none;
+    }
+    .btn-primary { background: #38bdf8; color: #041222; }
+    .btn-secondary { background: #111827; color: #e2e8f0; border: 1px solid #334155; }
+    .btn:hover { filter: brightness(1.08); }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <h1>Efficiency &amp; Organisation Projects</h1>
+    <p class="sub">Interactive web tools and learning apps hosted directly on GitHub Pages.</p>
+
+    <section class="card">
+      <span class="badge">Live Web App • Zero Setup</span>
+      <h2>Learn SAS in 3 Hours</h2>
+      <p>Interactive 10-module SAS data manipulation course with an in-browser SAS execution engine, PDV &amp; Join visual simulators, 10 insurance practice exercises, beginner assessment, and a one-page A4 printable cheat sheet.</p>
+      <div class="actions">
+        <a href="./learn-sas-in-3-hours/" class="btn btn-primary">▶ Launch Learn SAS in 3 Hours</a>
+        <a href="./learn-sas-in-3-hours/cheatsheet.html" class="btn btn-secondary">🖨️ Open One-Page A4 Cheat Sheet</a>
+      </div>
+    </section>
+
+    <section class="card">
+      <span class="badge">Full-Stack App • Source on GitHub</span>
+      <h2>Team Management System</h2>
+      <p>Team operating system: directory, org chart, projects, tasks, feedback, meeting notes, dashboards, Excel import/export, backups, and an AI assistant (Next.js, FastAPI, PostgreSQL).</p>
+      <div class="actions">
+        <a href="https://github.com/satish-blip/Efficiency-Organisation_Projects/tree/main/team-management-system" class="btn btn-secondary">View Source &amp; Setup on GitHub →</a>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
