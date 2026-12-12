@@ -1,0 +1,32 @@
+/** Transient UI state: open dialogs, command palette, focus mode. */
+import type { ID, Task } from '@/types/models';
+import { createStore, useStore } from './createStore';
+
+export interface UIState {
+  paletteOpen: boolean;
+  shortcutsOpen: boolean;
+  quickAddOpen: boolean;
+  quickAddDefaults: Partial<Task> | null;
+  taskDialog: { id: ID | null; defaults?: Partial<Task> } | null;
+  projectDialog: { id: ID | null; template?: string } | null;
+  goalDialog: { id: ID | null } | null;
+  mobileNavOpen: boolean;
+}
+
+export const uiStore = createStore<UIState>({
+  paletteOpen: false,
+  shortcutsOpen: false,
+  quickAddOpen: false,
+  quickAddDefaults: null,
+  taskDialog: null,
+  projectDialog: null,
+  goalDialog: null,
+  mobileNavOpen: false,
+});
+
+export const useUI = <S,>(selector: (s: UIState) => S): S => useStore(uiStore, selector);
+
+export const openTask = (id: ID | null, defaults?: Partial<Task>) => uiStore.set({ taskDialog: { id, defaults } });
+export const openProject = (id: ID | null, template?: string) => uiStore.set({ projectDialog: { id, template } });
+export const openGoal = (id: ID | null) => uiStore.set({ goalDialog: { id } });
+export const openQuickAdd = (defaults?: Partial<Task>) => uiStore.set({ quickAddOpen: true, quickAddDefaults: defaults ?? null });

@@ -1,0 +1,274 @@
+/**
+ * Backup, restore, import and export.
+ *
+ *  - JSON: full-fidelity backup of every table (`BackupFile`).
+ *  - CSV: tasks and projects, for spreadsheets.
+ *  - LocalStorage: automatic rolling snapshots (latest + up to 5 dated copies), written a few
+ *    seconds after any change. Used to restore data and to hydrate the in-memory fallback.
+ */
+import { liveQuery } from 'dexie';
+import { db, SCHEMA_VERSION, usingMemoryFallback } from './database';
+import { newProject, newTask } from './repository';
+import type { BackupFile, Priority, Project, ProjectCategory, ProjectStatus, Task, TaskStatus } from '@/types/models';
+import { PRIORITIES, PROJECT_CATEGORIES, PROJECT_STATUSES, TASK_STATUSES } from '@/types/models';
+import { parseCSV, toCSV } from '@/lib/csv';
+import { downloadFile, nowISO, parseTags, toISODate } from '@/lib/utils';
+import { getSettings } from '@/store/settings';
+import { format } from 'date-fns';
+
+const LATEST_KEY = 'orbit:backup:latest';
+const SNAPSHOTS_KEY = 'orbit:backup:snapshots';
+
+export async function exportBackup(): Promise<BackupFile> {
+  const [projects, tasks, goals, notes, timeEntries, savedViews] = await Promise.all([
+    db.projects.toArray(),
+    db.tasks.toArray(),
+    db.goals.toArray(),
+    db.notes.toArray(),
+    db.timeEntries.toArray(),
+    db.savedViews.toArray(),
+  ]);
+  return { app: 'orbit', schemaVersion: SCHEMA_VERSION, exportedAt: nowISO(), projects, tasks, goals, notes, timeEntries, savedViews };
+}
+
+export function isBackupFile(x: unknown): x is BackupFile {
+  const b = x as BackupFile;
+  return !!b && b.app === 'orbit' && Array.isArray(b.projects) && Array.isArray(b.tasks);
+}
+
+/** Restore a backup. 'replace' wipes current data first; 'merge' upserts by id. */
+export async function importBackup(b: BackupFile, mode: 'replace' | 'merge'): Promise<void> {
+  await db.transaction('rw', [db.projects, db.tasks, db.goals, db.notes, db.timeEntries, db.savedViews], async () => {
+    if (mode === 'replace') {
+      await Promise.all([db.projects.clear(), db.tasks.clear(), db.goals.clear(), db.notes.clear(), db.timeEntries.clear(), db.savedViews.clear()]);
+    }
+    await db.projects.bulkPut(b.projects ?? []);
+    await db.tasks.bulkPut((b.tasks ?? []).map((t) => newTask(t)));
+    await db.goals.bulkPut(b.goals ?? []);
+    await db.notes.bulkPut(b.notes ?? []);
+    await db.timeEntries.bulkPut(b.timeEntries ?? []);
+    await db.savedViews.bulkPut(b.savedViews ?? []);
+  });
+}
+
+export async function downloadJSONBackup(): Promise<void> {
+  const b = await exportBackup();
+  downloadFile(`orbit-backup-${format(new Date(), 'yyyy-MM-dd-HHmm')}.json`, JSON.stringify(b, null, 2));
+}
+
+export const TASK_CSV_COLUMNS = [
+  'id', 'title', 'project', 'status', 'priority', 'importance', 'impact', 'urgency', 'startDate', 'dueDate',
+  'estimatedHours', 'actualHours', 'progress', 'owner', 'tags', 'milestone', 'description',
+];
+export const PROJECT_CSV_COLUMNS = [
+  'id', 'name', 'category', 'status', 'priority', 'owner', 'startDate', 'endDate', 'progress', 'budget', 'tags', 'description',
+];
+
+export async function downloadTasksCSV(): Promise<void> {
+  const [tasks, projects] = await Promise.all([db.tasks.toArray(), db.projects.toArray()]);
+  const name = new Map(projects.map((p) => [p.id, p.name]));
+  const rows = tasks.map((t) => ({ ...t, project: t.projectId ? name.get(t.projectId) ?? '' : '' }));
+  downloadFile(`orbit-tasks-${toISODate(new Date())}.csv`, toCSV(rows, TASK_CSV_COLUMNS), 'text/csv');
+}
+
+export async function downloadProjectsCSV(): Promise<void> {
+  const projects = await db.projects.toArray();
+  downloadFile(`orbit-projects-${toISODate(new Date())}.csv`, toCSV(projects as unknown as Record<string, unknown>[], PROJECT_CSV_COLUMNS), 'text/csv');
+}
+
+const pick = <T extends string>(value: string, allowed: readonly T[], fallback: T): T => {
+  const norm = value.trim().toLowerCase().replace(/[\s-]+/g, '_');
+  return (allowed.find((a) => a.toLowerCase() === norm || a.toLowerCase() === value.trim().toLowerCase()) ?? fallback) as T;
+};
+const num = (v: string, d = 0) => (v === '' || Number.isNaN(Number(v)) ? d : Number(v));
+const rating = (v: string, d: 1 | 2 | 3 | 4 | 5) => Math.min(5, Math.max(1, Math.round(num(v, d)))) as 1 | 2 | 3 | 4 | 5;
+const date = (v: string) => (/^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : null);
+
+/**
+ * Import CSV rows. Detects tasks (has `title`) or projects (has `name`). Tasks name their
+ * project by name; unknown project names create new projects. Rows with an existing id update it.
+ */
+export async function importCSV(text: string): Promise<{ kind: 'tasks' | 'projects'; count: number }> {
+  const rows = parseCSV(text);
+  if (rows.length === 0) throw new Error('The CSV file has no data rows.');
+  const keys = Object.keys(rows[0]);
+  if (keys.includes('title')) {
+    const projects = await db.projects.toArray();
+    const byName = new Map(projects.map((p) => [p.name.toLowerCase(), p]));
+    const created: Project[] = [];
+    const tasks: Task[] = [];
+    for (const r of rows) {
+      if (!r.title) continue;
+      let projectId: string | null = null;
+      if (r.project) {
+        let p = byName.get(r.project.toLowerCase());
+        if (!p) {
+          p = newProject({ name: r.project, status: 'active' });
+          byName.set(p.name.toLowerCase(), p);
+          created.push(p);
+        }
+        projectId = p.id;
+      }
+      const existing = r.id ? await db.tasks.get(r.id) : undefined;
+      const prio = r.priority ? pick<Priority>(r.priority, PRIORITIES, 'medium') : undefined;
+      tasks.push(
+        newTask({
+          ...(existing ?? {}),
+          ...(r.id ? { id: r.id } : {}),
+          title: r.title,
+          description: r.description ?? existing?.description ?? '',
+          projectId,
+          status: pick<TaskStatus>(r.status ?? 'todo', TASK_STATUSES, 'todo'),
+          importance: rating(r.importance ?? '', existing?.importance ?? 3),
+          impact: rating(r.impact ?? '', existing?.impact ?? 3),
+          urgency: rating(r.urgency ?? '', existing?.urgency ?? 2),
+          ...(prio ? { priority: prio, priorityOverride: true } : {}),
+          startDate: date(r.startDate ?? ''),
+          dueDate: date(r.dueDate ?? ''),
+          estimatedHours: num(r.estimatedHours ?? '', 1),
+          actualHours: num(r.actualHours ?? '', 0),
+          progress: num(r.progress ?? '', 0),
+          owner: r.owner || getSettings().ownerName,
+          tags: parseTags((r.tags ?? '').replace(/;/g, ',')),
+          milestone: /^(true|yes|1)$/i.test(r.milestone ?? ''),
+        }),
+      );
+    }
+    await db.transaction('rw', db.projects, db.tasks, async () => {
+      await db.projects.bulkPut(created);
+      await db.tasks.bulkPut(tasks);
+    });
+    return { kind: 'tasks', count: tasks.length };
+  }
+  if (keys.includes('name')) {
+    const projects: Project[] = [];
+    for (const r of rows) {
+      if (!r.name) continue;
+      const existing = r.id ? await db.projects.get(r.id) : undefined;
+      projects.push(
+        newProject({
+          ...(existing ?? {}),
+          ...(r.id ? { id: r.id } : {}),
+          name: r.name,
+          description: r.description ?? '',
+          category: pick<ProjectCategory>(r.category ?? '', PROJECT_CATEGORIES, 'Work'),
+          status: pick<ProjectStatus>(r.status ?? '', PROJECT_STATUSES, 'not_started'),
+          priority: pick<Priority>(r.priority ?? '', PRIORITIES, 'medium'),
+          owner: r.owner || getSettings().ownerName,
+          startDate: date(r.startDate ?? ''),
+          endDate: date(r.endDate ?? ''),
+          progress: num(r.progress ?? '', 0),
+          progressMode: r.progress ? 'manual' : 'auto',
+          budget: r.budget ? num(r.budget, 0) : null,
+          tags: parseTags((r.tags ?? '').replace(/;/g, ',')),
+        }),
+      );
+    }
+    await db.projects.bulkPut(projects);
+    return { kind: 'projects', count: projects.length };
+  }
+  throw new Error('Unrecognised CSV: expected a "title" column (tasks) or a "name" column (projects).');
+}
+
+/* ------------------------------------------------------------------- LocalStorage backups */
+
+export interface SnapshotInfo {
+  savedAt: string;
+  projects: number;
+  tasks: number;
+}
+
+export function readLatestSnapshot(): BackupFile | null {
+  try {
+    const raw = localStorage.getItem(LATEST_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : null;
+    return isBackupFile(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function listSnapshots(): (SnapshotInfo & { key: string })[] {
+  try {
+    const list = JSON.parse(localStorage.getItem(SNAPSHOTS_KEY) ?? '[]') as (SnapshotInfo & { key: string })[];
+    return list.filter((s) => localStorage.getItem(s.key));
+  } catch {
+    return [];
+  }
+}
+
+export function readSnapshot(key: string): BackupFile | null {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(key) ?? 'null');
+    return isBackupFile(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Write the latest snapshot, and a dated copy at most once per hour (keeps 5). */
+export async function writeSnapshot(force = false): Promise<SnapshotInfo | null> {
+  if (!force && !getSettings().autoBackup && !usingMemoryFallback) return null;
+  const b = await exportBackup();
+  const json = JSON.stringify(b);
+  try {
+    localStorage.setItem(LATEST_KEY, json);
+    const list = listSnapshots();
+    const last = list[0];
+    if (force || !last || Date.now() - new Date(last.savedAt).getTime() > 3600_000) {
+      const key = `orbit:backup:${Date.now()}`;
+      localStorage.setItem(key, json);
+      const next = [{ key, savedAt: b.exportedAt, projects: b.projects.length, tasks: b.tasks.length }, ...list];
+      next.slice(5).forEach((s) => localStorage.removeItem(s.key));
+      localStorage.setItem(SNAPSHOTS_KEY, JSON.stringify(next.slice(0, 5)));
+    }
+    localStorage.setItem('orbit:backup:savedAt', b.exportedAt);
+    return { savedAt: b.exportedAt, projects: b.projects.length, tasks: b.tasks.length };
+  } catch {
+    return null;
+  }
+}
+
+export function lastBackupTime(): string | null {
+  return localStorage.getItem('orbit:backup:savedAt');
+}
+
+/** Watch every table and write a debounced snapshot after changes. Returns an unsubscribe. */
+export function startAutoBackup(): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let first = true;
+  const sub = liveQuery(() =>
+    Promise.all([
+      db.projects.count(),
+      db.tasks.toCollection().primaryKeys(),
+      db.tasks.orderBy('updatedAt').last(),
+      db.projects.orderBy('updatedAt').last(),
+      db.notes.orderBy('updatedAt').last(),
+      db.goals.count(),
+      db.timeEntries.count(),
+      db.savedViews.count(),
+    ]),
+  ).subscribe({
+    next: () => {
+      if (first) {
+        first = false;
+        return;
+      }
+      clearTimeout(timer);
+      timer = setTimeout(() => void writeSnapshot(), 2500);
+    },
+  });
+  const onHide = () => document.visibilityState === 'hidden' && void writeSnapshot();
+  document.addEventListener('visibilitychange', onHide);
+  return () => {
+    sub.unsubscribe();
+    clearTimeout(timer);
+    document.removeEventListener('visibilitychange', onHide);
+  };
+}
+
+export async function clearAllData(): Promise<void> {
+  await db.transaction('rw', [db.projects, db.tasks, db.goals, db.notes, db.timeEntries, db.savedViews], async () => {
+    await Promise.all([db.projects.clear(), db.tasks.clear(), db.goals.clear(), db.notes.clear(), db.timeEntries.clear(), db.savedViews.clear()]);
+  });
+}

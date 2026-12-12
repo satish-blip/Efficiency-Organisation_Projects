@@ -1,0 +1,341 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Diamond, ExternalLink, FileText, Link2, Paperclip, Play, Repeat, Timer, Trash2, Zap } from 'lucide-react';
+import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Field, Input, NativeSelect, Textarea } from '@/components/ui/input';
+import { Switch } from '@/components/ui/checkbox';
+import { Progress } from '@/components/ui/progress';
+import { RatingInput } from './RatingInput';
+import { TagInput } from './TagInput';
+import { MultiSelect } from '@/components/common/MultiSelect';
+import { PriorityBadge } from '@/components/common/badges';
+import { useWorkspace } from '@/hooks/useData';
+import { uiStore, useUI } from '@/store/ui';
+import { db } from '@/db/database';
+import { deleteTasks, deleteTimeEntry, logTime, newTask, saveTask } from '@/db/repository';
+import { priorityFromScore, priorityScore, suggestUrgency } from '@/lib/priority';
+import { PRIORITY_META, TASK_STATUS_META } from '@/lib/constants';
+import { PRIORITIES, TASK_STATUSES, type Attachment, type Priority, type RecurrenceFrequency, type Task, type TaskStatus } from '@/types/models';
+import { formatDate, formatHours, modKey, readFileAsDataURL, round, uid } from '@/lib/utils';
+import { startTracking } from '@/store/timer';
+import { toast } from '@/store/toast';
+import { MarkdownEditor } from '@/features/notes/MarkdownEditor';
+
+const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
+
+export function TaskDialog() {
+  const state = useUI((s) => s.taskDialog);
+  const close = () => uiStore.set({ taskDialog: null });
+  return (
+    <Dialog open={!!state} onOpenChange={(o) => !o && close()}>
+      {state && <TaskEditor key={state.id ?? 'new'} id={state.id} defaults={state.defaults} onClose={close} />}
+    </Dialog>
+  );
+}
+
+function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: Partial<Task>; onClose: () => void }) {
+  const { projects, tasks, tags, timeEntries } = useWorkspace();
+  const [draft, setDraft] = useState<Task | null>(null);
+  const [link, setLink] = useState('');
+  const [manualMinutes, setManualMinutes] = useState('');
+
+  useEffect(() => {
+    void (async () => {
+      const existing = id ? await db.tasks.get(id) : undefined;
+      setDraft(existing ?? newTask({ title: '', ...defaults }));
+    })();
+  }, [id, defaults]);
+
+  const entries = useMemo(() => (id ? timeEntries.filter((e) => e.taskId === id).sort((a, b) => b.start.localeCompare(a.start)) : []), [id, timeEntries]);
+
+  if (!draft) return <DialogContent className="max-w-4xl h-40" aria-describedby={undefined}><DialogTitle className="sr-only">Loading task</DialogTitle></DialogContent>;
+
+  const set = (patch: Partial<Task>) => setDraft((d) => (d ? { ...d, ...patch } : d));
+  const score = priorityScore(draft);
+  const computed = priorityFromScore(score);
+  const isNew = !id;
+  const depOptions = tasks
+    .filter((t) => t.id !== draft.id && (!draft.projectId || t.projectId === draft.projectId || draft.dependencies.includes(t.id)))
+    .map((t) => ({ value: t.id, label: t.title }));
+
+  const save = async () => {
+    if (!draft.title.trim()) {
+      toast('A task needs a title', { tone: 'error' });
+      return;
+    }
+    await saveTask({ ...draft, title: draft.title.trim() });
+    toast(isNew ? 'Task created' : 'Task saved', { description: draft.title, tone: 'success' });
+    onClose();
+  };
+
+  const addFiles = async (files: FileList | null) => {
+    if (!files) return;
+    const next: Attachment[] = [];
+    for (const f of Array.from(files)) {
+      if (f.size > MAX_ATTACHMENT_BYTES) {
+        toast(`${f.name} is larger than 5 MB`, { tone: 'error', description: 'Attach a link to large files instead.' });
+        continue;
+      }
+      next.push({ id: uid(), name: f.name, type: f.type || 'application/octet-stream', size: f.size, url: await readFileAsDataURL(f) });
+    }
+    set({ attachments: [...draft.attachments, ...next] });
+  };
+
+  return (
+    <DialogContent
+      className="max-w-4xl top-[5vh] max-h-[90vh]"
+      aria-describedby={undefined}
+      onKeyDown={(e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+          e.preventDefault();
+          void save();
+        }
+      }}
+    >
+      <DialogTitle className="sr-only">{isNew ? 'New task' : 'Edit task'}</DialogTitle>
+      <div className="grid md:grid-cols-[1fr_300px]">
+        <div className="space-y-4 p-5 md:border-r min-w-0">
+          <input
+            autoFocus={isNew}
+            value={draft.title}
+            onChange={(e) => set({ title: e.target.value })}
+            placeholder="Task title"
+            className="w-full bg-transparent text-lg font-semibold tracking-tight outline-none placeholder:text-muted-foreground/50 pr-8"
+            aria-label="Task title"
+          />
+          <Textarea value={draft.description} onChange={(e) => set({ description: e.target.value })} placeholder="Add a description…" rows={3} aria-label="Description" />
+
+          <div>
+            <p className="mb-1.5 text-xs font-medium text-muted-foreground">Notes</p>
+            <MarkdownEditor value={draft.notes} onChange={(notes) => set({ notes })} minHeight={140} />
+          </div>
+
+          <div>
+            <div className="mb-1.5 flex items-center justify-between">
+              <p className="text-xs font-medium text-muted-foreground">Attachments</p>
+              <label className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-primary hover:underline">
+                <Paperclip className="size-3.5" /> Add files
+                <input type="file" multiple className="hidden" onChange={(e) => void addFiles(e.target.files)} />
+              </label>
+            </div>
+            <div className="space-y-1">
+              {draft.attachments.map((a) => (
+                <div key={a.id} className="flex items-center gap-2 rounded-md border bg-muted/40 px-2 py-1.5 text-xs">
+                  {a.type === 'link' ? <Link2 className="size-3.5 text-muted-foreground" /> : <FileText className="size-3.5 text-muted-foreground" />}
+                  <a href={a.url} target="_blank" rel="noreferrer" download={a.type === 'link' ? undefined : a.name} className="flex-1 truncate hover:underline">
+                    {a.name}
+                  </a>
+                  {a.type !== 'link' && <span className="text-muted-foreground">{Math.max(1, Math.round(a.size / 1024))} KB</span>}
+                  {a.type === 'link' && <ExternalLink className="size-3 text-muted-foreground" />}
+                  <button onClick={() => set({ attachments: draft.attachments.filter((x) => x.id !== a.id) })} className="text-muted-foreground hover:text-destructive cursor-pointer" aria-label={`Remove ${a.name}`}>
+                    <Trash2 className="size-3.5" />
+                  </button>
+                </div>
+              ))}
+              <div className="flex gap-1.5">
+                <Input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https:// link to a document, repo or course" className="h-7 text-xs" />
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-7"
+                  disabled={!/^https?:\/\//.test(link)}
+                  onClick={() => {
+                    set({ attachments: [...draft.attachments, { id: uid(), name: link.replace(/^https?:\/\//, '').slice(0, 80), type: 'link', size: 0, url: link }] });
+                    setLink('');
+                  }}
+                >
+                  Add link
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          {!isNew && (
+            <div>
+              <div className="mb-1.5 flex items-center justify-between">
+                <p className="text-xs font-medium text-muted-foreground">Time log · {formatHours(draft.actualHours)} of {formatHours(draft.estimatedHours)} planned</p>
+                <Button variant="ghost" size="sm" className="h-6" onClick={() => startTracking(draft.id)}>
+                  <Play /> Start timer
+                </Button>
+              </div>
+              <div className="max-h-36 space-y-px overflow-y-auto rounded-md border">
+                {entries.length === 0 && <p className="p-2 text-xs text-muted-foreground">No time logged yet.</p>}
+                {entries.map((e) => (
+                  <div key={e.id} className="flex items-center gap-2 px-2 py-1 text-xs odd:bg-muted/30">
+                    <Timer className="size-3 text-muted-foreground" />
+                    <span className="flex-1">{formatDate(e.start, 'EEE d MMM, HH:mm')}</span>
+                    <span className="text-muted-foreground">{e.source}</span>
+                    <span className="w-12 text-right tabular-nums">{e.minutes}m</span>
+                    <button onClick={() => void deleteTimeEntry(e.id).then(async () => setDraft((d) => d && { ...d, actualHours: round(Math.max(0, d.actualHours - e.minutes / 60), 2) }))} className="text-muted-foreground hover:text-destructive cursor-pointer" aria-label="Delete entry">
+                      <Trash2 className="size-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-1.5 flex gap-1.5">
+                <Input type="number" min={1} value={manualMinutes} onChange={(e) => setManualMinutes(e.target.value)} placeholder="Minutes" className="h-7 w-24 text-xs" />
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-7"
+                  disabled={!(Number(manualMinutes) > 0)}
+                  onClick={async () => {
+                    const m = Number(manualMinutes);
+                    const end = new Date();
+                    await logTime({ taskId: draft.id, projectId: draft.projectId, start: new Date(end.getTime() - m * 60000).toISOString(), end: end.toISOString(), minutes: m, source: 'manual', note: '' });
+                    setDraft((d) => d && { ...d, actualHours: round(d.actualHours + m / 60, 2) });
+                    setManualMinutes('');
+                  }}
+                >
+                  Log time
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-3.5 bg-muted/25 p-5">
+          <Field label="Status">
+            <NativeSelect value={draft.status} onChange={(v: TaskStatus) => set({ status: v, progress: v === 'done' ? 100 : draft.progress })} options={TASK_STATUSES.map((s) => ({ value: s, label: TASK_STATUS_META[s].label }))} />
+          </Field>
+          <Field label="Project">
+            <NativeSelect value={draft.projectId ?? ''} onChange={(v) => set({ projectId: v || null })} placeholder="No project" options={projects.map((p) => ({ value: p.id, label: p.name }))} />
+          </Field>
+
+          <div className="rounded-lg border bg-card p-3 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-1 text-xs font-semibold">
+                <Zap className="size-3.5 text-primary" /> Smart priority
+              </span>
+              <PriorityBadge priority={draft.priorityOverride ? draft.priority : computed} />
+            </div>
+            <RatingInput label="Importance" value={draft.importance} onChange={(importance) => set({ importance })} />
+            <RatingInput label="Impact" value={draft.impact} onChange={(impact) => set({ impact })} />
+            <RatingInput label="Urgency" value={draft.urgency} onChange={(urgency) => set({ urgency })} />
+            <p className="text-[0.7rem] text-muted-foreground">
+              Score <b className="text-foreground">{score}</b> / 125 → {PRIORITY_META[computed].label}
+              {draft.dueDate && suggestUrgency(draft.dueDate) !== draft.urgency && (
+                <button className="ml-1 text-primary hover:underline cursor-pointer" onClick={() => set({ urgency: suggestUrgency(draft.dueDate) })}>
+                  Use urgency {suggestUrgency(draft.dueDate)} from due date
+                </button>
+              )}
+            </p>
+            <label className="flex items-center justify-between gap-2 text-xs">
+              <span>Manual override</span>
+              <Switch checked={draft.priorityOverride} onCheckedChange={(c) => set({ priorityOverride: c, priority: c ? draft.priority : computed })} />
+            </label>
+            {draft.priorityOverride && (
+              <NativeSelect value={draft.priority} onChange={(v: Priority) => set({ priority: v })} options={PRIORITIES.map((p) => ({ value: p, label: PRIORITY_META[p].label }))} aria-label="Manual priority" />
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <Field label="Start">
+              <Input type="date" value={draft.startDate ?? ''} onChange={(e) => set({ startDate: e.target.value || null })} />
+            </Field>
+            <Field label="Due">
+              <Input type="date" value={draft.dueDate ?? ''} onChange={(e) => set({ dueDate: e.target.value || null })} />
+            </Field>
+            <Field label="Estimated h">
+              <Input type="number" min={0} step={0.25} value={draft.estimatedHours} onChange={(e) => set({ estimatedHours: Number(e.target.value) })} />
+            </Field>
+            <Field label="Actual h">
+              <Input type="number" min={0} step={0.25} value={draft.actualHours} onChange={(e) => set({ actualHours: Number(e.target.value) })} />
+            </Field>
+          </div>
+          {draft.estimatedHours > 0 && (
+            <p className="-mt-1.5 text-[0.7rem] text-muted-foreground">
+              Variance{' '}
+              <b className={draft.actualHours > draft.estimatedHours ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}>
+                {draft.actualHours - draft.estimatedHours > 0 ? '+' : ''}
+                {formatHours(Math.abs(draft.actualHours - draft.estimatedHours)).replace(/^/, draft.actualHours - draft.estimatedHours < 0 ? '−' : '')}
+              </b>
+            </p>
+          )}
+
+          <Field label={`Progress · ${draft.progress}%`}>
+            <input type="range" min={0} max={100} step={5} value={draft.progress} onChange={(e) => set({ progress: Number(e.target.value) })} className="accent-[var(--primary)]" aria-label="Progress" />
+            <Progress value={draft.progress} size="sm" />
+          </Field>
+
+          <Field label="Depends on">
+            <MultiSelect label="Dependencies" options={depOptions} selected={draft.dependencies} onChange={(dependencies) => set({ dependencies })} />
+          </Field>
+
+          <Field label="Tags">
+            <TagInput value={draft.tags} onChange={(t) => set({ tags: t })} suggestions={tags} />
+          </Field>
+          <Field label="Owner">
+            <Input value={draft.owner} onChange={(e) => set({ owner: e.target.value })} />
+          </Field>
+
+          <div className="space-y-2 rounded-lg border bg-card p-3">
+            <label className="flex items-center justify-between text-xs">
+              <span className="inline-flex items-center gap-1.5">
+                <Diamond className="size-3.5 text-amber-500" /> Milestone
+              </span>
+              <Switch checked={draft.milestone} onCheckedChange={(milestone) => set({ milestone })} />
+            </label>
+            <label className="flex items-center justify-between text-xs">
+              <span className="inline-flex items-center gap-1.5">
+                <Zap className="size-3.5 text-primary" /> In current sprint
+              </span>
+              <Switch checked={draft.inSprint} onCheckedChange={(inSprint) => set({ inSprint })} />
+            </label>
+            <label className="flex items-center justify-between text-xs">
+              <span className="inline-flex items-center gap-1.5">
+                <Repeat className="size-3.5 text-muted-foreground" /> Recurring
+              </span>
+              <Switch checked={!!draft.recurrence} onCheckedChange={(c) => set({ recurrence: c ? { frequency: 'weekly', interval: 1, until: null } : null })} />
+            </label>
+            {draft.recurrence && (
+              <div className="grid grid-cols-[auto_1fr] items-center gap-2 text-xs">
+                <span className="text-muted-foreground">Every</span>
+                <div className="flex gap-1.5">
+                  <Input type="number" min={1} value={draft.recurrence.interval} onChange={(e) => set({ recurrence: { ...draft.recurrence!, interval: Math.max(1, Number(e.target.value)) } })} className="h-7 w-14" />
+                  <NativeSelect
+                    className="h-7"
+                    value={draft.recurrence.frequency}
+                    onChange={(v: RecurrenceFrequency) => set({ recurrence: { ...draft.recurrence!, frequency: v } })}
+                    options={[
+                      { value: 'daily', label: 'day(s)' },
+                      { value: 'weekly', label: 'week(s)' },
+                      { value: 'monthly', label: 'month(s)' },
+                    ]}
+                  />
+                </div>
+                <span className="text-muted-foreground">Until</span>
+                <Input type="date" className="h-7" value={draft.recurrence.until ?? ''} onChange={(e) => set({ recurrence: { ...draft.recurrence!, until: e.target.value || null } })} />
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+      <DialogFooter className="justify-between">
+        <div>
+          {!isNew && (
+            <Button
+              variant="ghost"
+              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+              onClick={async () => {
+                const snapshot = draft;
+                await deleteTasks([draft.id]);
+                onClose();
+                toast('Task deleted', { description: snapshot.title, action: { label: 'Undo', onClick: () => void db.tasks.put(snapshot) } });
+              }}
+            >
+              <Trash2 /> Delete
+            </Button>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="hidden text-[0.7rem] text-muted-foreground sm:inline">{modKey} + Enter to save</span>
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button onClick={() => void save()}>{isNew ? 'Create task' : 'Save changes'}</Button>
+        </div>
+      </DialogFooter>
+    </DialogContent>
+  );
+}
