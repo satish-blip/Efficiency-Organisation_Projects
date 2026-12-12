@@ -3,11 +3,14 @@
 Organisation & efficiency tools for everyday team work. Each tool lives in its own folder with its own
 README, documentation and setup instructions.
 
+**Live site:** https://satish-blip.github.io/Efficiency-Organisation_Projects/ (GitHub Pages, served straight from
+the `main` branch; [`index.html`](index.html) is the landing page that links to every tool).
+
 ## Tools
 
-| Tool | Folder | Live App | What it does | Stack |
+| Tool | Folder | Live app | What it does | Stack |
 |---|---|---|---|---|
-| Team Management System | [`team-management-system/`](team-management-system/) | — | Team operating system: directory, org chart, projects, tasks, feedback, meeting notes, dashboards, Excel import/export, backups and an AI assistant | Next.js, FastAPI, PostgreSQL |
+| Team Management System | [`team-management-system/`](team-management-system/) | [Open](https://satish-blip.github.io/Efficiency-Organisation_Projects/team-management-system/web/) (single HTML page, data stays in your browser) | Team operating system: directory, org chart, projects, tasks, feedback, meeting notes, dashboards, Excel import/export, backups and an AI assistant | Next.js, FastAPI, PostgreSQL; browser version is one static HTML file |
 | Learn SAS in 3 Hours | [`learn-sas-in-3-hours/`](learn-sas-in-3-hours/) | [Launch App](https://satish-blip.github.io/Efficiency-Organisation_Projects/learn-sas-in-3-hours/) · [A4 Cheat Sheet](https://satish-blip.github.io/Efficiency-Organisation_Projects/learn-sas-in-3-hours/cheatsheet.html) | Interactive 2–3 hour SAS data manipulation course with in-browser SAS engine, PDV & Join simulators, 10 insurance exercises, assessment, and 1-page A4 printable cheat sheet | Static HTML, CSS, JavaScript (GitHub Pages) |
 
 ## Adding a new tool
@@ -15,7 +18,9 @@ README, documentation and setup instructions.
 1. Create a folder at the repository root named after the tool in `kebab-case`.
 2. Give it a `README.md` covering purpose, setup and configuration, and put design notes in a `docs/` folder.
 3. Keep the tool self-contained (its own dependencies, Dockerfiles and tests).
-4. Add a row to the table above.
+4. If it can run in the browser, put a static entry page in the folder (for example `<tool>/web/index.html`);
+   GitHub Pages serves it as soon as it is on `main`.
+5. Add a row to the table above and a card to the landing page [`index.html`](index.html).
 
 ## Licence
 

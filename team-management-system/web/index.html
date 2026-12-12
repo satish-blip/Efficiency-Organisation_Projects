@@ -1,0 +1,965 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Team OS · Team Management System</title>
+<meta name="description" content="Team operating system in one page: people, org chart, projects, tasks, feedback, meeting notes, dashboards and Excel import/export. Runs entirely in your browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap">
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" defer></script>
+<style>
+:root{--bg:#f1fbe6;--card:#fff;--ink:#0b3d2c;--muted:#4f6f60;--line:#d3e6c8;--soft:#e7f5dc;--acc:#0b3d2c;--acc-ink:#eafbdc;--lime:#a9e34b;--blue:#1840b1;--dot:#0b3d2c12;
+  --ok:#0f8a5f;--okbg:#d9f5e7;--warn:#a86400;--warnbg:#fff0cf;--bad:#c0392b;--badbg:#fde2df;
+  --s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;
+  --pbg:radial-gradient(1100px 620px at 0% 0%,#e8f9c8 0%,transparent 60%),linear-gradient(150deg,#f4fce9 0%,#f1fbe6 55%,#e9f8ee 100%);
+  --top:linear-gradient(90deg,#eaf8d2f2,#dff4eaf2)}
+:root[data-theme=dark]{--bg:#0a2219;--card:#0f2e22;--ink:#eafbdc;--muted:#a2c8b3;--line:#1e4535;--soft:#13392a;--acc:#a9e34b;--acc-ink:#0b2a1c;--blue:#8fb2ff;--dot:#eafbdc14;
+  --ok:#5fe0a8;--okbg:#123d2c;--warn:#f6c15b;--warnbg:#3b3012;--bad:#ff8a7a;--badbg:#45201b;
+  --s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;
+  --pbg:radial-gradient(1100px 620px at 0% 0%,#3a5a1255 0%,transparent 60%),linear-gradient(150deg,#0b2a1c 0%,#0a2219 55%,#08261f 100%);
+  --top:linear-gradient(90deg,#0d2d1ef2,#0a2219f2)}
+*{box-sizing:border-box}
+html,body{margin:0}
+html{background:var(--bg)}
+body{font:15px/1.5 "Hanken Grotesk",Inter,system-ui,sans-serif;color:var(--ink);background:var(--pbg);background-attachment:fixed;min-height:100vh}
+h1,h2,h3{font-family:"Bricolage Grotesque","Hanken Grotesk",sans-serif;margin:0}
+a{color:inherit}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+button,input,select,textarea{font:inherit;color:inherit}
+/* top bar */
+.top{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:14px;padding:10px 22px;background:var(--top);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.top .home{font-weight:700;text-decoration:none;font-size:16px}
+.top .tag{background:var(--acc);color:var(--acc-ink);font-weight:700;font-size:11px;letter-spacing:.08em;padding:3px 9px;border-radius:7px}
+.top .sp{flex:1}
+.srch{display:flex;align-items:center;gap:8px;border:1px solid color-mix(in srgb,var(--ink) 30%,transparent);background:color-mix(in srgb,var(--ink) 6%,transparent);border-radius:9px;padding:5px 10px;min-width:240px}
+.srch input{border:0;background:none;outline:none;flex:1;min-width:0}
+.kbd{font-family:"JetBrains Mono",monospace;font-size:11px;border:1px solid var(--line);border-radius:5px;padding:0 6px;color:var(--muted)}
+.ibtn{width:36px;height:36px;border-radius:50%;border:1px solid color-mix(in srgb,var(--ink) 30%,transparent);background:none;cursor:pointer;display:grid;place-items:center}
+.hdr{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:14px 22px;border-bottom:1px solid var(--line)}
+.hdr h1{font-size:30px;font-weight:800;line-height:1;border-bottom:4px solid #f2a7a0;padding-bottom:2px}
+.hdr .lede{color:var(--muted);font-size:13.5px;max-width:560px}
+.seg{display:inline-flex;border:1px solid var(--line);background:var(--card);border-radius:11px;padding:3px;gap:2px}
+.seg button{border:0;background:none;border-radius:8px;padding:5px 12px;cursor:pointer;font-weight:600;font-size:13px}
+.seg button.on{background:var(--acc);color:var(--acc-ink)}
+/* layout */
+.shell{display:grid;grid-template-columns:270px 1fr;min-height:calc(100vh - 120px)}
+.side{border-right:1px solid var(--line);padding:16px 12px;position:sticky;top:57px;align-self:start;max-height:calc(100vh - 57px);overflow:auto}
+.side .t{font-size:12px;letter-spacing:.12em;font-weight:700;color:var(--muted);padding:0 10px 10px}
+.side a{display:flex;gap:12px;align-items:center;text-decoration:none;padding:9px 10px;border-radius:12px;border:1px solid transparent;margin-bottom:2px}
+.side a:hover{background:var(--soft)}
+.side a.on{background:var(--card);border-color:var(--line);box-shadow:0 1px 0 var(--line)}
+.side .n{width:28px;height:28px;flex:none;border-radius:8px;display:grid;place-items:center;background:var(--soft);font-weight:700;font-size:13px;color:var(--muted)}
+.side a.on .n{background:var(--acc);color:var(--lime)}
+:root[data-theme=dark] .side a.on .n{color:var(--acc-ink)}
+.side b{display:block;font-weight:600;font-size:14.5px;line-height:1.2}
+.side small{display:block;font-family:"JetBrains Mono",monospace;font-size:11.5px;color:var(--muted)}
+.side .div{height:1px;background:var(--line);margin:10px}
+.side .foot{font-size:12px;color:var(--muted);padding:10px}
+main{padding:22px 26px 60px;background-image:radial-gradient(var(--dot) 1px,transparent 1px);background-size:18px 18px;min-width:0}
+.sec-h{display:flex;gap:14px;align-items:flex-start;padding-bottom:16px;border-bottom:1px solid var(--line);margin-bottom:18px}
+.sec-h .n{width:46px;height:46px;flex:none;border-radius:12px;background:var(--acc);color:var(--lime);display:grid;place-items:center;font-weight:700;font-size:17px}
+:root[data-theme=dark] .sec-h .n{color:var(--acc-ink)}
+.sec-h h2{font-size:24px;font-weight:700}
+.sec-h p{margin:2px 0 0;color:var(--muted)}
+.sec-h .acts{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;border-top:4px solid color-mix(in srgb,var(--ink) 25%,transparent);min-width:0}
+.card>h3{color:var(--blue);font-size:15px;font-weight:750;border-left:4px solid var(--blue);padding-left:10px;margin-bottom:4px}
+.card>.sub{color:var(--muted);font-size:13px;margin:0 0 12px}
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(360px,1fr));align-items:start}
+.g5{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.kpi .l{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.kpi .v{font-family:"Bricolage Grotesque",sans-serif;font-size:30px;font-weight:800;line-height:1.1}
+.kpi .h{font-size:12.5px;color:var(--muted)}
+.btn{border:1px solid color-mix(in srgb,var(--ink) 35%,transparent);background:color-mix(in srgb,var(--ink) 7%,transparent);border-radius:8px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.btn:hover{background:color-mix(in srgb,var(--ink) 13%,transparent)}
+.btn.primary{background:var(--acc);color:var(--acc-ink);border-color:var(--acc);box-shadow:0 3px 0 color-mix(in srgb,var(--acc) 60%,#000)}
+.btn.danger{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 50%,transparent);background:none}
+.btn.sm{padding:3px 8px;font-size:12px}
+.pill{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:1px 9px;font-size:12px;font-weight:600;background:var(--soft);white-space:nowrap}
+.b-ok{background:var(--okbg);color:var(--ok);border-color:transparent}
+.b-warn{background:var(--warnbg);color:var(--warn);border-color:transparent}
+.b-bad{background:var(--badbg);color:var(--bad);border-color:transparent}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.toolbar input,.toolbar select,.f input,.f select,.f textarea{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 9px;font-size:13.5px}
+.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
+.tblw{overflow:auto}
+.tbl th{text-align:left;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tbl td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl tr.click{cursor:pointer}
+.tbl tr.click:hover td{background:var(--soft)}
+.muted{color:var(--muted)}
+.empty{color:var(--muted);padding:20px;text-align:center;border:1px dashed var(--line);border-radius:12px}
+.bar{height:9px;background:var(--soft);border-radius:6px;overflow:hidden;min-width:60px}
+.bar>i{display:block;height:100%;background:var(--s1);border-radius:6px}
+.wl{display:grid;grid-template-columns:150px 1fr 54px 90px;gap:8px;align-items:center;font-size:13px;padding:3px 0}
+.av{width:28px;height:28px;border-radius:50%;display:inline-grid;place-items:center;font-size:11px;font-weight:700;background:var(--soft);border:1px solid var(--line);flex:none}
+.chips{display:flex;gap:4px;flex-wrap:wrap}
+/* org */
+.org{overflow:auto;padding:10px 0 20px}
+.org>.tree{width:max-content;min-width:100%}
+.tree,.tree ul{list-style:none;margin:0;padding:0}
+.tree ul{display:flex;justify-content:center;padding-top:18px;position:relative}
+.tree>li{display:flex;flex-direction:column;align-items:center}
+.tree li{position:relative;padding:18px 6px 0;display:flex;flex-direction:column;align-items:center}
+.tree ul>li::before,.tree ul>li::after{content:"";position:absolute;top:0;width:50%;height:18px;border-top:2px solid var(--line)}
+.tree ul>li::before{right:50%}.tree ul>li::after{left:50%;border-left:2px solid var(--line)}
+.tree ul>li:first-child::before,.tree ul>li:last-child::after{border:0}
+.tree ul>li:last-child::before{border-right:2px solid var(--line);border-radius:0 8px 0 0}
+.tree ul>li:first-child::after{border-radius:8px 0 0 0}
+.tree ul>li:only-child::before{display:none}.tree ul>li:only-child::after{border-top:0;border-radius:0}
+.tree ul::before{content:"";position:absolute;top:0;left:50%;height:18px;border-left:2px solid var(--line)}
+.tree>li>ul{padding-top:18px}
+.oc{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px;min-width:150px;max-width:190px;text-align:left;cursor:grab;font-size:12.5px;position:relative}
+.oc b{display:block;font-size:13.5px}
+.oc.hit{outline:3px solid var(--lime)}
+.oc.drop{outline:3px dashed var(--blue)}
+.oc .tg{position:absolute;right:6px;top:6px;border:0;background:var(--soft);border-radius:6px;cursor:pointer;font-size:11px;padding:0 5px}
+.oc .dl{font-size:11px;color:var(--blue)}
+/* kanban */
+.kb{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(220px,1fr);gap:12px;overflow:auto}
+.kc{background:var(--soft);border-radius:14px;padding:10px;min-height:160px}
+.kc h4{margin:0 0 8px;font-size:13px;display:flex;justify-content:space-between}
+.kc.over{outline:2px dashed var(--blue)}
+.ki{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px;font-size:13px;cursor:pointer}
+.ki[draggable=true]{cursor:grab}
+/* gantt */
+.gt{display:grid;grid-template-columns:200px 1fr;font-size:12.5px;gap:4px 10px;align-items:center}
+.gtr{position:relative;height:22px;background:var(--soft);border-radius:6px}
+.gtr i{position:absolute;top:3px;height:16px;border-radius:5px;background:var(--s1);opacity:.85}
+.gtr i>u{position:absolute;inset:0 auto 0 0;background:color-mix(in srgb,#000 25%,transparent);border-radius:5px;text-decoration:none}
+.gtr .today{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--bad)}
+.gtr .ms{position:absolute;top:5px;width:10px;height:10px;transform:rotate(45deg);background:var(--ink)}
+/* dialog */
+dialog{border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);padding:0;width:min(720px,94vw);max-height:90vh}
+dialog::backdrop{background:#0b3d2c66;backdrop-filter:blur(2px)}
+.dh{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line)}
+.db{padding:14px 18px;overflow:auto;max-height:calc(90vh - 130px)}
+.df{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--line)}
+.f{display:grid;grid-template-columns:repeat(2,1fr);gap:10px 14px}
+.f label{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:700;color:var(--muted)}
+.f label.w{grid-column:1/-1}
+.f textarea{min-height:70px;resize:vertical}
+.f select[multiple]{min-height:110px}
+.notes textarea{width:100%;min-height:120px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px;resize:vertical}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--acc);color:var(--acc-ink);padding:9px 16px;border-radius:10px;font-weight:600;z-index:99;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+.prof{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.report{white-space:pre-wrap;font-size:13.5px;background:var(--soft);border-radius:12px;padding:12px;max-height:420px;overflow:auto}
+.legal{font-size:12px;color:var(--muted);margin-top:30px}
+.menu-btn{display:none}
+@media (max-width:880px){.top .kbd,.top .tag{display:none}.top{gap:8px;padding:10px 12px}.shell{grid-template-columns:1fr}.side{position:fixed;inset:57px auto 0 0;width:270px;background:var(--bg);z-index:25;transform:translateX(-100%);transition:transform .2s}.side.open{transform:none}.menu-btn{display:grid}.srch{min-width:0;flex:1}.hdr .lede{display:none}main{padding:16px}.wl{grid-template-columns:110px 1fr 44px}.wl>:last-child{display:none}}
+@media print{.top,.side,.hdr,.acts,.toolbar,.notes{display:none!important}.shell{display:block}main{background:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <button class="ibtn menu-btn" id="menuBtn" aria-label="Open menu">☰</button>
+  <a class="home" href="../../">← Tools</a>
+  <span class="tag">TEAM OS</span>
+  <span class="sp"></span>
+  <label class="srch"><span aria-hidden="true">⌕</span><input id="gsearch" placeholder="Search people, projects, tasks…" aria-label="Search everything"><span class="kbd">/</span></label>
+  <button class="ibtn" id="themeBtn" title="Switch light / dark (Shift+D)" aria-label="Switch light / dark">☾</button>
+</header>
+<div class="hdr">
+  <h1>Team OS</h1>
+  <div class="lede">Directory, org chart, projects, tasks, feedback and meeting notes for a small team. Everything stays in this browser; use Backup to move it between computers.</div>
+</div>
+<div class="shell">
+  <nav class="side" id="side" aria-label="Modules"></nav>
+  <main id="main"></main>
+</div>
+<dialog id="dlg"><form method="dialog" id="dlgForm"><div class="dh"><h3 id="dlgT"></h3><button class="ibtn" value="cancel" aria-label="Close">✕</button></div><div class="db" id="dlgB"></div><div class="df" id="dlgF"></div></form></dialog>
+<div class="toast" id="toast" role="status"></div>
+<input type="file" id="fileIn" hidden>
+
+<script>
+"use strict";
+/* ---------- constants ---------- */
+const KEY = "teamos-lite-v1", SNAP = "teamos-lite-snaps", NOTES = "teamos-lite-notes";
+const PSTAT = {not_started:"Not started",in_progress:"In progress",on_hold:"On hold",completed:"Completed"};
+const TSTAT = {not_started:"Not started",in_progress:"In progress",blocked:"Blocked",waiting:"Waiting",completed:"Completed"};
+const PRIO = {low:"Low",medium:"Medium",high:"High",critical:"Critical"};
+const FTYPE = {manager:"Manager",project:"Project",peer:"Peer",development:"Development",coaching:"Coaching"};
+const FUP = {none:"None",open:"Open",in_progress:"In progress",done:"Done"};
+const MTYPE = {one_on_one:"1:1",project_review:"Project review",team_meeting:"Team meeting",coaching:"Coaching"};
+const MSTAT = {pending:"Pending",done:"Done",missed:"Missed"};
+const RTYPE = {dotted:"Dotted line",functional:"Functional",project:"Project"};
+const MODS = [
+  ["dashboard","Dashboard","health, workload, risks"],
+  ["people","People","directory & profiles"],
+  ["org","Org chart","hierarchy, drag to re-line"],
+  ["projects","Projects","list · kanban · gantt"],
+  ["tasks","Tasks","list & board"],
+  ["feedback","Feedback","ratings & follow-ups"],
+  ["meetings","Meeting notes","decisions & actions"],
+  ["reports","Reports","weekly, workload, people"],
+  ["data","Import / Export","Excel & CSV"],
+  ["backup","Backup & recovery","snapshots, recycle bin"]
+];
+
+/* ---------- utilities ---------- */
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+const todayISO = () => new Date().toISOString().slice(0, 10);
+const addDays = (iso, n) => { const d = new Date(iso + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const daysBetween = (a, b) => Math.round((new Date(b + "T00:00:00Z") - new Date(a + "T00:00:00Z")) / 864e5);
+const fmtDate = iso => iso ? new Date(iso + "T00:00:00Z").toLocaleDateString(undefined, {day:"2-digit",month:"short",year:"numeric",timeZone:"UTC"}) : "—";
+const initials = n => (n || "?").split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join("").toUpperCase();
+const opts = (map, sel) => Object.entries(map).map(([k, v]) => `<option value="${k}"${k === sel ? " selected" : ""}>${esc(v)}</option>`).join("");
+const toast = msg => { const t = $("#toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("on"), 2200); };
+const download = (name, data, type) => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([data], {type})); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
+
+/* ---------- store ---------- */
+let S;
+function emptyDb() { return {v:1, teams:[], people:[], lines:[], projects:[], tasks:[], feedback:[], meetings:[], bin:[], audit:[]}; }
+function load() {
+  try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
+  if (!S) { S = demo(); save("Loaded demo data", true); }
+  for (const k of Object.keys(emptyDb())) if (!(k in S)) S[k] = emptyDb()[k];
+}
+function save(what, quiet) {
+  if (what) { S.audit.unshift({at:new Date().toISOString(), what}); S.audit.length = Math.min(S.audit.length, 300); }
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { alert("Could not save: browser storage is full. Download a backup."); }
+  autoSnap();
+  if (!quiet) render();
+}
+function snaps() { try { return JSON.parse(localStorage.getItem(SNAP)) || []; } catch (e) { return []; } }
+function snapshot(label) {
+  const list = snaps(); list.unshift({at:new Date().toISOString(), label, data:JSON.stringify(S)});
+  while (list.length > 12) list.pop();
+  try { localStorage.setItem(SNAP, JSON.stringify(list)); } catch (e) { list.length = Math.max(1, list.length - 4); try { localStorage.setItem(SNAP, JSON.stringify(list)); } catch (_) {} }
+}
+function autoSnap() { if (!snaps().some(s => s.label === "Daily" && s.at.slice(0, 10) === todayISO())) snapshot("Daily"); }
+
+const byId = (arr, id) => S[arr].find(x => x.id === id);
+const person = id => byId("people", id);
+const pname = id => person(id)?.name || "—";
+const project = id => byId("projects", id);
+const team = id => byId("teams", id);
+function teamIdFor(name) {
+  name = (name || "").trim(); if (!name) return null;
+  let t = S.teams.find(x => x.name.toLowerCase() === name.toLowerCase());
+  if (!t) { t = {id:uid(), name}; S.teams.push(t); }
+  return t.id;
+}
+function softDelete(kind, id) {
+  const arr = S[kind], i = arr.findIndex(x => x.id === id); if (i < 0) return;
+  const [rec] = arr.splice(i, 1);
+  S.bin.unshift({kind, rec, at:new Date().toISOString()});
+  if (kind === "people") { S.people.forEach(p => { if (p.manager_id === id) p.manager_id = rec.manager_id || null; }); S.lines = S.lines.filter(l => l.employee_id !== id && l.manager_id !== id); }
+  save(`Deleted ${kind.replace(/s$/, "")} “${rec.name || rec.title || rec.comments?.slice(0, 30) || ""}”`);
+  toast("Moved to the recycle bin");
+}
+function wouldLoop(empId, mgrId) { let cur = mgrId, n = 0; while (cur && n++ < 500) { if (cur === empId) return true; cur = person(cur)?.manager_id; } return false; }
+
+/* ---------- derived metrics ---------- */
+const isOverdue = t => t.status !== "completed" && t.due_date && t.due_date < todayISO();
+function projectStats(p) {
+  const ts = S.tasks.filter(t => t.project_id === p.id);
+  const progress = ts.length ? Math.round(ts.reduce((a, t) => a + (t.status === "completed" ? 100 : +t.progress || 0), 0) / ts.length) : (p.status === "completed" ? 100 : 0);
+  const overdue = ts.filter(isOverdue).length, blocked = ts.filter(t => t.status === "blocked").length;
+  // Same scoring as backend/app/services/analytics.py so both versions agree.
+  const reasons = [], t = todayISO(), open = ts.filter(x => x.status !== "completed").length; let score = 0;
+  if (p.status === "completed") reasons.push("Completed");
+  else {
+    if (p.end_date && p.end_date < t) { reasons.push(`Past end date (${fmtDate(p.end_date)})`); score += 3; }
+    if (p.start_date && p.end_date && p.end_date > p.start_date && ts.length) {
+      const el = Math.min(Math.max(daysBetween(p.start_date, t) / daysBetween(p.start_date, p.end_date), 0), 1), gap = Math.round(el * 100 - progress);
+      if (gap > 30) { reasons.push(`Behind schedule: ${progress}% done vs ${Math.round(el * 100)}% time elapsed`); score += 2; }
+      else if (gap > 15) { reasons.push(`Slightly behind: ${progress}% done vs ${Math.round(el * 100)}% time elapsed`); score += 1; }
+    }
+    if (overdue) { reasons.push(`${overdue} overdue task${overdue > 1 ? "s" : ""}`); score += open && overdue / open > .25 ? 2 : 1; }
+    if (blocked) { reasons.push(`${blocked} blocked task${blocked > 1 ? "s" : ""}`); score += 1; }
+    const missed = (p.milestones || []).filter(m => m.status === "missed").length;
+    if (missed) { reasons.push(`${missed} missed milestone${missed > 1 ? "s" : ""}`); score += 2; }
+    if (p.status === "on_hold") { reasons.push("On hold"); score += 1; }
+  }
+  const health = score >= 3 ? "red" : score >= 1 ? "amber" : "green";
+  return {progress, overdue, blocked, open:ts.filter(t => t.status !== "completed").length, health, reasons, tasks:ts.length};
+}
+function workload(pid) {
+  const alloc = S.projects.filter(p => p.status === "in_progress" || p.status === "not_started").reduce((a, p) => a + (p.members || []).filter(m => m.employee_id === pid).reduce((b, m) => b + (+m.allocation_pct || 0), 0), 0);
+  const ts = S.tasks.filter(t => t.assignee_id === pid && t.status !== "completed");
+  const overdue = ts.filter(isOverdue).length, week = ts.filter(t => t.due_date && t.due_date >= todayISO() && t.due_date <= addDays(todayISO(), 7)).length;
+  const projects = S.projects.filter(p => p.status === "in_progress" && (p.members || []).some(m => m.employee_id === pid)).length;
+  // Same thresholds as the full-stack defaults: >100% allocation or >12 weighted task points = overloaded.
+  const points = ts.reduce((a, t) => a + ({low:1, medium:2, high:3, critical:4}[t.priority] || 2), 0);
+  const status = alloc > 100 || points > 12 ? "overloaded" : alloc < 70 && points <= 6 ? "available" : "balanced";
+  return {alloc, open:ts.length, overdue, week, projects, points, status};
+}
+const HB = {green:["b-ok","On track"], amber:["b-warn","At risk"], red:["b-bad","Off track"]};
+const WB = {overloaded:["b-bad","Overloaded"], balanced:["b-ok","Balanced"], available:["b-warn","Available"]};
+const healthPill = h => `<span class="pill ${HB[h][0]}">● ${HB[h][1]}</span>`;
+const wlPill = s => `<span class="pill ${WB[s][0]}">${WB[s][1]}</span>`;
+const prioPill = p => `<span class="pill ${p === "critical" ? "b-bad" : p === "high" ? "b-warn" : ""}">${PRIO[p] || p}</span>`;
+const statusPill = s => `<span class="pill ${s === "completed" ? "b-ok" : s === "blocked" ? "b-bad" : s === "waiting" || s === "on_hold" ? "b-warn" : ""}">${TSTAT[s] || PSTAT[s] || s}</span>`;
+function dueText(t) { if (!t.due_date) return "—"; if (t.status === "completed") return fmtDate(t.due_date); const d = daysBetween(todayISO(), t.due_date); return d < 0 ? `<span class="pill b-bad">${-d}d overdue</span>` : d === 0 ? `<span class="pill b-warn">Today</span>` : d <= 7 ? `${fmtDate(t.due_date)} <span class="muted">(${d}d)</span>` : fmtDate(t.due_date); }
+
+/* ---------- rendering frame ---------- */
+let route = "dashboard", view = {projects:"list", tasks:"list", org:"tree", feedback:"list"}, filters = {};
+function renderSide() {
+  $("#side").innerHTML = `<div class="t">MODULES</div>` + MODS.map(([k, t, s], i) => (i === 7 ? `<div class="div"></div>` : "") +
+    `<a href="#${k}" class="${route === k ? "on" : ""}"><span class="n">${i + 1}</span><span><b>${t}</b><small>${s}</small></span></a>`).join("") +
+    `<div class="foot">Saved in this browser only. ${S.people.length} people · ${S.projects.length} projects · ${S.tasks.length} tasks</div>`;
+}
+function head(i, title, sub, acts = "") { return `<div class="sec-h"><span class="n">${i}</span><div><h2>${title}</h2><p>${sub}</p></div><div class="acts">${acts}</div></div>`; }
+function notesCard(key) {
+  let all = {}; try { all = JSON.parse(localStorage.getItem(NOTES)) || {}; } catch (e) {}
+  return `<div class="card notes" style="margin-top:18px"><h3>📝 My notes</h3><p class="sub">Saved in this browser only, as you type.</p><textarea data-notes="${key}" placeholder="e.g. decisions, reminders, what to follow up…">${esc(all[key] || "")}</textarea></div>`;
+}
+function render() {
+  const h = location.hash.slice(1).split("/"); route = MODS.some(m => m[0] === h[0]) ? h[0] : (h[0] === "person" || h[0] === "project" || h[0] === "search" ? h[0] : "dashboard");
+  renderSide();
+  const m = $("#main"), fn = {dashboard, people, org, projects, tasks, feedback, meetings, reports, data, backup, person:personPage, project:projectPage, search:searchPage}[route];
+  m.innerHTML = fn(h[1] && decodeURIComponent(h[1]));
+  if (fn.after) fn.after();
+  $("#side").classList.remove("open");
+}
+window.addEventListener("hashchange", () => { render(); window.scrollTo(0, 0); });
+
+/* ---------- 1 dashboard ---------- */
+function dashboard() {
+  const active = S.projects.filter(p => p.status === "in_progress");
+  const ts = S.tasks, done = ts.filter(t => t.status === "completed").length;
+  const over = ts.filter(isOverdue);
+  const wls = S.people.map(p => ({p, w:workload(p.id)})).sort((a, b) => b.w.alloc - a.w.alloc);
+  const overloaded = wls.filter(x => x.w.status === "overloaded");
+  const ps = S.projects.filter(p => p.status !== "completed").map(p => ({p, s:projectStats(p)}));
+  const hc = {green:0, amber:0, red:0}; ps.forEach(x => hc[x.s.health]++);
+  const t = todayISO(), end = addDays(t, 14);
+  const upcoming = [
+    ...ts.filter(x => x.status !== "completed" && x.due_date && x.due_date >= t && x.due_date <= end).map(x => ({d:x.due_date, what:x.name, kind:"Task", who:pname(x.assignee_id), proj:project(x.project_id)?.name})),
+    ...S.projects.flatMap(p => (p.milestones || []).filter(m => m.status === "pending" && m.due_date >= t && m.due_date <= end).map(m => ({d:m.due_date, what:m.name, kind:"Milestone", who:pname(p.project_manager_id), proj:p.name})))
+  ].sort((a, b) => a.d.localeCompare(b.d)).slice(0, 12);
+  const fups = S.feedback.filter(f => f.follow_up_status === "open" || f.follow_up_status === "in_progress");
+  const risks = [];
+  if (overloaded.length) risks.push(`${overloaded.length} ${overloaded.length > 1 ? "people are" : "person is"} overloaded: ${overloaded.map(x => esc(x.p.name)).join(", ")}.`);
+  ps.filter(x => x.s.health === "red").forEach(x => risks.push(`<b>${esc(x.p.name)}</b> is off track: ${esc(x.s.reasons.join("; "))}.`));
+  if (over.length) risks.push(`${over.length} tasks are overdue.`);
+  if (fups.length) risks.push(`${fups.length} feedback follow-ups are still open.`);
+  const noMgr = S.people.filter(p => !p.manager_id).length; if (noMgr > 1) risks.push(`${noMgr} people have no manager set.`);
+  return head(1, "Dashboard", "Where the team stands today: delivery health, workload and what is coming up.", `<button class="btn" onclick="print()">Print</button>`) +
+  `<div class="grid g5" style="margin-bottom:16px">
+    ${kpi("Team size", S.people.length, `${S.teams.length} teams`)}
+    ${kpi("Active projects", active.length, `${hc.red} off track · ${hc.amber} at risk`)}
+    ${kpi("Tasks done", ts.length ? Math.round(100 * done / ts.length) + "%" : "—", `${done} of ${ts.length}`)}
+    ${kpi("Overdue tasks", over.length, `${ts.filter(x => x.status === "blocked").length} blocked`)}
+    ${kpi("Overloaded", overloaded.length, `${wls.filter(x => x.w.status === "available").length} with capacity`)}
+  </div>
+  <div class="grid g2">
+    <div class="card"><h3>Project health</h3><p class="sub">● On track ${hc.green} · ● At risk ${hc.amber} · ● Off track ${hc.red}</p>
+      <div class="tblw"><table class="tbl"><tr><th>Project</th><th>PM</th><th>Progress</th><th>Health</th></tr>
+      ${ps.sort((a, b) => "rag".indexOf(b.s.health[0]) - "rag".indexOf(a.s.health[0])).map(({p, s}) => `<tr class="click" onclick="location.hash='project/${p.id}'"><td><b>${esc(p.name)}</b><br><span class="muted">${esc(s.reasons.join(" · ") || PSTAT[p.status])}</span></td><td>${esc(pname(p.project_manager_id))}</td><td><div class="bar" title="${s.progress}%"><i style="width:${s.progress}%"></i></div><span class="muted">${s.progress}%</span></td><td>${healthPill(s.health)}</td></tr>`).join("") || `<tr><td colspan=4 class="muted">No open projects.</td></tr>`}
+      </table></div></div>
+    <div class="card"><h3>Workload</h3><p class="sub">Allocation on active projects. Over 100%, or more than 12 task points (low 1 … critical 4), counts as overloaded.</p>
+      ${wls.map(({p, w}) => `<div class="wl"><a href="#person/${p.id}">${esc(p.name)}</a><div class="bar"><i style="width:${Math.min(100, w.alloc / 1.5)}%;background:${w.status === "overloaded" ? "var(--bad)" : w.status === "available" ? "var(--s4)" : "var(--s3)"}"></i></div><span class="mono">${w.alloc}%</span>${wlPill(w.status)}</div>`).join("") || `<div class="empty">Add people to see workload.</div>`}
+    </div>
+    <div class="card"><h3>Upcoming deadlines</h3><p class="sub">Tasks and milestones due in the next 14 days.</p>
+      <div class="tblw"><table class="tbl"><tr><th>Due</th><th>Item</th><th>Owner</th><th>Project</th></tr>
+      ${upcoming.map(u => `<tr><td class="mono">${fmtDate(u.d)}</td><td>${esc(u.what)} <span class="pill">${u.kind}</span></td><td>${esc(u.who)}</td><td>${esc(u.proj || "—")}</td></tr>`).join("") || `<tr><td colspan=4 class="muted">Nothing due in the next two weeks.</td></tr>`}</table></div></div>
+    <div class="card"><h3>Risks</h3><p class="sub">Generated from the data above.</p>
+      ${risks.length ? `<ul style="margin:0;padding-left:18px">${risks.map(r => `<li style="margin-bottom:6px">${r}</li>`).join("")}</ul>` : `<div class="empty">No risks flagged.</div>`}</div>
+  </div>` + notesCard("dashboard");
+}
+const kpi = (l, v, h) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="h">${h}</div></div>`;
+
+/* ---------- 2 people ---------- */
+function people() {
+  const q = (filters.people || "").toLowerCase(), tf = filters.peopleTeam || "";
+  const rows = S.people.filter(p => (!tf || p.team_id === tf) && (!q || [p.name, p.job_title, team(p.team_id)?.name, (p.skills || []).join(" ")].join(" ").toLowerCase().includes(q))).sort((a, b) => a.name.localeCompare(b.name));
+  return head(2, "People", "The team directory. Only work details: name, title, manager, team, skills and notes.", `<button class="btn" onclick="editTeams()">Teams</button><button class="btn primary" onclick="editPerson()">+ Person</button>`) +
+  `<div class="card"><div class="toolbar"><input placeholder="Filter by name, title, skill…" value="${esc(filters.people || "")}" oninput="filters.people=this.value;rerenderKeep(this)"><select onchange="filters.peopleTeam=this.value;render()"><option value="">All teams</option>${S.teams.map(t => `<option value="${t.id}"${t.id === tf ? " selected" : ""}>${esc(t.name)}</option>`).join("")}</select><span class="muted">${rows.length} shown</span></div>
+  <div class="tblw"><table class="tbl"><tr><th></th><th>Name</th><th>Job title</th><th>Manager</th><th>Team</th><th>Skills</th><th>Workload</th></tr>
+  ${rows.map(p => { const w = workload(p.id); return `<tr class="click" onclick="location.hash='person/${p.id}'"><td><span class="av">${initials(p.name)}</span></td><td><b>${esc(p.name)}</b></td><td>${esc(p.job_title)}</td><td>${esc(pname(p.manager_id))}</td><td>${esc(team(p.team_id)?.name || "—")}</td><td><div class="chips">${(p.skills || []).map(s => `<span class="pill">${esc(s)}</span>`).join("")}</div></td><td>${wlPill(w.status)} <span class="muted mono">${w.alloc}%</span></td></tr>`; }).join("") || `<tr><td colspan=7 class="empty">No people match.</td></tr>`}
+  </table></div></div>` + notesCard("people");
+}
+function rerenderKeep(el) { const pos = el.selectionStart, ph = el.placeholder; render(); const n = [...document.querySelectorAll("input")].find(i => i.placeholder === ph); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }
+function personPage(id) {
+  const p = person(id); if (!p) return `<div class="empty">Person not found. <a href="#people">Back to People</a></div>`;
+  const w = workload(id), chain = []; let c = p.manager_id, n = 0; while (c && n++ < 50) { chain.unshift(person(c)); c = person(c)?.manager_id; }
+  const reports = S.people.filter(x => x.manager_id === id), matrix = S.lines.filter(l => l.employee_id === id), mreports = S.lines.filter(l => l.manager_id === id);
+  const ts = S.tasks.filter(t => t.assignee_id === id).sort((a, b) => (a.status === "completed") - (b.status === "completed") || (a.due_date || "9").localeCompare(b.due_date || "9"));
+  const prs = S.projects.filter(pr => (pr.members || []).some(m => m.employee_id === id) || pr.project_manager_id === id);
+  const fb = S.feedback.filter(f => f.employee_id === id).sort((a, b) => b.date.localeCompare(a.date));
+  const mt = S.meetings.filter(m => (m.attendee_ids || []).includes(id)).sort((a, b) => b.date.localeCompare(a.date));
+  return `<p><a href="#people">← People</a></p>` + `<div class="sec-h"><span class="av" style="width:46px;height:46px;font-size:16px">${initials(p.name)}</span><div><h2>${esc(p.name)}</h2><p>${esc(p.job_title || "")} · ${esc(team(p.team_id)?.name || "No team")} · reports to ${esc(pname(p.manager_id))}</p><div class="chips" style="margin-top:6px">${(p.skills || []).map(s => `<span class="pill">${esc(s)}</span>`).join("")}</div></div><div class="acts"><button class="btn" onclick="editPerson('${id}')">Edit</button><button class="btn" onclick="editFeedback(null,'${id}')">+ Feedback</button><button class="btn" onclick="editTask(null,{assignee_id:'${id}'})">+ Task</button><button class="btn danger" onclick="if(confirm('Move ${esc(p.name).replace(/'/g, "")} to the recycle bin?')){softDelete('people','${id}');location.hash='people'}">Delete</button></div></div>
+  <div class="prof">
+    <div class="card"><h3>Workload</h3><p class="sub">${wlPill(w.status)}</p><div class="kpi" style="border:0;padding:0"><div class="v">${w.alloc}%</div><div class="h">${w.open} open tasks · ${w.overdue} overdue · ${w.week} due this week · ${w.projects} active projects</div></div></div>
+    <div class="card"><h3>Reporting</h3><p class="sub">Chain: ${chain.map(x => `<a href="#person/${x.id}">${esc(x.name)}</a>`).join(" › ") || "top of the organisation"} › <b>${esc(p.name)}</b></p>
+      <div>Direct reports: ${reports.map(x => `<a href="#person/${x.id}">${esc(x.name)}</a>`).join(", ") || "—"}</div>
+      <div>Matrix managers: ${matrix.map(l => `<a href="#person/${l.manager_id}">${esc(pname(l.manager_id))}</a> <span class="muted">(${RTYPE[l.relationship_type]})</span>`).join(", ") || "—"}</div>
+      <div>Matrix reports: ${mreports.map(l => `<a href="#person/${l.employee_id}">${esc(pname(l.employee_id))}</a>`).join(", ") || "—"}</div></div>
+    <div class="card"><h3>Areas of responsibility</h3><p class="sub">${esc(p.responsibilities || "—")}</p><h3>Notes</h3><p class="sub">${esc(p.notes || "—")}</p></div>
+  </div>
+  <div class="grid g2" style="margin-top:16px">
+    <div class="card"><h3>Tasks</h3>${taskTable(ts.slice(0, 25), true)}</div>
+    <div class="card"><h3>Projects</h3><table class="tbl"><tr><th>Project</th><th>Role</th><th>Alloc.</th><th>Status</th></tr>${prs.map(pr => { const m = (pr.members || []).find(m => m.employee_id === id); return `<tr class="click" onclick="location.hash='project/${pr.id}'"><td>${esc(pr.name)}</td><td>${pr.project_manager_id === id ? "PM" : esc(m?.role || "")}</td><td class="mono">${m ? m.allocation_pct + "%" : "—"}</td><td>${statusPill(pr.status)}</td></tr>`; }).join("") || `<tr><td colspan=4 class="muted">No projects.</td></tr>`}</table></div>
+    <div class="card"><h3>Feedback</h3><p class="sub">Rating trend: ${spark(fb.filter(f => f.rating).reverse().map(f => +f.rating))}</p>${feedbackList(fb.slice(0, 10), true)}</div>
+    <div class="card"><h3>Meetings</h3>${mt.slice(0, 10).map(m => `<div style="margin-bottom:8px"><b class="mono">${fmtDate(m.date)}</b> ${esc(m.title)} <span class="pill">${MTYPE[m.meeting_type]}</span></div>`).join("") || `<div class="muted">No meetings.</div>`}</div>
+  </div>`;
+}
+function spark(vals) {
+  if (vals.length < 2) return vals.length ? `${vals[0]}/5` : "no ratings yet";
+  const w = 140, h = 30, step = w / (vals.length - 1), pts = vals.map((v, i) => `${(i * step).toFixed(1)},${(h - (v - 1) / 4 * (h - 4) - 2).toFixed(1)}`).join(" ");
+  return `<svg width="${w}" height="${h}" style="vertical-align:middle" role="img" aria-label="ratings ${vals.join(", ")}"><polyline points="${pts}" fill="none" stroke="var(--s1)" stroke-width="2"/></svg> <span class="mono">avg ${(vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1)}</span>`;
+}
+const peopleOpts = (sel, blank = "—") => `<option value="">${blank}</option>` + [...S.people].sort((a, b) => a.name.localeCompare(b.name)).map(p => `<option value="${p.id}"${p.id === sel ? " selected" : ""}>${esc(p.name)}</option>`).join("");
+const projOpts = (sel) => `<option value="">—</option>` + S.projects.map(p => `<option value="${p.id}"${p.id === sel ? " selected" : ""}>${esc(p.name)}</option>`).join("");
+function editPerson(id) {
+  const p = id ? person(id) : {name:"", job_title:"", manager_id:null, team_id:null, skills:[], responsibilities:"", notes:""};
+  const lines = S.lines.filter(l => l.employee_id === id);
+  dialog(id ? "Edit person" : "New person", `<div class="f">
+    <label>Name *<input name="name" required value="${esc(p.name)}"></label>
+    <label>Job title<input name="job_title" value="${esc(p.job_title)}"></label>
+    <label>Manager<select name="manager_id">${peopleOpts(p.manager_id, "No manager")}</select></label>
+    <label>Team<input name="team" list="teamList" value="${esc(team(p.team_id)?.name || "")}"><datalist id="teamList">${S.teams.map(t => `<option value="${esc(t.name)}">`).join("")}</datalist></label>
+    <label class="w">Skills (comma separated)<input name="skills" value="${esc((p.skills || []).join(", "))}"></label>
+    <label class="w">Areas of responsibility<textarea name="responsibilities">${esc(p.responsibilities)}</textarea></label>
+    <label class="w">Notes<textarea name="notes">${esc(p.notes)}</textarea></label>
+    <label class="w">Matrix / dotted-line managers (one per line: Name | dotted, functional or project)<textarea name="lines" placeholder="Satish Kumar | dotted">${esc(lines.map(l => `${pname(l.manager_id)} | ${l.relationship_type}`).join("\n"))}</textarea></label>
+  </div><p class="muted" style="font-size:12px">This is not an HR record: no employee IDs, salary, contact or personal data.</p>`, fd => {
+    const name = fd.get("name").trim(); if (!name) return "Name is required.";
+    const mgr = fd.get("manager_id") || null;
+    const rec = id ? p : {id:uid()};
+    if (mgr && (mgr === rec.id || wouldLoop(rec.id, mgr))) return "That manager would create a reporting loop.";
+    const newLines = [];
+    for (const ln of fd.get("lines").split("\n").map(s => s.trim()).filter(Boolean)) {
+      const [n, t = "dotted"] = ln.split("|").map(s => s.trim()); const m = S.people.find(x => x.name.toLowerCase() === n.toLowerCase());
+      if (!m) return `Matrix manager “${n}” not found.`; if (m.id === rec.id) return "A person cannot be their own matrix manager.";
+      newLines.push({id:uid(), employee_id:rec.id, manager_id:m.id, relationship_type:RTYPE[t.toLowerCase()] ? t.toLowerCase() : "dotted"});
+    }
+    Object.assign(rec, {name, job_title:fd.get("job_title").trim(), manager_id:mgr, team_id:teamIdFor(fd.get("team")), skills:fd.get("skills").split(/[,;]/).map(s => s.trim()).filter(Boolean), responsibilities:fd.get("responsibilities").trim(), notes:fd.get("notes").trim()});
+    if (!id) S.people.push(rec);
+    S.lines = S.lines.filter(l => l.employee_id !== rec.id).concat(newLines);
+    save(`${id ? "Updated" : "Added"} person “${name}”`);
+  });
+}
+function editTeams() {
+  dialog("Teams", `<p class="muted">One team per line. Format: Team name | parent team (optional). Removing a line removes the team from its members.</p><div class="f"><label class="w"><textarea name="teams" style="min-height:200px">${esc(S.teams.map(t => t.name + (t.parent_team_id ? " | " + (team(t.parent_team_id)?.name || "") : "")).join("\n"))}</textarea></label></div>`, fd => {
+    const rows = fd.get("teams").split("\n").map(l => l.split("|").map(s => s.trim())).filter(r => r[0]);
+    const keep = rows.map(r => { const t = S.teams.find(x => x.name.toLowerCase() === r[0].toLowerCase()) || {id:uid(), name:r[0]}; t.name = r[0]; return t; });
+    keep.forEach((t, i) => { const par = rows[i][1] && keep.find(x => x.name.toLowerCase() === rows[i][1].toLowerCase()); t.parent_team_id = par && par.id !== t.id ? par.id : null; });
+    const ids = new Set(keep.map(t => t.id)); S.people.forEach(p => { if (p.team_id && !ids.has(p.team_id)) p.team_id = null; });
+    S.teams = keep; save("Updated teams");
+  });
+}
+
+/* ---------- 3 org chart ---------- */
+let orgCollapsed = new Set();
+function org() {
+  const v = view.org, q = (filters.org || "").toLowerCase();
+  const kids = id => S.people.filter(p => (p.manager_id || null) === id).sort((a, b) => a.name.localeCompare(b.name));
+  const card = p => { const k = kids(p.id).length, m = S.lines.filter(l => l.employee_id === p.id); return `<div class="oc${q && p.name.toLowerCase().includes(q) ? " hit" : ""}" draggable="true" data-id="${p.id}" ondblclick="location.hash='person/${p.id}'" title="Double-click to open · drag onto another person to change manager"><b>${esc(p.name)}</b>${esc(p.job_title || "")}<br><span class="muted">${esc(team(p.team_id)?.name || "")}${k ? ` · ${k} report${k > 1 ? "s" : ""}` : ""}</span>${m.length ? `<div class="dl">┄ ${m.map(l => esc(pname(l.manager_id)) + " (" + l.relationship_type + ")").join(", ")}</div>` : ""}${k ? `<button class="tg" type="button" onclick="event.stopPropagation();toggleOrg('${p.id}')">${orgCollapsed.has(p.id) ? "+" + k : "−"}</button>` : ""}</div>`; };
+  const node = p => `<li>${card(p)}${kids(p.id).length && !orgCollapsed.has(p.id) ? `<ul>${kids(p.id).map(node).join("")}</ul>` : ""}</li>`;
+  let body;
+  if (!S.people.length) body = `<div class="empty">Add people to build the chart.</div>`;
+  else if (v === "tree") body = `<div class="org" id="orgWrap">${kids(null).map(r => `<ul class="tree">${node(r)}</ul>`).join("")}</div><p class="muted">Drag a card onto another person to change their manager; drop it on the grey strip to make them top-level. Loops are refused. Dotted lines (┄) show matrix reporting.</p><div class="kc" data-drop-root style="min-height:40px;text-align:center">Drop here to remove manager</div>`;
+  else if (v === "outline") { const ol = (p, d) => `<div style="padding-left:${d * 22}px;margin:3px 0">${d ? "└ " : ""}<a href="#person/${p.id}"><b>${esc(p.name)}</b></a> <span class="muted">${esc(p.job_title || "")}</span></div>` + kids(p.id).map(k => ol(k, d + 1)).join(""); body = kids(null).map(r => ol(r, 0)).join(""); }
+  else body = `<div class="grid g2">${[...S.teams, {id:null, name:"No team"}].map(t => { const m = S.people.filter(p => (p.team_id || null) === t.id); return m.length ? `<div class="card"><h3>${esc(t.name)}</h3><p class="sub">${m.length} people${t.parent_team_id ? " · part of " + esc(team(t.parent_team_id)?.name) : ""}</p>${m.map(p => `<div><a href="#person/${p.id}">${esc(p.name)}</a> <span class="muted">${esc(p.job_title || "")} · reports to ${esc(pname(p.manager_id))}</span></div>`).join("")}</div>` : ""; }).join("")}</div>`;
+  return head(3, "Org chart", "Primary reporting lines as a tree, with matrix lines shown on each card.", `<div class="seg">${[["tree", "Chart"], ["outline", "Outline"], ["team", "By team"]].map(([k, l]) => `<button class="${v === k ? "on" : ""}" onclick="view.org='${k}';render()">${l}</button>`).join("")}</div>`) +
+  `<div class="card"><div class="toolbar"><input placeholder="Find person…" value="${esc(filters.org || "")}" oninput="filters.org=this.value;rerenderKeep(this)"><button class="btn" onclick="orgCollapsed.clear();render()">⊕ Expand all</button><button class="btn" onclick="S.people.forEach(p=>{if(S.people.some(k=>k.manager_id===p.id))orgCollapsed.add(p.id)});S.people.filter(p=>!p.manager_id).forEach(p=>orgCollapsed.delete(p.id));render()">⊖ Collapse</button></div>${body}</div>` + notesCard("org");
+}
+function toggleOrg(id) { orgCollapsed.has(id) ? orgCollapsed.delete(id) : orgCollapsed.add(id); render(); }
+org.after = () => {
+  const wrap = $("#orgWrap"); if (wrap) wrap.scrollLeft = (wrap.scrollWidth - wrap.clientWidth) / 2;
+  let drag = null;
+  document.querySelectorAll(".oc").forEach(el => {
+    el.addEventListener("dragstart", e => { drag = el.dataset.id; e.dataTransfer.setData("text/plain", drag); });
+    el.addEventListener("dragover", e => { if (drag && drag !== el.dataset.id) { e.preventDefault(); el.classList.add("drop"); } });
+    el.addEventListener("dragleave", () => el.classList.remove("drop"));
+    el.addEventListener("drop", e => { e.preventDefault(); el.classList.remove("drop"); reline(drag, el.dataset.id); });
+  });
+  const root = document.querySelector("[data-drop-root]");
+  if (root) { root.addEventListener("dragover", e => { e.preventDefault(); root.classList.add("over"); }); root.addEventListener("dragleave", () => root.classList.remove("over")); root.addEventListener("drop", e => { e.preventDefault(); reline(drag, null); }); }
+};
+function reline(empId, mgrId) {
+  const e = person(empId); if (!e || e.manager_id === mgrId) return;
+  if (mgrId && wouldLoop(empId, mgrId)) { toast("Refused: that would create a reporting loop"); return; }
+  if (!confirm(`Make ${e.name} report to ${mgrId ? pname(mgrId) : "nobody (top level)"}?`)) return;
+  e.manager_id = mgrId; save(`Changed manager of “${e.name}” to ${mgrId ? pname(mgrId) : "none"}`);
+}
+
+/* ---------- 4 projects ---------- */
+function projects() {
+  const v = view.projects, sf = filters.projStatus || "", q = (filters.proj || "").toLowerCase();
+  const list = S.projects.filter(p => (!sf || p.status === sf) && (!q || (p.name + " " + p.client).toLowerCase().includes(q))).map(p => ({p, s:projectStats(p)}));
+  let body;
+  if (v === "list") body = `<div class="tblw"><table class="tbl"><tr><th>Project</th><th>Client</th><th>PM</th><th>Dates</th><th>Status</th><th>Priority</th><th>Progress</th><th>Health</th></tr>${list.map(({p, s}) => `<tr class="click" onclick="location.hash='project/${p.id}'"><td><b>${esc(p.name)}</b><br><span class="muted">${(p.members || []).length} members · ${s.open} open tasks</span></td><td>${esc(p.client)}</td><td>${esc(pname(p.project_manager_id))}</td><td class="mono" style="font-size:12px">${fmtDate(p.start_date)}<br>${fmtDate(p.end_date)}</td><td>${statusPill(p.status)}</td><td>${prioPill(p.priority)}</td><td><div class="bar"><i style="width:${s.progress}%"></i></div><span class="muted">${s.progress}%</span></td><td>${healthPill(s.health)}</td></tr>`).join("") || `<tr><td colspan=8 class="empty">No projects.</td></tr>`}</table></div>`;
+  else if (v === "kanban") body = `<div class="kb">${Object.entries(PSTAT).map(([k, l]) => `<div class="kc" data-col="${k}"><h4>${l}<span class="muted">${list.filter(x => x.p.status === k).length}</span></h4>${list.filter(x => x.p.status === k).map(({p, s}) => `<div class="ki" draggable="true" data-id="${p.id}" onclick="location.hash='project/${p.id}'"><b>${esc(p.name)}</b><br>${healthPill(s.health)} <span class="muted">${s.progress}% · ${esc(pname(p.project_manager_id))}</span></div>`).join("")}</div>`).join("")}</div>`;
+  else body = gantt(list.map(x => x.p));
+  return head(4, "Projects", "Status, staffing and automatic RAG health. Health looks at dates, progress against time used, overdue and blocked tasks and missed milestones (same rules as the full-stack version).", `<div class="seg">${[["list", "List"], ["kanban", "Kanban"], ["gantt", "Gantt"]].map(([k, l]) => `<button class="${v === k ? "on" : ""}" onclick="view.projects='${k}';render()">${l}</button>`).join("")}</div><button class="btn primary" onclick="editProject()">+ Project</button>`) +
+  `<div class="card"><div class="toolbar"><input placeholder="Filter projects…" value="${esc(filters.proj || "")}" oninput="filters.proj=this.value;rerenderKeep(this)"><select onchange="filters.projStatus=this.value;render()"><option value="">All statuses</option>${opts(PSTAT, sf)}</select></div>${body}</div>` + notesCard("projects");
+}
+projects.after = () => kanbanDnD((id, col) => { const p = project(id); if (p && p.status !== col) { p.status = col; save(`Moved project “${p.name}” to ${PSTAT[col]}`); } });
+function kanbanDnD(onDrop) {
+  document.querySelectorAll(".ki[draggable]").forEach(el => el.addEventListener("dragstart", e => e.dataTransfer.setData("text/plain", el.dataset.id)));
+  document.querySelectorAll(".kc[data-col]").forEach(c => { c.addEventListener("dragover", e => { e.preventDefault(); c.classList.add("over"); }); c.addEventListener("dragleave", () => c.classList.remove("over")); c.addEventListener("drop", e => { e.preventDefault(); onDrop(e.dataTransfer.getData("text/plain"), c.dataset.col); }); });
+}
+function gantt(list) {
+  const dated = list.filter(p => p.start_date && p.end_date); if (!dated.length) return `<div class="empty">Give projects start and end dates to see the Gantt chart.</div>`;
+  const min = dated.reduce((a, p) => p.start_date < a ? p.start_date : a, todayISO()), max = dated.reduce((a, p) => p.end_date > a ? p.end_date : a, todayISO());
+  const span = Math.max(1, daysBetween(min, max)), x = d => (100 * daysBetween(min, d) / span).toFixed(2);
+  const months = []; let d = new Date(min + "T00:00:00Z"); d.setUTCDate(1); while (d.toISOString().slice(0, 10) <= max) { const iso = d.toISOString().slice(0, 10); if (iso >= min) months.push(iso); d.setUTCMonth(d.getUTCMonth() + 1); }
+  return `<div class="gt"><div></div><div style="position:relative;height:18px;font-size:11px" class="muted">${months.map(m => `<span style="position:absolute;left:${x(m)}%">${new Date(m + "T00:00:00Z").toLocaleDateString(undefined, {month:"short", year:"2-digit", timeZone:"UTC"})}</span>`).join("")}</div>` +
+    dated.map(p => { const s = projectStats(p), col = {green:"var(--s3)", amber:"var(--s4)", red:"var(--bad)"}[s.health]; return `<a href="#project/${p.id}" style="text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(p.name)}</a><div class="gtr" title="${esc(p.name)}: ${fmtDate(p.start_date)} to ${fmtDate(p.end_date)}, ${s.progress}%"><i style="left:${x(p.start_date)}%;width:${Math.max(.8, x(p.end_date) - x(p.start_date))}%;background:${p.status === "completed" ? "var(--muted)" : col}"><u style="width:${s.progress}%"></u></i>${(p.milestones || []).filter(m => m.due_date).map(m => `<span class="ms" style="left:calc(${x(m.due_date)}% - 5px)" title="${esc(m.name)} ${fmtDate(m.due_date)}"></span>`).join("")}<span class="today" style="left:${x(todayISO())}%"></span></div>`; }).join("") +
+    `</div><p class="muted" style="font-size:12px">Bar colour = health, dark fill = progress, ◆ = milestone, red line = today.</p>`;
+}
+function projectPage(id) {
+  const p = project(id); if (!p) return `<div class="empty">Project not found. <a href="#projects">Back</a></div>`;
+  const s = projectStats(p), ts = S.tasks.filter(t => t.project_id === id), mt = S.meetings.filter(m => m.project_id === id);
+  return `<p><a href="#projects">← Projects</a></p>` + `<div class="sec-h"><span class="n">▤</span><div><h2>${esc(p.name)}</h2><p>${esc(p.client || "")} · PM ${esc(pname(p.project_manager_id))} · ${fmtDate(p.start_date)} → ${fmtDate(p.end_date)}</p><p>${statusPill(p.status)} ${prioPill(p.priority)} ${healthPill(s.health)} <span class="muted">${esc(s.reasons.join(" · "))}</span></p></div><div class="acts"><button class="btn" onclick="editProject('${id}')">Edit</button><button class="btn" onclick="editTask(null,{project_id:'${id}'})">+ Task</button><button class="btn danger" onclick="if(confirm('Move this project to the recycle bin?')){softDelete('projects','${id}');location.hash='projects'}">Delete</button></div></div>
+  <div class="grid g5" style="margin-bottom:16px">${kpi("Progress", s.progress + "%", `${s.tasks} tasks`)}${kpi("Open tasks", s.open, `${s.overdue} overdue · ${s.blocked} blocked`)}${kpi("Team", (p.members || []).length, (p.members || []).reduce((a, m) => a + (+m.allocation_pct || 0), 0) + "% total allocation")}</div>
+  <div class="grid g2">
+    <div class="card"><h3>Team & allocation</h3><table class="tbl"><tr><th>Person</th><th>Role</th><th>Allocation</th><th>Their total</th></tr>${(p.members || []).map(m => { const w = workload(m.employee_id); return `<tr><td><a href="#person/${m.employee_id}">${esc(pname(m.employee_id))}</a></td><td>${esc(m.role)}</td><td class="mono">${m.allocation_pct}%</td><td>${wlPill(w.status)} <span class="mono muted">${w.alloc}%</span></td></tr>`; }).join("") || `<tr><td colspan=4 class="muted">No members.</td></tr>`}</table></div>
+    <div class="card"><h3>Milestones</h3><table class="tbl"><tr><th>Milestone</th><th>Due</th><th>Status</th></tr>${(p.milestones || []).map(m => `<tr><td>${esc(m.name)}</td><td class="mono">${fmtDate(m.due_date)}</td><td><span class="pill ${m.status === "done" ? "b-ok" : m.status === "missed" || (m.due_date && m.due_date < todayISO()) ? "b-bad" : ""}">${MSTAT[m.status]}</span></td></tr>`).join("") || `<tr><td colspan=3 class="muted">No milestones.</td></tr>`}</table>
+      <p class="sub" style="margin-top:10px">${esc(p.description || "")}</p></div>
+    <div class="card"><h3>Tasks</h3>${taskTable(ts)}</div>
+    <div class="card"><h3>Meetings</h3>${mt.map(m => `<div style="margin-bottom:8px"><b class="mono">${fmtDate(m.date)}</b> ${esc(m.title)}<br><span class="muted">${esc(m.decisions || "")}</span></div>`).join("") || `<div class="muted">No meetings linked.</div>`}</div>
+  </div>`;
+}
+function editProject(id) {
+  const p = id ? project(id) : {name:"", client:"", description:"", start_date:todayISO(), end_date:addDays(todayISO(), 60), status:"not_started", priority:"medium", project_manager_id:null, members:[], milestones:[]};
+  dialog(id ? "Edit project" : "New project", `<div class="f">
+    <label>Name *<input name="name" required value="${esc(p.name)}"></label><label>Client<input name="client" value="${esc(p.client)}"></label>
+    <label>Start date<input type="date" name="start_date" value="${p.start_date || ""}"></label><label>End date<input type="date" name="end_date" value="${p.end_date || ""}"></label>
+    <label>Status<select name="status">${opts(PSTAT, p.status)}</select></label><label>Priority<select name="priority">${opts(PRIO, p.priority)}</select></label>
+    <label>Project manager<select name="pm">${peopleOpts(p.project_manager_id)}</select></label><label></label>
+    <label class="w">Description<textarea name="description">${esc(p.description)}</textarea></label>
+    <label class="w">Members (one per line: Name | role | allocation %)<textarea name="members" placeholder="Aisha Bello | Analyst | 40">${esc((p.members || []).map(m => `${pname(m.employee_id)} | ${m.role || ""} | ${m.allocation_pct}`).join("\n"))}</textarea></label>
+    <label class="w">Milestones (one per line: Name | YYYY-MM-DD | pending, done or missed)<textarea name="milestones" placeholder="Draft results | ${addDays(todayISO(), 30)} | pending">${esc((p.milestones || []).map(m => `${m.name} | ${m.due_date || ""} | ${m.status}`).join("\n"))}</textarea></label>
+  </div>`, fd => {
+    const name = fd.get("name").trim(); if (!name) return "Name is required.";
+    const sd = fd.get("start_date") || null, ed = fd.get("end_date") || null; if (sd && ed && ed < sd) return "End date is before the start date.";
+    const members = [];
+    for (const ln of fd.get("members").split("\n").map(s => s.trim()).filter(Boolean)) {
+      const [n, role = "", pct = "0"] = ln.split("|").map(s => s.trim()); const e = S.people.find(x => x.name.toLowerCase() === n.toLowerCase());
+      if (!e) return `Member “${n}” not found in People.`; const a = Math.round(parsePct(pct)); if (isNaN(a) || a < 0 || a > 100) return `Allocation for ${n} must be 0–100.`;
+      if (members.some(m => m.employee_id === e.id)) return `${n} is listed twice.`; members.push({employee_id:e.id, role, allocation_pct:a});
+    }
+    const milestones = [];
+    for (const ln of fd.get("milestones").split("\n").map(s => s.trim()).filter(Boolean)) { const [n, d = "", st = "pending"] = ln.split("|").map(s => s.trim()); milestones.push({name:n, due_date:parseDate(d), status:MSTAT[st.toLowerCase()] ? st.toLowerCase() : "pending"}); }
+    const rec = id ? p : {id:uid()};
+    Object.assign(rec, {name, client:fd.get("client").trim(), description:fd.get("description").trim(), start_date:sd, end_date:ed, status:fd.get("status"), priority:fd.get("priority"), project_manager_id:fd.get("pm") || null, members, milestones});
+    if (!id) S.projects.push(rec); save(`${id ? "Updated" : "Added"} project “${name}”`);
+  });
+}
+
+/* ---------- 5 tasks ---------- */
+function taskTable(ts, hideWho) {
+  if (!ts.length) return `<div class="muted">No tasks.</div>`;
+  return `<div class="tblw"><table class="tbl"><tr><th>Task</th>${hideWho ? "" : "<th>Assignee</th>"}<th>Priority</th><th>Due</th><th>Progress</th><th>Status</th></tr>${ts.map(t => `<tr class="click" onclick="editTask('${t.id}')"><td>${t.status === "completed" ? "✓ " : ""}<b>${esc(t.name)}</b>${t.project_id ? `<br><span class="muted">${esc(project(t.project_id)?.name || "")}</span>` : ""}</td>${hideWho ? "" : `<td>${esc(pname(t.assignee_id))}</td>`}<td>${prioPill(t.priority)}</td><td>${dueText(t)}</td><td class="mono">${t.status === "completed" ? 100 : t.progress || 0}%</td><td>${statusPill(t.status)}</td></tr>`).join("")}</table></div>`;
+}
+function tasks() {
+  const v = view.tasks, f = filters, q = (f.task || "").toLowerCase(), t = todayISO();
+  const list = S.tasks.filter(x => (!f.taskWho || x.assignee_id === f.taskWho) && (!f.taskProj || x.project_id === f.taskProj) && (!f.taskStat || x.status === f.taskStat) &&
+    (!f.taskDue || (f.taskDue === "overdue" ? isOverdue(x) : f.taskDue === "week" ? x.status !== "completed" && x.due_date >= t && x.due_date <= addDays(t, 7) : x.status !== "completed")) &&
+    (!q || x.name.toLowerCase().includes(q))).sort((a, b) => (a.status === "completed") - (b.status === "completed") || (a.due_date || "9").localeCompare(b.due_date || "9"));
+  const body = v === "list" ? taskTable(list) : `<div class="kb">${Object.entries(TSTAT).map(([k, l]) => `<div class="kc" data-col="${k}"><h4>${l}<span class="muted">${list.filter(x => x.status === k).length}</span></h4>${list.filter(x => x.status === k).slice(0, 60).map(x => `<div class="ki" draggable="true" data-id="${x.id}" onclick="editTask('${x.id}')"><b>${esc(x.name)}</b><br><span class="muted">${esc(pname(x.assignee_id))}</span> ${prioPill(x.priority)}<br>${dueText(x)}</div>`).join("")}</div>`).join("")}</div>`;
+  return head(5, "Tasks", "Everyone's work in one list. Drag cards between columns on the board to change status.", `<div class="seg">${[["list", "List"], ["board", "Board"]].map(([k, l]) => `<button class="${v === k ? "on" : ""}" onclick="view.tasks='${k}';render()">${l}</button>`).join("")}</div><button class="btn primary" onclick="editTask()">+ Task</button>`) +
+  `<div class="card"><div class="toolbar"><input placeholder="Filter tasks…" value="${esc(f.task || "")}" oninput="filters.task=this.value;rerenderKeep(this)"><select onchange="filters.taskWho=this.value;render()">${peopleOpts(f.taskWho, "Anyone")}</select><select onchange="filters.taskProj=this.value;render()"><option value="">Any project</option>${S.projects.map(p => `<option value="${p.id}"${p.id === f.taskProj ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select><select onchange="filters.taskStat=this.value;render()"><option value="">Any status</option>${opts(TSTAT, f.taskStat)}</select><div class="seg">${[["", "All"], ["open", "Open"], ["overdue", "Overdue"], ["week", "Due this week"]].map(([k, l]) => `<button class="${(f.taskDue || "") === k ? "on" : ""}" onclick="filters.taskDue='${k}';render()">${l}</button>`).join("")}</div><span class="muted">${list.length} tasks</span></div>${body}</div>` + notesCard("tasks");
+}
+tasks.after = () => kanbanDnD((id, col) => { const t = byId("tasks", id); if (t && t.status !== col) { t.status = col; if (col === "completed") { t.progress = 100; t.completed_at = todayISO(); } save(`Moved task “${t.name}” to ${TSTAT[col]}`); } });
+function editTask(id, preset = {}) {
+  const t = id ? byId("tasks", id) : {name:"", description:"", assignee_id:null, project_id:null, priority:"medium", due_date:addDays(todayISO(), 7), progress:0, status:"not_started", ...preset};
+  dialog(id ? "Edit task" : "New task", `<div class="f">
+    <label class="w">Task *<input name="name" required value="${esc(t.name)}"></label>
+    <label>Assignee<select name="assignee_id">${peopleOpts(t.assignee_id, "Unassigned")}</select></label><label>Project<select name="project_id">${projOpts(t.project_id)}</select></label>
+    <label>Priority<select name="priority">${opts(PRIO, t.priority)}</select></label><label>Due date<input type="date" name="due_date" value="${t.due_date || ""}"></label>
+    <label>Status<select name="status">${opts(TSTAT, t.status)}</select></label><label>Progress %<input type="number" min="0" max="100" step="5" name="progress" value="${t.progress || 0}"></label>
+    <label class="w">Description<textarea name="description">${esc(t.description)}</textarea></label></div>`, fd => {
+    const name = fd.get("name").trim(); if (!name) return "Task name is required.";
+    const rec = id ? t : {id:uid()}; const st = fd.get("status");
+    Object.assign(rec, {name, description:fd.get("description").trim(), assignee_id:fd.get("assignee_id") || null, project_id:fd.get("project_id") || null, priority:fd.get("priority"), due_date:fd.get("due_date") || null, status:st, progress:st === "completed" ? 100 : Math.max(0, Math.min(100, +fd.get("progress") || 0)), completed_at:st === "completed" ? (rec.completed_at || todayISO()) : null});
+    if (!id) S.tasks.push(rec); save(`${id ? "Updated" : "Added"} task “${name}”`);
+  }, id ? `<button class="btn danger" type="button" onclick="dlg.close();softDelete('tasks','${id}')">Delete</button>` : "");
+}
+
+/* ---------- 6 feedback ---------- */
+function feedbackList(list, hidePerson) {
+  if (!list.length) return `<div class="muted">No feedback.</div>`;
+  return list.map(f => `<div style="border-left:3px solid var(--line);padding:2px 0 8px 12px;margin-bottom:6px;cursor:pointer" onclick="editFeedback('${f.id}')"><span class="mono">${fmtDate(f.date)}</span> <span class="pill">${FTYPE[f.feedback_type]}</span> ${f.rating ? "★".repeat(f.rating) + "☆".repeat(5 - f.rating) : ""} ${hidePerson ? "" : `<b>${esc(pname(f.employee_id))}</b>`} <span class="muted">from ${esc(pname(f.reviewer_id))}</span><div>${esc(f.comments)}</div>${f.follow_up_actions ? `<div class="muted">Follow-up: ${esc(f.follow_up_actions)} <span class="pill ${f.follow_up_status === "done" ? "b-ok" : f.follow_up_status === "none" ? "" : "b-warn"}">${FUP[f.follow_up_status]}</span></div>` : ""}</div>`).join("");
+}
+function feedback() {
+  const f = filters, v = view.feedback;
+  const list = S.feedback.filter(x => (!f.fbWho || x.employee_id === f.fbWho) && (!f.fbType || x.feedback_type === f.fbType) && (!f.fbOpen || x.follow_up_status === "open" || x.follow_up_status === "in_progress")).sort((a, b) => b.date.localeCompare(a.date));
+  let body;
+  if (v === "list") body = feedbackList(list);
+  else {
+    const months = []; for (let i = 11; i >= 0; i--) { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - i); months.push(d.toISOString().slice(0, 7)); }
+    const counts = months.map(m => Object.keys(FTYPE).map(k => list.filter(x => x.date.slice(0, 7) === m && x.feedback_type === k).length));
+    const mx = Math.max(1, ...counts.map(c => c.reduce((a, b) => a + b, 0)));
+    const cols = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)", "var(--s5)"];
+    body = `<p class="sub">Feedback entries per month, by type.</p><div style="display:flex;gap:6px;align-items:flex-end;height:180px;border-bottom:1px solid var(--line)">${counts.map((c, i) => `<div style="flex:1;display:flex;flex-direction:column-reverse;height:100%" title="${months[i]}: ${c.map((n, j) => Object.values(FTYPE)[j] + " " + n).join(", ")}">${c.map((n, j) => n ? `<div style="height:${100 * n / mx}%;background:${cols[j]};border:1px solid var(--card)"></div>` : "").join("")}</div>`).join("")}</div><div style="display:flex;gap:6px;font-size:10.5px" class="muted">${months.map(m => `<span style="flex:1;text-align:center">${m.slice(5)}</span>`).join("")}</div><div class="chips" style="margin:8px 0 16px">${Object.values(FTYPE).map((l, j) => `<span class="pill"><span style="color:${cols[j]}">■</span> ${l}</span>`).join("")}</div>
+    <table class="tbl"><tr><th>Person</th><th>Entries</th><th>Rating trend</th><th>Open follow-ups</th></tr>${S.people.map(p => { const fb = S.feedback.filter(x => x.employee_id === p.id).sort((a, b) => a.date.localeCompare(b.date)); return fb.length ? `<tr><td><a href="#person/${p.id}">${esc(p.name)}</a></td><td>${fb.length}</td><td>${spark(fb.filter(x => x.rating).map(x => +x.rating))}</td><td>${fb.filter(x => x.follow_up_status === "open" || x.follow_up_status === "in_progress").length}</td></tr>` : ""; }).join("")}</table>`;
+  }
+  return head(6, "Feedback & development", "Manager, project, peer, development and coaching feedback, with ratings and follow-ups.", `<div class="seg">${[["list", "Timeline"], ["trends", "Trends"]].map(([k, l]) => `<button class="${v === k ? "on" : ""}" onclick="view.feedback='${k}';render()">${l}</button>`).join("")}</div><button class="btn primary" onclick="editFeedback()">+ Feedback</button>`) +
+  `<div class="card"><div class="toolbar"><select onchange="filters.fbWho=this.value;render()">${peopleOpts(f.fbWho, "Everyone")}</select><select onchange="filters.fbType=this.value;render()"><option value="">All types</option>${opts(FTYPE, f.fbType)}</select><label><input type="checkbox" ${f.fbOpen ? "checked" : ""} onchange="filters.fbOpen=this.checked;render()"> Open follow-ups only</label><span class="muted">${list.length} entries</span></div>${body}</div>` + notesCard("feedback");
+}
+function editFeedback(id, who) {
+  const f = id ? byId("feedback", id) : {date:todayISO(), employee_id:who || null, reviewer_id:who ? person(who)?.manager_id : null, feedback_type:"manager", comments:"", rating:"", follow_up_actions:"", follow_up_status:"none", project_id:null};
+  dialog(id ? "Edit feedback" : "New feedback", `<div class="f">
+    <label>Date *<input type="date" name="date" required value="${f.date}"></label><label>Type<select name="feedback_type">${opts(FTYPE, f.feedback_type)}</select></label>
+    <label>About *<select name="employee_id" required>${peopleOpts(f.employee_id)}</select></label><label>From<select name="reviewer_id">${peopleOpts(f.reviewer_id)}</select></label>
+    <label>Rating (1–5)<select name="rating"><option value="">No rating</option>${[1, 2, 3, 4, 5].map(n => `<option${+f.rating === n ? " selected" : ""}>${n}</option>`).join("")}</select></label><label>Project<select name="project_id">${projOpts(f.project_id)}</select></label>
+    <label class="w">Comments *<textarea name="comments" required>${esc(f.comments)}</textarea></label>
+    <label>Follow-up actions<input name="follow_up_actions" value="${esc(f.follow_up_actions)}"></label><label>Follow-up status<select name="follow_up_status">${opts(FUP, f.follow_up_status)}</select></label></div>`, fd => {
+    if (!fd.get("employee_id")) return "Choose who the feedback is about."; if (!fd.get("comments").trim()) return "Comments are required.";
+    const rec = id ? f : {id:uid()};
+    Object.assign(rec, {date:fd.get("date"), feedback_type:fd.get("feedback_type"), employee_id:fd.get("employee_id"), reviewer_id:fd.get("reviewer_id") || null, rating:fd.get("rating") ? +fd.get("rating") : null, project_id:fd.get("project_id") || null, comments:fd.get("comments").trim(), follow_up_actions:fd.get("follow_up_actions").trim(), follow_up_status:fd.get("follow_up_status")});
+    if (!id) S.feedback.push(rec); save(`${id ? "Updated" : "Added"} feedback for ${pname(rec.employee_id)}`);
+  }, id ? `<button class="btn danger" type="button" onclick="dlg.close();softDelete('feedback','${id}')">Delete</button>` : "");
+}
+
+/* ---------- 7 meetings ---------- */
+function meetings() {
+  const q = (filters.mt || "").toLowerCase();
+  const list = S.meetings.filter(m => !q || [m.title, m.notes, m.decisions].join(" ").toLowerCase().includes(q)).sort((a, b) => b.date.localeCompare(a.date));
+  const openActs = S.meetings.flatMap(m => (m.action_items || []).filter(a => !a.done).map(a => ({...a, m})));
+  return head(7, "Meeting notes", "1:1s, project reviews, team meetings and coaching sessions, with decisions and action items.", `<button class="btn primary" onclick="editMeeting()">+ Meeting</button>`) +
+  `<div class="grid g2"><div class="card"><h3>Meetings</h3><div class="toolbar"><input placeholder="Search notes…" value="${esc(filters.mt || "")}" oninput="filters.mt=this.value;rerenderKeep(this)"></div>${list.map(m => `<div style="border-left:3px solid var(--line);padding:2px 0 10px 12px;margin-bottom:8px;cursor:pointer" onclick="editMeeting('${m.id}')"><span class="mono">${fmtDate(m.date)}</span> <span class="pill">${MTYPE[m.meeting_type]}</span> <b>${esc(m.title)}</b>${m.project_id ? ` <span class="muted">· ${esc(project(m.project_id)?.name || "")}</span>` : ""}<div class="muted">${(m.attendee_ids || []).map(pname).map(esc).join(", ")}</div>${m.notes ? `<div>${esc(m.notes)}</div>` : ""}${m.decisions ? `<div><b>Decisions:</b> ${esc(m.decisions)}</div>` : ""}${(m.action_items || []).length ? `<div>${m.action_items.map(a => `${a.done ? "☑" : "☐"} ${esc(a.description)} <span class="muted">${esc(pname(a.owner_id))}${a.due_date ? " · " + fmtDate(a.due_date) : ""}</span>`).join("<br>")}</div>` : ""}</div>`).join("") || `<div class="empty">No meetings yet.</div>`}</div>
+  <div class="card"><h3>Open action items</h3><p class="sub">Tick to mark done.</p>${openActs.map(a => `<label style="display:block;margin-bottom:6px"><input type="checkbox" onchange="doneAction('${a.m.id}',${a.m.action_items.indexOf(a.m.action_items.find(x => x.description === a.description && !x.done))})"> ${esc(a.description)} <span class="muted">· ${esc(pname(a.owner_id))}${a.due_date ? " · due " + fmtDate(a.due_date) : ""} · ${esc(a.m.title)}</span></label>`).join("") || `<div class="muted">All action items are done.</div>`}</div></div>` + notesCard("meetings");
+}
+function doneAction(mid, i) { const m = byId("meetings", mid); if (m && m.action_items[i]) { m.action_items[i].done = true; save(`Closed action “${m.action_items[i].description}”`); } }
+function editMeeting(id) {
+  const m = id ? byId("meetings", id) : {date:todayISO(), meeting_type:"one_on_one", title:"", notes:"", decisions:"", project_id:null, attendee_ids:[], action_items:[]};
+  dialog(id ? "Edit meeting" : "New meeting", `<div class="f">
+    <label>Date *<input type="date" name="date" required value="${m.date}"></label><label>Type<select name="meeting_type">${opts(MTYPE, m.meeting_type)}</select></label>
+    <label>Title *<input name="title" required value="${esc(m.title)}"></label><label>Project<select name="project_id">${projOpts(m.project_id)}</select></label>
+    <label class="w">Attendees (Ctrl/⌘-click for several)<select name="att" multiple>${[...S.people].sort((a, b) => a.name.localeCompare(b.name)).map(p => `<option value="${p.id}"${(m.attendee_ids || []).includes(p.id) ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>
+    <label class="w">Notes<textarea name="notes">${esc(m.notes)}</textarea></label>
+    <label class="w">Decisions<textarea name="decisions">${esc(m.decisions)}</textarea></label>
+    <label class="w">Action items (one per line: [ ] description | Owner | YYYY-MM-DD, use [x] for done)<textarea name="acts" placeholder="[ ] Draft Q4 plan | Aisha Bello | ${addDays(todayISO(), 7)}">${esc(actionsToText(m.action_items))}</textarea></label></div>`, fd => {
+    if (!fd.get("title").trim()) return "Title is required.";
+    const acts = parseActions(fd.get("acts")); if (typeof acts === "string") return acts;
+    const rec = id ? m : {id:uid()};
+    Object.assign(rec, {date:fd.get("date"), meeting_type:fd.get("meeting_type"), title:fd.get("title").trim(), project_id:fd.get("project_id") || null, attendee_ids:fd.getAll("att"), notes:fd.get("notes").trim(), decisions:fd.get("decisions").trim(), action_items:acts});
+    if (!id) S.meetings.push(rec); save(`${id ? "Updated" : "Added"} meeting “${rec.title}”`);
+  }, id ? `<button class="btn danger" type="button" onclick="dlg.close();softDelete('meetings','${id}')">Delete</button>` : "");
+}
+const actionsToText = a => (a || []).map(x => `[${x.done ? "x" : " "}] ${x.description} | ${x.owner_id ? pname(x.owner_id) : ""} | ${x.due_date || ""}`).join("\n");
+function parseActions(txt) {
+  const out = [];
+  for (let ln of String(txt || "").split("\n").map(s => s.trim()).filter(Boolean)) {
+    let done = false; const mm = ln.match(/^\[( |x|X)?\]\s*/); if (mm) { done = /x/i.test(mm[1] || ""); ln = ln.slice(mm[0].length); }
+    const [d, o = "", due = ""] = ln.split("|").map(s => s.trim()); let owner = null;
+    if (o) { const e = S.people.find(x => x.name.toLowerCase() === o.toLowerCase()); if (!e) return `Action owner “${o}” not found.`; owner = e.id; }
+    out.push({description:d, owner_id:owner, due_date:parseDate(due), done});
+  }
+  return out;
+}
+
+/* ---------- 8 reports (offline assistant) ---------- */
+let lastReport = "";
+function reports() {
+  return head(8, "Reports", "Ready-made summaries written from your data, entirely in the browser. Copy them into an email or download as Markdown.") +
+  `<div class="grid g2"><div class="card"><h3>Generate</h3><p class="sub">Pick a report.</p><div class="chips" style="gap:8px">
+    <button class="btn" onclick="genReport('weekly')">Weekly summary</button><button class="btn" onclick="genReport('health')">Project health</button><button class="btn" onclick="genReport('workload')">Workload analysis</button><button class="btn" onclick="genReport('overdue')">Overdue & blocked</button><button class="btn" onclick="genReport('followups')">Open follow-ups</button></div>
+    <p class="sub" style="margin-top:14px">Development summary for one person:</p><div class="toolbar"><select id="devWho">${peopleOpts(null, "Choose a person")}</select><button class="btn" onclick="genReport('dev',$('#devWho').value)">Generate</button></div>
+    <p class="sub">Ask a quick question:</p><div class="toolbar"><input id="askQ" placeholder="Who is overloaded? Which projects are delayed?" style="flex:1" onkeydown="if(event.key==='Enter')ask()"><button class="btn primary" onclick="ask()">Ask</button></div></div>
+  <div class="card"><h3>Result</h3><div class="toolbar"><button class="btn sm" onclick="navigator.clipboard.writeText(lastReport).then(()=>toast('Copied'))">Copy</button><button class="btn sm" onclick="download('team-report.md',lastReport,'text/markdown')">⤓ .md</button></div><div class="report" id="rep">${esc(lastReport || "Choose a report on the left.")}</div></div></div>` + notesCard("reports");
+}
+function genReport(kind, arg) {
+  const t = todayISO(), L = []; const ps = S.projects.map(p => ({p, s:projectStats(p)})), wl = S.people.map(p => ({p, w:workload(p.id)}));
+  if (kind === "weekly" || kind === "health") {
+    if (kind === "weekly") {
+      const wk = addDays(t, -7), doneWk = S.tasks.filter(x => x.completed_at && x.completed_at >= wk);
+      L.push(`# Weekly team summary (${fmtDate(t)})`, "", `- ${doneWk.length} tasks completed in the last 7 days; ${S.tasks.filter(isOverdue).length} overdue; ${S.tasks.filter(x => x.status === "blocked").length} blocked.`, `- ${wl.filter(x => x.w.status === "overloaded").length} people overloaded; ${wl.filter(x => x.w.status === "available").length} with spare capacity.`, `- ${S.meetings.filter(m => m.date >= wk).length} meetings and ${S.feedback.filter(f => f.date >= wk).length} feedback entries this week.`, "");
+      if (doneWk.length) { L.push("## Completed", ...doneWk.slice(0, 15).map(x => `- ${x.name} (${pname(x.assignee_id)})`), ""); }
+      const due = S.tasks.filter(x => x.status !== "completed" && x.due_date >= t && x.due_date <= addDays(t, 7)); if (due.length) L.push("## Due next 7 days", ...due.map(x => `- ${fmtDate(x.due_date)}: ${x.name} (${pname(x.assignee_id)})`), "");
+    }
+    L.push("## Project health", "| Project | PM | Progress | Health | Notes |", "|---|---|---|---|---|", ...ps.filter(x => x.p.status !== "completed").map(({p, s}) => `| ${p.name} | ${pname(p.project_manager_id)} | ${s.progress}% | ${HB[s.health][1]} | ${s.reasons.join("; ") || "—"} |`));
+  } else if (kind === "workload") {
+    L.push(`# Workload analysis (${fmtDate(t)})`, "", "| Person | Allocation | Open tasks | Overdue | Due this week | Status |", "|---|---|---|---|---|---|", ...wl.sort((a, b) => b.w.alloc - a.w.alloc).map(({p, w}) => `| ${p.name} | ${w.alloc}% | ${w.open} | ${w.overdue} | ${w.week} | ${WB[w.status][1]} |`));
+    const o = wl.filter(x => x.w.status === "overloaded"), a = wl.filter(x => x.w.status === "available");
+    if (o.length && a.length) L.push("", `**Suggestion:** move work from ${o.map(x => x.p.name).join(", ")} to ${a.map(x => x.p.name).join(", ")}.`);
+  } else if (kind === "overdue") {
+    L.push(`# Overdue and blocked tasks (${fmtDate(t)})`, "", ...S.tasks.filter(x => isOverdue(x) || x.status === "blocked").sort((a, b) => (a.due_date || "").localeCompare(b.due_date || "")).map(x => `- ${x.status === "blocked" ? "BLOCKED" : daysBetween(x.due_date, t) + "d overdue"}: ${x.name} (${pname(x.assignee_id)}${x.project_id ? ", " + project(x.project_id)?.name : ""})`));
+  } else if (kind === "followups") {
+    L.push("# Open feedback follow-ups", "", ...S.feedback.filter(f => f.follow_up_status === "open" || f.follow_up_status === "in_progress").map(f => `- ${pname(f.employee_id)}: ${f.follow_up_actions} (${FUP[f.follow_up_status]}, from ${fmtDate(f.date)})`));
+  } else if (kind === "dev") {
+    const p = person(arg); if (!p) { toast("Choose a person first"); return; }
+    const fb = S.feedback.filter(f => f.employee_id === p.id).sort((a, b) => a.date.localeCompare(b.date)), r = fb.filter(f => f.rating).map(f => +f.rating), w = workload(p.id);
+    L.push(`# Development summary: ${p.name}`, "", `${p.job_title || ""}, ${team(p.team_id)?.name || "no team"}, reports to ${pname(p.manager_id)}.`, "", `- Feedback entries: ${fb.length}; average rating ${r.length ? (r.reduce((a, b) => a + b, 0) / r.length).toFixed(1) : "n/a"}${r.length > 1 ? (r[r.length - 1] > r[0] ? " (improving)" : r[r.length - 1] < r[0] ? " (declining)" : " (steady)") : ""}.`, `- Workload: ${w.alloc}% allocated, ${w.open} open tasks, ${w.overdue} overdue (${WB[w.status][1]}).`, `- Skills: ${(p.skills || []).join(", ") || "—"}.`, "", "## Feedback", ...fb.slice(-10).reverse().map(f => `- ${fmtDate(f.date)} ${FTYPE[f.feedback_type]}${f.rating ? " " + f.rating + "/5" : ""}: ${f.comments}${f.follow_up_actions ? " → " + f.follow_up_actions + " (" + FUP[f.follow_up_status] + ")" : ""}`));
+  }
+  lastReport = L.join("\n"); $("#rep").textContent = lastReport;
+}
+function ask() {
+  const q = $("#askQ").value.toLowerCase();
+  if (/overload|busy|capacity|workload|free|available/.test(q)) return genReport("workload");
+  if (/delay|late|risk|health|off track|behind/.test(q)) return genReport("health");
+  if (/overdue|blocked|stuck/.test(q)) return genReport("overdue");
+  if (/follow|feedback/.test(q)) return genReport("followups");
+  if (/week|summary|status/.test(q)) return genReport("weekly");
+  const p = S.people.find(x => q.includes(x.name.toLowerCase().split(" ")[0])); if (p) return genReport("dev", p.id);
+  lastReport = "I can answer questions about workload, delayed projects, overdue tasks, follow-ups, a weekly summary, or a person (use their name)."; $("#rep").textContent = lastReport;
+}
+
+/* ---------- 9 import / export ---------- */
+const SHEETS = {
+  Employees:{cols:["Name", "Job Title", "Manager", "Team", "Skills", "Areas of Responsibility", "Notes"], req:["Name"]},
+  Hierarchy:{cols:["Employee", "Manager", "Relationship"], req:["Employee"], key:["Employee", "Manager", "Relationship"]},
+  Projects:{cols:["Project Name", "Client", "Description", "Start Date", "End Date", "Status", "Priority", "Project Manager"], req:["Project Name"]},
+  "Project Members":{cols:["Project", "Employee", "Role", "Allocation %"], req:["Project", "Employee"]},
+  Milestones:{cols:["Project", "Milestone", "Due Date", "Status"], req:["Project", "Milestone"]},
+  Tasks:{cols:["Task Name", "Description", "Assignee", "Project", "Priority", "Due Date", "Progress %", "Status"], req:["Task Name"], key:["Task Name", "Project"]},
+  Feedback:{cols:["Date", "Employee", "Reviewer", "Feedback Type", "Comments", "Rating", "Follow-up Actions", "Follow-up Status", "Project"], req:["Date", "Employee", "Feedback Type", "Comments"]},
+  "Meeting Notes":{cols:["Date", "Meeting Type", "Title", "Attendees", "Notes", "Decisions", "Action Items", "Project"], req:["Date", "Meeting Type", "Title"], key:["Date", "Title"]}
+};
+const ALIAS = {"full name":"Name", "employee name":"Name", "title":"Job Title", "role title":"Job Title", "position":"Job Title", "reports to":"Manager", "line manager":"Manager", "manager name":"Manager", "department":"Team", "team name":"Team", "responsibilities":"Areas of Responsibility", "project":"Project", "project name":"Project Name", "pm":"Project Manager", "start":"Start Date", "end":"End Date", "task":"Task Name", "assigned to":"Assignee", "owner":"Assignee", "% complete":"Progress %", "progress":"Progress %", "due":"Due Date", "type":"Feedback Type", "allocation":"Allocation %", "relationship type":"Relationship"};
+const norm = s => String(s || "").toLowerCase().replace(/[^a-z0-9%]+/g, " ").trim();
+function parseDate(v) {
+  if (v === null || v === undefined || v === "") return null;
+  if (v instanceof Date) return isNaN(v) ? undefined : v.toISOString().slice(0, 10);
+  if (typeof v === "number") { const d = new Date(Date.UTC(1899, 11, 30) + v * 864e5); return d.toISOString().slice(0, 10); }
+  const s = String(v).trim(); let m;
+  if ((m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+  if ((m = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/))) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  const d = new Date(s + " UTC"); return isNaN(d) ? undefined : d.toISOString().slice(0, 10);
+}
+function parsePct(v) { if (v === "" || v == null) return 0; let n = parseFloat(String(v).replace("%", "")); if (typeof v === "number" && v > 0 && v <= 1) n = v * 100; return n; }
+function parseEnum(map, v, dflt) { if (v === "" || v == null) return dflt; const n = norm(v).replace(/ /g, "_"); if (map[n]) return n; const hit = Object.entries(map).find(([k, l]) => norm(l) === norm(v)); return hit ? hit[0] : n === "1_1" || n === "one_on_one" ? "one_on_one" : undefined; }
+const findP = n => S.people.find(x => x.name.toLowerCase() === String(n || "").trim().toLowerCase());
+const findPr = n => S.projects.find(x => x.name.toLowerCase() === String(n || "").trim().toLowerCase());
+let pending = null;
+function data() {
+  return head(9, "Import / Export", "Excel and CSV in and out. Headers match the full-stack version, so the same files work in both.") +
+  `<div class="grid g2"><div class="card"><h3>Export</h3><p class="sub">One workbook with a sheet per entity, or a single sheet as CSV.</p><div class="chips" style="gap:8px"><button class="btn primary" onclick="exportAll()">⤓ All data (.xlsx)</button><button class="btn" onclick="exportAll(true)">⤓ Blank template (.xlsx)</button></div>
+    <div class="toolbar" style="margin-top:12px"><select id="csvSheet">${Object.keys(SHEETS).map(s => `<option>${s}</option>`).join("")}</select><button class="btn" onclick="exportCsv($('#csvSheet').value)">⤓ CSV</button></div>
+    <p class="muted" style="font-size:12px">Cells that start with = + - or @ are prefixed with ' to prevent formula injection.</p></div>
+  <div class="card"><h3>Import</h3><p class="sub">Upload an .xlsx or .csv. Sheets are matched by name (a CSV is matched by its columns). People, teams and projects are matched by name; teams are created as needed. You see a preview before anything changes.</p><button class="btn primary" onclick="pickFile('.xlsx,.xls,.csv',importFile)">Choose file…</button><div id="impOut" style="margin-top:12px"></div></div></div>` + notesCard("data");
+}
+data.after = () => { if (pending) showPreview(); };
+function needX() { if (!window.XLSX) { alert("The Excel library is still loading (or is blocked). Check your connection and try again."); return false; } return true; }
+const safe = v => typeof v === "string" && /^[=+\-@]/.test(v) ? "'" + v : v;
+function rowsFor(name) {
+  const P = pname, PR = id => project(id)?.name || "";
+  switch (name) {
+    case "Employees": return S.people.map(p => [p.name, p.job_title, p.manager_id ? P(p.manager_id) : "", team(p.team_id)?.name || "", (p.skills || []).join(", "), p.responsibilities, p.notes]);
+    case "Hierarchy": return [...S.people.filter(p => p.manager_id).map(p => [p.name, P(p.manager_id), ""]), ...S.lines.map(l => [P(l.employee_id), P(l.manager_id), l.relationship_type])];
+    case "Projects": return S.projects.map(p => [p.name, p.client, p.description, p.start_date, p.end_date, PSTAT[p.status], PRIO[p.priority], p.project_manager_id ? P(p.project_manager_id) : ""]);
+    case "Project Members": return S.projects.flatMap(p => (p.members || []).map(m => [p.name, P(m.employee_id), m.role, m.allocation_pct]));
+    case "Milestones": return S.projects.flatMap(p => (p.milestones || []).map(m => [p.name, m.name, m.due_date, MSTAT[m.status]]));
+    case "Tasks": return S.tasks.map(t => [t.name, t.description, t.assignee_id ? P(t.assignee_id) : "", PR(t.project_id), PRIO[t.priority], t.due_date, t.progress, TSTAT[t.status]]);
+    case "Feedback": return S.feedback.map(f => [f.date, P(f.employee_id), f.reviewer_id ? P(f.reviewer_id) : "", FTYPE[f.feedback_type], f.comments, f.rating, f.follow_up_actions, FUP[f.follow_up_status], PR(f.project_id)]);
+    case "Meeting Notes": return S.meetings.map(m => [m.date, MTYPE[m.meeting_type], m.title, (m.attendee_ids || []).map(P).join(", "), m.notes, m.decisions, actionsToText(m.action_items), PR(m.project_id)]);
+  }
+}
+function exportAll(blank) {
+  if (!needX()) return; const wb = XLSX.utils.book_new();
+  for (const [n, s] of Object.entries(SHEETS)) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([s.cols, ...(blank ? [] : rowsFor(n).map(r => r.map(v => safe(v ?? ""))))]), n);
+  if (blank) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["Field", "Allowed values"], ["Project Status", Object.values(PSTAT).join(", ")], ["Task Status", Object.values(TSTAT).join(", ")], ["Priority", Object.values(PRIO).join(", ")], ["Feedback Type", Object.values(FTYPE).join(", ")], ["Follow-up Status", Object.values(FUP).join(", ")], ["Meeting Type", Object.values(MTYPE).join(", ")], ["Relationship", "blank = primary line; dotted, functional, project = matrix"], ["Action Items", "one per line: [ ] description | Owner | YYYY-MM-DD ([x] = done)"], ["Dates", "YYYY-MM-DD, DD/MM/YYYY or Excel dates"]]), "Instructions");
+  XLSX.writeFile(wb, blank ? "team-os-template.xlsx" : `team-os-export-${todayISO()}.xlsx`);
+}
+function exportCsv(n) { if (!needX()) return; const ws = XLSX.utils.aoa_to_sheet([SHEETS[n].cols, ...rowsFor(n).map(r => r.map(v => safe(v ?? "")))]); download(`${n.toLowerCase().replace(/ /g, "-")}.csv`, "﻿" + XLSX.utils.sheet_to_csv(ws), "text/csv"); }
+function pickFile(accept, cb) { const f = $("#fileIn"); f.value = ""; f.accept = accept; f.onchange = () => f.files[0] && cb(f.files[0]); f.click(); }
+async function importFile(file) {
+  if (!needX()) return;
+  const wb = XLSX.read(await file.arrayBuffer(), {cellDates:true});
+  const plan = [];
+  for (const sn of wb.SheetNames) {
+    const raw = XLSX.utils.sheet_to_json(wb.Sheets[sn], {defval:"", raw:true}); if (!raw.length) continue;
+    const headers = Object.keys(raw[0]);
+    let target = Object.keys(SHEETS).find(k => norm(k) === norm(sn));
+    const mapH = cols => { const m = {}; headers.forEach(h => { const n = norm(h); const c = cols.find(c => norm(c) === n) || (ALIAS[n] && cols.includes(ALIAS[n]) ? ALIAS[n] : null); if (c) m[h] = c; }); return m; };
+    if (!target) { let best = 0; for (const [k, s] of Object.entries(SHEETS)) { const m = mapH(s.cols), sc = Object.keys(m).length + (s.req.every(r => Object.values(m).includes(r)) ? 5 : 0); if (sc > best) { best = sc; target = k; } } if (best < 6) continue; }
+    const map = mapH(SHEETS[target].cols);
+    const rows = raw.map(r => { const o = {}; for (const [h, c] of Object.entries(map)) o[c] = typeof r[h] === "string" ? r[h].trim() : r[h]; return o; });
+    plan.push({sheet:sn, target, map, ignored:headers.filter(h => !map[h]), rows});
+  }
+  if (!plan.length) { $("#impOut").innerHTML = `<div class="empty">No recognisable sheets found. Download the template to see the expected columns.</div>`; return; }
+  pending = {file:file.name, plan:plan.sort((a, b) => Object.keys(SHEETS).indexOf(a.target) - Object.keys(SHEETS).indexOf(b.target))};
+  showPreview();
+}
+function classify(target, r, sim) {
+  // returns {action, msg, diff} and applies change when sim===false
+  const miss = SHEETS[target].req.filter(c => r[c] === "" || r[c] == null); if (miss.length) return {action:"error", msg:`Missing ${miss.join(", ")}`};
+  const P = n => { if (!n) return null; const e = findP(n) || (sim && sim.people.has(String(n).toLowerCase()) ? {id:"new"} : null); return e ? e.id : undefined; };
+  const PRj = n => { if (!n) return null; const e = findPr(n) || (sim && sim.projects.has(String(n).toLowerCase()) ? {id:"new"} : null); return e ? e.id : undefined; };
+  const diffOf = (rec, nw) => Object.entries(nw).filter(([k, v]) => JSON.stringify(rec[k] ?? null) !== JSON.stringify(v ?? null) && !(Array.isArray(v) && !v.length && !rec[k])).map(([k]) => k);
+  const commit = !sim;
+  if (target === "Employees") {
+    const ex = findP(r.Name); const mgr = r.Manager ? P(r.Manager) : null; if (mgr === undefined) return {action:"error", msg:`Manager “${r.Manager}” not found`};
+    const nw = {name:String(r.Name), job_title:String(r["Job Title"] || ""), skills:String(r.Skills || "").split(/[,;]/).map(s => s.trim()).filter(Boolean), responsibilities:String(r["Areas of Responsibility"] || ""), notes:String(r.Notes || "")};
+    if (!commit) sim.people.add(nw.name.toLowerCase());
+    const teamName = String(r.Team || "");
+    if (ex) { const d = diffOf(ex, nw); if ((team(ex.team_id)?.name || "") !== teamName) d.push("team"); if (r.Manager !== undefined && (ex.manager_id ? pname(ex.manager_id) : "").toLowerCase() !== String(r.Manager || "").toLowerCase()) d.push("manager");
+      if (!d.length) return {action:"unchanged"}; if (commit) { Object.assign(ex, nw); ex.team_id = teamIdFor(teamName); ex._mgr = r.Manager; } return {action:"update", msg:"Changes: " + d.join(", ")}; }
+    if (commit) S.people.push({id:uid(), ...nw, team_id:teamIdFor(teamName), manager_id:null, _mgr:r.Manager}); return {action:"create"};
+  }
+  if (target === "Hierarchy") {
+    const e = P(r.Employee), m = r.Manager ? P(r.Manager) : null; if (!e) return {action:"error", msg:`Employee “${r.Employee}” not found`}; if (m === undefined) return {action:"error", msg:`Manager “${r.Manager}” not found`};
+    const rel = String(r.Relationship || "").toLowerCase().trim();
+    if (!rel) { if (e === "new" || m === "new") { if (commit) { const ee = findP(r.Employee); ee._mgr = r.Manager; } return {action:"update"}; } const ee = person(e); if ((ee.manager_id || null) === m) return {action:"unchanged"}; if (m && wouldLoop(e, m)) return {action:"error", msg:"Would create a reporting loop"}; if (commit) ee._mgr = r.Manager; return {action:"update", msg:`Manager → ${r.Manager || "none"}`}; }
+    if (!RTYPE[rel]) return {action:"error", msg:`Relationship “${r.Relationship}” must be dotted, functional or project`}; if (!m) return {action:"error", msg:"Matrix line needs a manager"};
+    if (e !== "new" && m !== "new" && S.lines.some(l => l.employee_id === e && l.manager_id === m && l.relationship_type === rel)) return {action:"unchanged"};
+    if (commit) S.lines.push({id:uid(), employee_id:findP(r.Employee).id, manager_id:findP(r.Manager).id, relationship_type:rel}); return {action:"create"};
+  }
+  if (target === "Projects") {
+    const st = parseEnum(PSTAT, r.Status, "not_started"), pr = parseEnum(PRIO, r.Priority, "medium"), sd = parseDate(r["Start Date"]), ed = parseDate(r["End Date"]), pm = r["Project Manager"] ? P(r["Project Manager"]) : null;
+    if (!st) return {action:"error", msg:`Status “${r.Status}” not recognised`}; if (!pr) return {action:"error", msg:`Priority “${r.Priority}” not recognised`}; if (sd === undefined || ed === undefined) return {action:"error", msg:"Bad date"}; if (sd && ed && ed < sd) return {action:"error", msg:"End date before start date"}; if (pm === undefined) return {action:"error", msg:`Project manager “${r["Project Manager"]}” not found`};
+    const nw = {name:String(r["Project Name"]), client:String(r.Client || ""), description:String(r.Description || ""), start_date:sd, end_date:ed, status:st, priority:pr};
+    if (!commit) sim.projects.add(nw.name.toLowerCase());
+    const ex = findPr(nw.name);
+    if (ex) { const d = diffOf(ex, nw); if (pm !== "new" && (ex.project_manager_id || null) !== pm) d.push("project manager"); if (!d.length) return {action:"unchanged"}; if (commit) Object.assign(ex, nw, {project_manager_id:findP(r["Project Manager"])?.id || null}); return {action:"update", msg:"Changes: " + d.join(", ")}; }
+    if (commit) S.projects.push({id:uid(), ...nw, project_manager_id:findP(r["Project Manager"])?.id || null, members:[], milestones:[]}); return {action:"create"};
+  }
+  if (target === "Project Members") {
+    const pj = PRj(r.Project), e = P(r.Employee), a = Math.round(parsePct(r["Allocation %"])); if (!pj) return {action:"error", msg:`Project “${r.Project}” not found`}; if (!e) return {action:"error", msg:`Employee “${r.Employee}” not found`}; if (isNaN(a) || a < 0 || a > 100) return {action:"error", msg:"Allocation must be 0–100"};
+    const prj = findPr(r.Project), ex = prj && e !== "new" ? (prj.members || []).find(m => m.employee_id === e) : null;
+    if (ex) { if (ex.allocation_pct === a && (ex.role || "") === String(r.Role || "")) return {action:"unchanged"}; if (commit) Object.assign(ex, {allocation_pct:a, role:String(r.Role || "")}); return {action:"update"}; }
+    if (commit) (prj.members = prj.members || []).push({employee_id:findP(r.Employee).id, role:String(r.Role || ""), allocation_pct:a}); return {action:"create"};
+  }
+  if (target === "Milestones") {
+    const pj = PRj(r.Project), d = parseDate(r["Due Date"]), st = parseEnum(MSTAT, r.Status, "pending"); if (!pj) return {action:"error", msg:`Project “${r.Project}” not found`}; if (d === undefined) return {action:"error", msg:"Bad due date"}; if (!st) return {action:"error", msg:"Status must be Pending, Done or Missed"};
+    const prj = findPr(r.Project), ex = prj ? (prj.milestones || []).find(m => m.name.toLowerCase() === String(r.Milestone).toLowerCase()) : null;
+    if (ex) { if (ex.due_date === d && ex.status === st) return {action:"unchanged"}; if (commit) Object.assign(ex, {due_date:d, status:st}); return {action:"update"}; }
+    if (commit) (prj.milestones = prj.milestones || []).push({name:String(r.Milestone), due_date:d, status:st}); return {action:"create"};
+  }
+  if (target === "Tasks") {
+    const a = r.Assignee ? P(r.Assignee) : null, pj = r.Project ? PRj(r.Project) : null, pr = parseEnum(PRIO, r.Priority, "medium"), st = parseEnum(TSTAT, r.Status, "not_started"), d = parseDate(r["Due Date"]), pg = Math.round(parsePct(r["Progress %"]));
+    if (a === undefined) return {action:"error", msg:`Assignee “${r.Assignee}” not found`}; if (pj === undefined) return {action:"error", msg:`Project “${r.Project}” not found`}; if (!pr) return {action:"error", msg:"Priority not recognised"}; if (!st) return {action:"error", msg:`Status “${r.Status}” not recognised`}; if (d === undefined) return {action:"error", msg:"Bad due date"}; if (isNaN(pg) || pg < 0 || pg > 100) return {action:"error", msg:"Progress must be 0–100"};
+    const nw = {name:String(r["Task Name"]), description:String(r.Description || ""), priority:pr, status:st, due_date:d, progress:st === "completed" ? 100 : pg};
+    const pid = r.Project ? findPr(r.Project)?.id || null : null, ex = S.tasks.find(t => t.name.toLowerCase() === nw.name.toLowerCase() && (t.project_id || null) === pid);
+    if (ex) { const df = diffOf(ex, nw); if (a !== "new" && (ex.assignee_id || null) !== a) df.push("assignee"); if (!df.length) return {action:"unchanged"}; if (commit) Object.assign(ex, nw, {assignee_id:findP(r.Assignee)?.id || null, completed_at:st === "completed" ? ex.completed_at || todayISO() : null}); return {action:"update", msg:"Changes: " + df.join(", ")}; }
+    if (commit) S.tasks.push({id:uid(), ...nw, assignee_id:findP(r.Assignee)?.id || null, project_id:pid, completed_at:st === "completed" ? todayISO() : null}); return {action:"create"};
+  }
+  if (target === "Feedback") {
+    const d = parseDate(r.Date), e = P(r.Employee), rv = r.Reviewer ? P(r.Reviewer) : null, ft = parseEnum(FTYPE, r["Feedback Type"]), fu = parseEnum(FUP, r["Follow-up Status"], "none"), rt = r.Rating === "" || r.Rating == null ? null : +r.Rating, pj = r.Project ? PRj(r.Project) : null;
+    if (!d) return {action:"error", msg:"Bad date"}; if (!e) return {action:"error", msg:`Employee “${r.Employee}” not found`}; if (rv === undefined) return {action:"error", msg:`Reviewer “${r.Reviewer}” not found`}; if (!ft) return {action:"error", msg:`Feedback type “${r["Feedback Type"]}” not recognised`}; if (!fu) return {action:"error", msg:"Follow-up status not recognised"}; if (rt !== null && !(rt >= 1 && rt <= 5)) return {action:"error", msg:"Rating must be 1–5"}; if (pj === undefined) return {action:"error", msg:`Project “${r.Project}” not found`};
+    const ex = e !== "new" && S.feedback.find(f => f.date === d && f.employee_id === e && f.feedback_type === ft && f.comments === String(r.Comments));
+    const nw = {rating:rt, follow_up_actions:String(r["Follow-up Actions"] || ""), follow_up_status:fu};
+    if (ex) { if (!diffOf(ex, nw).length) return {action:"unchanged"}; if (commit) Object.assign(ex, nw); return {action:"update"}; }
+    if (commit) S.feedback.push({id:uid(), date:d, employee_id:findP(r.Employee).id, reviewer_id:findP(r.Reviewer)?.id || null, feedback_type:ft, comments:String(r.Comments), project_id:r.Project ? findPr(r.Project).id : null, ...nw}); return {action:"create"};
+  }
+  if (target === "Meeting Notes") {
+    const d = parseDate(r.Date), mt = parseEnum(MTYPE, r["Meeting Type"]), pj = r.Project ? PRj(r.Project) : null;
+    if (!d) return {action:"error", msg:"Bad date"}; if (!mt) return {action:"error", msg:`Meeting type “${r["Meeting Type"]}” not recognised`}; if (pj === undefined) return {action:"error", msg:`Project “${r.Project}” not found`};
+    const names = String(r.Attendees || "").split(/[,;]/).map(s => s.trim()).filter(Boolean), bad = names.filter(n => !P(n)); if (bad.length) return {action:"error", msg:`Attendee “${bad[0]}” not found`};
+    if (!commit) { const acts = String(r["Action Items"] || "").split("\n").map(l => l.split("|")[1]?.trim()).filter(Boolean).filter(n => !P(n)); if (acts.length) return {action:"error", msg:`Action owner “${acts[0]}” not found`}; }
+    const ex = S.meetings.find(m => m.date === d && m.title.toLowerCase() === String(r.Title).toLowerCase());
+    const build = () => ({date:d, meeting_type:mt, title:String(r.Title), attendee_ids:names.map(n => findP(n).id), notes:String(r.Notes || ""), decisions:String(r.Decisions || ""), action_items:parseActions(r["Action Items"]), project_id:r.Project ? findPr(r.Project).id : null});
+    if (ex) { if ((ex.notes || "") === String(r.Notes || "") && (ex.decisions || "") === String(r.Decisions || "") && JSON.stringify(ex.action_items || []) === JSON.stringify(parseActions(r["Action Items"])) && ex.meeting_type === mt) return {action:"unchanged"}; if (commit) Object.assign(ex, build()); return {action:"update"}; }
+    if (commit) S.meetings.push({id:uid(), ...build()}); return {action:"create"};
+  }
+}
+function runPlan(commit) {
+  const sim = commit ? null : {people:new Set(), projects:new Set()}, out = [];
+  for (const sh of pending.plan) { const seen = new Set(); sh.res = sh.rows.map((r, i) => {
+    const k = JSON.stringify((SHEETS[sh.target].key || SHEETS[sh.target].req).map(c => String(r[c] ?? "").toLowerCase()));
+    if (seen.has(k)) return {action:"duplicate", msg:"Same key appears earlier in the sheet"}; seen.add(k);
+    try { return classify(sh.target, r, sim); } catch (e) { return {action:"error", msg:e.message}; } }); out.push(sh); }
+  if (commit) { // second pass: manager links by name
+    for (const p of S.people) if ("_mgr" in p) { const m = p._mgr ? findP(p._mgr) : null; if (!m || !wouldLoop(p.id, m.id) && m.id !== p.id) p.manager_id = m ? m.id : null; delete p._mgr; }
+  }
+  return out;
+}
+function showPreview() {
+  const plan = runPlan(false), tot = {create:0, update:0, unchanged:0, duplicate:0, error:0};
+  plan.forEach(s => s.res.forEach(r => tot[r.action]++));
+  const errs = plan.flatMap(s => s.res.map((r, i) => ({s, r, i})).filter(x => x.r.action === "error" || x.r.action === "update" || x.r.action === "duplicate"));
+  const el = $("#impOut"); if (!el) return;
+  el.innerHTML = `<p><b>${esc(pending.file)}</b>: ${plan.map(s => `${esc(s.sheet)} → ${s.target} (${s.rows.length} rows${s.ignored.length ? `, ignored columns: ${esc(s.ignored.join(", "))}` : ""})`).join("; ")}</p>
+  <div class="chips" style="margin-bottom:8px"><span class="pill b-ok">Create ${tot.create}</span><span class="pill b-warn">Update ${tot.update}</span><span class="pill">Unchanged ${tot.unchanged}</span><span class="pill">Duplicate ${tot.duplicate}</span><span class="pill b-bad">Error ${tot.error}</span></div>
+  ${errs.length ? `<div class="tblw" style="max-height:260px"><table class="tbl"><tr><th>Sheet</th><th>Row</th><th>Result</th><th>Detail</th></tr>${errs.slice(0, 200).map(x => `<tr><td>${esc(x.s.sheet)}</td><td class="mono">${x.i + 2}</td><td><span class="pill ${x.r.action === "error" ? "b-bad" : "b-warn"}">${x.r.action}</span></td><td>${esc(x.r.msg || "")}</td></tr>`).join("")}</table></div>` : ""}
+  <div class="toolbar" style="margin-top:10px"><button class="btn primary" onclick="commitImport()" ${tot.create + tot.update ? "" : "disabled"}>Import ${tot.create + tot.update} changes</button>${tot.error ? `<button class="btn" onclick="errorReport()">⤓ Error report</button>` : ""}<button class="btn" onclick="pending=null;render()">Cancel</button></div><p class="muted" style="font-size:12px">Rows with errors are skipped. A snapshot is taken first so you can undo from Backup & recovery.</p>`;
+}
+function commitImport() { snapshot("Before import"); const plan = runPlan(true); const n = plan.reduce((a, s) => a + s.res.filter(r => r.action === "create" || r.action === "update").length, 0); const f = pending.file; pending = null; save(`Imported ${n} rows from ${f}`); toast(`Imported ${n} rows`); }
+function errorReport() { const wb = XLSX.utils.book_new(); const rows = [["Sheet", "Row", "Problem"]]; runPlan(false).forEach(s => s.res.forEach((r, i) => r.action === "error" && rows.push([s.sheet, i + 2, r.msg]))); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), "Errors"); XLSX.writeFile(wb, "import-errors.xlsx"); }
+
+/* ---------- 10 backup ---------- */
+function backup() {
+  const sn = snaps();
+  return head(10, "Backup & recovery", "Your data lives in this browser. Download a backup to keep it safe or move it to another computer.") +
+  `<div class="grid g2"><div class="card"><h3>Backup file</h3><p class="sub">A single JSON file with everything, including the recycle bin.</p><div class="chips" style="gap:8px"><button class="btn primary" onclick="download('team-os-backup-'+todayISO()+'.json',JSON.stringify(S,null,1),'application/json')">⤓ Download backup</button><button class="btn" onclick="pickFile('.json',restoreFile)">Restore from file…</button></div>
+    <h3 style="margin-top:18px">Snapshots in this browser</h3><p class="sub">Taken daily, before imports and restores, or when you ask. The last 12 are kept.</p><button class="btn" onclick="snapshot('Manual');render();toast('Snapshot taken')">Take snapshot now</button>
+    <table class="tbl" style="margin-top:8px"><tr><th>When</th><th>Type</th><th></th></tr>${sn.map((s, i) => `<tr><td class="mono">${new Date(s.at).toLocaleString()}</td><td>${esc(s.label)}</td><td><button class="btn sm" onclick="restoreSnap(${i})">Restore</button></td></tr>`).join("") || `<tr><td colspan=3 class="muted">None yet.</td></tr>`}</table></div>
+  <div class="card"><h3>Recycle bin</h3><p class="sub">Deleted records can be restored.</p><table class="tbl"><tr><th>Item</th><th>Deleted</th><th></th></tr>${S.bin.map((b, i) => `<tr><td><span class="pill">${b.kind}</span> ${esc(b.rec.name || b.rec.title || (b.rec.comments || "").slice(0, 40))}</td><td class="mono">${new Date(b.at).toLocaleDateString()}</td><td><button class="btn sm" onclick="restoreBin(${i})">Restore</button> <button class="btn sm danger" onclick="if(confirm('Delete permanently?')){S.bin.splice(${i},1);save('Purged an item')}">Purge</button></td></tr>`).join("") || `<tr><td colspan=3 class="muted">Empty.</td></tr>`}</table>
+    <h3 style="margin-top:18px">Activity log</h3><div style="max-height:240px;overflow:auto;font-size:13px">${S.audit.slice(0, 80).map(a => `<div><span class="mono muted">${new Date(a.at).toLocaleString()}</span> ${esc(a.what)}</div>`).join("") || `<div class="muted">No activity.</div>`}</div></div>
+  <div class="card"><h3>Start over</h3><p class="sub">Both take a snapshot first.</p><div class="chips" style="gap:8px"><button class="btn" onclick="if(confirm('Replace all data with the demo team?')){snapshot('Before reset');S=demo();save('Loaded demo data')}">Load demo data</button><button class="btn danger" onclick="if(confirm('Remove all people, projects, tasks, feedback and meetings from this browser?')){snapshot('Before clear');S=emptyDb();save('Cleared all data')}">Clear all data</button></div></div></div>`;
+}
+function restoreBin(i) { const [b] = S.bin.splice(i, 1); if (b.kind === "people" && b.rec.manager_id && !person(b.rec.manager_id)) b.rec.manager_id = null; S[b.kind].push(b.rec); save(`Restored ${b.kind.replace(/s$/, "")} “${b.rec.name || b.rec.title || ""}”`); toast("Restored"); }
+function restoreSnap(i) { const s = snaps()[i]; if (!s || !confirm(`Restore the snapshot from ${new Date(s.at).toLocaleString()}? Current data is snapshotted first.`)) return; snapshot("Before restore"); S = JSON.parse(s.data); save("Restored a snapshot"); toast("Snapshot restored"); }
+async function restoreFile(file) {
+  try { const d = JSON.parse(await file.text()); if (!Array.isArray(d.people) || !Array.isArray(d.projects)) throw new Error("not a Team OS backup"); if (!confirm(`Replace current data with ${file.name} (${d.people.length} people, ${d.projects.length} projects)?`)) return; snapshot("Before restore"); S = Object.assign(emptyDb(), d); save(`Restored backup ${file.name}`); toast("Backup restored"); }
+  catch (e) { alert("Could not restore: " + e.message); }
+}
+
+/* ---------- search ---------- */
+function searchPage(q) {
+  q = (q || "").toLowerCase(); const hit = s => String(s || "").toLowerCase().includes(q);
+  const ps = S.people.filter(p => hit(p.name) || hit(p.job_title) || (p.skills || []).some(hit) || hit(p.notes) || hit(p.responsibilities));
+  const pr = S.projects.filter(p => hit(p.name) || hit(p.client) || hit(p.description)), ts = S.tasks.filter(t => hit(t.name) || hit(t.description));
+  const fb = S.feedback.filter(f => hit(f.comments) || hit(f.follow_up_actions)), mt = S.meetings.filter(m => hit(m.title) || hit(m.notes) || hit(m.decisions));
+  return head("⌕", `Search: “${esc(q)}”`, `${ps.length + pr.length + ts.length + fb.length + mt.length} results`) + `<div class="grid g2">
+  <div class="card"><h3>People</h3>${ps.map(p => `<div><a href="#person/${p.id}">${esc(p.name)}</a> <span class="muted">${esc(p.job_title || "")}</span></div>`).join("") || `<div class="muted">None</div>`}</div>
+  <div class="card"><h3>Projects</h3>${pr.map(p => `<div><a href="#project/${p.id}">${esc(p.name)}</a> <span class="muted">${esc(p.client || "")}</span></div>`).join("") || `<div class="muted">None</div>`}</div>
+  <div class="card"><h3>Tasks</h3>${taskTable(ts.slice(0, 30))}</div>
+  <div class="card"><h3>Feedback & meetings</h3>${feedbackList(fb.slice(0, 10))}${mt.map(m => `<div><b class="mono">${fmtDate(m.date)}</b> ${esc(m.title)}</div>`).join("")}</div></div>`;
+}
+
+/* ---------- dialog helper ---------- */
+const dlg = $("#dlg");
+function dialog(title, body, onSave, extra = "") {
+  $("#dlgT").textContent = title; $("#dlgB").innerHTML = body + `<p id="dlgErr" style="color:var(--bad);font-weight:600"></p>`;
+  $("#dlgF").innerHTML = extra + `<span style="flex:1"></span><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="save">Save</button>`;
+  $("#dlgForm").onsubmit = e => { if (e.submitter?.value !== "save") return; const err = onSave(new FormData($("#dlgForm"))); if (err) { e.preventDefault(); $("#dlgErr").textContent = err; } };
+  dlg.showModal(); setTimeout(() => dlg.querySelector("input,select,textarea")?.focus(), 30);
+}
+
+/* ---------- demo data ---------- */
+function demo() {
+  const d = emptyDb(), t = todayISO(); let seed = 42; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, pick = a => a[Math.floor(rnd() * a.length)];
+  const PEOPLE = [["Priya Raman", "Head of Actuarial & Analytics", null, "Leadership", "Strategy, IFRS 17, Pricing"], ["Satish Kumar", "Actuarial Manager - Reserving", "Priya Raman", "Reserving", "Reserving, IFRS 17, Python"], ["Elena Petrova", "Analytics Manager", "Priya Raman", "Analytics", "Machine Learning, SQL, Power BI"], ["James O'Connor", "Pricing Manager", "Priya Raman", "Pricing", "Pricing, GLMs, Emblem"], ["Aisha Bello", "Senior Actuarial Analyst", "Satish Kumar", "Reserving", "Chain Ladder, ResQ, Excel VBA"], ["Tom Fischer", "Actuarial Analyst", "Satish Kumar", "Reserving", "Python, Reserving"], ["Mei Lin", "Actuarial Student", "Aisha Bello", "Reserving", "R, Excel"], ["Rahul Mehta", "Senior Data Scientist", "Elena Petrova", "Analytics", "Python, ML Ops, Azure"], ["Sofia Rossi", "Data Analyst", "Elena Petrova", "Analytics", "SQL, Power BI, dbt"], ["Daniel Okafor", "Data Engineer", "Rahul Mehta", "Analytics", "Spark, Azure, Airflow"], ["Hannah Becker", "Pricing Analyst", "James O'Connor", "Pricing", "GLMs, Python"], ["Lucas Martin", "Pricing Analyst", "James O'Connor", "Pricing", "Emblem, Radar"], ["Grace Liu", "Capital Modelling Lead", "Priya Raman", "Capital", "Solvency II, Igloo, Risk"], ["Omar Haddad", "Capital Analyst", "Grace Liu", "Capital", "Igloo, Python"]];
+  const S0 = S; S = d;
+  PEOPLE.forEach(([n, j, , tm, sk]) => d.people.push({id:uid(), name:n, job_title:j, team_id:teamIdFor(tm), manager_id:null, skills:sk.split(", "), responsibilities:`${tm} deliverables and stakeholder management`, notes:""}));
+  const P = n => d.people.find(p => p.name === n).id;
+  PEOPLE.forEach(([n, , m]) => { if (m) d.people.find(p => p.name === n).manager_id = P(m); });
+  d.lines.push({id:uid(), employee_id:P("Rahul Mehta"), manager_id:P("Satish Kumar"), relationship_type:"dotted"}, {id:uid(), employee_id:P("Omar Haddad"), manager_id:P("Satish Kumar"), relationship_type:"project"});
+  const PR = [["IFRS 17 Year-End Close", "Group Finance", "in_progress", "critical", "Satish Kumar", -60, 25], ["Q4 Reserving Review", "Internal", "in_progress", "high", "Aisha Bello", -30, 20], ["Motor Pricing Refresh", "Retail Motor", "in_progress", "high", "James O'Connor", -45, 40], ["Claims Fraud Model", "Claims", "in_progress", "medium", "Rahul Mehta", -90, -5], ["Solvency II ORSA 2026", "Risk Committee", "not_started", "high", "Grace Liu", 10, 120], ["Data Platform Migration", "IT", "on_hold", "medium", "Daniel Okafor", -120, 60], ["Management Dashboard", "Executive Team", "in_progress", "medium", "Sofia Rossi", -20, 35], ["Home Pricing Review", "Retail Home", "completed", "medium", "Hannah Becker", -200, -40]];
+  const TT = ["Prepare data extract", "Reconcile to ledger", "Run model", "Peer review results", "Draft committee paper", "Update assumptions", "Validate outputs", "Document methodology", "Stakeholder walkthrough", "Sign-off pack"];
+  for (const [n, c, st, pr, pm, so, eo] of PR) {
+    const sd = addDays(t, so), ed = addDays(t, eo), span = daysBetween(sd, ed), team = [P(pm)];
+    while (team.length < 4) { const x = pick(d.people).id; if (!team.includes(x)) team.push(x); }
+    const p = {id:uid(), name:n, client:c, description:`${n} for ${c}.`, start_date:sd, end_date:ed, status:st, priority:pr, project_manager_id:P(pm),
+      members:team.map((e, i) => ({employee_id:e, role:i ? "Analyst" : "Lead", allocation_pct:pick([20, 30, 40, 50, 60])})),
+      milestones:["Data ready", "Draft results", "Sign-off"].map((m, j) => { const due = addDays(sd, Math.round(span * [.33, .66, 1][j])); return {name:m, due_date:due, status:due < t && rnd() < .7 ? "done" : "pending"}; })};
+    d.projects.push(p);
+    const k = 5 + Math.floor(rnd() * 5);
+    for (let i = 0; i < k; i++) { const due = addDays(sd, Math.floor(rnd() * Math.max(span, 1))); const s = st === "completed" ? "completed" : pick(["not_started", "not_started", "not_started", "in_progress", "in_progress", "in_progress", "in_progress", "blocked", "waiting", "completed", "completed", "completed", "completed"]);
+      d.tasks.push({id:uid(), name:`${TT[i % TT.length]} - ${n}`, description:"", project_id:p.id, assignee_id:pick(team), priority:pick(Object.keys(PRIO)), due_date:due, status:s, progress:s === "completed" ? 100 : s === "not_started" ? 0 : pick([10, 25, 50, 75]), completed_at:s === "completed" ? addDays(t, -Math.floor(rnd() * 20)) : null}); }
+  }
+  for (let i = 0; i < 6; i++) d.tasks.push({id:uid(), name:`Ad-hoc analysis request ${i + 1}`, description:"", project_id:null, assignee_id:P("Aisha Bello"), priority:"high", due_date:addDays(t, i - 2), status:"in_progress", progress:30, completed_at:null});
+  const FB = [["manager", 4, "Strong ownership of the reserving close; clear communication with Finance.", "Lead the next quarterly review end-to-end"], ["project", 5, "Excellent model documentation - auditors had no follow-up questions.", ""], ["peer", 4, "Always willing to help debug Python code and explain the approach.", ""], ["development", null, "Working towards Fellowship exams; needs protected study time in March.", "Agree study leave plan"], ["coaching", 3, "Presentations are thorough but too detailed for the committee audience.", "Practise a 5-slide executive summary"], ["manager", 2, "Several deadlines slipped this month without early warning.", "Weekly check-in on deliverables"]];
+  for (const e of d.people) { if (!e.manager_id) continue; const n = 1 + Math.floor(rnd() * 4); for (let k = 0; k < n; k++) { const [ft, r, c, fu] = pick(FB); let rv = ["manager", "coaching", "development"].includes(ft) ? e.manager_id : pick(d.people).id; if (rv === e.id) rv = e.manager_id;
+    d.feedback.push({id:uid(), date:addDays(t, -(5 + Math.floor(rnd() * 295))), employee_id:e.id, reviewer_id:rv, feedback_type:ft, comments:c, rating:r, follow_up_actions:fu, follow_up_status:fu ? (k === 0 ? "open" : "done") : "none", project_id:null}); } }
+  d.meetings.push({id:uid(), date:addDays(t, -3), meeting_type:"one_on_one", title:"1-on-1: Satish / Aisha", project_id:null, attendee_ids:[P("Satish Kumar"), P("Aisha Bello")], notes:"Discussed workload - ad-hoc requests are crowding out the Q4 review. Aisha is keen to lead the next review.", decisions:"Route ad-hoc requests through Satish for prioritisation.", action_items:[{description:"Re-prioritise ad-hoc request queue", owner_id:P("Satish Kumar"), due_date:addDays(t, 4), done:false}, {description:"Draft Q4 review plan", owner_id:P("Aisha Bello"), due_date:addDays(t, 10), done:false}]});
+  d.meetings.push({id:uid(), date:addDays(t, -8), meeting_type:"project_review", title:"IFRS 17 close - weekly review", project_id:d.projects[0].id, attendee_ids:d.projects[0].members.map(m => m.employee_id), notes:"Data extract delayed by Finance; reconciliation at risk.", decisions:"Escalate data delay to Group Finance.", action_items:[{description:"Escalate extract delay", owner_id:P("Satish Kumar"), due_date:null, done:true}]});
+  d.audit = [{at:new Date().toISOString(), what:"Loaded demo data"}];
+  S = S0; return d;
+}
+
+/* ---------- boot ---------- */
+(function boot() {
+  const th = localStorage.getItem("teamos-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  document.documentElement.dataset.theme = th;
+  $("#themeBtn").onclick = () => { const n = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = n; localStorage.setItem("teamos-theme", n); };
+  $("#menuBtn").onclick = () => $("#side").classList.toggle("open");
+  $("#gsearch").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.value.trim()) location.hash = "search/" + encodeURIComponent(e.target.value.trim()); });
+  document.addEventListener("input", e => { const k = e.target.dataset?.notes; if (!k) return; let all = {}; try { all = JSON.parse(localStorage.getItem(NOTES)) || {}; } catch (_) {} all[k] = e.target.value; localStorage.setItem(NOTES, JSON.stringify(all)); });
+  let g = false;
+  document.addEventListener("keydown", e => {
+    if (e.target.matches("input,textarea,select") || dlg.open) return;
+    if (e.key === "/" || (e.key === "k" && (e.metaKey || e.ctrlKey))) { e.preventDefault(); $("#gsearch").focus(); return; }
+    if (e.key === "D" && e.shiftKey) { $("#themeBtn").click(); return; }
+    if (g) { const m = {d:"dashboard", e:"people", o:"org", p:"projects", t:"tasks", f:"feedback", m:"meetings", r:"reports", i:"data", b:"backup"}[e.key]; g = false; if (m) location.hash = m; return; }
+    if (e.key === "g") { g = true; setTimeout(() => g = false, 1200); }
+  });
+  load(); render();
+})();
+</script>
+</body>
+</html>

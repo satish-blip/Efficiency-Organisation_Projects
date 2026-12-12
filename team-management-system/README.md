@@ -25,6 +25,24 @@ with one simple, fast application.
 | AI assistant | Ask questions ("Who is overloaded?", "Which projects are delayed?") and generate weekly / monthly / development / project health / workload / performance reports. Uses Claude when an API key is set, and a built-in offline engine otherwise |
 | Security | Local login and Microsoft Entra ID sign-in, Admin / Manager / Employee roles with hierarchy-based data scoping, full audit trail |
 
+## Browser version (no install)
+
+[`web/index.html`](web/index.html) is a single, self-contained HTML page with the same modules, hosted on GitHub Pages:
+**https://satish-blip.github.io/Efficiency-Organisation_Projects/team-management-system/web/**
+
+* Dashboard, people and profiles, org chart (drag to change manager, loop prevention, matrix lines), projects
+  (list, kanban, Gantt, RAG health), tasks (list and board), feedback with trends, meeting notes with action items,
+  offline reports, global search and per-module notes.
+* Excel/CSV import and export with the **same sheet and column names** as the full-stack version, with preview
+  (create / update / unchanged / duplicate / error) and an error report. So files move between the two versions.
+* Health and workload rules match `backend/app/services/analytics.py`.
+* Data is stored in the browser (`localStorage`) and never sent anywhere. Backup downloads a JSON file;
+  snapshots are taken daily and before imports and restores; deletes go to a recycle bin.
+* It is single-user: there is no login or role-based scoping, and the AI assistant is replaced by rule-based reports.
+  Use the full-stack version when several people need to share one dataset.
+
+Open it locally by double-clicking the file; the Excel features load SheetJS from its CDN, so they need a connection.
+
 ## Tech stack
 
 Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · React Flow · Recharts · SheetJS ·
