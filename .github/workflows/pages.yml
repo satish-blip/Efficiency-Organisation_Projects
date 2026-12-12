@@ -1,0 +1,43 @@
+name: Deploy site to GitHub Pages
+
+# Publishes the landing page (index.html) and each tool's browser version (<tool>/web/)
+# to https://satish-blip.github.io/Efficiency-Organisation_Projects/
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Collect site files
+        run: |
+          mkdir -p _site
+          cp index.html _site/
+          touch _site/.nojekyll
+          for dir in */web; do
+            [ -d "$dir" ] || continue
+            mkdir -p "_site/$dir"
+            cp -r "$dir"/. "_site/$dir/"
+          done
+          find _site -type f | sort
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

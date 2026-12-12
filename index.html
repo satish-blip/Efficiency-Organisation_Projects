@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Efficiency &amp; Organisation Tools</title>
+<meta name="description" content="Small tools for big wins: organisation and efficiency tools for everyday team work, each runnable in the browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+:root{--bg:#f1fbe6;--card:#fff;--ink:#0b3d2c;--muted:#4f6f60;--line:#d3e6c8;--soft:#e7f5dc;--acc:#0b3d2c;--acc-ink:#eafbdc;--lime:#a9e34b;--blue:#1840b1;--dot:#0b3d2c12;
+  --pbg:radial-gradient(1100px 620px at 0% 0%,#e8f9c8 0%,transparent 60%),linear-gradient(150deg,#f4fce9 0%,#f1fbe6 55%,#e9f8ee 100%)}
+:root[data-theme=dark]{--bg:#0a2219;--card:#0f2e22;--ink:#eafbdc;--muted:#a2c8b3;--line:#1e4535;--soft:#13392a;--acc:#a9e34b;--acc-ink:#0b2a1c;--blue:#8fb2ff;--dot:#eafbdc14;
+  --pbg:radial-gradient(1100px 620px at 0% 0%,#3a5a1255 0%,transparent 60%),linear-gradient(150deg,#0b2a1c 0%,#0a2219 55%,#08261f 100%)}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;font:15px/1.55 "Hanken Grotesk",Inter,system-ui,sans-serif;color:var(--ink);background:var(--pbg);background-attachment:fixed;min-height:100vh}
+h1,h2,h3{font-family:"Bricolage Grotesque","Hanken Grotesk",sans-serif;margin:0}
+a{color:inherit}
+.top{display:flex;align-items:center;gap:14px;padding:12px 24px;border-bottom:1px solid var(--line)}
+.top .tag{background:var(--acc);color:var(--acc-ink);font-weight:700;font-size:11px;letter-spacing:.08em;padding:3px 9px;border-radius:7px}
+.top .sp{flex:1}
+.ibtn{width:36px;height:36px;border-radius:50%;border:1px solid color-mix(in srgb,var(--ink) 30%,transparent);background:none;color:inherit;cursor:pointer;font:inherit}
+main{max-width:1080px;margin:0 auto;padding:40px 24px 60px;background-image:radial-gradient(var(--dot) 1px,transparent 1px);background-size:18px 18px}
+.hero h1{font-size:44px;font-weight:800;line-height:1.05;display:inline-block;border-bottom:5px solid #f2a7a0}
+.hero p{color:var(--muted);font-size:17px;max-width:640px;margin:14px 0 30px}
+.kick{font-family:"JetBrains Mono",monospace;font-size:12px;letter-spacing:.14em;color:var(--muted);margin-bottom:10px}
+.tool{display:grid;grid-template-columns:56px 1fr auto;gap:18px;align-items:start;background:var(--card);border:1px solid var(--line);border-top:4px solid color-mix(in srgb,var(--ink) 25%,transparent);border-radius:18px;padding:20px 22px;margin-bottom:16px}
+.tool .n{width:52px;height:52px;border-radius:13px;background:var(--acc);color:var(--lime);display:grid;place-items:center;font-weight:700;font-size:19px}
+:root[data-theme=dark] .tool .n{color:var(--acc-ink)}
+.tool h2{font-size:22px}
+.tool .mono{font-family:"JetBrains Mono",monospace;font-size:12px;color:var(--muted)}
+.tool p{margin:6px 0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.pill{border:1px solid var(--line);background:var(--soft);border-radius:999px;padding:1px 10px;font-size:12.5px;font-weight:600}
+.acts{display:flex;flex-direction:column;gap:8px;min-width:170px}
+.btn{display:block;text-align:center;text-decoration:none;border:1px solid color-mix(in srgb,var(--ink) 35%,transparent);background:color-mix(in srgb,var(--ink) 7%,transparent);border-radius:9px;padding:8px 14px;font-size:14px;font-weight:600}
+.btn.primary{background:var(--acc);color:var(--acc-ink);border-color:var(--acc);box-shadow:0 3px 0 color-mix(in srgb,var(--acc) 60%,#000)}
+.soon{border-style:dashed;border-top-style:dashed;background:transparent;opacity:.8}
+.soon .n{background:var(--soft);color:var(--muted)}
+footer{font-size:12.5px;color:var(--muted);margin-top:36px}
+@media (max-width:720px){.tool{grid-template-columns:1fr}.acts{flex-direction:row;flex-wrap:wrap}.hero h1{font-size:34px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <span class="tag">TOOLS</span><b>Efficiency &amp; Organisation</b>
+  <span class="sp"></span>
+  <a class="ibtn" style="display:grid;place-items:center;text-decoration:none" href="https://github.com/satish-blip/Efficiency-Organisation_Projects" title="Source on GitHub" aria-label="Source on GitHub">{ }</a>
+  <button class="ibtn" id="themeBtn" aria-label="Switch light / dark" title="Switch light / dark">☾</button>
+</header>
+<main>
+  <section class="hero">
+    <div class="kick">SMALL PROJECTS · BIG WINS</div>
+    <h1>Efficiency &amp; Organisation tools</h1>
+    <p>Practical tools for everyday team work. Each one opens straight in your browser, keeps its data on your own computer, and has a fuller version with its source and docs in the repository.</p>
+  </section>
+
+  <article class="tool">
+    <span class="n">1</span>
+    <div>
+      <h2>Team Management System</h2>
+      <div class="mono">team-management-system/</div>
+      <p>A team operating system for a small professional team: people directory, org chart with drag-to-reassign, projects (list, kanban, Gantt) with automatic RAG health, tasks, feedback and development, meeting notes with action items, workload dashboards, reports, Excel import/export, and backups.</p>
+      <div class="chips"><span class="pill">Single HTML page</span><span class="pill">Data stays in your browser</span><span class="pill">Excel in &amp; out</span><span class="pill">Not an HR system</span></div>
+    </div>
+    <div class="acts">
+      <a class="btn primary" href="team-management-system/web/">Open the app →</a>
+      <a class="btn" href="https://github.com/satish-blip/Efficiency-Organisation_Projects/tree/main/team-management-system">Full-stack version &amp; docs</a>
+    </div>
+  </article>
+
+  <article class="tool soon">
+    <span class="n">+</span>
+    <div><h2>Next tool</h2><p class="mono">one folder per tool</p><p>New tools are added as their own folder in the repository and listed here.</p></div>
+    <div class="acts"></div>
+  </article>
+
+  <footer>Released under the MIT License. Tools run entirely in your browser; nothing you enter is sent to a server.</footer>
+</main>
+<script>
+const r = document.documentElement, b = document.getElementById("themeBtn");
+r.dataset.theme = localStorage.getItem("teamos-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+b.onclick = () => { r.dataset.theme = r.dataset.theme === "dark" ? "light" : "dark"; localStorage.setItem("teamos-theme", r.dataset.theme); };
+</script>
+</body>
+</html>
