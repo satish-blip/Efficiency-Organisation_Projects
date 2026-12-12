@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap">
 <style>
-:root{--bg:#f1fbe6;--card:#fff;--ink:#0b3d2c;--muted:#4f6f60;--line:#d3e6c8;--soft:#e7f5dc;--acc:#0b3d2c;--acc-ink:#eafbdc;--lime:#a9e34b;--blue:#1840b1;--dot:#0b3d2c12;
-  --pbg:radial-gradient(1100px 620px at 0% 0%,#e8f9c8 0%,transparent 60%),linear-gradient(150deg,#f4fce9 0%,#f1fbe6 55%,#e9f8ee 100%)}
+:root{--bg:#ffffff;--card:#fff;--ink:#0b3d2c;--muted:#4f6f60;--line:#dfe8da;--soft:#eef6e8;--acc:#0b3d2c;--acc-ink:#eafbdc;--lime:#a9e34b;--blue:#1840b1;--dot:transparent;
+  --pbg:#ffffff}
 :root[data-theme=dark]{--bg:#0a2219;--card:#0f2e22;--ink:#eafbdc;--muted:#a2c8b3;--line:#1e4535;--soft:#13392a;--acc:#a9e34b;--acc-ink:#0b2a1c;--blue:#8fb2ff;--dot:#eafbdc14;
   --pbg:radial-gradient(1100px 620px at 0% 0%,#3a5a1255 0%,transparent 60%),linear-gradient(150deg,#0b2a1c 0%,#0a2219 55%,#08261f 100%)}
 *{box-sizing:border-box}
@@ -62,10 +62,11 @@ footer{font-size:12.5px;color:var(--muted);margin-top:36px}
       <h2>Team Management System</h2>
       <div class="mono">team-management-system/</div>
       <p>A team operating system for a small professional team: people directory, org chart with drag-to-reassign, projects (list, kanban, Gantt) with automatic RAG health, tasks, feedback and development, meeting notes with action items, workload dashboards, reports, Excel import/export, and backups.</p>
-      <div class="chips"><span class="pill">Single HTML page</span><span class="pill">Data stays in your browser</span><span class="pill">Excel in &amp; out</span><span class="pill">Not an HR system</span></div>
+      <div class="chips"><span class="pill">Single HTML page</span><span class="pill">Data stays in your browser, never on GitHub</span><span class="pill">Downloadable, runs offline</span><span class="pill">Excel in &amp; out</span><span class="pill">Not an HR system</span></div>
     </div>
     <div class="acts">
       <a class="btn primary" href="team-management-system/web/">Open the app →</a>
+      <a class="btn" href="team-management-system/web/#backup" title="Save the app as one HTML file that runs anywhere, offline">⤓ Download (.html)</a>
       <a class="btn" href="https://github.com/satish-blip/Efficiency-Organisation_Projects/tree/main/team-management-system">Full-stack version &amp; docs</a>
     </div>
   </article>

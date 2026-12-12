@@ -36,7 +36,13 @@ with one simple, fast application.
 * Excel/CSV import and export with the **same sheet and column names** as the full-stack version, with preview
   (create / update / unchanged / duplicate / error) and an error report. So files move between the two versions.
 * Health and workload rules match `backend/app/services/analytics.py`.
-* Data is stored in the browser (`localStorage`) and never sent anywhere. Backup downloads a JSON file;
+* Opens on the org chart. Double-click a name (or "Open page") for that person's page with their contributions:
+  completed tasks, projects, action items, feedback and meetings.
+* **Start fresh with my team** clears the sample data and adds your people in one go
+  (one per line: `Name | Job title | Manager | Team`, or paste columns from Excel).
+* **Download app (.html)** saves the whole app as one file that runs from any folder, offline, with the Excel
+  library inlined. "With my data" embeds the current data so a colleague opens it pre-filled.
+* Data is stored in the browser (`localStorage`) and never sent anywhere, including GitHub. Backup downloads a JSON file;
   snapshots are taken daily and before imports and restores; deletes go to a recycle bin.
 * It is single-user: there is no login or role-based scoping, and the AI assistant is replaced by rule-based reports.
   Use the full-stack version when several people need to share one dataset.

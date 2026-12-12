@@ -9,11 +9,11 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap">
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" defer></script>
 <style>
-:root{--bg:#f1fbe6;--card:#fff;--ink:#0b3d2c;--muted:#4f6f60;--line:#d3e6c8;--soft:#e7f5dc;--acc:#0b3d2c;--acc-ink:#eafbdc;--lime:#a9e34b;--blue:#1840b1;--dot:#0b3d2c12;
+:root{--bg:#ffffff;--card:#fff;--ink:#0b3d2c;--muted:#4f6f60;--line:#dfe8da;--soft:#eef6e8;--acc:#0b3d2c;--acc-ink:#eafbdc;--lime:#a9e34b;--blue:#1840b1;--dot:transparent;
   --ok:#0f8a5f;--okbg:#d9f5e7;--warn:#a86400;--warnbg:#fff0cf;--bad:#c0392b;--badbg:#fde2df;
   --s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;
-  --pbg:radial-gradient(1100px 620px at 0% 0%,#e8f9c8 0%,transparent 60%),linear-gradient(150deg,#f4fce9 0%,#f1fbe6 55%,#e9f8ee 100%);
-  --top:linear-gradient(90deg,#eaf8d2f2,#dff4eaf2)}
+  --pbg:#ffffff;
+  --top:#fffffff2}
 :root[data-theme=dark]{--bg:#0a2219;--card:#0f2e22;--ink:#eafbdc;--muted:#a2c8b3;--line:#1e4535;--soft:#13392a;--acc:#a9e34b;--acc-ink:#0b2a1c;--blue:#8fb2ff;--dot:#eafbdc14;
   --ok:#5fe0a8;--okbg:#123d2c;--warn:#f6c15b;--warnbg:#3b3012;--bad:#ff8a7a;--badbg:#45201b;
   --s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;
@@ -39,6 +39,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 .hdr{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:14px 22px;border-bottom:1px solid var(--line)}
 .hdr h1{font-size:30px;font-weight:800;line-height:1;border-bottom:4px solid #f2a7a0;padding-bottom:2px}
 .hdr .lede{color:var(--muted);font-size:13.5px;max-width:560px}
+.hdr .hacts{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.oc .open{display:inline-block;margin-top:4px;font-size:11.5px;font-weight:700;color:var(--blue);text-decoration:none}
 .seg{display:inline-flex;border:1px solid var(--line);background:var(--card);border-radius:11px;padding:3px;gap:2px}
 .seg button{border:0;background:none;border-radius:8px;padding:5px 12px;cursor:pointer;font-weight:600;font-size:13px}
 .seg button.on{background:var(--acc);color:var(--acc-ink)}
@@ -112,7 +114,7 @@ main{padding:22px 26px 60px;background-image:radial-gradient(var(--dot) 1px,tran
 .tree ul>li:only-child::before{display:none}.tree ul>li:only-child::after{border-top:0;border-radius:0}
 .tree ul::before{content:"";position:absolute;top:0;left:50%;height:18px;border-left:2px solid var(--line)}
 .tree>li>ul{padding-top:18px}
-.oc{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px;min-width:150px;max-width:190px;text-align:left;cursor:grab;font-size:12.5px;position:relative}
+.oc{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px;min-width:136px;max-width:170px;text-align:left;cursor:grab;font-size:12.5px;position:relative}
 .oc b{display:block;font-size:13.5px}
 .oc.hit{outline:3px solid var(--lime)}
 .oc.drop{outline:3px dashed var(--blue)}
@@ -134,7 +136,7 @@ main{padding:22px 26px 60px;background-image:radial-gradient(var(--dot) 1px,tran
 .gtr .ms{position:absolute;top:5px;width:10px;height:10px;transform:rotate(45deg);background:var(--ink)}
 /* dialog */
 dialog{border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);padding:0;width:min(720px,94vw);max-height:90vh}
-dialog::backdrop{background:#0b3d2c66;backdrop-filter:blur(2px)}
+dialog::backdrop{background:#0b3d2c44;backdrop-filter:blur(2px)}
 .dh{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line)}
 .db{padding:14px 18px;overflow:auto;max-height:calc(90vh - 130px)}
 .df{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--line)}
@@ -165,7 +167,8 @@ dialog::backdrop{background:#0b3d2c66;backdrop-filter:blur(2px)}
 </header>
 <div class="hdr">
   <h1>Team OS</h1>
-  <div class="lede">Directory, org chart, projects, tasks, feedback and meeting notes for a small team. Everything stays in this browser; use Backup to move it between computers.</div>
+  <div class="lede">Org chart, people, projects, tasks, feedback and meeting notes for a small team. <b>Your data stays in this browser on this computer</b>: nothing is saved to GitHub or any server.</div>
+  <div class="hacts"><button class="btn" onclick="teamSetup(true)" title="Remove the sample data and enter your own team">✦ Start fresh with my team</button><button class="btn primary" onclick="downloadDialog()" title="Save this app as one HTML file you can open anywhere, offline">⤓ Download app (.html)</button></div>
 </div>
 <div class="shell">
   <nav class="side" id="side" aria-label="Modules"></nav>
@@ -177,6 +180,7 @@ dialog::backdrop{background:#0b3d2c66;backdrop-filter:blur(2px)}
 
 <script>
 "use strict";
+const PRISTINE = "<!DOCTYPE html>\n" + document.documentElement.outerHTML; // this page as loaded, for "Download app"
 /* ---------- constants ---------- */
 const KEY = "teamos-lite-v1", SNAP = "teamos-lite-snaps", NOTES = "teamos-lite-notes";
 const PSTAT = {not_started:"Not started",in_progress:"In progress",on_hold:"On hold",completed:"Completed"};
@@ -188,9 +192,9 @@ const MTYPE = {one_on_one:"1:1",project_review:"Project review",team_meeting:"Te
 const MSTAT = {pending:"Pending",done:"Done",missed:"Missed"};
 const RTYPE = {dotted:"Dotted line",functional:"Functional",project:"Project"};
 const MODS = [
+  ["org","Org chart","double-click a name to open"],
   ["dashboard","Dashboard","health, workload, risks"],
   ["people","People","directory & profiles"],
-  ["org","Org chart","hierarchy, drag to re-line"],
   ["projects","Projects","list · kanban · gantt"],
   ["tasks","Tasks","list & board"],
   ["feedback","Feedback","ratings & follow-ups"],
@@ -218,6 +222,14 @@ let S;
 function emptyDb() { return {v:1, teams:[], people:[], lines:[], projects:[], tasks:[], feedback:[], meetings:[], bin:[], audit:[]}; }
 function load() {
   try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
+  const seed = window.TEAMOS_SEED;
+  if (seed && localStorage.getItem("teamos-lite-seed") !== seed.id) {
+    localStorage.setItem("teamos-lite-seed", seed.id);
+    if (!S || confirm(`This file contains team data saved on ${new Date(seed.at).toLocaleString()}. Load it now? Your current data in this browser is kept as a snapshot.`)) {
+      if (S) snapshot("Before loading file data");
+      S = Object.assign(emptyDb(), seed.data); save("Loaded data embedded in the file", true);
+    }
+  }
   if (!S) { S = demo(); save("Loaded demo data", true); }
   for (const k of Object.keys(emptyDb())) if (!(k in S)) S[k] = emptyDb()[k];
 }
@@ -306,13 +318,14 @@ function renderSide() {
     `<a href="#${k}" class="${route === k ? "on" : ""}"><span class="n">${i + 1}</span><span><b>${t}</b><small>${s}</small></span></a>`).join("") +
     `<div class="foot">Saved in this browser only. ${S.people.length} people · ${S.projects.length} projects · ${S.tasks.length} tasks</div>`;
 }
+const N = k => MODS.findIndex(m => m[0] === k) + 1;
 function head(i, title, sub, acts = "") { return `<div class="sec-h"><span class="n">${i}</span><div><h2>${title}</h2><p>${sub}</p></div><div class="acts">${acts}</div></div>`; }
 function notesCard(key) {
   let all = {}; try { all = JSON.parse(localStorage.getItem(NOTES)) || {}; } catch (e) {}
   return `<div class="card notes" style="margin-top:18px"><h3>📝 My notes</h3><p class="sub">Saved in this browser only, as you type.</p><textarea data-notes="${key}" placeholder="e.g. decisions, reminders, what to follow up…">${esc(all[key] || "")}</textarea></div>`;
 }
 function render() {
-  const h = location.hash.slice(1).split("/"); route = MODS.some(m => m[0] === h[0]) ? h[0] : (h[0] === "person" || h[0] === "project" || h[0] === "search" ? h[0] : "dashboard");
+  const h = location.hash.slice(1).split("/"); route = MODS.some(m => m[0] === h[0]) ? h[0] : (h[0] === "person" || h[0] === "project" || h[0] === "search" ? h[0] : "org");
   renderSide();
   const m = $("#main"), fn = {dashboard, people, org, projects, tasks, feedback, meetings, reports, data, backup, person:personPage, project:projectPage, search:searchPage}[route];
   m.innerHTML = fn(h[1] && decodeURIComponent(h[1]));
@@ -342,7 +355,7 @@ function dashboard() {
   if (over.length) risks.push(`${over.length} tasks are overdue.`);
   if (fups.length) risks.push(`${fups.length} feedback follow-ups are still open.`);
   const noMgr = S.people.filter(p => !p.manager_id).length; if (noMgr > 1) risks.push(`${noMgr} people have no manager set.`);
-  return head(1, "Dashboard", "Where the team stands today: delivery health, workload and what is coming up.", `<button class="btn" onclick="print()">Print</button>`) +
+  return head(N("dashboard"), "Dashboard", "Where the team stands today: delivery health, workload and what is coming up.", `<button class="btn" onclick="print()">Print</button>`) +
   `<div class="grid g5" style="margin-bottom:16px">
     ${kpi("Team size", S.people.length, `${S.teams.length} teams`)}
     ${kpi("Active projects", active.length, `${hc.red} off track · ${hc.amber} at risk`)}
@@ -371,7 +384,7 @@ const kpi = (l, v, h) => `<div class="kpi"><div class="l">${l}</div><div class="
 function people() {
   const q = (filters.people || "").toLowerCase(), tf = filters.peopleTeam || "";
   const rows = S.people.filter(p => (!tf || p.team_id === tf) && (!q || [p.name, p.job_title, team(p.team_id)?.name, (p.skills || []).join(" ")].join(" ").toLowerCase().includes(q))).sort((a, b) => a.name.localeCompare(b.name));
-  return head(2, "People", "The team directory. Only work details: name, title, manager, team, skills and notes.", `<button class="btn" onclick="editTeams()">Teams</button><button class="btn primary" onclick="editPerson()">+ Person</button>`) +
+  return head(N("people"), "People", "The team directory. Only work details: name, title, manager, team, skills and notes.", `<button class="btn" onclick="editTeams()">Teams</button><button class="btn" onclick="teamSetup(false)">+ Add several</button><button class="btn primary" onclick="editPerson()">+ Person</button>`) +
   `<div class="card"><div class="toolbar"><input placeholder="Filter by name, title, skill…" value="${esc(filters.people || "")}" oninput="filters.people=this.value;rerenderKeep(this)"><select onchange="filters.peopleTeam=this.value;render()"><option value="">All teams</option>${S.teams.map(t => `<option value="${t.id}"${t.id === tf ? " selected" : ""}>${esc(t.name)}</option>`).join("")}</select><span class="muted">${rows.length} shown</span></div>
   <div class="tblw"><table class="tbl"><tr><th></th><th>Name</th><th>Job title</th><th>Manager</th><th>Team</th><th>Skills</th><th>Workload</th></tr>
   ${rows.map(p => { const w = workload(p.id); return `<tr class="click" onclick="location.hash='person/${p.id}'"><td><span class="av">${initials(p.name)}</span></td><td><b>${esc(p.name)}</b></td><td>${esc(p.job_title)}</td><td>${esc(pname(p.manager_id))}</td><td>${esc(team(p.team_id)?.name || "—")}</td><td><div class="chips">${(p.skills || []).map(s => `<span class="pill">${esc(s)}</span>`).join("")}</div></td><td>${wlPill(w.status)} <span class="muted mono">${w.alloc}%</span></td></tr>`; }).join("") || `<tr><td colspan=7 class="empty">No people match.</td></tr>`}
@@ -386,8 +399,16 @@ function personPage(id) {
   const prs = S.projects.filter(pr => (pr.members || []).some(m => m.employee_id === id) || pr.project_manager_id === id);
   const fb = S.feedback.filter(f => f.employee_id === id).sort((a, b) => b.date.localeCompare(a.date));
   const mt = S.meetings.filter(m => (m.attendee_ids || []).includes(id)).sort((a, b) => b.date.localeCompare(a.date));
-  return `<p><a href="#people">← People</a></p>` + `<div class="sec-h"><span class="av" style="width:46px;height:46px;font-size:16px">${initials(p.name)}</span><div><h2>${esc(p.name)}</h2><p>${esc(p.job_title || "")} · ${esc(team(p.team_id)?.name || "No team")} · reports to ${esc(pname(p.manager_id))}</p><div class="chips" style="margin-top:6px">${(p.skills || []).map(s => `<span class="pill">${esc(s)}</span>`).join("")}</div></div><div class="acts"><button class="btn" onclick="editPerson('${id}')">Edit</button><button class="btn" onclick="editFeedback(null,'${id}')">+ Feedback</button><button class="btn" onclick="editTask(null,{assignee_id:'${id}'})">+ Task</button><button class="btn danger" onclick="if(confirm('Move ${esc(p.name).replace(/'/g, "")} to the recycle bin?')){softDelete('people','${id}');location.hash='people'}">Delete</button></div></div>
-  <div class="prof">
+  const done = ts.filter(t => t.status === "completed").sort((a, b) => (b.completed_at || b.due_date || "").localeCompare(a.completed_at || a.due_date || ""));
+  const led = S.projects.filter(pr => pr.project_manager_id === id), msDone = led.reduce((a, pr) => a + (pr.milestones || []).filter(m => m.status === "done").length, 0);
+  const given = S.feedback.filter(f => f.reviewer_id === id).length, acts = S.meetings.flatMap(m => (m.action_items || []).filter(a => a.owner_id === id).map(a => ({...a, m})));
+  const rat = fb.filter(f => f.rating).map(f => +f.rating);
+  const contrib = `<div class="card" style="margin-bottom:16px"><h3>Contributions</h3><p class="sub">Everything ${esc(p.name.split(" ")[0])} has delivered or taken part in, from the data in this app.</p>
+    <div class="grid g5" style="margin-bottom:12px">${kpi("Tasks completed", done.length, `${ts.length - done.length} still open`)}${kpi("Projects", prs.length, `${led.length} led · ${msDone} milestone${msDone === 1 ? "" : "s"} hit`)}${kpi("Action items", acts.filter(a => a.done).length + "/" + acts.length, "done / owned")}${kpi("Feedback", fb.length, `received${rat.length ? " · avg " + (rat.reduce((a, b) => a + b, 0) / rat.length).toFixed(1) + "/5" : ""} · ${given} given`)}${kpi("Meetings", mt.length, "attended")}</div>
+    ${done.length ? `<b>Recently completed</b><div class="tblw"><table class="tbl"><tr><th>Task</th><th>Project</th><th>Completed</th></tr>${done.slice(0, 10).map(t => `<tr class="click" onclick="editTask('${t.id}')"><td>✓ ${esc(t.name)}</td><td>${esc(project(t.project_id)?.name || "—")}</td><td class="mono">${fmtDate(t.completed_at || t.due_date)}</td></tr>`).join("")}</table></div>` : `<div class="muted">No completed tasks yet.</div>`}
+    ${acts.length ? `<div style="margin-top:10px"><b>Action items</b>${acts.map(a => `<div>${a.done ? "☑" : "☐"} ${esc(a.description)} <span class="muted">· ${esc(a.m.title)}${a.due_date ? " · " + fmtDate(a.due_date) : ""}</span></div>`).join("")}</div>` : ""}</div>`;
+  return `<p><a href="#org">← Org chart</a> · <a href="#people">People</a></p>` + `<div class="sec-h"><span class="av" style="width:46px;height:46px;font-size:16px">${initials(p.name)}</span><div><h2>${esc(p.name)}</h2><p>${esc(p.job_title || "")} · ${esc(team(p.team_id)?.name || "No team")} · reports to ${esc(pname(p.manager_id))}</p><div class="chips" style="margin-top:6px">${(p.skills || []).map(s => `<span class="pill">${esc(s)}</span>`).join("")}</div></div><div class="acts"><button class="btn" onclick="editPerson('${id}')">Edit</button><button class="btn" onclick="editFeedback(null,'${id}')">+ Feedback</button><button class="btn" onclick="editTask(null,{assignee_id:'${id}'})">+ Task</button><button class="btn danger" onclick="if(confirm('Move ${esc(p.name).replace(/'/g, "")} to the recycle bin?')){softDelete('people','${id}');location.hash='people'}">Delete</button></div></div>
+  ${contrib}<div class="prof">
     <div class="card"><h3>Workload</h3><p class="sub">${wlPill(w.status)}</p><div class="kpi" style="border:0;padding:0"><div class="v">${w.alloc}%</div><div class="h">${w.open} open tasks · ${w.overdue} overdue · ${w.week} due this week · ${w.projects} active projects</div></div></div>
     <div class="card"><h3>Reporting</h3><p class="sub">Chain: ${chain.map(x => `<a href="#person/${x.id}">${esc(x.name)}</a>`).join(" › ") || "top of the organisation"} › <b>${esc(p.name)}</b></p>
       <div>Direct reports: ${reports.map(x => `<a href="#person/${x.id}">${esc(x.name)}</a>`).join(", ") || "—"}</div>
@@ -453,15 +474,15 @@ let orgCollapsed = new Set();
 function org() {
   const v = view.org, q = (filters.org || "").toLowerCase();
   const kids = id => S.people.filter(p => (p.manager_id || null) === id).sort((a, b) => a.name.localeCompare(b.name));
-  const card = p => { const k = kids(p.id).length, m = S.lines.filter(l => l.employee_id === p.id); return `<div class="oc${q && p.name.toLowerCase().includes(q) ? " hit" : ""}" draggable="true" data-id="${p.id}" ondblclick="location.hash='person/${p.id}'" title="Double-click to open · drag onto another person to change manager"><b>${esc(p.name)}</b>${esc(p.job_title || "")}<br><span class="muted">${esc(team(p.team_id)?.name || "")}${k ? ` · ${k} report${k > 1 ? "s" : ""}` : ""}</span>${m.length ? `<div class="dl">┄ ${m.map(l => esc(pname(l.manager_id)) + " (" + l.relationship_type + ")").join(", ")}</div>` : ""}${k ? `<button class="tg" type="button" onclick="event.stopPropagation();toggleOrg('${p.id}')">${orgCollapsed.has(p.id) ? "+" + k : "−"}</button>` : ""}</div>`; };
+  const card = p => { const k = kids(p.id).length, m = S.lines.filter(l => l.employee_id === p.id); return `<div class="oc${q && p.name.toLowerCase().includes(q) ? " hit" : ""}" draggable="true" data-id="${p.id}" ondblclick="location.hash='person/${p.id}'" title="Double-click to open · drag onto another person to change manager"><b>${esc(p.name)}</b>${esc(p.job_title || "")}<br><span class="muted">${esc(team(p.team_id)?.name || "")}${k ? ` · ${k} report${k > 1 ? "s" : ""}` : ""}</span>${m.length ? `<div class="dl">┄ ${m.map(l => esc(pname(l.manager_id)) + " (" + l.relationship_type + ")").join(", ")}</div>` : ""}${k ? `<button class="tg" type="button" title="${orgCollapsed.has(p.id) ? "Expand" : "Collapse"} ${k} report${k > 1 ? "s" : ""}" onclick="event.stopPropagation();toggleOrg('${p.id}')">${orgCollapsed.has(p.id) ? "+" + k : "−"}</button>` : ""}<br><a class="open" href="#person/${p.id}" draggable="false">Open page ↗</a></div>`; };
   const node = p => `<li>${card(p)}${kids(p.id).length && !orgCollapsed.has(p.id) ? `<ul>${kids(p.id).map(node).join("")}</ul>` : ""}</li>`;
   let body;
-  if (!S.people.length) body = `<div class="empty">Add people to build the chart.</div>`;
-  else if (v === "tree") body = `<div class="org" id="orgWrap">${kids(null).map(r => `<ul class="tree">${node(r)}</ul>`).join("")}</div><p class="muted">Drag a card onto another person to change their manager; drop it on the grey strip to make them top-level. Loops are refused. Dotted lines (┄) show matrix reporting.</p><div class="kc" data-drop-root style="min-height:40px;text-align:center">Drop here to remove manager</div>`;
+  if (!S.people.length) body = `<div class="empty">No one here yet. <button class="btn primary" onclick="teamSetup(false)">+ Add my team</button></div>`;
+  else if (v === "tree") body = `<div class="org" id="orgWrap">${kids(null).map(r => `<ul class="tree">${node(r)}</ul>`).join("")}</div><p class="muted"><b>Double-click a name</b> (or use “Open page”) to see that person's full page and contributions. Use − / + on a card to collapse or expand their team. Drag a card onto another person to change their manager; drop it on the grey strip to make them top-level. Loops are refused. Dotted lines (┄) show matrix reporting.</p><div class="kc" data-drop-root style="min-height:40px;text-align:center">Drop here to remove manager</div>`;
   else if (v === "outline") { const ol = (p, d) => `<div style="padding-left:${d * 22}px;margin:3px 0">${d ? "└ " : ""}<a href="#person/${p.id}"><b>${esc(p.name)}</b></a> <span class="muted">${esc(p.job_title || "")}</span></div>` + kids(p.id).map(k => ol(k, d + 1)).join(""); body = kids(null).map(r => ol(r, 0)).join(""); }
   else body = `<div class="grid g2">${[...S.teams, {id:null, name:"No team"}].map(t => { const m = S.people.filter(p => (p.team_id || null) === t.id); return m.length ? `<div class="card"><h3>${esc(t.name)}</h3><p class="sub">${m.length} people${t.parent_team_id ? " · part of " + esc(team(t.parent_team_id)?.name) : ""}</p>${m.map(p => `<div><a href="#person/${p.id}">${esc(p.name)}</a> <span class="muted">${esc(p.job_title || "")} · reports to ${esc(pname(p.manager_id))}</span></div>`).join("")}</div>` : ""; }).join("")}</div>`;
-  return head(3, "Org chart", "Primary reporting lines as a tree, with matrix lines shown on each card.", `<div class="seg">${[["tree", "Chart"], ["outline", "Outline"], ["team", "By team"]].map(([k, l]) => `<button class="${v === k ? "on" : ""}" onclick="view.org='${k}';render()">${l}</button>`).join("")}</div>`) +
-  `<div class="card"><div class="toolbar"><input placeholder="Find person…" value="${esc(filters.org || "")}" oninput="filters.org=this.value;rerenderKeep(this)"><button class="btn" onclick="orgCollapsed.clear();render()">⊕ Expand all</button><button class="btn" onclick="S.people.forEach(p=>{if(S.people.some(k=>k.manager_id===p.id))orgCollapsed.add(p.id)});S.people.filter(p=>!p.manager_id).forEach(p=>orgCollapsed.delete(p.id));render()">⊖ Collapse</button></div>${body}</div>` + notesCard("org");
+  return head(N("org"), "Org chart", "Primary reporting lines as a tree, with matrix lines shown on each card.", `<div class="seg">${[["tree", "Chart"], ["outline", "Outline"], ["team", "By team"]].map(([k, l]) => `<button class="${v === k ? "on" : ""}" onclick="view.org='${k}';render()">${l}</button>`).join("")}</div>`) +
+  `<div class="card"><div class="toolbar"><input placeholder="Find person…" value="${esc(filters.org || "")}" oninput="filters.org=this.value;rerenderKeep(this)"><button class="btn" onclick="orgCollapsed.clear();render()">⊕ Expand all</button><button class="btn" onclick="S.people.forEach(p=>{if(S.people.some(k=>k.manager_id===p.id))orgCollapsed.add(p.id)});S.people.filter(p=>!p.manager_id).forEach(p=>orgCollapsed.delete(p.id));render()">⊖ Collapse</button><span style="flex:1"></span><button class="btn" onclick="teamSetup(false)">+ Add people</button><button class="btn" onclick="teamSetup(true)">✦ Start fresh</button></div>${body}</div>` + notesCard("org");
 }
 function toggleOrg(id) { orgCollapsed.has(id) ? orgCollapsed.delete(id) : orgCollapsed.add(id); render(); }
 org.after = () => {
@@ -491,7 +512,7 @@ function projects() {
   if (v === "list") body = `<div class="tblw"><table class="tbl"><tr><th>Project</th><th>Client</th><th>PM</th><th>Dates</th><th>Status</th><th>Priority</th><th>Progress</th><th>Health</th></tr>${list.map(({p, s}) => `<tr class="click" onclick="location.hash='project/${p.id}'"><td><b>${esc(p.name)}</b><br><span class="muted">${(p.members || []).length} members · ${s.open} open tasks</span></td><td>${esc(p.client)}</td><td>${esc(pname(p.project_manager_id))}</td><td class="mono" style="font-size:12px">${fmtDate(p.start_date)}<br>${fmtDate(p.end_date)}</td><td>${statusPill(p.status)}</td><td>${prioPill(p.priority)}</td><td><div class="bar"><i style="width:${s.progress}%"></i></div><span class="muted">${s.progress}%</span></td><td>${healthPill(s.health)}</td></tr>`).join("") || `<tr><td colspan=8 class="empty">No projects.</td></tr>`}</table></div>`;
   else if (v === "kanban") body = `<div class="kb">${Object.entries(PSTAT).map(([k, l]) => `<div class="kc" data-col="${k}"><h4>${l}<span class="muted">${list.filter(x => x.p.status === k).length}</span></h4>${list.filter(x => x.p.status === k).map(({p, s}) => `<div class="ki" draggable="true" data-id="${p.id}" onclick="location.hash='project/${p.id}'"><b>${esc(p.name)}</b><br>${healthPill(s.health)} <span class="muted">${s.progress}% · ${esc(pname(p.project_manager_id))}</span></div>`).join("")}</div>`).join("")}</div>`;
   else body = gantt(list.map(x => x.p));
-  return head(4, "Projects", "Status, staffing and automatic RAG health. Health looks at dates, progress against time used, overdue and blocked tasks and missed milestones (same rules as the full-stack version).", `<div class="seg">${[["list", "List"], ["kanban", "Kanban"], ["gantt", "Gantt"]].map(([k, l]) => `<button class="${v === k ? "on" : ""}" onclick="view.projects='${k}';render()">${l}</button>`).join("")}</div><button class="btn primary" onclick="editProject()">+ Project</button>`) +
+  return head(N("projects"), "Projects", "Status, staffing and automatic RAG health. Health looks at dates, progress against time used, overdue and blocked tasks and missed milestones (same rules as the full-stack version).", `<div class="seg">${[["list", "List"], ["kanban", "Kanban"], ["gantt", "Gantt"]].map(([k, l]) => `<button class="${v === k ? "on" : ""}" onclick="view.projects='${k}';render()">${l}</button>`).join("")}</div><button class="btn primary" onclick="editProject()">+ Project</button>`) +
   `<div class="card"><div class="toolbar"><input placeholder="Filter projects…" value="${esc(filters.proj || "")}" oninput="filters.proj=this.value;rerenderKeep(this)"><select onchange="filters.projStatus=this.value;render()"><option value="">All statuses</option>${opts(PSTAT, sf)}</select></div>${body}</div>` + notesCard("projects");
 }
 projects.after = () => kanbanDnD((id, col) => { const p = project(id); if (p && p.status !== col) { p.status = col; save(`Moved project “${p.name}” to ${PSTAT[col]}`); } });
@@ -559,7 +580,7 @@ function tasks() {
     (!f.taskDue || (f.taskDue === "overdue" ? isOverdue(x) : f.taskDue === "week" ? x.status !== "completed" && x.due_date >= t && x.due_date <= addDays(t, 7) : x.status !== "completed")) &&
     (!q || x.name.toLowerCase().includes(q))).sort((a, b) => (a.status === "completed") - (b.status === "completed") || (a.due_date || "9").localeCompare(b.due_date || "9"));
   const body = v === "list" ? taskTable(list) : `<div class="kb">${Object.entries(TSTAT).map(([k, l]) => `<div class="kc" data-col="${k}"><h4>${l}<span class="muted">${list.filter(x => x.status === k).length}</span></h4>${list.filter(x => x.status === k).slice(0, 60).map(x => `<div class="ki" draggable="true" data-id="${x.id}" onclick="editTask('${x.id}')"><b>${esc(x.name)}</b><br><span class="muted">${esc(pname(x.assignee_id))}</span> ${prioPill(x.priority)}<br>${dueText(x)}</div>`).join("")}</div>`).join("")}</div>`;
-  return head(5, "Tasks", "Everyone's work in one list. Drag cards between columns on the board to change status.", `<div class="seg">${[["list", "List"], ["board", "Board"]].map(([k, l]) => `<button class="${v === k ? "on" : ""}" onclick="view.tasks='${k}';render()">${l}</button>`).join("")}</div><button class="btn primary" onclick="editTask()">+ Task</button>`) +
+  return head(N("tasks"), "Tasks", "Everyone's work in one list. Drag cards between columns on the board to change status.", `<div class="seg">${[["list", "List"], ["board", "Board"]].map(([k, l]) => `<button class="${v === k ? "on" : ""}" onclick="view.tasks='${k}';render()">${l}</button>`).join("")}</div><button class="btn primary" onclick="editTask()">+ Task</button>`) +
   `<div class="card"><div class="toolbar"><input placeholder="Filter tasks…" value="${esc(f.task || "")}" oninput="filters.task=this.value;rerenderKeep(this)"><select onchange="filters.taskWho=this.value;render()">${peopleOpts(f.taskWho, "Anyone")}</select><select onchange="filters.taskProj=this.value;render()"><option value="">Any project</option>${S.projects.map(p => `<option value="${p.id}"${p.id === f.taskProj ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select><select onchange="filters.taskStat=this.value;render()"><option value="">Any status</option>${opts(TSTAT, f.taskStat)}</select><div class="seg">${[["", "All"], ["open", "Open"], ["overdue", "Overdue"], ["week", "Due this week"]].map(([k, l]) => `<button class="${(f.taskDue || "") === k ? "on" : ""}" onclick="filters.taskDue='${k}';render()">${l}</button>`).join("")}</div><span class="muted">${list.length} tasks</span></div>${body}</div>` + notesCard("tasks");
 }
 tasks.after = () => kanbanDnD((id, col) => { const t = byId("tasks", id); if (t && t.status !== col) { t.status = col; if (col === "completed") { t.progress = 100; t.completed_at = todayISO(); } save(`Moved task “${t.name}” to ${TSTAT[col]}`); } });
@@ -596,7 +617,7 @@ function feedback() {
     body = `<p class="sub">Feedback entries per month, by type.</p><div style="display:flex;gap:6px;align-items:flex-end;height:180px;border-bottom:1px solid var(--line)">${counts.map((c, i) => `<div style="flex:1;display:flex;flex-direction:column-reverse;height:100%" title="${months[i]}: ${c.map((n, j) => Object.values(FTYPE)[j] + " " + n).join(", ")}">${c.map((n, j) => n ? `<div style="height:${100 * n / mx}%;background:${cols[j]};border:1px solid var(--card)"></div>` : "").join("")}</div>`).join("")}</div><div style="display:flex;gap:6px;font-size:10.5px" class="muted">${months.map(m => `<span style="flex:1;text-align:center">${m.slice(5)}</span>`).join("")}</div><div class="chips" style="margin:8px 0 16px">${Object.values(FTYPE).map((l, j) => `<span class="pill"><span style="color:${cols[j]}">■</span> ${l}</span>`).join("")}</div>
     <table class="tbl"><tr><th>Person</th><th>Entries</th><th>Rating trend</th><th>Open follow-ups</th></tr>${S.people.map(p => { const fb = S.feedback.filter(x => x.employee_id === p.id).sort((a, b) => a.date.localeCompare(b.date)); return fb.length ? `<tr><td><a href="#person/${p.id}">${esc(p.name)}</a></td><td>${fb.length}</td><td>${spark(fb.filter(x => x.rating).map(x => +x.rating))}</td><td>${fb.filter(x => x.follow_up_status === "open" || x.follow_up_status === "in_progress").length}</td></tr>` : ""; }).join("")}</table>`;
   }
-  return head(6, "Feedback & development", "Manager, project, peer, development and coaching feedback, with ratings and follow-ups.", `<div class="seg">${[["list", "Timeline"], ["trends", "Trends"]].map(([k, l]) => `<button class="${v === k ? "on" : ""}" onclick="view.feedback='${k}';render()">${l}</button>`).join("")}</div><button class="btn primary" onclick="editFeedback()">+ Feedback</button>`) +
+  return head(N("feedback"), "Feedback & development", "Manager, project, peer, development and coaching feedback, with ratings and follow-ups.", `<div class="seg">${[["list", "Timeline"], ["trends", "Trends"]].map(([k, l]) => `<button class="${v === k ? "on" : ""}" onclick="view.feedback='${k}';render()">${l}</button>`).join("")}</div><button class="btn primary" onclick="editFeedback()">+ Feedback</button>`) +
   `<div class="card"><div class="toolbar"><select onchange="filters.fbWho=this.value;render()">${peopleOpts(f.fbWho, "Everyone")}</select><select onchange="filters.fbType=this.value;render()"><option value="">All types</option>${opts(FTYPE, f.fbType)}</select><label><input type="checkbox" ${f.fbOpen ? "checked" : ""} onchange="filters.fbOpen=this.checked;render()"> Open follow-ups only</label><span class="muted">${list.length} entries</span></div>${body}</div>` + notesCard("feedback");
 }
 function editFeedback(id, who) {
@@ -619,7 +640,7 @@ function meetings() {
   const q = (filters.mt || "").toLowerCase();
   const list = S.meetings.filter(m => !q || [m.title, m.notes, m.decisions].join(" ").toLowerCase().includes(q)).sort((a, b) => b.date.localeCompare(a.date));
   const openActs = S.meetings.flatMap(m => (m.action_items || []).filter(a => !a.done).map(a => ({...a, m})));
-  return head(7, "Meeting notes", "1:1s, project reviews, team meetings and coaching sessions, with decisions and action items.", `<button class="btn primary" onclick="editMeeting()">+ Meeting</button>`) +
+  return head(N("meetings"), "Meeting notes", "1:1s, project reviews, team meetings and coaching sessions, with decisions and action items.", `<button class="btn primary" onclick="editMeeting()">+ Meeting</button>`) +
   `<div class="grid g2"><div class="card"><h3>Meetings</h3><div class="toolbar"><input placeholder="Search notes…" value="${esc(filters.mt || "")}" oninput="filters.mt=this.value;rerenderKeep(this)"></div>${list.map(m => `<div style="border-left:3px solid var(--line);padding:2px 0 10px 12px;margin-bottom:8px;cursor:pointer" onclick="editMeeting('${m.id}')"><span class="mono">${fmtDate(m.date)}</span> <span class="pill">${MTYPE[m.meeting_type]}</span> <b>${esc(m.title)}</b>${m.project_id ? ` <span class="muted">· ${esc(project(m.project_id)?.name || "")}</span>` : ""}<div class="muted">${(m.attendee_ids || []).map(pname).map(esc).join(", ")}</div>${m.notes ? `<div>${esc(m.notes)}</div>` : ""}${m.decisions ? `<div><b>Decisions:</b> ${esc(m.decisions)}</div>` : ""}${(m.action_items || []).length ? `<div>${m.action_items.map(a => `${a.done ? "☑" : "☐"} ${esc(a.description)} <span class="muted">${esc(pname(a.owner_id))}${a.due_date ? " · " + fmtDate(a.due_date) : ""}</span>`).join("<br>")}</div>` : ""}</div>`).join("") || `<div class="empty">No meetings yet.</div>`}</div>
   <div class="card"><h3>Open action items</h3><p class="sub">Tick to mark done.</p>${openActs.map(a => `<label style="display:block;margin-bottom:6px"><input type="checkbox" onchange="doneAction('${a.m.id}',${a.m.action_items.indexOf(a.m.action_items.find(x => x.description === a.description && !x.done))})"> ${esc(a.description)} <span class="muted">· ${esc(pname(a.owner_id))}${a.due_date ? " · due " + fmtDate(a.due_date) : ""} · ${esc(a.m.title)}</span></label>`).join("") || `<div class="muted">All action items are done.</div>`}</div></div>` + notesCard("meetings");
 }
@@ -655,7 +676,7 @@ function parseActions(txt) {
 /* ---------- 8 reports (offline assistant) ---------- */
 let lastReport = "";
 function reports() {
-  return head(8, "Reports", "Ready-made summaries written from your data, entirely in the browser. Copy them into an email or download as Markdown.") +
+  return head(N("reports"), "Reports", "Ready-made summaries written from your data, entirely in the browser. Copy them into an email or download as Markdown.") +
   `<div class="grid g2"><div class="card"><h3>Generate</h3><p class="sub">Pick a report.</p><div class="chips" style="gap:8px">
     <button class="btn" onclick="genReport('weekly')">Weekly summary</button><button class="btn" onclick="genReport('health')">Project health</button><button class="btn" onclick="genReport('workload')">Workload analysis</button><button class="btn" onclick="genReport('overdue')">Overdue & blocked</button><button class="btn" onclick="genReport('followups')">Open follow-ups</button></div>
     <p class="sub" style="margin-top:14px">Development summary for one person:</p><div class="toolbar"><select id="devWho">${peopleOpts(null, "Choose a person")}</select><button class="btn" onclick="genReport('dev',$('#devWho').value)">Generate</button></div>
@@ -726,7 +747,7 @@ const findP = n => S.people.find(x => x.name.toLowerCase() === String(n || "").t
 const findPr = n => S.projects.find(x => x.name.toLowerCase() === String(n || "").trim().toLowerCase());
 let pending = null;
 function data() {
-  return head(9, "Import / Export", "Excel and CSV in and out. Headers match the full-stack version, so the same files work in both.") +
+  return head(N("data"), "Import / Export", "Excel and CSV in and out. Headers match the full-stack version, so the same files work in both.") +
   `<div class="grid g2"><div class="card"><h3>Export</h3><p class="sub">One workbook with a sheet per entity, or a single sheet as CSV.</p><div class="chips" style="gap:8px"><button class="btn primary" onclick="exportAll()">⤓ All data (.xlsx)</button><button class="btn" onclick="exportAll(true)">⤓ Blank template (.xlsx)</button></div>
     <div class="toolbar" style="margin-top:12px"><select id="csvSheet">${Object.keys(SHEETS).map(s => `<option>${s}</option>`).join("")}</select><button class="btn" onclick="exportCsv($('#csvSheet').value)">⤓ CSV</button></div>
     <p class="muted" style="font-size:12px">Cells that start with = + - or @ are prefixed with ' to prevent formula injection.</p></div>
@@ -873,13 +894,14 @@ function errorReport() { const wb = XLSX.utils.book_new(); const rows = [["Sheet
 /* ---------- 10 backup ---------- */
 function backup() {
   const sn = snaps();
-  return head(10, "Backup & recovery", "Your data lives in this browser. Download a backup to keep it safe or move it to another computer.") +
+  return head(N("backup"), "Backup & recovery", "Your data lives in this browser. Download a backup to keep it safe or move it to another computer.") +
   `<div class="grid g2"><div class="card"><h3>Backup file</h3><p class="sub">A single JSON file with everything, including the recycle bin.</p><div class="chips" style="gap:8px"><button class="btn primary" onclick="download('team-os-backup-'+todayISO()+'.json',JSON.stringify(S,null,1),'application/json')">⤓ Download backup</button><button class="btn" onclick="pickFile('.json',restoreFile)">Restore from file…</button></div>
     <h3 style="margin-top:18px">Snapshots in this browser</h3><p class="sub">Taken daily, before imports and restores, or when you ask. The last 12 are kept.</p><button class="btn" onclick="snapshot('Manual');render();toast('Snapshot taken')">Take snapshot now</button>
     <table class="tbl" style="margin-top:8px"><tr><th>When</th><th>Type</th><th></th></tr>${sn.map((s, i) => `<tr><td class="mono">${new Date(s.at).toLocaleString()}</td><td>${esc(s.label)}</td><td><button class="btn sm" onclick="restoreSnap(${i})">Restore</button></td></tr>`).join("") || `<tr><td colspan=3 class="muted">None yet.</td></tr>`}</table></div>
   <div class="card"><h3>Recycle bin</h3><p class="sub">Deleted records can be restored.</p><table class="tbl"><tr><th>Item</th><th>Deleted</th><th></th></tr>${S.bin.map((b, i) => `<tr><td><span class="pill">${b.kind}</span> ${esc(b.rec.name || b.rec.title || (b.rec.comments || "").slice(0, 40))}</td><td class="mono">${new Date(b.at).toLocaleDateString()}</td><td><button class="btn sm" onclick="restoreBin(${i})">Restore</button> <button class="btn sm danger" onclick="if(confirm('Delete permanently?')){S.bin.splice(${i},1);save('Purged an item')}">Purge</button></td></tr>`).join("") || `<tr><td colspan=3 class="muted">Empty.</td></tr>`}</table>
     <h3 style="margin-top:18px">Activity log</h3><div style="max-height:240px;overflow:auto;font-size:13px">${S.audit.slice(0, 80).map(a => `<div><span class="mono muted">${new Date(a.at).toLocaleString()}</span> ${esc(a.what)}</div>`).join("") || `<div class="muted">No activity.</div>`}</div></div>
-  <div class="card"><h3>Start over</h3><p class="sub">Both take a snapshot first.</p><div class="chips" style="gap:8px"><button class="btn" onclick="if(confirm('Replace all data with the demo team?')){snapshot('Before reset');S=demo();save('Loaded demo data')}">Load demo data</button><button class="btn danger" onclick="if(confirm('Remove all people, projects, tasks, feedback and meetings from this browser?')){snapshot('Before clear');S=emptyDb();save('Cleared all data')}">Clear all data</button></div></div></div>`;
+  <div class="card"><h3>Run it anywhere</h3><p class="sub">Download the whole app as one HTML file. Open it from your computer or a shared drive in any browser; no internet or GitHub needed. Data you enter there stays in that browser.</p><div class="chips" style="gap:8px"><button class="btn primary" onclick="downloadApp(false)">⤓ Download app</button><button class="btn" onclick="downloadApp(true)">⤓ Download app with my data</button></div></div>
+  <div class="card"><h3>Start over</h3><p class="sub">Both take a snapshot first. To enter your own team in one go, use <a href="javascript:teamSetup(true)">Start fresh with my team</a>.</p><div class="chips" style="gap:8px"><button class="btn" onclick="if(confirm('Replace all data with the demo team?')){snapshot('Before reset');S=demo();save('Loaded demo data')}">Load demo data</button><button class="btn danger" onclick="if(confirm('Remove all people, projects, tasks, feedback and meetings from this browser?')){snapshot('Before clear');S=emptyDb();save('Cleared all data')}">Clear all data</button></div></div></div>`;
 }
 function restoreBin(i) { const [b] = S.bin.splice(i, 1); if (b.kind === "people" && b.rec.manager_id && !person(b.rec.manager_id)) b.rec.manager_id = null; S[b.kind].push(b.rec); save(`Restored ${b.kind.replace(/s$/, "")} “${b.rec.name || b.rec.title || ""}”`); toast("Restored"); }
 function restoreSnap(i) { const s = snaps()[i]; if (!s || !confirm(`Restore the snapshot from ${new Date(s.at).toLocaleString()}? Current data is snapshotted first.`)) return; snapshot("Before restore"); S = JSON.parse(s.data); save("Restored a snapshot"); toast("Snapshot restored"); }
@@ -899,6 +921,48 @@ function searchPage(q) {
   <div class="card"><h3>Projects</h3>${pr.map(p => `<div><a href="#project/${p.id}">${esc(p.name)}</a> <span class="muted">${esc(p.client || "")}</span></div>`).join("") || `<div class="muted">None</div>`}</div>
   <div class="card"><h3>Tasks</h3>${taskTable(ts.slice(0, 30))}</div>
   <div class="card"><h3>Feedback & meetings</h3>${feedbackList(fb.slice(0, 10))}${mt.map(m => `<div><b class="mono">${fmtDate(m.date)}</b> ${esc(m.title)}</div>`).join("")}</div></div>`;
+}
+
+/* ---------- start fresh / add several people ---------- */
+function teamSetup(fresh) {
+  dialog(fresh ? "Start fresh with my team" : "Add several people", `<p class="muted" style="margin-top:0">One person per line: <b>Name | Job title | Manager | Team</b>. Only the name is required. A manager can be anyone in the list${fresh ? "" : " or already in the app"}; leave it blank for the top of the chart.</p>
+    <div class="f"><label class="w"><textarea name="lines" style="min-height:220px;font-family:'JetBrains Mono',monospace;font-size:12.5px" placeholder="Priya Raman | Head of Analytics | | Leadership\nSatish Kumar | Actuarial Manager | Priya Raman | Reserving\nAisha Bello | Senior Analyst | Satish Kumar | Reserving"></textarea></label>
+    <label class="w" style="flex-direction:row;align-items:center;gap:8px;font-weight:600;color:var(--ink)"><input type="checkbox" name="wipe" ${fresh ? "checked" : ""}> Remove all current data first (sample people, projects, tasks, feedback and meetings)</label></div>
+    <p class="muted" style="font-size:12px">A snapshot is taken first, so you can undo this from Backup & recovery. You can also paste straight from Excel: tab-separated columns in the same order work too.</p>`, fd => {
+    const wipe = !!fd.get("wipe"), rows = fd.get("lines").split("\n").map(l => l.split(l.includes("|") ? "|" : "\t").map(x => x.trim())).filter(r => r[0]);
+    if (!rows.length && !wipe) return "Enter at least one name.";
+    const names = new Set(), existing = wipe ? [] : S.people;
+    for (const [n] of rows) { const k = n.toLowerCase(); if (names.has(k)) return `“${n}” is listed twice.`; if (existing.some(p => p.name.toLowerCase() === k)) return `“${n}” is already in the app.`; names.add(k); }
+    for (const r of rows) if (r[2] && !names.has(r[2].toLowerCase()) && !existing.some(p => p.name.toLowerCase() === r[2].toLowerCase())) return `Manager “${r[2]}” (for ${r[0]}) is not in the list.`;
+    snapshot(wipe ? "Before start fresh" : "Before adding people");
+    if (wipe) S = emptyDb();
+    const added = rows.map(([name, title = "", , tm = ""]) => { const rec = {id:uid(), name, job_title:title, manager_id:null, team_id:teamIdFor(tm), skills:[], responsibilities:"", notes:""}; S.people.push(rec); return rec; });
+    const loops = [];
+    rows.forEach((r, i) => { if (!r[2]) return; const m = S.people.find(p => p.name.toLowerCase() === r[2].toLowerCase()); if (m.id === added[i].id || wouldLoop(added[i].id, m.id)) loops.push(r[0]); else added[i].manager_id = m.id; });
+    orgCollapsed.clear(); location.hash = "org";
+    save(wipe ? `Started fresh with ${added.length} people` : `Added ${added.length} people`);
+    toast(loops.length ? `Added ${added.length}. Manager skipped for ${loops.join(", ")} (would create a loop)` : `${added.length} people added`);
+  });
+}
+
+/* ---------- download a standalone copy ---------- */
+const XLSX_URL = "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js";
+function downloadDialog() {
+  dialog("Download the app", `<p style="margin-top:0">Saves Team OS as <b>one HTML file</b>. Double-click it on any computer to run it in the browser: no install, no GitHub, no server. Data you type into it stays in that browser on that computer.</p>
+    <p class="muted">Choose <b>with my data</b> to hand someone a copy that opens with your current people, projects and notes already in it. Treat that file like any document with team information in it.</p>`, () => {}, `<button class="btn" type="button" onclick="dlg.close();downloadApp(true)">⤓ With my data</button><button class="btn primary" type="button" onclick="dlg.close();downloadApp(false)">⤓ App only</button>`);
+  $("#dlgF").querySelector('button[value=save]').remove();
+}
+async function downloadApp(withData) {
+  toast("Preparing the file…");
+  let html = PRISTINE, offlineExcel = false;
+  try { if (/^https?:/.test(location.protocol)) { const r = await fetch(location.href.split("#")[0], {cache:"no-store"}); if (r.ok) html = await r.text(); } } catch (e) {}
+  const SEED_TAG = '<script id="teamos-' + 'seed">'; // split so this source never matches itself
+  html = html.replace(new RegExp(SEED_TAG + "window\\.TEAMOS_SEED=[^\\n]*<\\/script>\\n?"), "");
+  if (!/<script src="https:\/\/cdn\.sheetjs\.com/.test(html)) offlineExcel = true; // already inlined in this copy
+  else try { const r = await fetch(XLSX_URL); if (r.ok) { const js = (await r.text()).replace(/<\/script/gi, "<\\/script").replace(/<!-[-]/g, "<\\!--"); html = html.replace(/<script src="https:\/\/cdn\.sheetjs\.com[^"]*"[^>]*><\/script>/, () => "<script>" + js + "<\/script>"); offlineExcel = true; } } catch (e) {}
+  if (withData) { const seed = JSON.stringify({id:uid(), at:new Date().toISOString(), data:S}).replace(/</g, "\\u003c"); html = html.replace('<script>\n"use strict";', () => SEED_TAG + "window.TEAMOS_SEED=" + seed + ";<\/script>\n<script>\n\"use strict\";"); }
+  download(withData ? `team-os-with-data-${todayISO()}.html` : "team-os.html", html, "text/html");
+  toast(offlineExcel ? "Downloaded. Open the file in any browser." : "Downloaded. Excel import/export in the file needs an internet connection the first time.");
 }
 
 /* ---------- dialog helper ---------- */
