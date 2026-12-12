@@ -104,3 +104,12 @@ def test_backup_and_restore(admin):
     assert download.status_code == 200 and download.content[:2] == b"PK"
     up = admin.post("/api/backups/upload-restore", files={"file": ("b.zip", download.content, "application/zip")})
     assert up.status_code == 200
+
+
+def test_manager_export_is_scoped(admin, satish):
+    everyone = {r["Employee"] for r in _sheet_rows(admin.get("/api/export/feedback").content, "Feedback")}
+    mine = {r["Employee"] for r in _sheet_rows(satish.get("/api/export/feedback").content, "Feedback")}
+    assert mine and mine < everyone
+    assert "Priya Raman" not in mine  # Satish's own manager is outside his scope
+    tasks = _sheet_rows(satish.get("/api/export/all").content, "Tasks")
+    assert all(r["Assignee"] != "Priya Raman" for r in tasks)

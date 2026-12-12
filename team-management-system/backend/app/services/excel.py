@@ -164,7 +164,7 @@ def _alive(model, include_deleted: bool):
     return True if include_deleted else model.deleted_at.is_(None)
 
 
-def export_employees(db: Session, include_deleted=False) -> list[dict]:
+def export_employees(db: Session, include_deleted=False, scope: set[int] | None = None) -> list[dict]:
     en = _emp_names(db)
     teams = dict(db.execute(select(Team.id, Team.name)).all())
     return [{"id": e.id, "name": e.name, "job_title": e.job_title, "manager_id": en.get(e.manager_id),
@@ -173,7 +173,7 @@ def export_employees(db: Session, include_deleted=False) -> list[dict]:
             for e in db.scalars(select(Employee).where(_alive(Employee, include_deleted)).order_by(Employee.name))]
 
 
-def export_hierarchy(db: Session, include_deleted=False) -> list[dict]:
+def export_hierarchy(db: Session, include_deleted=False, scope: set[int] | None = None) -> list[dict]:
     emps = list(db.scalars(select(Employee).where(Employee.deleted_at.is_(None)).order_by(Employee.name)))
     en = {e.id: e.name for e in emps}
     rows = []
@@ -188,7 +188,7 @@ def export_hierarchy(db: Session, include_deleted=False) -> list[dict]:
     return rows
 
 
-def export_projects(db: Session, include_deleted=False) -> list[dict]:
+def export_projects(db: Session, include_deleted=False, scope: set[int] | None = None) -> list[dict]:
     en = _emp_names(db)
     return [{"id": p.id, "name": p.name, "client": p.client, "description": p.description, "start_date": p.start_date,
              "end_date": p.end_date, "status": enum_label(p.status), "priority": enum_label(p.priority),
@@ -196,7 +196,7 @@ def export_projects(db: Session, include_deleted=False) -> list[dict]:
             for p in db.scalars(select(Project).where(_alive(Project, include_deleted)).order_by(Project.name))]
 
 
-def export_members(db: Session, include_deleted=False) -> list[dict]:
+def export_members(db: Session, include_deleted=False, scope: set[int] | None = None) -> list[dict]:
     rows = db.execute(select(ProjectMember, Project.name, Employee.name)
                       .join(Project, Project.id == ProjectMember.project_id)
                       .join(Employee, Employee.id == ProjectMember.employee_id)
@@ -205,29 +205,31 @@ def export_members(db: Session, include_deleted=False) -> list[dict]:
              "start_date": m.start_date, "end_date": m.end_date} for m, pn, en in rows]
 
 
-def export_milestones(db: Session, include_deleted=False) -> list[dict]:
+def export_milestones(db: Session, include_deleted=False, scope: set[int] | None = None) -> list[dict]:
     rows = db.execute(select(Milestone, Project.name).join(Project, Project.id == Milestone.project_id)
                       .where(Project.deleted_at.is_(None)).order_by(Project.name, Milestone.due_date)).all()
     return [{"project_id": pn, "name": m.name, "due_date": m.due_date, "status": enum_label(m.status)} for m, pn in rows]
 
 
-def export_tasks(db: Session, include_deleted=False) -> list[dict]:
+def export_tasks(db: Session, include_deleted=False, scope: set[int] | None = None) -> list[dict]:
     en = _emp_names(db)
     pn = dict(db.execute(select(Project.id, Project.name)).all())
     return [{"id": t.id, "name": t.name, "description": t.description, "assignee_id": en.get(t.assignee_id),
              "project_id": pn.get(t.project_id), "priority": enum_label(t.priority), "due_date": t.due_date,
              "progress": t.progress, "status": enum_label(t.status)}
-            for t in db.scalars(select(Task).where(_alive(Task, include_deleted)).order_by(Task.due_date, Task.id))]
+            for t in db.scalars(select(Task).where(_alive(Task, include_deleted)).order_by(Task.due_date, Task.id))
+            if scope is None or t.assignee_id in scope]
 
 
-def export_feedback(db: Session, include_deleted=False) -> list[dict]:
+def export_feedback(db: Session, include_deleted=False, scope: set[int] | None = None) -> list[dict]:
     en = _emp_names(db)
     pn = dict(db.execute(select(Project.id, Project.name)).all())
     return [{"id": f.id, "date": f.date, "employee_id": en.get(f.employee_id), "reviewer_id": en.get(f.reviewer_id),
              "feedback_type": enum_label(f.feedback_type), "comments": f.comments, "rating": f.rating,
              "follow_up_actions": f.follow_up_actions, "follow_up_status": enum_label(f.follow_up_status),
              "project_id": pn.get(f.project_id)}
-            for f in db.scalars(select(Feedback).where(_alive(Feedback, include_deleted)).order_by(Feedback.date))]
+            for f in db.scalars(select(Feedback).where(_alive(Feedback, include_deleted)).order_by(Feedback.date))
+            if scope is None or f.employee_id in scope]
 
 
 def _fmt_actions(items: list[ActionItem], en: dict[int, str]) -> str:
@@ -242,14 +244,15 @@ def _fmt_actions(items: list[ActionItem], en: dict[int, str]) -> str:
     return "\n".join(lines)
 
 
-def export_meetings(db: Session, include_deleted=False) -> list[dict]:
+def export_meetings(db: Session, include_deleted=False, scope: set[int] | None = None) -> list[dict]:
     en = _emp_names(db)
     pn = dict(db.execute(select(Project.id, Project.name)).all())
     return [{"id": m.id, "date": m.date, "meeting_type": enum_label(m.meeting_type), "title": m.title,
              "attendees": "; ".join(en.get(a.employee_id, "") for a in m.attendees), "notes": m.notes,
              "decisions": m.decisions, "action_items": _fmt_actions(m.action_items, en),
              "project_id": pn.get(m.project_id)}
-            for m in db.scalars(select(Meeting).where(_alive(Meeting, include_deleted)).order_by(Meeting.date))]
+            for m in db.scalars(select(Meeting).where(_alive(Meeting, include_deleted)).order_by(Meeting.date))
+            if scope is None or any(a.employee_id in scope for a in m.attendees)]
 
 
 # --------------------------------------------------------------------------- specs
@@ -338,9 +341,11 @@ EXPORT_ORDER = ["employees", "hierarchy", "projects", "project_members", "milest
 
 
 # --------------------------------------------------------------------------- export
-def export_table(db: Session, entity: str, include_deleted: bool = False) -> tuple[list[str], list[list[Any]]]:
+def export_table(db: Session, entity: str, include_deleted: bool = False,
+                 scope: set[int] | None = None) -> tuple[list[str], list[list[Any]]]:
+    """``scope`` limits tasks, feedback and meetings to the people a non-admin may see (None = everything)."""
     spec = SPECS[entity]
-    rows = spec.exporter(db, include_deleted)
+    rows = spec.exporter(db, include_deleted, scope)
     headers = [c.header for c in spec.columns]
     return headers, [[r.get(c.field) for c in spec.columns] for r in rows]
 
@@ -361,12 +366,13 @@ def _safe_cell(v: Any) -> Any:
     return v
 
 
-def build_workbook(db: Session, entities: list[str], include_deleted: bool = False) -> bytes:
+def build_workbook(db: Session, entities: list[str], include_deleted: bool = False,
+                   scope: set[int] | None = None) -> bytes:
     wb = Workbook()
     wb.remove(wb.active)
     head_font, head_fill = Font(bold=True, color="FFFFFF"), PatternFill("solid", fgColor="334155")
     for entity in entities:
-        headers, rows = export_table(db, entity, include_deleted)
+        headers, rows = export_table(db, entity, include_deleted, scope)
         ws = wb.create_sheet(SPECS[entity].sheet[:31])
         ws.append(headers)
         for cell in ws[1]:

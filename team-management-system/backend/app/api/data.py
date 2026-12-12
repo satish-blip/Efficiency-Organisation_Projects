@@ -47,10 +47,10 @@ def export(entity: str, format: str = "xlsx", include_deleted: bool = False, db:
     if format == "csv":
         if entity == "all":
             raise HTTPException(400, "CSV export is per sheet; choose one entity or use XLSX")
-        headers, rows = excel.export_table(db, entity, include_deleted)
+        headers, rows = excel.export_table(db, entity, include_deleted, p.scope)
         return Response(excel.to_csv(headers, rows), media_type="text/csv",
                         headers={"Content-Disposition": f'attachment; filename="tms-{entity}-{_stamp()}.csv"'})
-    data = excel.build_workbook(db, entities, include_deleted)
+    data = excel.build_workbook(db, entities, include_deleted, p.scope)
     return Response(data, media_type=XLSX,
                     headers={"Content-Disposition": f'attachment; filename="tms-{entity}-{_stamp()}.xlsx"'})
 

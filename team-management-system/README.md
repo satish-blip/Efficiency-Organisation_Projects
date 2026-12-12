@@ -1,0 +1,126 @@
+# Team Management System
+
+A web-based **team operating system** for a small professional team (built for an actuarial / analytics team).
+It replaces scattered Excel trackers for team structure, projects, tasks, feedback, meeting notes and workload
+with one simple, fast application.
+
+> This is **not** an HR system. It stores only name, job title, manager, team and optional skills,
+> areas of responsibility and notes. No employee numbers, salary, contracts, dates of joining, addresses,
+> personal contact details or payroll data.
+
+## Features
+
+| Module | What you get |
+|---|---|
+| Team directory | People with job title, manager, team, skills, responsibilities and notes; profile pages with everything about a person in one place |
+| Org hierarchy | Interactive org chart (zoom, search, expand/collapse, drag-and-drop to change manager), tree, by-manager and by-team views, matrix / dotted-line reporting, loop prevention |
+| Projects | Dashboard, Kanban and Gantt views; members with allocation %, milestones, deliverables, automatic RAG health with reasons |
+| Work management | My / team / all tasks, list and drag-and-drop board, overdue and due-this-week views, progress tracking |
+| Feedback & development | Manager, project, peer, development and coaching feedback with ratings and follow-ups; trends and coaching timeline |
+| Meeting notes | 1:1s, project reviews, team meetings and coaching sessions with decisions and action items, linked to people, projects and feedback |
+| Dashboards | Executive, manager and personal dashboards; workload and capacity (overloaded / balanced / available) |
+| Excel import / export | XLSX and CSV; smart column mapping, validation, preview of creates / updates / duplicates / errors, error report, templates, full-workbook export |
+| Backup & recovery | Daily / weekly / monthly automatic backups, manual backups, safety backups before imports and restores, recycle bin, version history with revert, audit log |
+| Search | Full-text search across people, projects, tasks, feedback and meetings; command palette (⌘K); saved searches |
+| AI assistant | Ask questions ("Who is overloaded?", "Which projects are delayed?") and generate weekly / monthly / development / project health / workload / performance reports. Uses Claude when an API key is set, and a built-in offline engine otherwise |
+| Security | Local login and Microsoft Entra ID sign-in, Admin / Manager / Employee roles with hierarchy-based data scoping, full audit trail |
+
+## Tech stack
+
+Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · React Flow · Recharts · SheetJS ·
+FastAPI · SQLAlchemy 2 · Alembic · PostgreSQL 16 · APScheduler · Anthropic SDK
+
+## Documentation
+
+Design documentation lives in [`docs/`](docs/README.md): architecture, ER diagram and database schema, API design,
+security, backup and recovery, the Excel framework, the AI assistant and UI wireframes.
+
+## Quick start with Docker
+
+```bash
+cd team-management-system
+cp .env.example .env
+# edit .env: set TMS_SECRET_KEY and TMS_BOOTSTRAP_ADMIN_PASSWORD; set TMS_SEED_DEMO=true to try it with demo data
+docker compose up -d --build
+```
+
+Open http://localhost:3000 and sign in as `admin` with the bootstrap password.
+With `TMS_SEED_DEMO=true` the demo data is loaded before the bootstrap step, so these demo accounts exist instead,
+all with password `Demo-Password-1` (change them, or start without demo data, before real use):
+
+| Username | Role | Sees |
+|---|---|---|
+| `admin` | Admin | everything |
+| `priya` | Manager (head of analytics) | the whole team |
+| `satish` | Manager | his reports and matrix reports |
+| `aisha` | Employee | her own work and feedback |
+
+## Local development
+
+Requirements: Python 3.12+, Node 20+, PostgreSQL 16.
+
+```bash
+# database
+createuser -s tms && createdb -O tms tms        # or use: docker compose up -d db
+
+# backend
+cd backend
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+alembic upgrade head
+python -m app.seed                               # optional demo data
+uvicorn app.main:app --reload                    # http://localhost:8000/api/docs
+
+# frontend (new terminal)
+cd frontend
+npm install
+npm run dev                                      # http://localhost:3000
+```
+
+The frontend proxies `/api/*` to `BACKEND_URL` (default `http://localhost:8000`).
+
+### Tests and checks
+
+```bash
+cd backend
+createdb -O tms tms_test                         # tests use TMS_DATABASE_URL=.../tms_test
+pytest                                           # API, permissions, import/export, backup/restore
+ruff check .
+
+cd ../frontend
+npm run lint                                     # TypeScript type check
+npm run build
+```
+
+## Configuration
+
+All backend settings are environment variables with the `TMS_` prefix; see [`.env.example`](.env.example) and
+`backend/app/config.py`. The important ones:
+
+| Variable | Purpose |
+|---|---|
+| `TMS_DATABASE_URL` | PostgreSQL connection (SQLAlchemy URL, `postgresql+psycopg://…`) |
+| `TMS_SECRET_KEY` | Signs session tokens. Required in production |
+| `TMS_COOKIE_SECURE` | `true` when served over HTTPS |
+| `TMS_BOOTSTRAP_ADMIN_USERNAME` / `_PASSWORD` | First admin account, created on first start |
+| `TMS_MS_TENANT_ID`, `TMS_MS_CLIENT_ID`, `TMS_MS_CLIENT_SECRET`, `TMS_MS_REDIRECT_URI` | Microsoft Entra ID sign-in ([setup](docs/04-security.md#registering-the-entra-id-app)) |
+| `TMS_BACKUP_STORAGE` | `local`, `s3` or `azure` (build the backend image with `INSTALL_CLOUD_STORAGE=true` for the cloud clients) |
+| `TMS_ANTHROPIC_API_KEY` | Enables Claude for the assistant; leave empty for offline mode |
+
+## Operations
+
+* **Users**: Admin → Users. Create accounts, set roles and link each account to a person in the directory.
+  For Microsoft sign-in, use the person's Microsoft sign-in name as the username.
+* **Backups**: Data → Backups. Download copies regularly, or configure S3 / Azure storage.
+* **Restoring**: Data → Backups → Restore (a safety copy of the current data is taken first).
+* **Upgrades**: pull, `docker compose up -d --build`; migrations run automatically on start.
+
+## Notes
+
+* SheetJS is installed from its official CDN (`cdn.sheetjs.com`), as recommended by the SheetJS project;
+  the npm registry copy is outdated. Allow that host if your network restricts package downloads.
+* Full-text search uses PostgreSQL; no extra search service is needed.
+
+## Licence
+
+MIT, see the repository [LICENSE](../LICENSE).
