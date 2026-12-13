@@ -5,7 +5,7 @@ import Link from "next/link";
 import { use, useState } from "react";
 import { Gantt, ProjectForm } from "@/components/projects";
 import { invalidateLookups, useLookups } from "@/components/session";
-import { confirmDelete, EmployeeSelect, TaskBoard, TaskForm, TaskRow } from "@/components/tasks";
+import { confirmDelete, EmployeeSelect, QuickAdd, TaskBoard, TaskForm, TaskRow } from "@/components/tasks";
 import { Badge, Card, Empty, ErrorBox, HealthDot, Loading, PersonLink, Progress, Stat, Tabs, useToast } from "@/components/ui";
 import { api, useApi } from "@/lib/api";
 import { fmtDate, label, relDue } from "@/lib/format";
@@ -114,6 +114,7 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
         </Card>
       </div>
 
+      <QuickAdd preset={{ project_id: p.id }} onAdded={reload} placeholder={`Add a task to ${p.name}… e.g. Draft paper @name fri`} />
       <Card title={`Tasks · ${tasks.length}`} pad={taskView !== "list"} actions={<div className="flex items-center gap-2">
         <Tabs value={taskView} onChange={setTaskView} options={[{ value: "list", label: "List" }, { value: "board", label: "Board" }, { value: "gantt", label: "Gantt" }]} />
         <button className="btn" onClick={() => setAddingTask(true)}><Plus size={14} /> Task</button></div>}>

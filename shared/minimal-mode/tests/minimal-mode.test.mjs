@@ -226,10 +226,24 @@ await test('delete without a pop-up, and Undo restores exactly', async () => {
   eq(await p.evaluate(() => JSON.stringify(S.people.map((x) => [x.id, x.manager_id]))), before, 'exact restore');
   eq(p.dialogs, 0, 'no confirm pop-up'); await p.context().close();
 });
-await test('mode off keeps the usual confirm()', async () => {
+await test('mode off: delete also uses Undo instead of a pop-up', async () => {
   const p = await page(); await p.goto(BASE + 'team-management-system/web/#people'); await p.waitForSelector('.tbl');
+  const n = await p.evaluate(() => S.people.length);
   await p.evaluate(() => { location.hash = 'person/' + S.people[0].id; }); await p.click('#main .sec-h button.danger');
-  eq(p.dialogs, 1, 'confirm shown'); await p.context().close();
+  await p.click('.eo-mm-undo button:text("Undo")');
+  eq(await p.evaluate(() => S.people.length), n, 'restored'); eq(p.dialogs, 0, 'no confirm pop-up'); await p.context().close();
+});
+await test('quick add: one line, many lines, both modes', async () => {
+  for (const m of ['0', '1']) {
+    const p = await page(); await p.goto(BASE + `team-management-system/web/?minimal=${m}#tasks`); await p.waitForSelector('.qa-in');
+    const n = await p.evaluate(() => S.tasks.length);
+    await p.fill('.qa-in', 'Draft paper @Aisha #IFRS !high fri'); await p.press('.qa-in', 'Enter');
+    eq(await p.evaluate(() => { const t = S.tasks.at(-1); return [t.name, pname(t.assignee_id), t.priority].join('|'); }), 'Draft paper|Aisha Bello|high', 'parsed');
+    await p.fill('.qa-in', 'one\ntwo\nthree'); await p.press('.qa-in', 'Enter');
+    eq(await p.evaluate(() => S.tasks.length), n + 4, 'four added');
+    ok(await p.evaluate(() => document.activeElement.classList.contains('qa-in')), 'focus stays in the box');
+    eq(p.errors.length, 0, 'no errors'); await p.context().close();
+  }
 });
 await test('filters sit behind one disclosure and stay open while filtering', async () => {
   const p = await page(); await p.goto(BASE + 'team-management-system/web/?minimal=1#tasks'); await p.waitForSelector('.tbl');

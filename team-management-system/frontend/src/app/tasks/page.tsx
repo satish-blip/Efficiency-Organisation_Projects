@@ -3,7 +3,7 @@
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { useSession } from "@/components/session";
-import { TASK_STATUSES, TaskBoard, TaskForm, TaskRow } from "@/components/tasks";
+import { QuickAdd, TASK_STATUSES, TaskBoard, TaskForm, TaskRow } from "@/components/tasks";
 import { Card, Empty, ErrorBox, Loading, PageHeader, Tabs } from "@/components/ui";
 import { useApi } from "@/lib/api";
 import { label } from "@/lib/format";
@@ -44,6 +44,8 @@ export default function TasksPage() {
         <input className="input max-w-56" placeholder="Filter…" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="ml-auto"><Tabs value={layout} onChange={setLayout} options={[{ value: "list", label: "List" }, { value: "board", label: "Board" }]} /></div>
       </div>
+      <QuickAdd preset={scope === "mine" && me?.employee ? { assignee_id: me.employee.id } : {}} onAdded={reload}
+        placeholder={scope === "mine" ? "Add a task for yourself… e.g. Send pack #IFRS fri (or @name for someone else)" : undefined} />
       <ErrorBox error={error} />
       {loading && !data ? <Loading /> : !data?.length ? <Empty>No tasks match.</Empty> : layout === "board" ? (
         <TaskBoard tasks={data} onChange={reload} />
