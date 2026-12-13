@@ -696,6 +696,7 @@
     updateProgressUI();
     setupDatasetModal();
 
+    if (window.EODesign) window.EODesign.picker(document.getElementById('design-btn'));
     document.getElementById('theme-toggle').addEventListener('click', () => {
       state.theme = state.theme === 'dark' ? 'light' : 'dark';
       applyTheme();

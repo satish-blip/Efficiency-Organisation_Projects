@@ -9,6 +9,8 @@ import { Segmented } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { updateSettings, useSettings, type ThemePreference } from '@/store/settings';
 import { openStartFresh } from '@/store/ui';
+import { DESIGN_THEMES } from '@/lib/designThemes';
+import { cn } from '@/lib/utils';
 import { usingMemoryFallback } from '@/db/database';
 import {
   startFresh,
@@ -46,6 +48,37 @@ function Section({ icon, title, description, children }: { icon: ReactNode; titl
       </div>
       <div className="space-y-3">{children}</div>
     </Card>
+  );
+}
+
+function DesignPicker({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+  return (
+    <div role="radiogroup" aria-label="Design theme" className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+      {DESIGN_THEMES.map((t) => {
+        const on = t.id === value;
+        return (
+          <button
+            key={t.id}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            onClick={() => onChange(t.id)}
+            className={cn(
+              'flex cursor-pointer flex-col items-start gap-1 rounded-lg border bg-card px-3 py-2.5 text-left transition-colors hover:border-primary',
+              on && 'border-primary ring-2 ring-primary',
+            )}
+          >
+            <span className="eo-sw flex">
+              {t.swatches.map((c, i) => (
+                <i key={i} style={{ background: c }} />
+              ))}
+            </span>
+            <b className="text-[0.82rem] font-semibold">{t.name}</b>
+            <small className="text-[0.72rem] leading-snug text-muted-foreground">{t.tagline}</small>
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -111,8 +144,13 @@ export function SettingsPage() {
         </Row>
       </Section>
 
-      <Section icon={<Palette />} title="Appearance" description="Light, dark or follow your operating system.">
-        <Row label="Theme">
+      <Section icon={<Palette />} title="Appearance" description="Design theme, light or dark, and layout. Saved in this browser.">
+        <div>
+          <p className="text-[0.82rem] font-medium">Design theme</p>
+          <p className="mb-2 text-[0.72rem] text-muted-foreground">Classic is Orbit's original look. Your choice is shared with the other tools on this site in this browser.</p>
+          <DesignPicker value={s.design} onChange={(design) => updateSettings({ design })} />
+        </div>
+        <Row label="Light or dark">
           <Segmented<ThemePreference>
             value={s.theme}
             onChange={(theme) => updateSettings({ theme })}

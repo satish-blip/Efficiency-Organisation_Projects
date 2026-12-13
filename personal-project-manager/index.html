@@ -18,6 +18,8 @@
         var t = JSON.parse(localStorage.getItem('orbit:settings') || '{}').theme || 'system';
         var dark = t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
         document.documentElement.classList.toggle('dark', dark);
+        var d = localStorage.getItem('eo-design');
+        if (d && d !== 'classic') document.documentElement.setAttribute('data-design', d);
       } catch (e) {}
     </script>
   </head>

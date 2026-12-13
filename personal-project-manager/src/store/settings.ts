@@ -1,10 +1,13 @@
 /** User preferences, persisted in LocalStorage so they apply before the database opens. */
 import { createStore, useStore } from './createStore';
+import { DESIGN_STORAGE_KEY, DESIGN_THEMES } from '@/lib/designThemes';
 
 export type ThemePreference = 'light' | 'dark' | 'system';
 
 export interface Settings {
   theme: ThemePreference;
+  /** Design theme id ('classic' = Orbit's own look). Shared with the other tools via DESIGN_STORAGE_KEY. */
+  design: string;
   sidebarCollapsed: boolean;
   ownerName: string;
   pomodoroWork: number;
@@ -24,6 +27,7 @@ const KEY = 'orbit:settings';
 
 export const DEFAULT_SETTINGS: Settings = {
   theme: 'system',
+  design: 'classic',
   sidebarCollapsed: false,
   ownerName: 'Me',
   pomodoroWork: 25,
@@ -38,9 +42,18 @@ export const DEFAULT_SETTINGS: Settings = {
   sampleData: true,
 };
 
+export function readDesign(): string {
+  try {
+    const v = localStorage.getItem(DESIGN_STORAGE_KEY);
+    return DESIGN_THEMES.some((t) => t.id === v) ? (v as string) : 'classic';
+  } catch {
+    return 'classic';
+  }
+}
+
 function load(): Settings {
   try {
-    return { ...DEFAULT_SETTINGS, ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>) };
+    return { ...DEFAULT_SETTINGS, ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>), design: readDesign() };
   } catch {
     return DEFAULT_SETTINGS;
   }
@@ -49,6 +62,8 @@ function load(): Settings {
 export const settingsStore = createStore<Settings>(load(), (s) => {
   try {
     localStorage.setItem(KEY, JSON.stringify(s));
+    if (s.design === 'classic') localStorage.removeItem(DESIGN_STORAGE_KEY);
+    else localStorage.setItem(DESIGN_STORAGE_KEY, s.design);
   } catch {
     /* Storage full or blocked: settings stay in memory for this session. */
   }
@@ -65,4 +80,22 @@ export function applyTheme(pref: ThemePreference): void {
   const dark = pref === 'dark' || (pref === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.classList.toggle('dark', dark);
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#111113' : '#ffffff');
+}
+
+/** Apply a design theme: sets <html data-design> and loads the theme's web fonts once. */
+export function applyDesign(id: string): void {
+  const root = document.documentElement;
+  const theme = DESIGN_THEMES.find((t) => t.id === id);
+  if (!theme || theme.id === 'classic') {
+    root.removeAttribute('data-design');
+    return;
+  }
+  root.setAttribute('data-design', theme.id);
+  if (theme.fonts && !document.getElementById(`eo-font-${theme.id}`)) {
+    const link = document.createElement('link');
+    link.id = `eo-font-${theme.id}`;
+    link.rel = 'stylesheet';
+    link.href = theme.fonts;
+    document.head.appendChild(link);
+  }
 }

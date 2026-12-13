@@ -22,22 +22,58 @@ import { useEffect, useState } from 'react';
 
 ChartJS.register(ArcElement, BarController, BarElement, CategoryScale, DoughnutController, Filler, Legend, LinearScale, LineController, LineElement, PointElement, Tooltip);
 
-/** Categorical palette (muted, colour-blind aware ordering). */
-export const SERIES = ['#5b5bd6', '#12a594', '#f76b15', '#d6409f', '#0d74ce', '#ad7f58', '#8e4ec6', '#2b9a66', '#e5484d', '#8b8d98'];
+/** Categorical palette (muted, colour-blind aware ordering). A design theme swaps in its first five. */
+const CLASSIC_SERIES = ['#5b5bd6', '#12a594', '#f76b15', '#d6409f', '#0d74ce', '#ad7f58', '#8e4ec6', '#2b9a66', '#e5484d', '#8b8d98'];
+export const SERIES = [...CLASSIC_SERIES];
+
+/** Resolve a CSS custom property (which may hold color-mix()) to a colour Chart.js can draw. */
+function cssColor(name: string): string {
+  const probe = document.createElement('span');
+  probe.style.color = `var(${name})`;
+  probe.style.display = 'none';
+  document.body.appendChild(probe);
+  const c = getComputedStyle(probe).color;
+  probe.remove();
+  return c;
+}
+
+/** Expand #abc to #aabbcc: callers append a two-digit alpha to these colours. */
+function hex6(c: string): string {
+  const v = c.trim();
+  return /^#[0-9a-f]{3}$/i.test(v) ? `#${v[1]}${v[1]}${v[2]}${v[2]}${v[3]}${v[3]}` : v;
+}
+
+function readChartTheme() {
+  const root = document.documentElement;
+  const dark = root.classList.contains('dark');
+  const design = root.getAttribute('data-design');
+  if (!design) {
+    SERIES.splice(0, SERIES.length, ...CLASSIC_SERIES);
+    return {
+      dark, design, text: dark ? '#9898a3' : '#71717a', grid: dark ? 'rgba(255,255,255,0.06)' : 'rgba(24,24,27,0.06)', primary: dark ? '#7c7cf0' : '#5b5bd6',
+      tipBg: dark ? '#ededef' : '#18181b', tipFg: dark ? '#18181b' : '#fff', font: "'Inter Variable', ui-sans-serif, system-ui, sans-serif",
+    };
+  }
+  const css = getComputedStyle(root);
+  const own = css.getPropertyValue('--chart-series').split(',').map(hex6).filter(Boolean);
+  SERIES.splice(0, SERIES.length, ...own, ...CLASSIC_SERIES.slice(own.length));
+  return {
+    dark, design, text: css.getPropertyValue('--muted-foreground').trim(), grid: cssColor('--chart-grid'), primary: hex6(css.getPropertyValue('--primary')),
+    tipBg: css.getPropertyValue('--foreground').trim(), tipFg: css.getPropertyValue('--background').trim(), font: css.getPropertyValue('--app-font-sans').trim(),
+  };
+}
 
 export function useChartTheme() {
-  const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'));
+  const [theme, setTheme] = useState(readChartTheme);
   useEffect(() => {
-    const obs = new MutationObserver(() => setDark(document.documentElement.classList.contains('dark')));
-    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    const obs = new MutationObserver(() => setTheme(readChartTheme()));
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-design'] });
     return () => obs.disconnect();
   }, []);
-  const text = dark ? '#9898a3' : '#71717a';
-  const grid = dark ? 'rgba(255,255,255,0.06)' : 'rgba(24,24,27,0.06)';
-  ChartJS.defaults.font.family = "'Inter Variable', ui-sans-serif, system-ui, sans-serif";
+  ChartJS.defaults.font.family = theme.font;
   ChartJS.defaults.font.size = 11;
-  ChartJS.defaults.color = text;
-  return { dark, text, grid, primary: dark ? '#7c7cf0' : '#5b5bd6' };
+  ChartJS.defaults.color = theme.text;
+  return theme;
 }
 
 export function baseOptions<T extends 'bar' | 'line'>(theme: ReturnType<typeof useChartTheme>, extra: ChartOptions<T> = {} as ChartOptions<T>): ChartOptions<T> {
@@ -49,9 +85,9 @@ export function baseOptions<T extends 'bar' | 'line'>(theme: ReturnType<typeof u
     plugins: {
       legend: { display: false, labels: { boxWidth: 8, boxHeight: 8, usePointStyle: true, padding: 14 } },
       tooltip: {
-        backgroundColor: theme.dark ? '#ededef' : '#18181b',
-        titleColor: theme.dark ? '#18181b' : '#fff',
-        bodyColor: theme.dark ? '#18181b' : '#fff',
+        backgroundColor: theme.tipBg,
+        titleColor: theme.tipFg,
+        bodyColor: theme.tipFg,
         padding: 10,
         cornerRadius: 8,
         boxPadding: 4,

@@ -6,7 +6,8 @@ import { DataProvider } from '@/hooks/useData';
 import { db, initDatabase } from '@/db/database';
 import { importBackup, readLatestSnapshot, startAutoBackup, writeSnapshot } from '@/db/backup';
 import { seedSampleData } from '@/db/seed';
-import { applyTheme, getSettings, settingsStore, updateSettings } from '@/store/settings';
+import { applyDesign, applyTheme, getSettings, readDesign, settingsStore, updateSettings } from '@/store/settings';
+import { DESIGN_STORAGE_KEY } from '@/lib/designThemes';
 import iconSvg from '../public/icon.svg?raw';
 
 declare const __STANDALONE__: boolean;
@@ -15,6 +16,12 @@ async function bootstrap() {
   applyTheme(getSettings().theme);
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => applyTheme(getSettings().theme));
   settingsStore.subscribe(() => applyTheme(getSettings().theme));
+  applyDesign(getSettings().design);
+  settingsStore.subscribe(() => applyDesign(getSettings().design));
+  // Another tab (or another tool on this site) changed the design theme.
+  window.addEventListener('storage', (e) => {
+    if (e.key === DESIGN_STORAGE_KEY && readDesign() !== getSettings().design) updateSettings({ design: readDesign() });
+  });
 
   if (__STANDALONE__) {
     // The single-file build has no separate icon file: inline the favicon.
