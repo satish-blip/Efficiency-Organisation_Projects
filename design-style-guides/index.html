@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>5 Website Design Style Guides — Interactive Visual Showcase</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=Space+Mono:wght@400;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/showcase.css" />
+</head>
+<body>
+  <!-- Global Style Switcher Chrome -->
+  <header class="switcher-bar">
+    <div class="switcher-left">
+      <a href="#overview" class="switcher-brand">✦ 5 Style Guides</a>
+      <nav class="switcher-tabs" id="switcher-tabs" aria-label="Style guide switcher">
+        <a href="#overview" class="sw-tab" data-route="overview">All 5</a>
+        <a href="#chrono" class="sw-tab" data-route="chrono">1. Chrono Swiss</a>
+        <a href="#marginalia" class="sw-tab" data-route="marginalia">2. Marginalia</a>
+        <a href="#phosphor" class="sw-tab" data-route="phosphor">3. Phosphor &amp; Putty</a>
+        <a href="#travertine" class="sw-tab" data-route="travertine">4. Travertine &amp; Moss</a>
+        <a href="#specimen" class="sw-tab" data-route="specimen">5. Specimen Lab 04</a>
+      </nav>
+    </div>
+    <div class="switcher-right">
+      <div class="vp-toggle" role="group" aria-label="Viewport preview width">
+        <button type="button" class="vp-btn active" data-vp="desktop">Desktop</button>
+        <button type="button" class="vp-btn" data-vp="mobile">390px</button>
+      </div>
+      <a href="../" class="sw-home-link">← Projects</a>
+    </div>
+  </header>
+
+  <!-- Main Stage (Desktop full-width or Mobile 390px preview frame) -->
+  <div class="stage-outer" id="stage-outer">
+    <main class="stage-frame" id="stage"></main>
+  </div>
+
+  <!-- Copy Toast -->
+  <div class="copy-toast" id="copy-toast" role="status" aria-live="polite"></div>
+
+  <script defer src="js/showcase.js"></script>
+</body>
+</html>
