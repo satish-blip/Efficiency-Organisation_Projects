@@ -273,7 +273,19 @@ footer{font-size:12.5px;color:var(--muted);margin-top:36px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 /* An inline disclosure (in a toolbar): sits after the primary action and opens downward. */
 :root[data-minimalistic-mode=true] .eo-adv.eo-adv-inline{order:2;width:auto;flex-basis:auto}
-/* ---- landing: Minimalistic Mode layout ---- */
+/* ---- Landing page: Minimalistic Mode layout ---- */
+:root[data-minimalistic-mode=true] main{max-width:780px;padding:48px 24px 80px;background-image:none}
+:root[data-minimalistic-mode=true] .kick,:root[data-minimalistic-mode=true] .chips,:root[data-minimalistic-mode=true] .tool .mono,:root[data-minimalistic-mode=true] .tool .n,:root[data-minimalistic-mode=true] .tool.soon{display:none}
+:root[data-minimalistic-mode=true] .hero h1{font-size:38px;border-bottom-color:var(--line)}
+:root[data-minimalistic-mode=true] .hero p,:root[data-minimalistic-mode=true] .tool p{max-width:65ch;line-height:1.6}
+:root[data-minimalistic-mode=true] .tool{grid-template-columns:1fr;gap:14px;border-top-width:1px;box-shadow:none;padding:26px 28px;margin-bottom:22px}
+:root[data-minimalistic-mode=true] .acts{flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px}
+:root[data-minimalistic-mode=true] .acts .eo-adv{width:auto;flex:1 1 220px}
+:root[data-minimalistic-mode=true] .acts .eo-adv-body{flex-direction:column;align-items:stretch}
+:root[data-minimalistic-mode=true] .btn{min-height:44px;padding:11px 18px;box-shadow:none}
+:root[data-minimalistic-mode=true] .ibtn{width:44px;height:44px}
+:root[data-minimalistic-mode=true] .top{padding:12px 24px}
+:root[data-minimalistic-mode=true] .top .eo-mm-toggle{min-height:44px}
 /* eo-minimal:end */
 </style>
 <script id="eo-minimal-js">
@@ -361,7 +373,8 @@ footer{font-size:12.5px;color:var(--muted);margin-top:36px}
     var bs = bar.querySelectorAll("button");
     bs[0].onclick = function () { hideBar(); if (fn) fn(); };
     bs[1].onclick = hideBar;
-    document.body.appendChild(bar);
+    // Inside an open modal <dialog> the rest of the page is inert, so the bar goes into the dialog.
+    (document.querySelector("dialog[open]") || document.body).appendChild(bar);
     barT = setTimeout(hideBar, ms || 8000);
   }
 
@@ -467,7 +480,9 @@ footer{font-size:12.5px;color:var(--muted);margin-top:36px}
 
   var u = fromUrl();
   if (u !== null) set(u); else apply(get());
-  window.EOMinimal = { get: isOn, set: set, toggle: toggle, onChange: onChange, adv: adv, undo: undo, draft: draft, autosave: autosave };
+  /** Puts saved values back into the safe fields inside rootEl (used for Undo after a draft is discarded). */
+  function fill(rootEl, obj) { if (rootEl && obj) write(fields(rootEl), obj); }
+  window.EOMinimal = { get: isOn, set: set, toggle: toggle, onChange: onChange, adv: adv, undo: undo, draft: draft, autosave: autosave, fill: fill, snapshot: function (rootEl) { return read(fields(rootEl)); } };
 })();
 // eo-minimal:end
 </script>
@@ -478,6 +493,7 @@ footer{font-size:12.5px;color:var(--muted);margin-top:36px}
   <span class="sp"></span>
   <a class="ibtn" style="display:grid;place-items:center;text-decoration:none" href="https://github.com/satish-blip/Efficiency-Organisation_Projects" title="Source on GitHub" aria-label="Source on GitHub">{ }</a>
   <button class="ibtn" id="designBtn" aria-label="Choose a design theme" title="Design theme">🎨</button>
+  <button type="button" class="eo-mm-toggle" data-eo-minimal-toggle aria-pressed="false" aria-label="Minimalistic Mode" title="Minimalistic Mode: fewer distractions (Alt+M)"><span class="eo-mm-l">Minimalistic Mode</span><span class="eo-mm-s">Off</span></button>
   <button class="ibtn" id="themeBtn" aria-label="Switch light / dark" title="Switch light / dark">☾</button>
 </header>
 <main>
@@ -497,8 +513,10 @@ footer{font-size:12.5px;color:var(--muted);margin-top:36px}
     </div>
     <div class="acts">
       <a class="btn primary" href="team-management-system/web/">Open the app →</a>
+      <div class="eo-adv" data-open="false"><button type="button" class="eo-adv-btn" aria-expanded="false" aria-controls="lp-more-1"><span class="eo-adv-ch" aria-hidden="true">▸</span>More</button><div class="eo-adv-body" id="lp-more-1">
       <a class="btn" href="team-management-system/web/#backup" title="Save the app as one HTML file that runs anywhere, offline">⤓ Download (.html)</a>
       <a class="btn" href="https://github.com/satish-blip/Efficiency-Organisation_Projects/tree/main/team-management-system">Full-stack version &amp; docs</a>
+      </div></div>
     </div>
   </article>
 
@@ -512,7 +530,9 @@ footer{font-size:12.5px;color:var(--muted);margin-top:36px}
     </div>
     <div class="acts">
       <a class="btn primary" href="learn-sas-in-3-hours/">Start the course →</a>
+      <div class="eo-adv" data-open="false"><button type="button" class="eo-adv-btn" aria-expanded="false" aria-controls="lp-more-2"><span class="eo-adv-ch" aria-hidden="true">▸</span>More</button><div class="eo-adv-body" id="lp-more-2">
       <a class="btn" href="learn-sas-in-3-hours/cheatsheet.html">A4 cheat sheet</a>
+      </div></div>
     </div>
   </article>
 
@@ -526,8 +546,10 @@ footer{font-size:12.5px;color:var(--muted);margin-top:36px}
     </div>
     <div class="acts">
       <a class="btn primary" href="personal-project-manager/app/">Open Orbit →</a>
+      <div class="eo-adv" data-open="false"><button type="button" class="eo-adv-btn" aria-expanded="false" aria-controls="lp-more-3"><span class="eo-adv-ch" aria-hidden="true">▸</span>More</button><div class="eo-adv-body" id="lp-more-3">
       <a class="btn" href="personal-project-manager/download/orbit-standalone.html" download title="One HTML file that runs from your disk, offline">⤓ Download (.html)</a>
       <a class="btn" href="https://github.com/satish-blip/Efficiency-Organisation_Projects/tree/main/personal-project-manager">Source &amp; docs</a>
+      </div></div>
     </div>
   </article>
 
@@ -541,8 +563,10 @@ footer{font-size:12.5px;color:var(--muted);margin-top:36px}
     </div>
     <div class="acts">
       <a class="btn primary" href="communication-skills/actuarial-communication-plan.pdf">Open the slide pack →</a>
+      <div class="eo-adv" data-open="false"><button type="button" class="eo-adv-btn" aria-expanded="false" aria-controls="lp-more-4"><span class="eo-adv-ch" aria-hidden="true">▸</span>More</button><div class="eo-adv-body" id="lp-more-4">
       <a class="btn" href="communication-skills/actuarial-communication-plan.pdf" download>⤓ Download (.pdf)</a>
       <a class="btn" href="https://github.com/satish-blip/Efficiency-Organisation_Projects/tree/main/communication-skills">Read me</a>
+      </div></div>
     </div>
   </article>
 
