@@ -117,3 +117,16 @@ def test_messy_demo_notebook_end_to_end():
     assert res["summary"]["declarations_count"] == 5
     assert res["summary"]["parse_errors_count"] == 0
     assert res["summary"]["warnings_count"] >= 3
+
+
+def test_render_buckets_html_contains_sections():
+    from jupyter_buckets.display import render_buckets_html
+
+    demo_path = Path(__file__).resolve().parent.parent / "examples" / "messy_demo.ipynb"
+    res = analyze_notebook_file(demo_path)
+    rendered = render_buckets_html(res)
+    assert "Installs Bucket" in rendered
+    assert "Imports Bucket" in rendered
+    assert "Declarations Bucket" in rendered
+    assert "Hygiene Warnings" in rendered
+    assert "Consolidated Safe Imports" in rendered

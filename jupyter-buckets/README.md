@@ -34,6 +34,11 @@ jupyter notebook
 
 Once Jupyter starts, open **`http://localhost:8888/jupyter-buckets/`** in a browser tab alongside your notebook. Select any `.ipynb` file (or try `examples/messy_demo.ipynb`) and toggle **Auto-Refresh** to watch your buckets update live as you save.
 
+### Examples
+
+- **[`examples/buckets_walkthrough.ipynb`](examples/buckets_walkthrough.ipynb)** — Fully executed walkthrough notebook with saved outputs showing `jupyter_buckets.show(...)` inline tables, hygiene warnings, consolidated imports, and Scoped Trace.
+- **[`examples/messy_demo.ipynb`](examples/messy_demo.ipynb)** — Compact messy-notebook fixture with scattered `!pip` / `%pip` installs, duplicates, unused imports, and shadowed definitions.
+
 ### Quick CLI Check (No Server Needed)
 
 ```bash
