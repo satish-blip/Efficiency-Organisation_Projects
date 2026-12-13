@@ -13,6 +13,7 @@ This folder is the **single source of truth** for the project's vision, non-nego
 | [`03-buckets-spec.md`](03-buckets-spec.md) | Exact parsing rules for Installs, Imports, Declarations, and Scoped Lineage, Python edge cases, and JSON API schema. |
 | [`04-roadmap-and-milestones.md`](04-roadmap-and-milestones.md) | Step-by-step milestone checklist, acceptance criteria, and verification commands. |
 | [`05-self-hosting-and-ecosystem.md`](05-self-hosting-and-ecosystem.md) | Local vs. Docker self-hosting, reusing Buckaroo / PyGWalker / `uv`, and `.ipynb` portability. |
+| [`06-ui-master-plan.md`](06-ui-master-plan.md) | **UI Master Plan:** Zero-Node Split-View Studio architecture (Live Sidebar + Notebook 7, Focus Mode, Previewed Tidy + Undo, Constant Controls, Visual Block Inserter) and Phase C roadmap. |
 
 ---
 

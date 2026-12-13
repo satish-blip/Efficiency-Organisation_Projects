@@ -20,21 +20,23 @@ python3 -m jupyter_buckets.parser examples/messy_demo.ipynb --summary
 
 ---
 
-## Step 2 — Native Sidebar Plugin, Opt-In Tidy & Beginner Hints *(Next)*
-Goal: Bring Buckets directly inside the Jupyter Notebook 7 / JupyterLab 4 left sidebar.
+## Step 2 — Lightweight Split-View Studio UI (UI Phases A + B) *(Complete)*
+Goal: Deliver a native-feeling, zero-Node.js Split-View Studio right inside `/jupyter-buckets/` (Live Buckets Sidebar + embedded Notebook 7).
 
-- [ ] Thin TypeScript JupyterLab 4 / NB7 sidebar extension calling `POST /jupyter-buckets/api/analyze-cells`
-- [ ] Click any bucket item to scroll & focus the exact cell in the active notebook
-- [ ] Opt-in **"Tidy Imports & Installs"** modal with diff preview (skips unsafe-to-hoist imports automatically, supports undo)
-- [ ] Cell-margin upstream/downstream highlight when tracing a variable or cell
-- [ ] Minimal error banner for top 4 beginner errors (`ModuleNotFoundError`, `NameError`, `KeyError`, `FileNotFoundError`) while keeping the real traceback visible underneath
+- [x] Zero-Node Split-View Studio (`/jupyter-buckets/` embeds live same-origin Notebook 7 alongside Buckets Sidebar)
+- [x] Click any bucket item to scroll & flash the exact cell inside the live Notebook 7 pane
+- [x] **Focus Mode** toggle (visually collapses pure-setup cells without touching code)
+- [x] Opt-in **"Tidy Imports"** modal with diff preview (skips unsafe-to-hoist imports) + automatic `.buckets-bak` **1-click Undo**
+- [x] **Live Constant Controls** for literal `UPPER_CASE` constants in the Declarations tab
+- [x] **Scoped Lineage Margin Rails** (blue upstream / green downstream highlights on live Notebook 7 cells)
+- [x] **Install Package UI Box** + Starter Pack chips + **"+ Visual Block"** inserter (Load CSV/Excel, Buckaroo, PyGWalker, Recipes)
 
 ---
 
-## Step 3 — Self-Hosted Low-Code DS Bundle
-Goal: Make everyday data exploration UI-first by bundling proven open-source Jupyter tools.
+## Step 3 — Optional Phase C Enhancements (Flow Map, Error Hints & Turnkey Docker)
+Goal: Add optional visual power-ups while keeping the core lightweight.
 
-- [ ] Enable **Buckaroo** (instant column histograms + low-code Pandas transforms) in Docker image
-- [ ] Enable **PyGWalker** (Tableau-style drag-and-drop charting) in Docker image
-- [ ] Add compact beginner toolbar buttons: *Load CSV/Excel*, *Explore Table (Buckaroo)*, *Build Chart (PyGWalker)*
-- [ ] Add `uv pip install` UI box inside the Installs bucket tab
+- [ ] Grouped Pipeline Flow Map (grouped by Markdown `#` headings + single-symbol filter)
+- [ ] Minimal error banner for top 5 beginner errors (`ModuleNotFoundError`, `NameError`, `KeyError`, `FileNotFoundError`, `SyntaxError`)
+- [ ] Masked `.env` Secrets Drawer
+- [ ] Turnkey Docker image with **Buckaroo** + **PyGWalker** enabled out of the box

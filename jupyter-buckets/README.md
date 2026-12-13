@@ -62,9 +62,9 @@ Then open `http://localhost:8888/jupyter-buckets/` (Buckets UI) or `http://local
 
 | Step | Scope | Status |
 | :--- | :--- | :--- |
-| **Step 1** | Ultra-minimalist pure-Python `ast` parser, Jupyter Server extension, zero-build live Buckets UI, CLI, demo notebook, tests, Docker setup, living docs | **Complete** |
-| **Step 2** | Native JupyterLab 4 / Notebook 7 left-sidebar plugin, opt-in previewed "Tidy Imports" action, cell-margin lineage highlight, top-4 beginner error hints | Planned |
-| **Step 3** | Self-hosted low-code DS bundle (`uv`, Buckaroo, PyGWalker, beginner quick-insert toolbar) | Planned |
+| **Step 1** | Ultra-minimalist pure-Python `ast` parser, Jupyter Server extension, inline `jupyter_buckets.show()`, CLI, executed walkthrough notebook, tests, Docker setup, living docs | **Complete** |
+| **Step 2** | **Zero-Node Split-View Studio UI** (`/jupyter-buckets/`): side-by-side live Notebook 7 + Buckets Sidebar, click-to-scroll, Focus Mode, previewed Tidy Imports + 1-click Undo, live Constant Controls, Install Package UI + Starter Packs, `+ Visual Block` inserter, Scoped Trace margin rails | **Complete** |
+| **Step 3** | Optional Phase C enhancements: Grouped Pipeline Flow Map, Top-5 Error Helper Strip, `.env` Secrets Drawer, turnkey Buckaroo + PyGWalker Docker image | Planned |
 
 See [`docs/04-roadmap-and-milestones.md`](docs/04-roadmap-and-milestones.md) for the full checklist.
 

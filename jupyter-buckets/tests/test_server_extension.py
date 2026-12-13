@@ -43,7 +43,7 @@ def _make_handler(handler_cls, method: str = "GET", uri: str = "/", body: bytes 
 def test_server_extension_paths_and_make_handlers():
     assert _jupyter_server_extension_paths() == [{"module": "jupyter_buckets"}]
     handlers = make_handlers("/", ROOT_DIR)
-    assert len(handlers) == 5
+    assert len(handlers) == 11
 
 
 def test_serves_html_ui():

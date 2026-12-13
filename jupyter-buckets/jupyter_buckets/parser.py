@@ -180,6 +180,23 @@ def _first_doc_line(node: ast.AST) -> str:
     return doc.strip().splitlines()[0].strip()
 
 
+def _literal_constant_meta(node: ast.AST | None) -> tuple[Any, str | None]:
+    """Return (value, kind) if node is a safe editable literal (number/bool/string)."""
+    if node is None:
+        return None, None
+    try:
+        val = ast.literal_eval(node)
+    except Exception:
+        return None, None
+    if isinstance(val, bool):
+        return val, "bool"
+    if isinstance(val, (int, float)):
+        return val, "number"
+    if isinstance(val, str) and len(val) <= 120:
+        return val, "string"
+    return None, None
+
+
 def _truncate(text: str, limit: int = 60) -> str:
     text = " ".join(text.split())
     return text if len(text) <= limit else text[: limit - 1] + "…"
@@ -387,12 +404,15 @@ def analyze_cells(cells: list[dict[str, Any]], notebook_path: str | None = None)
                     if isinstance(target, ast.Name):
                         cell_defines.add(target.id)
                         if UPPER_CONST_RE.match(target.id):
+                            c_val, c_type = _literal_constant_meta(stmt.value)
                             declarations.append(
                                 {
                                     "name": target.id,
                                     "kind": "constant",
                                     "signature": f"{target.id} = {_truncate(ast.unparse(stmt.value))}",
                                     "docstring": "",
+                                    "constant_value": c_val,
+                                    "constant_type": c_type,
                                     "cell_index": idx,
                                     "line": stmt.lineno,
                                 }
@@ -403,12 +423,15 @@ def analyze_cells(cells: list[dict[str, Any]], notebook_path: str | None = None)
                 if UPPER_CONST_RE.match(name):
                     val_str = f" = {_truncate(ast.unparse(stmt.value))}" if stmt.value else ""
                     ann_str = ast.unparse(stmt.annotation)
+                    c_val, c_type = _literal_constant_meta(stmt.value)
                     declarations.append(
                         {
                             "name": name,
                             "kind": "constant",
                             "signature": f"{name}: {ann_str}{val_str}",
                             "docstring": "",
+                            "constant_value": c_val,
+                            "constant_type": c_type,
                             "cell_index": idx,
                             "line": stmt.lineno,
                         }
@@ -426,6 +449,9 @@ def analyze_cells(cells: list[dict[str, Any]], notebook_path: str | None = None)
 
         loads_by_cell[idx] = cell_loads
         inplace_examples = _detect_inplace_mutations(tree)
+        is_pure_setup = bool(tree.body) and all(
+            isinstance(s, (ast.Import, ast.ImportFrom, ast.Pass)) for s in tree.body
+        )
         cells_lineage.append(
             {
                 "cell_index": idx,
@@ -433,6 +459,7 @@ def analyze_cells(cells: list[dict[str, Any]], notebook_path: str | None = None)
                 "uses": sorted(cell_loads - cell_defines),
                 "has_inplace_mutation": bool(inplace_examples),
                 "inplace_examples": inplace_examples,
+                "is_pure_setup": is_pure_setup,
             }
         )
 
