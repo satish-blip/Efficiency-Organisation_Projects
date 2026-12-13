@@ -20,6 +20,11 @@ import { formatDate, formatHours, modKey, readFileAsDataURL, round, uid } from '
 import { startTracking } from '@/store/timer';
 import { toast } from '@/store/toast';
 import { MarkdownEditor } from '@/features/notes/MarkdownEditor';
+import { AdvancedOptions, SavedIndicator, useMinimalisticMode, useToolAutosave } from '@/lib/minimalMode';
+import { cn } from '@/lib/utils';
+
+/** Fields a new-task draft keeps across reloads in Minimalistic Mode (no attachments: they can be large files). */
+type TaskDraftFields = Pick<Task, 'title' | 'description' | 'status' | 'projectId' | 'dueDate'>;
 
 const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
 
@@ -38,12 +43,26 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
   const [draft, setDraft] = useState<Task | null>(null);
   const [link, setLink] = useState('');
   const [manualMinutes, setManualMinutes] = useState('');
+  const [minimal] = useMinimalisticMode();
+  const isNewTask = !id;
+  const fields: TaskDraftFields | Record<string, never> = draft
+    ? { title: draft.title, description: draft.description, status: draft.status, projectId: draft.projectId, dueDate: draft.dueDate }
+    : {};
+  const autosave = useToolAutosave<Partial<TaskDraftFields>>('orbit:new-task', fields, {
+    enabled: minimal && isNewTask,
+    save: !!(draft && (draft.title.trim() || draft.description.trim())),
+  });
+  const [usedDraft, setUsedDraft] = useState(false);
 
   useEffect(() => {
     void (async () => {
       const existing = id ? await db.tasks.get(id) : undefined;
-      setDraft(existing ?? newTask({ title: '', ...defaults }));
+      const restored = !existing && autosave.restored && (autosave.restored.title || autosave.restored.description) ? autosave.restored : null;
+      setUsedDraft(!!restored);
+      setDraft(existing ?? newTask({ title: '', ...defaults, ...(restored ?? {}) }));
     })();
+    // autosave.restored is read once on mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, defaults]);
 
   const entries = useMemo(() => (id ? timeEntries.filter((e) => e.taskId === id).sort((a, b) => b.start.localeCompare(a.start)) : []), [id, timeEntries]);
@@ -64,6 +83,7 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
       return;
     }
     await saveTask({ ...draft, title: draft.title.trim() });
+    if (isNew) autosave.clear();
     toast(isNew ? 'Task created' : 'Task saved', { description: draft.title, tone: 'success' });
     onClose();
   };
@@ -93,17 +113,44 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
       }}
     >
       <DialogTitle className="sr-only">{isNew ? 'New task' : 'Edit task'}</DialogTitle>
-      <div className="grid md:grid-cols-[1fr_300px]">
-        <div className="space-y-4 p-5 md:border-r min-w-0">
+      <div className={cn('grid', !minimal && 'md:grid-cols-[1fr_300px]')}>
+        <div className={cn('space-y-4 p-5 min-w-0', !minimal && 'md:border-r')}>
+          {minimal && (
+            <p className="text-sm font-medium">
+              Title <span className="font-normal text-muted-foreground">(required)</span>
+            </p>
+          )}
           <input
             autoFocus={isNew}
             value={draft.title}
             onChange={(e) => set({ title: e.target.value })}
             placeholder="Task title"
-            className="w-full bg-transparent text-lg font-semibold tracking-tight outline-none placeholder:text-muted-foreground/50 pr-8"
+            className={cn('w-full bg-transparent text-lg font-semibold tracking-tight outline-none placeholder:text-muted-foreground/50 pr-8', minimal && '-mt-2 rounded-md border bg-card px-3 py-2')}
             aria-label="Task title"
           />
-          <Textarea value={draft.description} onChange={(e) => set({ description: e.target.value })} placeholder="Add a description…" rows={3} aria-label="Description" />
+          <div>
+            {minimal && <p className="mb-1.5 text-sm font-medium">Description</p>}
+            <Textarea value={draft.description} onChange={(e) => set({ description: e.target.value })} placeholder="Add a description…" rows={3} aria-label="Description" />
+          </div>
+          {minimal && (
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Field label="Status">
+                <NativeSelect value={draft.status} onChange={(v: TaskStatus) => set({ status: v, progress: v === 'done' ? 100 : draft.progress })} options={TASK_STATUSES.map((s) => ({ value: s, label: TASK_STATUS_META[s].label }))} />
+              </Field>
+              <Field label="Project">
+                <NativeSelect value={draft.projectId ?? ''} onChange={(v) => set({ projectId: v || null })} placeholder="No project" options={projects.map((p) => ({ value: p.id, label: p.name }))} />
+              </Field>
+              <Field label="Due date">
+                <Input type="date" value={draft.dueDate ?? ''} onChange={(e) => set({ dueDate: e.target.value || null })} />
+              </Field>
+              <p className="text-sm text-muted-foreground sm:col-span-3">
+                Priority: <PriorityBadge priority={draft.priorityOverride ? draft.priority : computed} /> {draft.priorityOverride ? '(set by hand)' : '(worked out from importance, impact and urgency)'}
+              </p>
+            </div>
+          )}
+
+          <AdvancedOptions block label="Advanced options" summary={advancedSummary(draft)}>
+          <div className={cn(minimal && 'space-y-4')}>
 
           <div>
             <p className="mb-1.5 text-xs font-medium text-muted-foreground">Notes</p>
@@ -192,15 +239,71 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
               </div>
             </div>
           )}
+          </div>
+          {minimal && renderSide()}
+          </AdvancedOptions>
         </div>
 
-        <div className="space-y-3.5 bg-muted/25 p-5">
+        {!minimal && renderSide()}
+      </div>
+      <DialogFooter className="justify-between">
+        <div>
+          {!isNew && (
+            <Button
+              variant="ghost"
+              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+              onClick={async () => {
+                const snapshot = draft;
+                await deleteTasks([draft.id]);
+                onClose();
+                toast('Task deleted', { description: snapshot.title, action: { label: 'Undo', onClick: () => void db.tasks.put(snapshot) } });
+              }}
+            >
+              <Trash2 /> Delete
+            </Button>
+          )}
+          {isNew && minimal && usedDraft && (
+            <Button
+              variant="ghost"
+              onClick={() => {
+                const before = draft;
+                setDraft({ ...draft, title: '', description: '', dueDate: null });
+                setUsedDraft(false);
+                toast('Draft discarded', { action: { label: 'Undo', onClick: () => setDraft(before) } });
+              }}
+            >
+              Discard draft
+            </Button>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          {minimal && isNew && <SavedIndicator status={autosave.status} />}
+          {minimal && isNew && usedDraft && autosave.status === 'idle' && <span className="text-[0.8rem] text-muted-foreground">Your unsaved draft is back</span>}
+          <span className="hidden text-[0.7rem] text-muted-foreground sm:inline">{modKey} + Enter to save</span>
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button onClick={() => void save()}>{isNew ? 'Create task' : 'Save changes'}</Button>
+        </div>
+      </DialogFooter>
+    </DialogContent>
+  );
+
+  /** The settings column: beside the editor normally, inside Advanced options in Minimalistic Mode. */
+  function renderSide() {
+    if (!draft) return null;
+    return (
+        <div className={cn('space-y-3.5 p-5', minimal ? 'rounded-lg border bg-muted/25' : 'bg-muted/25')}>
+          {!minimal && (
+            <>
           <Field label="Status">
             <NativeSelect value={draft.status} onChange={(v: TaskStatus) => set({ status: v, progress: v === 'done' ? 100 : draft.progress })} options={TASK_STATUSES.map((s) => ({ value: s, label: TASK_STATUS_META[s].label }))} />
           </Field>
           <Field label="Project">
             <NativeSelect value={draft.projectId ?? ''} onChange={(v) => set({ projectId: v || null })} placeholder="No project" options={projects.map((p) => ({ value: p.id, label: p.name }))} />
           </Field>
+            </>
+          )}
 
           <div className="rounded-lg border bg-card p-3 space-y-2">
             <div className="flex items-center justify-between">
@@ -233,9 +336,11 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
             <Field label="Start">
               <Input type="date" value={draft.startDate ?? ''} onChange={(e) => set({ startDate: e.target.value || null })} />
             </Field>
+            {!minimal && (
             <Field label="Due">
               <Input type="date" value={draft.dueDate ?? ''} onChange={(e) => set({ dueDate: e.target.value || null })} />
             </Field>
+            )}
             <Field label="Estimated h">
               <Input type="number" min={0} step={0.25} value={draft.estimatedHours} onChange={(e) => set({ estimatedHours: Number(e.target.value) })} />
             </Field>
@@ -310,32 +415,19 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
             )}
           </div>
         </div>
-      </div>
-      <DialogFooter className="justify-between">
-        <div>
-          {!isNew && (
-            <Button
-              variant="ghost"
-              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-              onClick={async () => {
-                const snapshot = draft;
-                await deleteTasks([draft.id]);
-                onClose();
-                toast('Task deleted', { description: snapshot.title, action: { label: 'Undo', onClick: () => void db.tasks.put(snapshot) } });
-              }}
-            >
-              <Trash2 /> Delete
-            </Button>
-          )}
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="hidden text-[0.7rem] text-muted-foreground sm:inline">{modKey} + Enter to save</span>
-          <Button variant="outline" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button onClick={() => void save()}>{isNew ? 'Create task' : 'Save changes'}</Button>
-        </div>
-      </DialogFooter>
-    </DialogContent>
-  );
+    );
+  }
+}
+
+/** Short note of what is set inside Advanced options, so nothing is hidden by surprise. */
+function advancedSummary(t: Task): string {
+  const bits: string[] = [];
+  if (t.tags.length) bits.push(`${t.tags.length} tag${t.tags.length > 1 ? 's' : ''}`);
+  if (t.dependencies.length) bits.push(`${t.dependencies.length} dependenc${t.dependencies.length > 1 ? 'ies' : 'y'}`);
+  if (t.estimatedHours) bits.push(`${t.estimatedHours} h estimate`);
+  if (t.recurrence) bits.push('recurring');
+  if (t.milestone) bits.push('milestone');
+  if (t.attachments.length) bits.push(`${t.attachments.length} attachment${t.attachments.length > 1 ? 's' : ''}`);
+  if (t.notes.trim()) bits.push('notes');
+  return bits.join(' · ');
 }

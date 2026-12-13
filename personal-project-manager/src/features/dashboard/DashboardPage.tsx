@@ -13,11 +13,13 @@ import { navigate } from '@/hooks/useRoute';
 import { useSettings } from '@/store/settings';
 import { openProject, openQuickAdd, openStartFresh, openTask } from '@/store/ui';
 import { updateSettings } from '@/store/settings';
-import { completedPerWeek, createdPerWeek, dashboardStats, goalProgress, lastWeeks, periodInterval, priorityDistribution, timeByProject, velocityPerWeek } from '@/lib/metrics';
+import { isOverdue, completedPerWeek, createdPerWeek, dashboardStats, goalProgress, lastWeeks, periodInterval, priorityDistribution, timeByProject, velocityPerWeek } from '@/lib/metrics';
 import { PRIORITY_META } from '@/lib/constants';
 import { PRIORITIES } from '@/types/models';
 import { sortTasks } from '@/lib/filters';
 import { cn, daysUntil, formatHours } from '@/lib/utils';
+import { AdvancedOptions, useMinimalisticMode } from '@/lib/minimalMode';
+import { startPomodoro } from '@/store/timer';
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -47,6 +49,10 @@ export function DashboardPage() {
     .sort((a, b) => (a.dueDate! < b.dueDate! ? -1 : 1))
     .slice(0, 6);
 
+  const [minimal] = useMinimalisticMode();
+  // Minimalistic Mode: the three things to do next (overdue first, then the smart-priority order).
+  const today = [...upNext].sort((a, b) => Number(isOverdue(b)) - Number(isOverdue(a))).slice(0, 3);
+
   const scoreColor = stats.productivityScore >= 70 ? '#2b9a66' : stats.productivityScore >= 40 ? '#d4a017' : '#e5484d';
 
   return (
@@ -62,20 +68,58 @@ export function DashboardPage() {
             {stats.tasksThisWeek} tasks due this week · {stats.completedThisWeek} completed so far
           </p>
         </div>
-        <div className="flex gap-2 no-print">
-          <Button variant="outline" onClick={openStartFresh} title="Remove the sample data and enter your own work">
-            <Sparkles /> Start fresh
-          </Button>
-          <Button variant="outline" onClick={() => openProject(null)}>
-            <FolderKanban /> New project
-          </Button>
+        <div className="flex flex-wrap gap-2 no-print">
+          <AdvancedOptions label="More actions" className="eo-adv-inline">
+            <Button variant="outline" onClick={openStartFresh} title="Remove the sample data and enter your own work">
+              <Sparkles /> Start fresh
+            </Button>
+            <Button variant="outline" onClick={() => openProject(null)}>
+              <FolderKanban /> New project
+            </Button>
+          </AdvancedOptions>
           <Button onClick={() => openQuickAdd()}>
             <Plus /> Quick add
           </Button>
         </div>
       </div>
 
-      {showSample && (
+      {minimal && (
+        <Card>
+          <CardHeader>
+            <div>
+              <CardTitle>Your next step</CardTitle>
+              <CardDescription>The {today.length === 1 ? 'task' : `${today.length} tasks`} to do next. Open one, or start a 25-minute focus session on the first.</CardDescription>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {today.length === 0 && <p className="text-sm text-muted-foreground">Nothing open. Add a task to get started.</p>}
+            <ol className="divide-y rounded-lg border">
+              {today.map((t, i) => {
+                const p = t.projectId ? projectById.get(t.projectId) : undefined;
+                return (
+                  <li key={t.id}>
+                    <button onClick={() => openTask(t.id)} className="flex min-h-12 w-full items-center gap-3 px-4 py-3 text-left hover:bg-accent/50 cursor-pointer">
+                      <span className="w-5 text-sm font-semibold text-muted-foreground">{i + 1}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[0.95rem] font-medium">{t.title}</span>
+                        {p && <span className="text-[0.8rem] text-muted-foreground">{p.name}</span>}
+                      </span>
+                      <DueLabel task={t} className="text-right text-sm" />
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+            {today[0] && (
+              <Button size="lg" className="h-auto min-h-11 max-w-full whitespace-normal py-2 text-left" onClick={() => { startPomodoro(today[0].id); navigate('focus'); }}>
+                <Target /> Start focus on “{today[0].title}”
+              </Button>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {showSample && !minimal && (
         <div className="no-print flex flex-wrap items-center gap-3 rounded-xl border border-primary/25 bg-primary/[0.06] px-4 py-3">
           <Sparkles className="size-4 shrink-0 text-primary" />
           <p className="min-w-0 flex-1 text-[0.82rem]">
@@ -90,6 +134,7 @@ export function DashboardPage() {
         </div>
       )}
 
+      <AdvancedOptions block label="Stats, charts and all open work" summary={`${stats.overdue} overdue · ${stats.tasksThisWeek} due this week`}>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <StatCard index={0} label="Active projects" value={stats.activeProjects} icon={<FolderKanban />} onClick={() => navigate('projects')} />
         <StatCard index={1} label="Completed projects" value={stats.completedProjects} icon={<CheckCircle2 />} tone="success" onClick={() => navigate('projects', null, { status: 'completed' })} />
@@ -313,6 +358,7 @@ export function DashboardPage() {
           </Card>
         </div>
       </div>
+      </AdvancedOptions>
     </div>
   );
 }

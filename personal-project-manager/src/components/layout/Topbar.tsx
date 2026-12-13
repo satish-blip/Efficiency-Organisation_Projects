@@ -8,6 +8,7 @@ import { toggleTheme } from '@/hooks/useShortcuts';
 import { openQuickAdd, uiStore } from '@/store/ui';
 import { modKey } from '@/lib/utils';
 import { usingMemoryFallback } from '@/db/database';
+import { MinimalisticModeToggle } from '@/lib/minimalMode';
 
 export function Topbar() {
   return (
@@ -32,6 +33,7 @@ export function Topbar() {
         </Tooltip>
       )}
       <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
+        <MinimalisticModeToggle />
         <TimerWidget />
         <Tooltip content="Focus mode (F)">
           <Button variant="ghost" size="icon" className="hidden sm:inline-flex" onClick={() => navigate('focus')} aria-label="Focus mode">

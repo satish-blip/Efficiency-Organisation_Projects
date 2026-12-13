@@ -9,6 +9,10 @@ import { openProject, uiStore } from '@/store/ui';
 import { Tooltip } from '@/components/ui/tooltip';
 import { ProjectDot } from '@/components/common/badges';
 import { cn } from '@/lib/utils';
+import { AdvancedOptions, useMinimalisticMode } from '@/lib/minimalMode';
+
+/** Minimalistic Mode keeps these views in sight; the rest sit under "More views". */
+const CORE = new Set(['dashboard', 'tasks', 'projects']);
 
 function NavButton({ item, active, collapsed, onClick }: { item: NavItem; active: boolean; collapsed: boolean; onClick: () => void }) {
   const Icon = item.icon;
@@ -46,7 +50,8 @@ function NavButton({ item, active, collapsed, onClick }: { item: NavItem; active
 export function Sidebar({ mobile = false }: { mobile?: boolean }) {
   const route = useRoute();
   const collapsedSetting = useSettings((s) => s.sidebarCollapsed);
-  const collapsed = mobile ? false : collapsedSetting;
+  const [minimal] = useMinimalisticMode();
+  const collapsed = mobile || minimal ? false : collapsedSetting;
   const { projects, progress } = useWorkspace();
   const active = projects.filter((p) => ['active', 'planning', 'blocked', 'waiting'].includes(p.status)).slice(0, 8);
   const go = (n: NavItem['name'], param?: string) => {
@@ -78,14 +83,26 @@ export function Sidebar({ mobile = false }: { mobile?: boolean }) {
 
       <nav className="flex-1 overflow-y-auto px-2 pb-3">
         <div className="space-y-0.5">
-          {NAV_ITEMS.slice(0, 9).map((item) => (
-            <NavButton key={item.name} item={item} active={route.name === item.name} collapsed={collapsed} onClick={() => go(item.name)} />
-          ))}
+          {NAV_ITEMS.slice(0, 9)
+            .filter((item) => !minimal || CORE.has(item.name))
+            .map((item) => (
+              <NavButton key={item.name} item={item} active={route.name === item.name} collapsed={collapsed} onClick={() => go(item.name)} />
+            ))}
         </div>
 
         <div className="my-3 h-px bg-border/70" />
         <NavButton item={FOCUS_ITEM} active={route.name === 'focus'} collapsed={collapsed} onClick={() => go('focus')} />
 
+        <AdvancedOptions block label="More views" summary={minimal && !CORE.has(route.name) && route.name !== 'focus' && route.name !== 'settings' ? `On: ${NAV_ITEMS.find((i) => i.name === route.name)?.label ?? ''}` : undefined}>
+        {minimal && (
+          <div className="space-y-0.5">
+            {NAV_ITEMS.slice(0, 9)
+              .filter((item) => !CORE.has(item.name))
+              .map((item) => (
+                <NavButton key={item.name} item={item} active={route.name === item.name} collapsed={false} onClick={() => go(item.name)} />
+              ))}
+          </div>
+        )}
         {!collapsed && (
           <div className="mt-5">
             <div className="mb-1 flex items-center justify-between px-2.5">
@@ -112,6 +129,7 @@ export function Sidebar({ mobile = false }: { mobile?: boolean }) {
             </div>
           </div>
         )}
+        </AdvancedOptions>
       </nav>
 
       <div className="border-t p-2">

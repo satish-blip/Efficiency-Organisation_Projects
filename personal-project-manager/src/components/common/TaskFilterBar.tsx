@@ -49,6 +49,8 @@ export const SORT_LABELS: Record<TaskSortKey, string> = {
   title: 'Title',
 };
 
+import { AdvancedOptions } from '@/lib/minimalMode';
+
 export function TaskFilterBar({
   filter,
   onFilter,
@@ -73,6 +75,7 @@ export function TaskFilterBar({
         <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
         <Input value={filter.search} onChange={(e) => set({ search: e.target.value })} placeholder="Filter tasks…" className="h-7 w-44 pl-7 text-xs" aria-label="Filter tasks" />
       </div>
+      <AdvancedOptions label="Filters and sorting" summary={count ? `${count} filter${count > 1 ? 's' : ''} on` : undefined}>
       <MultiSelect
         label="Status"
         icon={<CircleDot />}
@@ -253,6 +256,7 @@ export function TaskFilterBar({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      </AdvancedOptions>
     </div>
   );
 }
