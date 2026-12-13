@@ -1,0 +1,49 @@
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Kbd } from '@/components/ui/input';
+import { uiStore, useUI } from '@/store/ui';
+import { NAV_ITEMS, FOCUS_ITEM } from '@/components/layout/nav';
+import { modKey } from '@/lib/utils';
+
+const GENERAL: [string, string[]][] = [
+  ['Command palette & search', [modKey, 'K']],
+  ['Search', ['/']],
+  ['Quick add task', ['N']],
+  ['Keyboard shortcuts', ['?']],
+  ['Toggle sidebar', ['[']],
+  ['Toggle dark mode', ['Shift', 'D']],
+  ['Save in a dialog', [modKey, 'Enter']],
+];
+
+export function ShortcutsDialog() {
+  const open = useUI((s) => s.shortcutsOpen);
+  return (
+    <Dialog open={open} onOpenChange={(o) => uiStore.set({ shortcutsOpen: o })}>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Keyboard shortcuts</DialogTitle>
+          <DialogDescription>Shortcuts work anywhere except while typing in a field.</DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-6 px-5 pb-5 sm:grid-cols-2">
+          <div>
+            <p className="mb-2 text-[0.68rem] font-semibold uppercase tracking-wider text-muted-foreground">General</p>
+            {GENERAL.map(([label, keys]) => (
+              <div key={label} className="flex items-center justify-between py-1.5 text-[0.8rem]">
+                <span>{label}</span>
+                <span className="flex gap-1">{keys.map((k) => <Kbd key={k}>{k}</Kbd>)}</span>
+              </div>
+            ))}
+          </div>
+          <div>
+            <p className="mb-2 text-[0.68rem] font-semibold uppercase tracking-wider text-muted-foreground">Navigate (press G, then…)</p>
+            {[...NAV_ITEMS, FOCUS_ITEM].map((n) => (
+              <div key={n.name} className="flex items-center justify-between py-1.5 text-[0.8rem]">
+                <span>{n.label}</span>
+                <span className="flex gap-1">{n.shortcut.split(' ').map((k) => <Kbd key={k}>{k}</Kbd>)}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

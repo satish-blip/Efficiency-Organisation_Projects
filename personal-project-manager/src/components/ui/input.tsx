@@ -1,0 +1,77 @@
+import * as React from 'react';
+import { cn } from '@/lib/utils';
+
+const base =
+  'w-full rounded-md border border-input bg-card px-2.5 text-[0.82rem] shadow-[0_1px_1px_rgba(0,0,0,0.02)] transition-colors placeholder:text-muted-foreground/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:border-ring disabled:opacity-50';
+
+export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(({ className, ...props }, ref) => (
+  <input ref={ref} className={cn(base, 'h-8', className)} {...props} />
+));
+Input.displayName = 'Input';
+
+export const Textarea = React.forwardRef<HTMLTextAreaElement, React.TextareaHTMLAttributes<HTMLTextAreaElement>>(({ className, ...props }, ref) => (
+  <textarea ref={ref} className={cn(base, 'min-h-[72px] py-2 leading-relaxed resize-y', className)} {...props} />
+));
+Textarea.displayName = 'Textarea';
+
+export interface SelectOption<V extends string = string> {
+  value: V;
+  label: string;
+}
+
+/** Styled native select: accessible, keyboard-friendly and works on mobile. */
+export function NativeSelect<V extends string>({
+  value,
+  onChange,
+  options,
+  className,
+  placeholder,
+  ...rest
+}: {
+  value: V | '';
+  onChange: (v: V) => void;
+  options: SelectOption<V>[];
+  placeholder?: string;
+} & Omit<React.SelectHTMLAttributes<HTMLSelectElement>, 'value' | 'onChange'>) {
+  return (
+    <select
+      value={value}
+      onChange={(e) => onChange(e.target.value as V)}
+      className={cn(base, 'h-8 appearance-none bg-[length:14px] bg-[right_0.5rem_center] bg-no-repeat pr-7 cursor-pointer', className)}
+      style={{
+        backgroundImage:
+          "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")",
+      }}
+      {...rest}
+    >
+      {placeholder !== undefined && <option value="">{placeholder}</option>}
+      {options.map((o) => (
+        <option key={o.value} value={o.value}>
+          {o.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+export function Label({ className, ...props }: React.LabelHTMLAttributes<HTMLLabelElement>) {
+  return <label className={cn('text-xs font-medium text-muted-foreground', className)} {...props} />;
+}
+
+export function Field({ label, children, className, hint }: { label: string; children: React.ReactNode; className?: string; hint?: string }) {
+  return (
+    <div className={cn('flex flex-col gap-1.5', className)}>
+      <Label>{label}</Label>
+      {children}
+      {hint && <p className="text-[0.7rem] text-muted-foreground">{hint}</p>}
+    </div>
+  );
+}
+
+export function Kbd({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    <kbd className={cn('inline-flex h-5 min-w-5 items-center justify-center rounded border bg-muted px-1 font-mono text-[0.65rem] text-muted-foreground', className)}>
+      {children}
+    </kbd>
+  );
+}

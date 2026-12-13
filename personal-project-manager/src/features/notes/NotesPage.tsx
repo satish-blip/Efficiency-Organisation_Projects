@@ -1,0 +1,192 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { CheckSquare, FileText, NotebookPen, Pin, PinOff, Plus, Search, Trash2 } from 'lucide-react';
+import { PageHeader } from '@/components/common/PageHeader';
+import { ProjectDot } from '@/components/common/badges';
+import { Card } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input, NativeSelect } from '@/components/ui/input';
+import { Segmented } from '@/components/ui/tabs';
+import { EmptyState } from '@/components/ui/empty';
+import { TagInput } from '@/components/forms/TagInput';
+import { MarkdownEditor } from './MarkdownEditor';
+import { useWorkspace } from '@/hooks/useData';
+import { navigate } from '@/hooks/useRoute';
+import { db } from '@/db/database';
+import { deleteNote, newNote, saveNote } from '@/db/repository';
+import { checklistStats, excerpt } from '@/lib/markdown';
+import { NOTE_TYPE_LABEL } from '@/lib/constants';
+import { NOTE_TYPES, type Note, type NoteType } from '@/types/models';
+import { cn, timeAgo } from '@/lib/utils';
+import { toast } from '@/store/toast';
+
+export function NotesPage({ noteId }: { noteId: string | null }) {
+  const { notes, projectById } = useWorkspace();
+  const [query, setQuery] = useState('');
+  const [type, setType] = useState<NoteType | 'all'>('all');
+
+  const list = useMemo(() => {
+    const q = query.toLowerCase();
+    return notes
+      .filter((n) => (type === 'all' || n.type === type) && (!q || `${n.title} ${n.content} ${n.tags.join(' ')}`.toLowerCase().includes(q)))
+      .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt.localeCompare(a.updatedAt));
+  }, [notes, query, type]);
+
+  useEffect(() => {
+    if (!noteId && list.length && window.matchMedia('(min-width: 1024px)').matches) navigate('notes', list[0].id);
+  }, [noteId, list]);
+
+  const create = async () => {
+    const n = newNote({ type: type === 'all' ? 'personal' : type });
+    await saveNote(n);
+    navigate('notes', n.id);
+  };
+
+  const current = noteId ? notes.find((n) => n.id === noteId) : undefined;
+
+  return (
+    <div>
+      <PageHeader
+        icon={<NotebookPen />}
+        title="Notes"
+        description="Project, task and personal notes in Markdown with checklists, code, images and links"
+        actions={
+          <Button onClick={() => void create()}>
+            <Plus /> New note
+          </Button>
+        }
+      />
+      <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
+        <Card className={cn('flex flex-col overflow-hidden lg:h-[calc(100dvh-190px)]', current && 'hidden lg:flex')}>
+          <div className="space-y-2 border-b p-3">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+              <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search notes…" className="pl-7" />
+            </div>
+            <Segmented
+              size="sm"
+              value={type}
+              onChange={setType}
+              options={[
+                { value: 'all', label: 'All' },
+                { value: 'project', label: 'Project' },
+                { value: 'task', label: 'Task' },
+                { value: 'personal', label: 'Personal' },
+              ]}
+            />
+          </div>
+          <div className="flex-1 overflow-y-auto p-1.5">
+            {list.length === 0 && <p className="p-4 text-center text-xs text-muted-foreground">No notes found.</p>}
+            {list.map((n) => {
+              const c = checklistStats(n.content);
+              const p = n.projectId ? projectById.get(n.projectId) : undefined;
+              return (
+                <button key={n.id} onClick={() => navigate('notes', n.id)} className={cn('mb-0.5 block w-full rounded-lg px-3 py-2.5 text-left transition-colors cursor-pointer', n.id === noteId ? 'bg-accent' : 'hover:bg-accent/50')}>
+                  <div className="flex items-center gap-1.5">
+                    {n.pinned && <Pin className="size-3 shrink-0 text-primary" />}
+                    <span className="flex-1 truncate text-[0.82rem] font-medium">{n.title || 'Untitled'}</span>
+                    <span className="shrink-0 text-[0.65rem] text-muted-foreground">{timeAgo(n.updatedAt)}</span>
+                  </div>
+                  <p className="mt-0.5 line-clamp-2 text-[0.72rem] text-muted-foreground">{excerpt(n.content, 120) || 'Empty note'}</p>
+                  <div className="mt-1.5 flex items-center gap-2 text-[0.65rem] text-muted-foreground">
+                    <span className="inline-flex items-center gap-1">
+                      <FileText className="size-3" /> {NOTE_TYPE_LABEL[n.type].replace(" note", "")}
+                    </span>
+                    {p && (
+                      <span className="inline-flex min-w-0 items-center gap-1">
+                        <ProjectDot color={p.color} /> <span className="truncate">{p.name}</span>
+                      </span>
+                    )}
+                    {c.total > 0 && (
+                      <span className="inline-flex items-center gap-1">
+                        <CheckSquare className="size-3" /> {c.done}/{c.total}
+                      </span>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </Card>
+
+        {current ? (
+          <NoteEditor key={current.id} note={current} />
+        ) : (
+          <Card className="hidden lg:block">
+            <EmptyState icon={<NotebookPen />} title="Select or create a note" action={<Button onClick={() => void create()}><Plus /> New note</Button>} />
+          </Card>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function NoteEditor({ note }: { note: Note }) {
+  const { projects, tasks, tags } = useWorkspace();
+  const [draft, setDraft] = useState(note);
+  const [saved, setSaved] = useState(true);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const latest = useRef(draft);
+  const dirty = useRef(false);
+  latest.current = draft;
+
+  // Debounced autosave; flush on unmount.
+  useEffect(() => () => {
+    clearTimeout(timer.current);
+    if (dirty.current) void db.notes.get(note.id).then((n) => n && saveNote(latest.current));
+  }, [note.id]);
+
+  const set = (patch: Partial<Note>) => {
+    setDraft((d) => ({ ...d, ...patch }));
+    setSaved(false);
+    dirty.current = true;
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      dirty.current = false;
+      void saveNote(latest.current).then(() => setSaved(true));
+    }, 600);
+  };
+
+  const projectTasks = tasks.filter((t) => !draft.projectId || t.projectId === draft.projectId);
+
+  return (
+    <Card className="flex min-w-0 flex-col overflow-hidden lg:h-[calc(100dvh-190px)]">
+      <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2.5">
+        <button onClick={() => navigate('notes')} className="text-xs text-muted-foreground hover:text-foreground lg:hidden cursor-pointer">
+          ← Notes
+        </button>
+        <NativeSelect className="h-7 w-36 text-xs" value={draft.type} onChange={(v: NoteType) => set({ type: v })} options={NOTE_TYPES.map((t) => ({ value: t, label: NOTE_TYPE_LABEL[t] }))} aria-label="Note type" />
+        {draft.type !== 'personal' && (
+          <NativeSelect className="h-7 w-48 text-xs" value={draft.projectId ?? ''} onChange={(v) => set({ projectId: v || null, taskId: null })} placeholder="No project" options={projects.map((p) => ({ value: p.id, label: p.name }))} aria-label="Project" />
+        )}
+        {draft.type === 'task' && (
+          <NativeSelect className="h-7 w-52 text-xs" value={draft.taskId ?? ''} onChange={(v) => set({ taskId: v || null })} placeholder="Link a task" options={projectTasks.map((t) => ({ value: t.id, label: t.title }))} aria-label="Task" />
+        )}
+        <span className="ml-auto text-[0.68rem] text-muted-foreground">{saved ? 'Saved' : 'Saving…'}</span>
+        <Button variant="ghost" size="icon-sm" onClick={() => set({ pinned: !draft.pinned })} aria-label={draft.pinned ? 'Unpin' : 'Pin'}>
+          {draft.pinned ? <PinOff /> : <Pin />}
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+          aria-label="Delete note"
+          onClick={async () => {
+            clearTimeout(timer.current);
+            dirty.current = false;
+            const snapshot = latest.current;
+            await deleteNote(note.id);
+            navigate('notes');
+            toast('Note deleted', { action: { label: 'Undo', onClick: () => void db.notes.put(snapshot) } });
+          }}
+        >
+          <Trash2 />
+        </Button>
+      </div>
+      <div className="flex-1 space-y-3 overflow-y-auto p-4 sm:p-6">
+        <input value={draft.title} onChange={(e) => set({ title: e.target.value })} placeholder="Untitled" className="w-full bg-transparent text-2xl font-semibold tracking-tight outline-none placeholder:text-muted-foreground/40" aria-label="Note title" />
+        <TagInput value={draft.tags} onChange={(t) => set({ tags: t })} suggestions={tags} className="max-w-md" />
+        <MarkdownEditor value={draft.content} onChange={(content) => set({ content })} minHeight={380} defaultMode={draft.content ? 'preview' : 'write'} />
+      </div>
+    </Card>
+  );
+}

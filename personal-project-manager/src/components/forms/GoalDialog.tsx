@@ -1,0 +1,112 @@
+import { useEffect, useState } from 'react';
+import { Trash2 } from 'lucide-react';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Field, Input, NativeSelect, Textarea } from '@/components/ui/input';
+import { MultiSelect } from '@/components/common/MultiSelect';
+import { ProjectDot } from '@/components/common/badges';
+import { useWorkspace } from '@/hooks/useData';
+import { uiStore, useUI } from '@/store/ui';
+import { db } from '@/db/database';
+import { deleteGoal, newGoal, saveGoal } from '@/db/repository';
+import { PROJECT_COLORS } from '@/lib/constants';
+import { PROJECT_CATEGORIES, type Goal, type ProjectCategory } from '@/types/models';
+import { cn } from '@/lib/utils';
+import { toast } from '@/store/toast';
+
+export function GoalDialog() {
+  const state = useUI((s) => s.goalDialog);
+  const close = () => uiStore.set({ goalDialog: null });
+  return (
+    <Dialog open={!!state} onOpenChange={(o) => !o && close()}>
+      {state && <GoalEditor key={state.id ?? 'new'} id={state.id} onClose={close} />}
+    </Dialog>
+  );
+}
+
+function GoalEditor({ id, onClose }: { id: string | null; onClose: () => void }) {
+  const { projects } = useWorkspace();
+  const [draft, setDraft] = useState<Goal | null>(null);
+  useEffect(() => {
+    void (async () => setDraft((id ? await db.goals.get(id) : undefined) ?? newGoal({ title: '' })))();
+  }, [id]);
+  if (!draft) return <DialogContent aria-describedby={undefined}><DialogTitle className="sr-only">Loading</DialogTitle></DialogContent>;
+  const set = (patch: Partial<Goal>) => setDraft((d) => (d ? { ...d, ...patch } : d));
+
+  return (
+    <DialogContent className="max-w-xl" aria-describedby={undefined}>
+      <DialogHeader>
+        <DialogTitle>{id ? 'Edit goal' : 'New long-term goal'}</DialogTitle>
+      </DialogHeader>
+      <div className="grid gap-3 px-5 pb-5 sm:grid-cols-2">
+        <Field label="Goal" className="sm:col-span-2">
+          <Input autoFocus value={draft.title} onChange={(e) => set({ title: e.target.value })} placeholder="e.g. Become an AI + Actuarial Leader" />
+        </Field>
+        <Field label="Why it matters" className="sm:col-span-2">
+          <Textarea value={draft.description} onChange={(e) => set({ description: e.target.value })} rows={2} />
+        </Field>
+        <Field label="Category">
+          <NativeSelect value={draft.category} onChange={(v: ProjectCategory) => set({ category: v })} options={PROJECT_CATEGORIES.map((c) => ({ value: c, label: c }))} />
+        </Field>
+        <Field label="Target date">
+          <Input type="date" value={draft.targetDate ?? ''} onChange={(e) => set({ targetDate: e.target.value || null })} />
+        </Field>
+        <Field label="Linked projects" className="sm:col-span-2" hint="Goal completion is the average progress of these projects.">
+          <MultiSelect
+            label="Projects"
+            options={projects.map((p) => ({
+              value: p.id,
+              label: (
+                <span className="inline-flex items-center gap-2">
+                  <ProjectDot color={p.color} />
+                  {p.name}
+                </span>
+              ),
+            }))}
+            selected={draft.projectIds}
+            onChange={(projectIds) => set({ projectIds })}
+          />
+        </Field>
+        <Field label="Colour" className="sm:col-span-2">
+          <div className="flex flex-wrap gap-1.5">
+            {PROJECT_COLORS.map((c) => (
+              <button key={c} onClick={() => set({ color: c })} className={cn('size-6 rounded-md ring-offset-2 ring-offset-popover cursor-pointer', draft.color === c && 'ring-2 ring-foreground/60')} style={{ background: c }} aria-label={`Colour ${c}`} />
+            ))}
+          </div>
+        </Field>
+      </div>
+      <DialogFooter className="justify-between">
+        <div>
+          {id && (
+            <Button
+              variant="ghost"
+              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+              onClick={async () => {
+                await deleteGoal(id);
+                onClose();
+                toast('Goal deleted');
+              }}
+            >
+              <Trash2 /> Delete
+            </Button>
+          )}
+        </div>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            onClick={async () => {
+              if (!draft.title.trim()) return toast('A goal needs a title', { tone: 'error' });
+              await saveGoal({ ...draft, title: draft.title.trim() });
+              toast(id ? 'Goal saved' : 'Goal created', { tone: 'success' });
+              onClose();
+            }}
+          >
+            {id ? 'Save changes' : 'Create goal'}
+          </Button>
+        </div>
+      </DialogFooter>
+    </DialogContent>
+  );
+}

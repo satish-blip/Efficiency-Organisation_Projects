@@ -1,0 +1,37 @@
+import {
+  BarChart3,
+  Calendar,
+  CheckSquare,
+  FileText,
+  FolderKanban,
+  GanttChartSquare,
+  LayoutDashboard,
+  NotebookPen,
+  Settings,
+  Target,
+  Crosshair,
+  type LucideIcon,
+} from 'lucide-react';
+import type { RouteName } from '@/hooks/useRoute';
+
+export interface NavItem {
+  name: RouteName;
+  label: string;
+  icon: LucideIcon;
+  shortcut: string;
+}
+
+export const NAV_ITEMS: NavItem[] = [
+  { name: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, shortcut: 'G D' },
+  { name: 'projects', label: 'Projects', icon: FolderKanban, shortcut: 'G P' },
+  { name: 'tasks', label: 'Tasks', icon: CheckSquare, shortcut: 'G T' },
+  { name: 'calendar', label: 'Calendar', icon: Calendar, shortcut: 'G C' },
+  { name: 'timeline', label: 'Timeline', icon: GanttChartSquare, shortcut: 'G L' },
+  { name: 'goals', label: 'Goals', icon: Target, shortcut: 'G O' },
+  { name: 'notes', label: 'Notes', icon: NotebookPen, shortcut: 'G N' },
+  { name: 'reports', label: 'Reports', icon: FileText, shortcut: 'G R' },
+  { name: 'analytics', label: 'Analytics', icon: BarChart3, shortcut: 'G A' },
+  { name: 'settings', label: 'Settings', icon: Settings, shortcut: 'G S' },
+];
+
+export const FOCUS_ITEM: NavItem = { name: 'focus', label: 'Focus mode', icon: Crosshair, shortcut: 'F' };

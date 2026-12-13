@@ -1,0 +1,341 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Bell, Database, Download, HardDrive, History, Laptop, Monitor, Moon, Palette, RotateCcw, Settings, Smartphone, Sparkles, Sun, Timer, Trash2, Upload, User } from 'lucide-react';
+import { PageHeader } from '@/components/common/PageHeader';
+import { Card } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input, NativeSelect } from '@/components/ui/input';
+import { Switch } from '@/components/ui/checkbox';
+import { Segmented } from '@/components/ui/tabs';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { updateSettings, useSettings, type ThemePreference } from '@/store/settings';
+import { usingMemoryFallback } from '@/db/database';
+import {
+  clearAllData,
+  downloadJSONBackup,
+  downloadProjectsCSV,
+  downloadTasksCSV,
+  importBackup,
+  importCSV,
+  isBackupFile,
+  lastBackupTime,
+  listSnapshots,
+  readSnapshot,
+  writeSnapshot,
+} from '@/db/backup';
+import { seedSampleData } from '@/db/seed';
+import { notificationsSupported, notify, requestNotificationPermission } from '@/lib/notifications';
+import { useInstallPrompt } from '@/hooks/useInstallPrompt';
+import { formatDate, readFileAsText, timeAgo } from '@/lib/utils';
+import { toast } from '@/store/toast';
+import { useWorkspace } from '@/hooks/useData';
+import type { BackupFile } from '@/types/models';
+
+declare const __APP_VERSION__: string;
+declare const __STANDALONE__: boolean;
+
+function Section({ icon, title, description, children }: { icon: ReactNode; title: string; description: string; children: ReactNode }) {
+  return (
+    <Card className="grid gap-4 p-5 md:grid-cols-[260px_1fr]">
+      <div>
+        <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:size-4 [&_svg]:text-primary">
+          {icon}
+          {title}
+        </div>
+        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{description}</p>
+      </div>
+      <div className="space-y-3">{children}</div>
+    </Card>
+  );
+}
+
+function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <p className="text-[0.82rem] font-medium">{label}</p>
+        {hint && <p className="text-[0.72rem] text-muted-foreground">{hint}</p>}
+      </div>
+      <div className="flex items-center gap-2">{children}</div>
+    </div>
+  );
+}
+
+export function SettingsPage() {
+  const s = useSettings((x) => x);
+  const { projects, tasks, notes, goals, timeEntries } = useWorkspace();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [pending, setPending] = useState<BackupFile | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [snapshots, setSnapshots] = useState(listSnapshots());
+  const [storage, setStorage] = useState<{ usage: number; quota: number; persisted: boolean } | null>(null);
+  const install = useInstallPrompt();
+
+  useEffect(() => {
+    void (async () => {
+      if (!navigator.storage?.estimate) return;
+      const e = await navigator.storage.estimate();
+      const persisted = (await navigator.storage.persisted?.()) ?? false;
+      setStorage({ usage: e.usage ?? 0, quota: e.quota ?? 0, persisted });
+    })();
+  }, [tasks.length]);
+
+  const onFile = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const text = await readFileAsText(file);
+      if (file.name.toLowerCase().endsWith('.csv')) {
+        const r = await importCSV(text);
+        toast(`Imported ${r.count} ${r.kind}`, { tone: 'success' });
+      } else {
+        const parsed: unknown = JSON.parse(text);
+        if (!isBackupFile(parsed)) throw new Error('This JSON file is not an Orbit backup.');
+        setPending(parsed);
+      }
+    } catch (e) {
+      toast('Import failed', { tone: 'error', description: e instanceof Error ? e.message : String(e) });
+    } finally {
+      if (fileRef.current) fileRef.current.value = '';
+    }
+  };
+
+  const mb = (b: number) => `${(b / 1024 / 1024).toFixed(1)} MB`;
+
+  return (
+    <div className="space-y-4">
+      <PageHeader icon={<Settings />} title="Settings" description="Preferences, data, backups and app installation" />
+
+      <Section icon={<User />} title="Profile" description="Used as the default owner of new projects and tasks.">
+        <Row label="Your name">
+          <Input value={s.ownerName} onChange={(e) => updateSettings({ ownerName: e.target.value })} className="w-56" />
+        </Row>
+      </Section>
+
+      <Section icon={<Palette />} title="Appearance" description="Light, dark or follow your operating system.">
+        <Row label="Theme">
+          <Segmented<ThemePreference>
+            value={s.theme}
+            onChange={(theme) => updateSettings({ theme })}
+            options={[
+              { value: 'light', label: 'Light', icon: <Sun /> },
+              { value: 'dark', label: 'Dark', icon: <Moon /> },
+              { value: 'system', label: 'System', icon: <Monitor /> },
+            ]}
+          />
+        </Row>
+        <Row label="Collapsed sidebar" hint="Shortcut: [">
+          <Switch checked={s.sidebarCollapsed} onCheckedChange={(sidebarCollapsed) => updateSettings({ sidebarCollapsed })} />
+        </Row>
+        <Row label="Week starts on">
+          <NativeSelect
+            className="w-36"
+            value={String(s.weekStartsOn) as '0' | '1'}
+            onChange={(v) => updateSettings({ weekStartsOn: Number(v) as 0 | 1 })}
+            options={[
+              { value: '1', label: 'Monday' },
+              { value: '0', label: 'Sunday' },
+            ]}
+          />
+        </Row>
+      </Section>
+
+      <Section icon={<Timer />} title="Focus & time" description="Pomodoro lengths and the weekly focus target used by the productivity score.">
+        <Row label="Focus session (minutes)">
+          <Input type="number" min={5} max={120} value={s.pomodoroWork} onChange={(e) => updateSettings({ pomodoroWork: Math.max(1, Number(e.target.value)) })} className="w-24" />
+        </Row>
+        <Row label="Short break / long break (minutes)">
+          <Input type="number" min={1} max={60} value={s.pomodoroBreak} onChange={(e) => updateSettings({ pomodoroBreak: Math.max(1, Number(e.target.value)) })} className="w-20" />
+          <Input type="number" min={1} max={60} value={s.pomodoroLongBreak} onChange={(e) => updateSettings({ pomodoroLongBreak: Math.max(1, Number(e.target.value)) })} className="w-20" />
+        </Row>
+        <Row label="Weekly focus target (hours)">
+          <Input type="number" min={1} max={80} value={s.weeklyFocusTargetHours} onChange={(e) => updateSettings({ weeklyFocusTargetHours: Math.max(1, Number(e.target.value)) })} className="w-24" />
+        </Row>
+      </Section>
+
+      <Section icon={<Bell />} title="Notifications" description="Local notifications for Pomodoro sessions and a daily digest of due and overdue tasks. Nothing leaves your device.">
+        <Row label="Enable notifications" hint={notificationsSupported() ? `Browser permission: ${Notification.permission}` : 'Not supported in this browser'}>
+          <Switch
+            checked={s.notifications}
+            disabled={!notificationsSupported()}
+            onCheckedChange={async (on) => {
+              if (on) {
+                const p = await requestNotificationPermission();
+                if (p !== 'granted') {
+                  toast('Notifications are blocked', { tone: 'error', description: 'Allow notifications for this site in your browser settings.' });
+                  return;
+                }
+              }
+              updateSettings({ notifications: on });
+            }}
+          />
+          <Button variant="outline" size="sm" disabled={!s.notifications} onClick={() => void notify('Orbit notifications are on', 'You will be reminded about due work and focus sessions.')}>
+            Test
+          </Button>
+        </Row>
+      </Section>
+
+      <Section icon={<Database />} title="Data & backups" description="All data lives in this browser (IndexedDB). Export regularly, or move data between devices with a JSON backup.">
+        <div className="grid grid-cols-2 gap-2 rounded-lg border bg-muted/30 p-3 text-xs sm:grid-cols-5">
+          {[
+            ['Projects', projects.length],
+            ['Tasks', tasks.length],
+            ['Goals', goals.length],
+            ['Notes', notes.length],
+            ['Time entries', timeEntries.length],
+          ].map(([l, v]) => (
+            <div key={l}>
+              <p className="text-muted-foreground">{l}</p>
+              <p className="text-base font-semibold tabular-nums">{v}</p>
+            </div>
+          ))}
+        </div>
+        <Row label="Export" hint="JSON is a complete backup; CSV opens in Excel or Sheets.">
+          <Button variant="outline" size="sm" onClick={() => void downloadJSONBackup()}>
+            <Download /> JSON backup
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => void downloadTasksCSV()}>
+            Tasks CSV
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => void downloadProjectsCSV()}>
+            Projects CSV
+          </Button>
+        </Row>
+        <Row label="Import" hint="Orbit JSON backup, or a CSV with a title column (tasks) or name column (projects).">
+          <input ref={fileRef} type="file" accept=".json,.csv,application/json,text/csv" className="hidden" onChange={(e) => void onFile(e.target.files?.[0])} />
+          <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()}>
+            <Upload /> Import file
+          </Button>
+        </Row>
+        <Row label="Automatic backup" hint={`Snapshots to LocalStorage after every change${lastBackupTime() ? ` · last ${timeAgo(lastBackupTime()!)}` : ''}`}>
+          <Switch checked={s.autoBackup || usingMemoryFallback} disabled={usingMemoryFallback} onCheckedChange={(autoBackup) => updateSettings({ autoBackup })} />
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={async () => {
+              await writeSnapshot(true);
+              setSnapshots(listSnapshots());
+              toast('Snapshot saved', { tone: 'success' });
+            }}
+          >
+            <History /> Snapshot now
+          </Button>
+        </Row>
+        {snapshots.length > 0 && (
+          <div className="divide-y rounded-lg border">
+            {snapshots.map((snap) => (
+              <div key={snap.key} className="flex items-center gap-3 px-3 py-2 text-xs">
+                <History className="size-3.5 text-muted-foreground" />
+                <span className="flex-1">{formatDate(snap.savedAt, 'EEE d MMM yyyy, HH:mm')}</span>
+                <span className="text-muted-foreground">
+                  {snap.projects} projects · {snap.tasks} tasks
+                </span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    const b = readSnapshot(snap.key);
+                    if (b) setPending(b);
+                  }}
+                >
+                  <RotateCcw /> Restore
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
+        {storage && (
+          <Row label="Browser storage" hint={`${mb(storage.usage)} used of ${mb(storage.quota)} available${storage.persisted ? ' · persistent' : ''}`}>
+            {!storage.persisted && navigator.storage?.persist && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={async () => {
+                  const ok = await navigator.storage.persist();
+                  setStorage((x) => x && { ...x, persisted: ok });
+                  toast(ok ? 'Storage marked persistent' : 'The browser declined persistent storage', { tone: ok ? 'success' : 'error' });
+                }}
+              >
+                <HardDrive /> Make persistent
+              </Button>
+            )}
+          </Row>
+        )}
+        <Row label="Sample data" hint="Adds the AI/ML roadmap, pricing software, certification and career examples.">
+          <Button variant="outline" size="sm" onClick={() => void seedSampleData().then(() => toast('Sample data added', { tone: 'success' }))}>
+            <Sparkles /> Load sample data
+          </Button>
+        </Row>
+        <Row label="Delete all data" hint="Removes every project, task, goal, note and time entry from this browser.">
+          <Button variant="destructive" size="sm" onClick={() => setConfirmClear(true)}>
+            <Trash2 /> Delete everything
+          </Button>
+        </Row>
+      </Section>
+
+      <Section icon={<Smartphone />} title="Install app" description="Install Orbit as an app for offline use, its own window and a home-screen icon.">
+        {__STANDALONE__ ? (
+          <p className="text-xs text-muted-foreground">You are using the standalone offline file. To install as an app, open the hosted version and use Install.</p>
+        ) : install.installed ? (
+          <p className="text-xs text-emerald-600 dark:text-emerald-400">Orbit is running as an installed app.</p>
+        ) : (
+          <Row label="Install Orbit" hint={install.available ? 'Your browser supports one-click install.' : 'Use your browser menu: Install app (Chrome/Edge) or Share → Add to Home Screen (Safari).'}>
+            <Button size="sm" disabled={!install.available} onClick={() => void install.install()}>
+              <Laptop /> Install
+            </Button>
+          </Row>
+        )}
+        <p className="text-[0.7rem] text-muted-foreground">
+          Orbit {__APP_VERSION__} · {__STANDALONE__ ? 'standalone build' : 'web build'} · storage: {usingMemoryFallback ? 'LocalStorage compatibility mode' : 'IndexedDB'}
+        </p>
+      </Section>
+
+      <Dialog open={!!pending} onOpenChange={(o) => !o && setPending(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Restore backup</DialogTitle>
+            <DialogDescription>
+              {pending && `${pending.projects.length} projects, ${pending.tasks.length} tasks, ${pending.notes?.length ?? 0} notes · exported ${formatDate(pending.exportedAt, 'd MMM yyyy, HH:mm')}`}
+            </DialogDescription>
+          </DialogHeader>
+          <p className="px-5 pb-4 text-xs text-muted-foreground">Merge keeps your current data and adds or updates records from the file. Replace deletes current data first.</p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPending(null)}>
+              Cancel
+            </Button>
+            <Button variant="secondary" onClick={() => void importBackup(pending!, 'merge').then(() => { setPending(null); toast('Backup merged', { tone: 'success' }); })}>
+              Merge
+            </Button>
+            <Button variant="destructive" onClick={() => void importBackup(pending!, 'replace').then(() => { setPending(null); toast('Backup restored', { tone: 'success' }); })}>
+              Replace all
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={confirmClear} onOpenChange={setConfirmClear}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete all data?</DialogTitle>
+            <DialogDescription>A snapshot is saved first, so you can restore it from Data & backups.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirmClear(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={async () => {
+                await writeSnapshot(true);
+                await clearAllData();
+                setSnapshots(listSnapshots());
+                setConfirmClear(false);
+                toast('All data deleted', { description: 'A snapshot was kept in backups.' });
+              }}
+            >
+              Delete everything
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

@@ -1,0 +1,327 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { addDays, differenceInCalendarDays, eachDayOfInterval, eachMonthOfInterval, eachQuarterOfInterval, eachWeekOfInterval, endOfMonth, endOfQuarter, format, max as maxDate, min as minDate, startOfDay, startOfMonth } from 'date-fns';
+import { ChevronDown, ChevronRight, Crosshair, GitBranch, Route } from 'lucide-react';
+import { Segmented } from '@/components/ui/tabs';
+import { Button } from '@/components/ui/button';
+import { Switch } from '@/components/ui/checkbox';
+import { Tooltip } from '@/components/ui/tooltip';
+import { EmptyState } from '@/components/ui/empty';
+import { useWorkspace } from '@/hooks/useData';
+import { usePersistentState } from '@/hooks/usePersistentState';
+import { updateTask } from '@/db/repository';
+import { openTask } from '@/store/ui';
+import { criticalPath } from '@/lib/criticalPath';
+import { TASK_STATUS_META } from '@/lib/constants';
+import { cn, parseDate, pluralize, toISODate } from '@/lib/utils';
+import type { Project, Task } from '@/types/models';
+
+export type Zoom = 'day' | 'week' | 'month' | 'quarter';
+const PX_PER_DAY: Record<Zoom, number> = { day: 34, week: 13, month: 4.2, quarter: 1.6 };
+const ROW = 34;
+const HEADER = 52;
+const LEFT = 280;
+
+interface Row {
+  kind: 'project' | 'task';
+  id: string;
+  label: string;
+  color: string;
+  start: Date | null;
+  end: Date | null;
+  task?: Task;
+  project?: Project;
+  depth: number;
+}
+
+/**
+ * Microsoft Project style Gantt chart: tasks, milestones (diamonds), finish-to-start dependency
+ * arrows, critical-path highlighting, a today marker and drag-to-reschedule (move or resize).
+ */
+export function GanttChart({ tasks, groupByProject = false }: { tasks: Task[]; groupByProject?: boolean }) {
+  const { projectById } = useWorkspace();
+  const [zoom, setZoom] = usePersistentState<Zoom>('gantt-zoom', 'week');
+  const [showDeps, setShowDeps] = usePersistentState('gantt-deps', true);
+  const [showCritical, setShowCritical] = usePersistentState('gantt-critical', true);
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const [drag, setDrag] = useState<{ id: string; mode: 'move' | 'resize'; originX: number; delta: number } | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const px = PX_PER_DAY[zoom];
+
+  const scheduled = useMemo(() => tasks.filter((t) => t.dueDate || t.startDate), [tasks]);
+  // Critical path per project, over remaining (open) work.
+  const critical = useMemo(() => {
+    const out = new Set<string>();
+    if (!showCritical) return out;
+    const byProject = new Map<string, Task[]>();
+    scheduled.filter((t) => t.status !== 'done').forEach((t) => byProject.set(t.projectId ?? 'none', [...(byProject.get(t.projectId ?? 'none') ?? []), t]));
+    byProject.forEach((list) => criticalPath(list).forEach((id) => out.add(id)));
+    return out;
+  }, [scheduled, showCritical]);
+
+  const span = (t: Task): [Date, Date] => {
+    const due = parseDate(t.dueDate) ?? parseDate(t.startDate)!;
+    const start = parseDate(t.startDate) ?? due;
+    return [start <= due ? start : due, due];
+  };
+
+  const rows: Row[] = useMemo(() => {
+    const sorted = [...scheduled].sort((a, b) => span(a)[0].getTime() - span(b)[0].getTime() || a.title.localeCompare(b.title));
+    const taskRow = (t: Task, depth: number): Row => {
+      const [s, e] = span(t);
+      return { kind: 'task', id: t.id, label: t.title, color: (t.projectId && projectById.get(t.projectId)?.color) || '#8b8d98', start: s, end: e, task: t, depth };
+    };
+    if (!groupByProject) return sorted.map((t) => taskRow(t, 0));
+    const out: Row[] = [];
+    const groups = new Map<string, Task[]>();
+    sorted.forEach((t) => groups.set(t.projectId ?? 'none', [...(groups.get(t.projectId ?? 'none') ?? []), t]));
+    Array.from(groups.entries())
+      .sort(([a], [b]) => (projectById.get(a)?.startDate ?? '9') < (projectById.get(b)?.startDate ?? '9') ? -1 : 1)
+      .forEach(([pid, list]) => {
+        const p = projectById.get(pid);
+        const starts = list.map((t) => span(t)[0]);
+        const ends = list.map((t) => span(t)[1]);
+        out.push({
+          kind: 'project',
+          id: pid,
+          label: p?.name ?? 'No project',
+          color: p?.color ?? '#8b8d98',
+          start: parseDate(p?.startDate) ?? minDate(starts),
+          end: parseDate(p?.endDate) ?? maxDate(ends),
+          project: p,
+          depth: 0,
+        });
+        if (!collapsed.has(pid)) list.forEach((t) => out.push(taskRow(t, 1)));
+      });
+    return out;
+  }, [scheduled, groupByProject, projectById, collapsed]);
+
+  const today = startOfDay(new Date());
+  const allDates = rows.flatMap((r) => [r.start, r.end]).filter((d): d is Date => !!d);
+  const rangeStart = startOfMonth(addDays(minDate([...allDates, today]), -7));
+  const rangeEnd = endOfMonth(addDays(maxDate([...allDates, today]), 14));
+  const totalDays = differenceInCalendarDays(rangeEnd, rangeStart) + 1;
+  const width = totalDays * px;
+  const x = (d: Date) => differenceInCalendarDays(d, rangeStart) * px;
+
+  const scrollToToday = () => scrollRef.current?.scrollTo({ left: Math.max(0, x(today) - 200), behavior: 'smooth' });
+  useEffect(() => {
+    scrollToToday();
+  }, [zoom]);
+
+  // Header tick rows.
+  const top = zoom === 'quarter' ? eachQuarterOfInterval({ start: rangeStart, end: rangeEnd }).map((d) => ({ d, end: endOfQuarter(d), label: `Q${Math.floor(d.getMonth() / 3) + 1} ${format(d, 'yyyy')}` })) : eachMonthOfInterval({ start: rangeStart, end: rangeEnd }).map((d) => ({ d, end: endOfMonth(d), label: format(d, zoom === 'day' ? 'MMMM yyyy' : 'MMM yyyy') }));
+  const bottom =
+    zoom === 'day'
+      ? eachDayOfInterval({ start: rangeStart, end: rangeEnd }).map((d) => ({ d, days: 1, label: format(d, 'd'), weekend: d.getDay() === 0 || d.getDay() === 6 }))
+      : zoom === 'week'
+        ? eachWeekOfInterval({ start: rangeStart, end: rangeEnd }, { weekStartsOn: 1 }).map((d) => ({ d, days: 7, label: format(d, 'd'), weekend: false }))
+        : eachMonthOfInterval({ start: rangeStart, end: rangeEnd }).map((d) => ({ d, days: differenceInCalendarDays(endOfMonth(d), d) + 1, label: format(d, zoom === 'quarter' ? 'MMM' : 'MMM'), weekend: false }));
+
+  const rowIndex = new Map(rows.map((r, i) => [r.id, i]));
+
+  const onPointerDown = (e: React.PointerEvent, id: string, mode: 'move' | 'resize') => {
+    e.stopPropagation();
+    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    setDrag({ id, mode, originX: e.clientX, delta: 0 });
+  };
+  const onPointerMove = (e: React.PointerEvent) => {
+    if (!drag) return;
+    setDrag({ ...drag, delta: Math.round((e.clientX - drag.originX) / px) });
+  };
+  const onPointerUp = async () => {
+    if (!drag) return;
+    const d = drag;
+    setDrag(null);
+    if (d.delta === 0) {
+      openTask(d.id);
+      return;
+    }
+    const t = tasks.find((x) => x.id === d.id);
+    if (!t) return;
+    const [s, e] = span(t);
+    if (d.mode === 'move') await updateTask(t.id, { startDate: toISODate(addDays(s, d.delta)), dueDate: toISODate(addDays(e, d.delta)) });
+    else {
+      const newEnd = addDays(e, d.delta);
+      await updateTask(t.id, { startDate: toISODate(s), dueDate: toISODate(newEnd < s ? s : newEnd) });
+    }
+  };
+
+  const barGeom = (r: Row) => {
+    let s = r.start!;
+    let e = r.end!;
+    if (drag && drag.id === r.id) {
+      if (drag.mode === 'move') {
+        s = addDays(s, drag.delta);
+        e = addDays(e, drag.delta);
+      } else e = maxDate([s, addDays(e, drag.delta)]);
+    }
+    return { left: x(s), width: Math.max(px, (differenceInCalendarDays(e, s) + 1) * px), s, e };
+  };
+
+  if (scheduled.length === 0) {
+    return (
+      <div className="rounded-xl border bg-card">
+        <EmptyState icon={<Route />} title="Nothing scheduled" description="Give tasks a start or due date to see them on the timeline." />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <Segmented
+          value={zoom}
+          onChange={setZoom}
+          options={[
+            { value: 'day', label: 'Day' },
+            { value: 'week', label: 'Week' },
+            { value: 'month', label: 'Month' },
+            { value: 'quarter', label: 'Quarter' },
+          ]}
+        />
+        <label className="flex items-center gap-2 text-xs text-muted-foreground">
+          <Switch checked={showDeps} onCheckedChange={setShowDeps} /> <GitBranch className="size-3.5" /> Dependencies
+        </label>
+        <label className="flex items-center gap-2 text-xs text-muted-foreground">
+          <Switch checked={showCritical} onCheckedChange={setShowCritical} /> <Route className="size-3.5" /> Critical path
+          {showCritical && critical.size > 0 && <span className="rounded bg-red-500/10 px-1.5 text-[0.68rem] font-medium text-red-600 dark:text-red-400">{pluralize(critical.size, 'task')}</span>}
+        </label>
+        <Button variant="outline" size="sm" onClick={scrollToToday} className="ml-auto">
+          <Crosshair /> Today
+        </Button>
+      </div>
+
+      <div className="overflow-hidden rounded-xl border bg-card shadow-[var(--shadow-soft)]">
+        <div ref={scrollRef} className="relative max-h-[calc(100dvh-260px)] min-h-[300px] overflow-auto" onPointerMove={onPointerMove} onPointerUp={() => void onPointerUp()}>
+          <div className="relative" style={{ width: LEFT + width, height: HEADER + rows.length * ROW }}>
+            {/* Header */}
+            <div className="sticky top-0 z-20 flex" style={{ height: HEADER }}>
+              <div className="sticky left-0 z-40 flex items-end border-b border-r bg-muted px-3 pb-2 text-[0.7rem] font-medium text-muted-foreground" style={{ width: LEFT, minWidth: LEFT }}>
+                Task
+              </div>
+              <div className="relative border-b bg-muted/95 backdrop-blur" style={{ width }}>
+                {top.map((m) => (
+                  <div key={m.d.toISOString()} className="absolute top-0 flex h-6 items-center border-l px-2 text-[0.7rem] font-semibold" style={{ left: x(maxDate([m.d, rangeStart])), width: (differenceInCalendarDays(minDate([m.end, rangeEnd]), maxDate([m.d, rangeStart])) + 1) * px }}>
+                    <span className="truncate">{m.label}</span>
+                  </div>
+                ))}
+                {bottom.map((b) => (
+                  <div key={b.d.toISOString()} className={cn('absolute bottom-0 flex h-6 items-center justify-center border-l border-t text-[0.65rem] text-muted-foreground', b.weekend && 'bg-foreground/[0.03]')} style={{ left: x(b.d), width: b.days * px }}>
+                    {b.days * px >= 16 && b.label}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Grid background */}
+            <div className="pointer-events-none absolute" style={{ left: LEFT, top: HEADER, width, height: rows.length * ROW }}>
+              {bottom.map((b) => (
+                <div key={b.d.toISOString()} className={cn('absolute top-0 bottom-0 border-l border-border/50', b.weekend && 'bg-foreground/[0.025]')} style={{ left: x(b.d), width: b.days * px }} />
+              ))}
+              <div className="absolute top-0 bottom-0 z-10 w-px bg-red-500" style={{ left: x(today) + px / 2 }}>
+                <span className="absolute -top-0 left-1 rounded bg-red-500 px-1 text-[0.6rem] font-semibold text-white">Today</span>
+              </div>
+            </div>
+
+            {/* Dependency arrows */}
+            {showDeps && (
+              <svg className="pointer-events-none absolute z-[5]" style={{ left: LEFT, top: HEADER }} width={width} height={rows.length * ROW}>
+                <defs>
+                  <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M0,0 L8,4 L0,8 z" fill="currentColor" className="text-muted-foreground" />
+                  </marker>
+                  <marker id="arrow-crit" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M0,0 L8,4 L0,8 z" fill="#e5484d" />
+                  </marker>
+                </defs>
+                {rows.flatMap((r) =>
+                  (r.task?.dependencies ?? []).map((dep) => {
+                    const fromIdx = rowIndex.get(dep);
+                    const toIdx = rowIndex.get(r.id);
+                    if (fromIdx === undefined || toIdx === undefined) return null;
+                    const from = barGeom(rows[fromIdx]);
+                    const to = barGeom(r);
+                    const x1 = from.left + from.width;
+                    const y1 = fromIdx * ROW + ROW / 2;
+                    const x2 = to.left;
+                    const y2 = toIdx * ROW + ROW / 2;
+                    const mid = Math.max(x1 + 8, Math.min(x2 - 8, x1 + 12));
+                    const crit = critical.has(dep) && critical.has(r.id);
+                    const d = x2 >= x1 + 16 ? `M${x1},${y1} H${mid} V${y2} H${x2 - 1}` : `M${x1},${y1} h8 V${y1 + (y2 > y1 ? ROW / 2 : -ROW / 2)} H${x2 - 10} V${y2} H${x2 - 1}`;
+                    return <path key={`${dep}-${r.id}`} d={d} fill="none" stroke={crit ? '#e5484d' : 'currentColor'} strokeWidth={crit ? 1.6 : 1.1} className="text-muted-foreground/60" markerEnd={`url(#${crit ? 'arrow-crit' : 'arrow'})`} />;
+                  }),
+                )}
+              </svg>
+            )}
+
+            {/* Rows */}
+            {rows.map((r, i) => {
+              const top = HEADER + i * ROW;
+              const g = r.start && r.end ? barGeom(r) : null;
+              const t = r.task;
+              const isCrit = t && critical.has(t.id);
+              return (
+                <div key={`${r.kind}-${r.id}`} className="group absolute left-0 flex" style={{ top, height: ROW, width: LEFT + width }}>
+                  <div
+                    className={cn('sticky left-0 z-30 flex items-center gap-1.5 border-b border-r bg-card pr-2 text-[0.78rem] group-hover:bg-accent', r.kind === 'project' && 'bg-muted font-semibold')}
+                    style={{ width: LEFT, minWidth: LEFT, paddingLeft: 10 + r.depth * 16 }}
+                  >
+                    {r.kind === 'project' ? (
+                      <button onClick={() => setCollapsed((s) => { const n = new Set(s); if (n.has(r.id)) n.delete(r.id); else n.add(r.id); return n; })} className="rounded p-0.5 hover:bg-accent cursor-pointer" aria-label="Toggle project">
+                        {collapsed.has(r.id) ? <ChevronRight className="size-3.5" /> : <ChevronDown className="size-3.5" />}
+                      </button>
+                    ) : (
+                      <span className="size-1.5 shrink-0 rounded-full" style={{ background: TASK_STATUS_META[t!.status].color }} />
+                    )}
+                    <button onClick={() => t && openTask(t.id)} className={cn('flex-1 truncate text-left', t && 'hover:text-primary cursor-pointer', t?.status === 'done' && 'text-muted-foreground line-through')}>
+                      {r.label}
+                    </button>
+                    {isCrit && <span className="shrink-0 rounded bg-red-500/10 px-1 text-[0.6rem] font-semibold text-red-600 dark:text-red-400">CP</span>}
+                  </div>
+                  <div className="relative border-b border-border/50" style={{ width }}>
+                    {g && r.kind === 'project' && (
+                      <div className="absolute top-1/2 h-2.5 -translate-y-1/2 rounded-full opacity-80" style={{ left: g.left, width: g.width, background: `linear-gradient(90deg, ${r.color}, ${r.color}aa)` }} />
+                    )}
+                    {g && t && t.milestone && (
+                      <Tooltip content={`${t.title} · ${format(g.e, 'd MMM yyyy')}`}>
+                        <div
+                          onPointerDown={(e) => onPointerDown(e, t.id, 'move')}
+                          className={cn('absolute top-1/2 z-10 size-3.5 -translate-y-1/2 rotate-45 cursor-grab rounded-[3px] border-2 shadow-sm active:cursor-grabbing', isCrit ? 'border-red-500 bg-red-500' : 'border-amber-500 bg-amber-400')}
+                          style={{ left: g.left + g.width - px / 2 - 7 }}
+                          role="button"
+                          aria-label={`Milestone ${t.title}`}
+                        />
+                      </Tooltip>
+                    )}
+                    {g && t && !t.milestone && (
+                      <Tooltip content={`${t.title} · ${format(g.s, 'd MMM')} → ${format(g.e, 'd MMM')} · ${t.progress}%`}>
+                        <div
+                          onPointerDown={(e) => onPointerDown(e, t.id, 'move')}
+                          className={cn(
+                            'absolute top-1/2 z-10 flex h-[20px] -translate-y-1/2 cursor-grab items-center overflow-hidden rounded-md shadow-sm active:cursor-grabbing',
+                            isCrit && 'ring-2 ring-red-500 ring-offset-1 ring-offset-card',
+                            drag?.id === t.id && 'opacity-80 shadow-lg',
+                          )}
+                          style={{ left: g.left, width: g.width, background: `${r.color}40` }}
+                          role="button"
+                          aria-label={`Task bar ${t.title}`}
+                        >
+                          <div className="absolute inset-y-0 left-0" style={{ width: `${t.progress}%`, background: r.color }} />
+                          {g.width > 60 && <span className="relative z-10 truncate px-1.5 text-[0.66rem] font-medium text-white mix-blend-normal [text-shadow:0_1px_1px_rgba(0,0,0,0.35)]">{t.title}</span>}
+                          <span onPointerDown={(e) => onPointerDown(e, t.id, 'resize')} className="absolute inset-y-0 right-0 z-20 w-2 cursor-ew-resize hover:bg-white/30" aria-hidden />
+                        </div>
+                      </Tooltip>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+      <p className="text-[0.7rem] text-muted-foreground">
+        Drag a bar to reschedule, drag its right edge to change the due date, click to open. {tasks.length - scheduled.length > 0 && `${pluralize(tasks.length - scheduled.length, 'unscheduled task')} hidden.`}
+      </p>
+    </div>
+  );
+}
