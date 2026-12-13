@@ -10,6 +10,8 @@
   <link rel="stylesheet" href="css/styles.css" />
   <link rel="stylesheet" href="css/design-themes.css" />
   <script src="js/design-themes.js"></script>
+  <link rel="stylesheet" href="css/minimal-mode.css" />
+  <script src="js/minimal-mode.js"></script>
 </head>
 <body>
   <!-- Top Navigation Bar -->
@@ -33,9 +35,10 @@
     </div>
 
     <div class="topbar-actions">
-      <button type="button" class="btn btn-secondary btn-sm" id="open-datasets-btn">📊 Datasets</button>
-      <a href="cheatsheet.html" target="_blank" class="btn btn-secondary btn-sm">🖨️ A4 Cheat Sheet</a>
-      <button type="button" class="icon-btn" id="design-btn" title="Design theme" aria-label="Choose a design theme">🎨</button>
+      <button type="button" class="btn btn-secondary btn-sm eo-min-hide" id="open-datasets-btn">📊 Datasets</button>
+      <a href="cheatsheet.html" target="_blank" class="btn btn-secondary btn-sm eo-min-hide">🖨️ A4 Cheat Sheet</a>
+      <button type="button" class="icon-btn eo-min-hide" id="design-btn" title="Design theme" aria-label="Choose a design theme">🎨</button>
+      <button type="button" class="eo-mm-toggle" data-eo-minimal-toggle aria-pressed="false" aria-label="Minimalistic Mode" title="Minimalistic Mode: fewer distractions (Alt+M)"><span class="eo-mm-l">Minimalistic Mode</span><span class="eo-mm-s">Off</span></button>
       <button type="button" class="icon-btn" id="theme-toggle" title="Toggle Dark/Light Mode" aria-label="Toggle Theme">☀️</button>
     </div>
   </header>
@@ -45,7 +48,15 @@
     <aside class="sidebar" id="sidebar">
       <nav class="sidebar-nav" id="sidebar-nav"></nav>
       <div class="sidebar-footer">
-        <button type="button" class="btn btn-ghost btn-xs" id="reset-progress-btn">Reset Progress</button>
+        <div class="eo-adv" data-open="false">
+          <button type="button" class="eo-adv-btn" aria-expanded="false" aria-controls="sas-adv"><span class="eo-adv-ch" aria-hidden="true">▸</span>Advanced options</button>
+          <div class="eo-adv-body" id="sas-adv">
+            <button type="button" class="btn btn-secondary btn-xs eo-min-only" data-open-datasets>📊 Datasets</button>
+            <a href="cheatsheet.html" target="_blank" class="btn btn-secondary btn-xs eo-min-only">🖨️ A4 Cheat Sheet</a>
+            <button type="button" class="btn btn-secondary btn-xs eo-min-only" id="design-btn-2">🎨 Design theme</button>
+            <button type="button" class="btn btn-ghost btn-xs" id="reset-progress-btn">Reset Progress</button>
+          </div>
+        </div>
       </div>
     </aside>
     <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
