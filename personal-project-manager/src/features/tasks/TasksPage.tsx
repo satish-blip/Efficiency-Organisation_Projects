@@ -12,6 +12,7 @@ import { useRoute } from '@/hooks/useRoute';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { applyTaskFilter, DEFAULT_SORT, EMPTY_FILTER, SMART_VIEWS, sortTasks } from '@/lib/filters';
 import { openQuickAdd } from '@/store/ui';
+import { QuickCaptureBar } from '@/components/common/QuickCaptureBar';
 import type { TaskFilter, TaskSort } from '@/types/models';
 import { formatHours, pluralize, sum } from '@/lib/utils';
 
@@ -79,6 +80,7 @@ export function TasksPage() {
           </>
         }
       />
+      <QuickCaptureBar className="mb-3" />
       <div className="mb-4">
         <TaskFilterBar filter={filter} onFilter={setFilter} sort={sort} onSort={setSort} hideSort={view === 'kanban'} />
       </div>

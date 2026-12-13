@@ -7,6 +7,7 @@ import { Segmented } from '@/components/ui/tabs';
 import { EmptyState } from '@/components/ui/empty';
 import { PriorityBadge, ProjectStatusBadge, RepeatBadge, TagList } from '@/components/common/badges';
 import { TaskTable } from '@/features/tasks/TaskTable';
+import { QuickCaptureBar } from '@/components/common/QuickCaptureBar';
 import { KanbanBoard } from '@/features/tasks/KanbanBoard';
 import { GanttChart } from '@/features/timeline/GanttChart';
 import { useWorkspace } from '@/hooks/useData';
@@ -231,6 +232,8 @@ export function ProjectDetailPage({ id }: { id: string }) {
           {project.notes && <p className="rounded-md bg-muted/60 p-2.5 text-[0.75rem] leading-relaxed">{project.notes}</p>}
         </Card>
       </div>
+
+      <QuickCaptureBar defaults={{ projectId: id }} placeholder={`Add a task to ${project.name} and press Enter`} />
 
       <Segmented
         value={tab}

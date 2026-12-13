@@ -11,6 +11,7 @@ import {
   Hash,
   Layers,
   Search,
+  SlidersHorizontal,
   Sparkles,
   Trash2,
   User,
@@ -68,6 +69,10 @@ export function TaskFilterBar({
   const [viewName, setViewName] = useState('');
   const set = (patch: Partial<TaskFilter>) => onFilter({ ...filter, ...patch });
   const count = activeFilterCount(filter);
+  // Rarely used filters stay out of the way until asked for (or already in use).
+  const extraActive = filter.categories.length + filter.tags.length + filter.owners.length + (filter.dateFrom || filter.dateTo ? 1 : 0) + (filter.minProgress > 0 || filter.maxProgress < 100 ? 1 : 0);
+  const [more, setMore] = useState(false);
+  const showMore = more || extraActive > 0;
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
@@ -108,6 +113,12 @@ export function TaskFilterBar({
         selected={filter.projectIds}
         onChange={(projectIds) => set({ projectIds })}
       />
+      {!showMore && (
+        <button type="button" onClick={() => setMore(true)} className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[0.75rem] font-medium text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer">
+          <SlidersHorizontal className="size-3.5" /> More filters
+        </button>
+      )}
+      {showMore && (<>
       <MultiSelect
         label="Category"
         icon={<Layers />}
@@ -164,6 +175,13 @@ export function TaskFilterBar({
           </label>
         </PopoverContent>
       </Popover>
+
+      {extraActive === 0 && (
+        <button type="button" onClick={() => setMore(false)} className="inline-flex h-7 items-center rounded-md px-2 text-[0.75rem] text-muted-foreground hover:bg-accent cursor-pointer">
+          Fewer filters
+        </button>
+      )}
+      </>)}
 
       {count > 0 && (
         <Button variant="ghost" size="sm" onClick={() => onFilter(EMPTY_FILTER)} className="h-7">

@@ -15,7 +15,8 @@ import { openTask } from '@/store/ui';
 import { toast } from '@/store/toast';
 import { PRIORITY_META, TASK_STATUS_META } from '@/lib/constants';
 import { openDependencyCount } from '@/lib/filters';
-import { riskLabel, riskScore } from '@/lib/priority';
+import { riskLabel, riskScore, suggestUrgency } from '@/lib/priority';
+import { parseQuickAdd, quickTaskFields } from '@/lib/quickParse';
 import { PRIORITIES, TASK_STATUSES, type Task, type TaskSort, type TaskSortKey } from '@/types/models';
 import { cn, formatHours, pluralize, sum } from '@/lib/utils';
 import { ListChecks } from 'lucide-react';
@@ -52,7 +53,8 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [adding, setAdding] = useState<Record<string, string>>({});
-  const cols = COLUMNS.filter((c) => visible.includes(c.id));
+  // The group header already names the project, so the column would only repeat it.
+  const cols = COLUMNS.filter((c) => visible.includes(c.id) && !(groupBy === 'project' && c.id === 'project'));
   const template = `36px minmax(260px,1fr) ${cols.map((c) => c.width).join(' ')}`;
 
   const groups = useMemo(() => {
@@ -228,11 +230,13 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
                           onKeyDown={async (e) => {
                             const title = (adding[g.key] ?? '').trim();
                             if (e.key === 'Enter' && title) {
-                              await saveTask(newTask({ title, ...g.defaults }));
+                              const f = quickTaskFields(parseQuickAdd(title, projects), {}, g.defaults);
+                              if (!f.title) return;
+                              await saveTask(newTask({ ...f, urgency: suggestUrgency(f.dueDate ?? null) }));
                               setAdding((a) => ({ ...a, [g.key]: '' }));
                             }
                           }}
-                          placeholder="+ Add task"
+                          placeholder="+ Add task (try: Call bank fri !high)"
                           className="bg-transparent px-1 text-[0.8rem] outline-none placeholder:text-muted-foreground/60"
                           aria-label={`Add task to ${g.label}`}
                         />

@@ -34,6 +34,8 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
   const [draft, setDraft] = useState<Project | null>(null);
   const [template, setTemplate] = useState<ProjectTemplate | null>(PROJECT_TEMPLATES.find((t) => t.id === initialTemplate) ?? null);
   const [step, setStep] = useState<'template' | 'details'>(id || initialTemplate ? 'details' : 'template');
+  // New projects start with just the essentials; everything else is one click away.
+  const [showAll, setShowAll] = useState(!!id);
 
   useEffect(() => {
     void (async () => {
@@ -159,35 +161,11 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
         <Field label="Category">
           <NativeSelect value={draft.category} onChange={(v: ProjectCategory) => set({ category: v })} options={PROJECT_CATEGORIES.map((c) => ({ value: c, label: c }))} />
         </Field>
-        <Field label="Status">
-          <NativeSelect value={draft.status} onChange={(v: ProjectStatus) => set({ status: v })} options={PROJECT_STATUSES.map((s) => ({ value: s, label: PROJECT_STATUS_META[s].label }))} />
-        </Field>
-        <Field label="Priority">
-          <NativeSelect value={draft.priority} onChange={(v: Priority) => set({ priority: v })} options={PRIORITIES.map((p) => ({ value: p, label: PRIORITY_META[p].label }))} />
-        </Field>
-        <Field label="Owner">
-          <Input value={draft.owner} onChange={(e) => set({ owner: e.target.value })} />
-        </Field>
         <Field label="Start date">
           <Input type="date" value={draft.startDate ?? ''} onChange={(e) => set({ startDate: e.target.value || null })} />
         </Field>
         <Field label="End date">
           <Input type="date" value={draft.endDate ?? ''} onChange={(e) => set({ endDate: e.target.value || null })} />
-        </Field>
-        <Field label="Budget (optional)">
-          <Input type="number" min={0} value={draft.budget ?? ''} onChange={(e) => set({ budget: e.target.value === '' ? null : Number(e.target.value) })} placeholder="0" />
-        </Field>
-        <Field label={draft.progressMode === 'auto' ? `Progress · auto (${id ? progress.get(id) ?? 0 : 0}%)` : `Progress · ${draft.progress}%`}>
-          <div className="flex h-8 items-center gap-2">
-            <Switch checked={draft.progressMode === 'manual'} onCheckedChange={(c) => set({ progressMode: c ? 'manual' : 'auto' })} aria-label="Manual progress" />
-            <span className="text-xs text-muted-foreground">Manual</span>
-            {draft.progressMode === 'manual' && (
-              <input type="range" min={0} max={100} step={5} value={draft.progress} onChange={(e) => set({ progress: Number(e.target.value) })} className="flex-1 accent-[var(--primary)]" aria-label="Progress" />
-            )}
-          </div>
-        </Field>
-        <Field label="Tags" className="sm:col-span-2">
-          <TagInput value={draft.tags} onChange={(t) => set({ tags: t })} suggestions={tags} />
         </Field>
         <div className="rounded-lg border p-3 sm:col-span-2">
           <label className="flex items-center justify-between gap-3">
@@ -246,6 +224,32 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
             </div>
           )}
         </div>
+        {showAll ? (
+          <>
+        <Field label="Status">
+          <NativeSelect value={draft.status} onChange={(v: ProjectStatus) => set({ status: v })} options={PROJECT_STATUSES.map((s) => ({ value: s, label: PROJECT_STATUS_META[s].label }))} />
+        </Field>
+        <Field label="Priority">
+          <NativeSelect value={draft.priority} onChange={(v: Priority) => set({ priority: v })} options={PRIORITIES.map((p) => ({ value: p, label: PRIORITY_META[p].label }))} />
+        </Field>
+        <Field label="Owner">
+          <Input value={draft.owner} onChange={(e) => set({ owner: e.target.value })} />
+        </Field>
+        <Field label="Budget (optional)">
+          <Input type="number" min={0} value={draft.budget ?? ''} onChange={(e) => set({ budget: e.target.value === '' ? null : Number(e.target.value) })} placeholder="0" />
+        </Field>
+        <Field label={draft.progressMode === 'auto' ? `Progress · auto (${id ? progress.get(id) ?? 0 : 0}%)` : `Progress · ${draft.progress}%`}>
+          <div className="flex h-8 items-center gap-2">
+            <Switch checked={draft.progressMode === 'manual'} onCheckedChange={(c) => set({ progressMode: c ? 'manual' : 'auto' })} aria-label="Manual progress" />
+            <span className="text-xs text-muted-foreground">Manual</span>
+            {draft.progressMode === 'manual' && (
+              <input type="range" min={0} max={100} step={5} value={draft.progress} onChange={(e) => set({ progress: Number(e.target.value) })} className="flex-1 accent-[var(--primary)]" aria-label="Progress" />
+            )}
+          </div>
+        </Field>
+        <Field label="Tags" className="sm:col-span-2">
+          <TagInput value={draft.tags} onChange={(t) => set({ tags: t })} suggestions={tags} />
+        </Field>
         <Field label="Notes" className="sm:col-span-2">
           <Textarea value={draft.notes} onChange={(e) => set({ notes: e.target.value })} rows={3} placeholder="Context, links, stakeholders…" />
         </Field>
@@ -262,6 +266,12 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
             ))}
           </div>
         </Field>
+          </>
+        ) : (
+          <button type="button" onClick={() => setShowAll(true)} className="justify-self-start text-xs font-medium text-primary hover:underline sm:col-span-2 cursor-pointer">
+            + Status, priority, owner, tags, notes, budget and colour
+          </button>
+        )}
       </div>
       <DialogFooter className="justify-between">
         <div>
