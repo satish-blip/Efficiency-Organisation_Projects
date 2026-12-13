@@ -15,22 +15,52 @@
 | `Ctrl/⌘ Enter` | Save in the task editor |
 | `Ctrl/⌘ B` / `I` | Bold / italic in the notes editor |
 
+## Adding tasks fast
+
+- **Add a task bar**: the Dashboard, Tasks page and every project page have an "Add a task" line.
+  Type and press **Enter**. On a project page the task goes into that project.
+- **Quick add** (`N`, or **New task**): type a task, press **Enter**, and the box stays open for
+  the next one (turn off **Keep open after adding** if you prefer). `Ctrl/⌘ Enter` adds and closes.
+  The buttons set the project, due date, priority, estimate and sprint for everything you add, so
+  a run of tasks for one project takes one click. On a project page the project is already chosen.
+- **Many at once**: paste a list (from email, notes or a spreadsheet column), or press
+  **Shift+Enter** between tasks. Each line becomes a task; bullets and numbers are removed and
+  `- [x]` lines are added as done. You see the list before you add it.
+- **Suggestions**: type `@` for projects or `#` for tags, then pick with the arrow keys and Tab.
+- **Undo**: tasks added from Quick add are listed with **Open** and **Undo** buttons.
+- **Table rows**: "+ Add task" at the end of each group understands the same shortcuts.
+- **Full form**: **More details** opens it with what you typed. New tasks show only the essentials;
+  **+ Notes** and **+ Attachments** add those. **Create & add another** (`Ctrl/⌘ Shift Enter`) keeps
+  the project, status, dates and tags for the next one. **Duplicate** copies an existing task.
+
 ## Quick add syntax
 
-Type naturally and Orbit picks out the details:
+Type naturally and Orbit picks out the details (the "Understood" line shows what it found):
 
 ```
-Draft abstract @conference #writing !high ~2h friday *sprint
+Draft abstract @conference #writing !high ~1h30m next fri // start from the outline
 ```
 
 | Token | Meaning |
 |---|---|
 | `@name` | Project (matches the start of a project name; use `-` for spaces) |
 | `#tag` | Tag |
-| `!critical` `!high` `!medium` `!low` (or `!p1`…`!p4`) | Manual priority |
-| `~2h`, `~30m` | Estimate |
-| `today`, `tomorrow`, `mon`…`sun`, `next week`, `2026-03-01` | Due date |
-| `*sprint` | Add to the current sprint |
+| `!critical` `!high` `!medium` `!low`, `!1`…`!4`, `!!!` (critical), `!!` (high) | Priority |
+| `~30m`, `~2h`, `~1h30m`, `~1.5h` | Estimate |
+| `today`, `tomorrow`, `mon`…`sun`, `next fri`, `next week`, `next month` | Due date |
+| `in 3 days`, `in 2 weeks`, `15 jan`, `jan 15`, `15/1`, `2027-01-15`, `eow`, `eom` | More due dates |
+| `every day`, `every week`, `every 2 weeks`, `every monday`, `every month` | Repeat |
+| `*sprint`, `*milestone`, `*doing`, `*review`, `*done` | Sprint, milestone, status |
+| `// text` | Description |
+
+## Finding your way
+
+- The Dashboard leads with **Up next**: tick the circle to mark a task done (with Undo). Stats sit
+  below, and charts are under **Insights and charts** (opens on click; Orbit remembers).
+- The Tasks page shows the common filters (status, priority, project); **More filters** adds
+  category, tags, owner, dates and completion. When grouped by project, the table drops the
+  repeated Project column.
+- **New project** asks only for the essentials; the rest is one click away.
 
 ## Smart prioritisation
 

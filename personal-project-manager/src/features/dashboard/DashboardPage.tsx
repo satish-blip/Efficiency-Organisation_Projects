@@ -1,17 +1,21 @@
 import { useMemo } from 'react';
 import { Bar, Doughnut, Line } from 'react-chartjs-2';
 import { format } from 'date-fns';
-import { AlarmClock, CalendarClock, CheckCircle2, Flame, FolderKanban, ListTodo, Plus, Sparkles, Target, TrendingUp, X } from 'lucide-react';
+import { AlarmClock, CalendarClock, Check, CheckCircle2, ChevronRight, Flame, FolderKanban, ListTodo, Sparkles, Target, TrendingUp, X } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Progress, Ring } from '@/components/ui/progress';
 import { StatCard } from '@/components/common/StatCard';
 import { DueLabel, PriorityBadge, ProjectDot, TaskStatusBadge } from '@/components/common/badges';
 import { baseOptions, ChartLegend, SERIES, useChartTheme } from '@/components/common/charts';
+import { QuickCaptureBar } from '@/components/common/QuickCaptureBar';
 import { useWorkspace } from '@/hooks/useData';
+import { updateTask } from '@/db/repository';
+import { toast } from '@/store/toast';
+import { usePersistentState } from '@/hooks/usePersistentState';
 import { navigate } from '@/hooks/useRoute';
 import { useSettings } from '@/store/settings';
-import { openProject, openQuickAdd, openStartFresh, openTask } from '@/store/ui';
+import { openProject, openStartFresh, openTask } from '@/store/ui';
 import { updateSettings } from '@/store/settings';
 import { isOverdue, completedPerWeek, createdPerWeek, dashboardStats, goalProgress, lastWeeks, periodInterval, priorityDistribution, timeByProject, velocityPerWeek } from '@/lib/metrics';
 import { PRIORITY_META } from '@/lib/constants';
@@ -32,6 +36,7 @@ export function DashboardPage() {
   const weekStartsOn = useSettings((s) => s.weekStartsOn);
   const focusTarget = useSettings((s) => s.weeklyFocusTargetHours);
   const theme = useChartTheme();
+  const [showCharts, setShowCharts] = usePersistentState('dashboard-charts', false);
   const sampleFlag = useSettings((s) => s.sampleData);
   const showSample = sampleFlag && projects.some((p) => p.name === 'Actuarial Pricing Software');
 
@@ -70,18 +75,14 @@ export function DashboardPage() {
         </div>
         <div className="flex flex-wrap gap-2 no-print">
           <AdvancedOptions label="More actions" className="eo-adv-inline">
-            <Button variant="outline" onClick={openStartFresh} title="Remove the sample data and enter your own work">
-              <Sparkles /> Start fresh
-            </Button>
             <Button variant="outline" onClick={() => openProject(null)}>
               <FolderKanban /> New project
             </Button>
           </AdvancedOptions>
-          <Button onClick={() => openQuickAdd()}>
-            <Plus /> Quick add
-          </Button>
         </div>
       </div>
+
+      <QuickCaptureBar className="no-print" />
 
       {minimal && (
         <Card>
@@ -135,6 +136,99 @@ export function DashboardPage() {
       )}
 
       <AdvancedOptions block label="Stats, charts and all open work" summary={`${stats.overdue} overdue · ${stats.tasksThisWeek} due this week`}>
+      <div className="grid gap-4 xl:grid-cols-[1.4fr_1fr]">
+        <Card>
+          <CardHeader>
+            <div>
+              <CardTitle>Up next</CardTitle>
+              <CardDescription>Highest smart-priority open work</CardDescription>
+            </div>
+            <Button variant="ghost" size="sm" onClick={() => navigate('tasks')}>
+              All tasks
+            </Button>
+          </CardHeader>
+          <div className="divide-y">
+            {upNext.map((t) => {
+              const p = t.projectId ? projectById.get(t.projectId) : undefined;
+              return (
+                <div key={t.id} className="group flex w-full items-center gap-3 px-5 py-2.5 transition-colors hover:bg-accent/50">
+                  <button
+                    onClick={async () => {
+                      await updateTask(t.id, { status: 'done' });
+                      toast('Marked done', { description: t.title, tone: 'success', action: { label: 'Undo', onClick: () => void updateTask(t.id, { status: t.status, progress: t.progress }) } });
+                    }}
+                    className="flex size-4 shrink-0 items-center justify-center rounded-full border-2 border-muted-foreground/40 text-transparent transition-colors hover:border-emerald-600 hover:text-emerald-600 cursor-pointer"
+                    aria-label={`Mark ${t.title} done`}
+                    title="Mark done"
+                  >
+                    <Check className="size-2.5" strokeWidth={4} />
+                  </button>
+                  <button onClick={() => openTask(t.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left cursor-pointer">
+                  <PriorityBadge priority={t.priority} task={t} compact />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[0.82rem] font-medium">{t.title}</span>
+                    {p && (
+                      <span className="flex items-center gap-1.5 text-[0.7rem] text-muted-foreground">
+                        <ProjectDot color={p.color} /> {p.name}
+                      </span>
+                    )}
+                  </span>
+                  <TaskStatusBadge status={t.status} />
+                  <DueLabel task={t} className="w-20 text-right text-xs" />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+        <div className="space-y-4">
+          <Card>
+            <CardHeader>
+              <div>
+                <CardTitle>Goals</CardTitle>
+                <CardDescription>Long-term progress</CardDescription>
+              </div>
+              <Button variant="ghost" size="sm" onClick={() => navigate('goals')}>
+                <Target /> View
+              </Button>
+            </CardHeader>
+            <CardContent className="space-y-3.5">
+              {goals.map((g) => {
+                const v = goalProgress(g, projects, progress);
+                return (
+                  <button key={g.id} onClick={() => navigate('goals', g.id)} className="block w-full text-left cursor-pointer group">
+                    <div className="mb-1.5 flex items-center justify-between text-[0.8rem]">
+                      <span className="truncate font-medium group-hover:text-primary">{g.title}</span>
+                      <span className="tabular-nums text-muted-foreground">{v}%</span>
+                    </div>
+                    <Progress value={v} color={g.color} />
+                  </button>
+                );
+              })}
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <div>
+                <CardTitle>Upcoming deadlines</CardTitle>
+                <CardDescription>Next 14 days</CardDescription>
+              </div>
+              <TrendingUp className="size-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent className="space-y-1 px-3">
+              {deadlines.length === 0 && <p className="px-2 py-4 text-xs text-muted-foreground">Nothing due in the next two weeks.</p>}
+              {deadlines.map((t) => (
+                <button key={t.id} onClick={() => openTask(t.id)} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[0.8rem] hover:bg-accent/60 cursor-pointer">
+                  <ProjectDot color={t.projectId ? projectById.get(t.projectId)?.color : undefined} />
+                  <span className={cn('flex-1 truncate', t.milestone && 'font-medium')}>{t.title}</span>
+                  <DueLabel task={t} className="text-xs" />
+                </button>
+              ))}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <StatCard index={0} label="Active projects" value={stats.activeProjects} icon={<FolderKanban />} onClick={() => navigate('projects')} />
         <StatCard index={1} label="Completed projects" value={stats.completedProjects} icon={<CheckCircle2 />} tone="success" onClick={() => navigate('projects', null, { status: 'completed' })} />
@@ -144,6 +238,12 @@ export function DashboardPage() {
         <StatCard index={5} label="High priority" value={stats.highPriority} hint="Critical + high, open" icon={<Flame />} tone="danger" onClick={() => navigate('tasks', null, { view: 'smart:critical' })} />
       </div>
 
+      <details className="group no-print" open={showCharts} onToggle={(e) => setShowCharts(e.currentTarget.open)}>
+        <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-1 py-1.5 text-sm font-medium text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
+          <ChevronRight className="size-4 transition-transform group-open:rotate-90" /> Insights and charts
+          <span className="text-xs font-normal">· productivity {stats.productivityScore} · {Math.round(stats.completionRate)}% complete · {formatHours(stats.focusHours)} focus</span>
+        </summary>
+        {showCharts && <div className="mt-3 space-y-5">
       <Card>
         <div className="grid divide-y md:grid-cols-[1.1fr_repeat(4,1fr)] md:divide-x md:divide-y-0">
           <div className="flex items-center gap-4 p-5">
@@ -278,86 +378,8 @@ export function DashboardPage() {
           </CardContent>
         </Card>
       </div>
-
-      <div className="grid gap-4 xl:grid-cols-[1.4fr_1fr]">
-        <Card>
-          <CardHeader>
-            <div>
-              <CardTitle>Up next</CardTitle>
-              <CardDescription>Highest smart-priority open work</CardDescription>
-            </div>
-            <Button variant="ghost" size="sm" onClick={() => navigate('tasks')}>
-              All tasks
-            </Button>
-          </CardHeader>
-          <div className="divide-y">
-            {upNext.map((t) => {
-              const p = t.projectId ? projectById.get(t.projectId) : undefined;
-              return (
-                <button key={t.id} onClick={() => openTask(t.id)} className="flex w-full items-center gap-3 px-5 py-2.5 text-left transition-colors hover:bg-accent/50 cursor-pointer">
-                  <PriorityBadge priority={t.priority} task={t} compact />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[0.82rem] font-medium">{t.title}</span>
-                    {p && (
-                      <span className="flex items-center gap-1.5 text-[0.7rem] text-muted-foreground">
-                        <ProjectDot color={p.color} /> {p.name}
-                      </span>
-                    )}
-                  </span>
-                  <TaskStatusBadge status={t.status} />
-                  <DueLabel task={t} className="w-20 text-right text-xs" />
-                </button>
-              );
-            })}
-          </div>
-        </Card>
-        <div className="space-y-4">
-          <Card>
-            <CardHeader>
-              <div>
-                <CardTitle>Goals</CardTitle>
-                <CardDescription>Long-term progress</CardDescription>
-              </div>
-              <Button variant="ghost" size="sm" onClick={() => navigate('goals')}>
-                <Target /> View
-              </Button>
-            </CardHeader>
-            <CardContent className="space-y-3.5">
-              {goals.map((g) => {
-                const v = goalProgress(g, projects, progress);
-                return (
-                  <button key={g.id} onClick={() => navigate('goals', g.id)} className="block w-full text-left cursor-pointer group">
-                    <div className="mb-1.5 flex items-center justify-between text-[0.8rem]">
-                      <span className="truncate font-medium group-hover:text-primary">{g.title}</span>
-                      <span className="tabular-nums text-muted-foreground">{v}%</span>
-                    </div>
-                    <Progress value={v} color={g.color} />
-                  </button>
-                );
-              })}
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader>
-              <div>
-                <CardTitle>Upcoming deadlines</CardTitle>
-                <CardDescription>Next 14 days</CardDescription>
-              </div>
-              <TrendingUp className="size-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent className="space-y-1 px-3">
-              {deadlines.length === 0 && <p className="px-2 py-4 text-xs text-muted-foreground">Nothing due in the next two weeks.</p>}
-              {deadlines.map((t) => (
-                <button key={t.id} onClick={() => openTask(t.id)} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[0.8rem] hover:bg-accent/60 cursor-pointer">
-                  <ProjectDot color={t.projectId ? projectById.get(t.projectId)?.color : undefined} />
-                  <span className={cn('flex-1 truncate', t.milestone && 'font-medium')}>{t.title}</span>
-                  <DueLabel task={t} className="text-xs" />
-                </button>
-              ))}
-            </CardContent>
-          </Card>
-        </div>
-      </div>
+        </div>}
+      </details>
       </AdvancedOptions>
     </div>
   );

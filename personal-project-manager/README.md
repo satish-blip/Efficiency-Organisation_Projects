@@ -33,6 +33,7 @@ Everything you enter stays in your browser (IndexedDB). There is no backend and 
 | **Time tracking** | Start / pause / resume / stop timer, Pomodoro sessions and manual entries; planned vs actual vs variance; daily, weekly and monthly time reports |
 | **Reports** | Weekly, monthly and quarterly reviews: projects and tasks completed, delayed items, productivity metrics and trends vs the previous period; export to Markdown or print |
 | **Analytics** | Burndown, velocity, priority distribution, time distribution, completion rate and project progress (Chart.js) |
+| **Fast entry** | "Add a task" bar on the dashboard, tasks and project pages; quick add that stays open, understands `@project #tag !high ~2h friday every week // notes`, suggests projects and tags, adds a pasted list as one task per line, and sets project/date/priority for a whole batch in one click; Create & add another; Duplicate |
 | **Search & commands** | Global search across projects, tasks, notes and goals; command palette (`Ctrl/⌘ K`), quick add with natural syntax, keyboard shortcuts |
 | **Data** | IndexedDB storage, automatic LocalStorage snapshots, JSON and CSV import/export, restore points |
 | **PWA** | Installable, works offline, app icons, local notifications, mobile-friendly, light and dark mode |

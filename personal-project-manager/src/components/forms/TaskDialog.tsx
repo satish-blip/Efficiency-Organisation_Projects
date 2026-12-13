@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Diamond, ExternalLink, FileText, Link2, NotebookPen, Paperclip, Play, Plus, Repeat, Timer, Trash2, Zap } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Copy, Diamond, ExternalLink, FileText, Link2, NotebookPen, Paperclip, Play, Plus, Repeat, Timer, Trash2, Zap } from 'lucide-react';
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Field, Input, NativeSelect, Textarea } from '@/components/ui/input';
@@ -10,7 +10,7 @@ import { TagInput } from './TagInput';
 import { MultiSelect } from '@/components/common/MultiSelect';
 import { PriorityBadge } from '@/components/common/badges';
 import { useWorkspace } from '@/hooks/useData';
-import { uiStore, useUI } from '@/store/ui';
+import { openTask, uiStore, useUI } from '@/store/ui';
 import { db } from '@/db/database';
 import { deleteTasks, deleteTimeEntry, logTime, newNote, newTask, saveNote, saveTask } from '@/db/repository';
 import { navigate } from '@/hooks/useRoute';
@@ -55,6 +55,8 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
     save: !!(draft && (draft.title.trim() || draft.description.trim())),
   });
   const [usedDraft, setUsedDraft] = useState(false);
+  const titleRef = useRef<HTMLInputElement>(null);
+  const [showExtras, setShowExtras] = useState(false);
 
   useEffect(() => {
     void (async () => {
@@ -79,7 +81,7 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
     .filter((t) => t.id !== draft.id && (!draft.projectId || t.projectId === draft.projectId || draft.dependencies.includes(t.id)))
     .map((t) => ({ value: t.id, label: t.title }));
 
-  const save = async () => {
+  const save = async (another = false) => {
     if (!draft.title.trim()) {
       toast('A task needs a title', { tone: 'error' });
       return;
@@ -87,7 +89,19 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
     await saveTask({ ...draft, title: draft.title.trim() });
     if (isNew) autosave.clear();
     toast(isNew ? 'Task created' : 'Task saved', { description: draft.title, tone: 'success' });
+    if (another) {
+      // Start the next task with the same project, status, dates and tags.
+      setDraft(newTask({ title: '', projectId: draft.projectId, status: draft.status, dueDate: draft.dueDate, startDate: draft.startDate, tags: draft.tags, inSprint: draft.inSprint, urgency: draft.urgency }));
+      requestAnimationFrame(() => titleRef.current?.focus());
+      return;
+    }
     onClose();
+  };
+
+  const duplicate = async () => {
+    const copy = await saveTask(newTask({ ...draft, id: uid(), title: `${draft.title} (copy)`, status: 'todo', progress: 0, actualHours: 0, completedAt: null, attachments: draft.attachments, createdAt: new Date().toISOString(), order: Date.now() }));
+    toast('Task duplicated', { description: copy.title, tone: 'success' });
+    openTask(copy.id);
   };
 
   const addFiles = async (files: FileList | null) => {
@@ -110,7 +124,7 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
       onKeyDown={(e) => {
         if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
           e.preventDefault();
-          void save();
+          void save(isNew && e.shiftKey);
         }
       }}
     >
@@ -123,6 +137,7 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
             </p>
           )}
           <input
+            ref={titleRef}
             autoFocus={isNew}
             value={draft.title}
             onChange={(e) => set({ title: e.target.value })}
@@ -154,6 +169,17 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
           <AdvancedOptions block label="Advanced options" summary={advancedSummary(draft)}>
           <div className={cn(minimal && 'space-y-4')}>
 
+          {isNew && !showExtras && !draft.notes && !draft.attachments.length ? (
+            <div className="flex gap-3">
+              <button type="button" onClick={() => setShowExtras(true)} className="text-xs font-medium text-primary hover:underline cursor-pointer">
+                + Notes
+              </button>
+              <button type="button" onClick={() => setShowExtras(true)} className="text-xs font-medium text-primary hover:underline cursor-pointer">
+                + Attachments
+              </button>
+            </div>
+          ) : (
+          <>
           <div>
             <p className="mb-1.5 text-xs font-medium text-muted-foreground">Notes</p>
             <MarkdownEditor value={draft.notes} onChange={(notes) => set({ notes })} minHeight={140} />
@@ -242,6 +268,8 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
               </div>
             </div>
           </div>
+          </>
+          )}
 
           {!isNew && (
             <div>
@@ -326,10 +354,20 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
         <div className="flex items-center gap-2">
           {minimal && isNew && <SavedIndicator status={autosave.status} />}
           {minimal && isNew && usedDraft && autosave.status === 'idle' && <span className="text-[0.8rem] text-muted-foreground">Your unsaved draft is back</span>}
-          <span className="hidden text-[0.7rem] text-muted-foreground sm:inline">{modKey} + Enter to save</span>
+          <span className="hidden text-[0.7rem] text-muted-foreground lg:inline">{modKey} + Enter to save{isNew ? ` · ${modKey} + Shift + Enter to add another` : ''}</span>
+          {!isNew && (
+            <Button variant="ghost" onClick={() => void duplicate()} title="Make a copy of this task">
+              <Copy /> Duplicate
+            </Button>
+          )}
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
+          {isNew && (
+            <Button variant="outline" onClick={() => void save(true)}>
+              Create & add another
+            </Button>
+          )}
           <Button onClick={() => void save()}>{isNew ? 'Create task' : 'Save changes'}</Button>
         </div>
       </DialogFooter>
@@ -352,13 +390,38 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
             </>
           )}
 
-          <div className="rounded-lg border bg-card p-3 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1 text-xs font-semibold">
-                <Zap className="size-3.5 text-primary" /> Smart priority
-              </span>
-              <PriorityBadge priority={draft.priorityOverride ? draft.priority : computed} />
+          <div className="space-y-1.5">
+            <p className="text-xs font-medium text-muted-foreground">Priority</p>
+            <div className="flex flex-wrap gap-1">
+              <button
+                type="button"
+                onClick={() => set({ priorityOverride: false, priority: computed })}
+                className={cn('rounded-md border px-2 py-1 text-xs cursor-pointer', !draft.priorityOverride ? 'border-primary/50 bg-primary/10 font-medium text-primary' : 'hover:bg-accent')}
+                title="Worked out from importance, impact and urgency"
+              >
+                <Zap className="mr-0.5 inline size-3" /> Auto · {PRIORITY_META[computed].label}
+              </button>
+              {PRIORITIES.map((p) => (
+                <button
+                  type="button"
+                  key={p}
+                  onClick={() => set({ priorityOverride: true, priority: p })}
+                  className={cn('inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs cursor-pointer', draft.priorityOverride && draft.priority === p ? 'border-primary/50 bg-primary/10 font-medium text-primary' : 'hover:bg-accent')}
+                >
+                  <span className="size-2 rounded-full" style={{ background: PRIORITY_META[p].color }} /> {PRIORITY_META[p].label}
+                </button>
+              ))}
             </div>
+          </div>
+
+          <details className="group rounded-lg border bg-card p-3 [&_summary::-webkit-details-marker]:hidden">
+            <summary className="flex cursor-pointer list-none items-center justify-between text-xs font-semibold">
+              <span className="flex items-center gap-1">
+                <Zap className="size-3.5 text-primary" /> Fine-tune smart priority
+              </span>
+              <span className="text-[0.68rem] font-normal text-muted-foreground group-open:hidden">score {score}</span>
+            </summary>
+            <div className="mt-2 space-y-2">
             <RatingInput label="Importance" value={draft.importance} onChange={(importance) => set({ importance })} />
             <RatingInput label="Impact" value={draft.impact} onChange={(impact) => set({ impact })} />
             <RatingInput label="Urgency" value={draft.urgency} onChange={(urgency) => set({ urgency })} />
@@ -377,7 +440,8 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
             {draft.priorityOverride && (
               <NativeSelect value={draft.priority} onChange={(v: Priority) => set({ priority: v })} options={PRIORITIES.map((p) => ({ value: p, label: PRIORITY_META[p].label }))} aria-label="Manual priority" />
             )}
-          </div>
+            </div>
+          </details>
 
           <div className="grid grid-cols-2 gap-2">
             <Field label="Start">
@@ -391,11 +455,13 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
             <Field label="Estimated h">
               <Input type="number" min={0} step={0.25} value={draft.estimatedHours} onChange={(e) => set({ estimatedHours: Number(e.target.value) })} />
             </Field>
+            {!isNew && (
             <Field label="Actual h">
               <Input type="number" min={0} step={0.25} value={draft.actualHours} onChange={(e) => set({ actualHours: Number(e.target.value) })} />
             </Field>
+            )}
           </div>
-          {draft.estimatedHours > 0 && (
+          {!isNew && draft.estimatedHours > 0 && (
             <p className="-mt-1.5 text-[0.7rem] text-muted-foreground">
               Variance{' '}
               <b className={draft.actualHours > draft.estimatedHours ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}>
@@ -405,10 +471,12 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
             </p>
           )}
 
+          {!isNew && (
           <Field label={`Progress · ${draft.progress}%`}>
             <input type="range" min={0} max={100} step={5} value={draft.progress} onChange={(e) => set({ progress: Number(e.target.value) })} className="accent-[var(--primary)]" aria-label="Progress" />
             <Progress value={draft.progress} size="sm" />
           </Field>
+          )}
 
           <Field label="Depends on">
             <MultiSelect label="Dependencies" options={depOptions} selected={draft.dependencies} onChange={(dependencies) => set({ dependencies })} />
