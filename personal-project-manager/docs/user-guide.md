@@ -11,7 +11,7 @@
 | `[` | Collapse / expand sidebar |
 | `F` | Focus mode (`Esc` exits, `Space` starts/pauses the Pomodoro) |
 | `Shift D` | Toggle dark mode |
-| `G` then `D` `P` `T` `C` `L` `O` `N` `R` `A` `S` | Go to Dashboard, Projects, Tasks, Calendar, Timeline, Goals, Notes, Reports, Analytics, Settings |
+| `G` then `D` `Y` `P` `T` `B` `C` `L` `O` `N` `R` `A` `S` | Go to Dashboard, My day, Projects, Tasks, Board, Calendar, Timeline, Goals, Notes, Reports, Analytics, Settings |
 | `Ctrl/⌘ Enter` | Save in the task editor |
 | `Ctrl/⌘ B` / `I` | Bold / italic in the notes editor |
 
@@ -122,15 +122,75 @@ reset to Todo, and every date moved on one period. Dependencies and goal links a
 - A task's own **Recurring** setting is switched off in the copies, because the whole project
   repeats.
 
-## Dependencies and the timeline
+## Dependencies: work that moves together
 
-Add dependencies in the task editor (**Depends on**). The timeline draws finish-to-start arrows and
-marks the critical path (tasks with zero slack, per project, over open work) in red. Drag a bar to
-move it, drag its right edge to change the due date, click it to open the task.
+A dependency says "this comes after that". When the earlier item moves, everything after it moves
+by the same number of days, and a message offers **Undo**. Turn this off in Settings
+(**Move dependent work together**) if you prefer to move each item yourself.
 
-The Timeline page shows every project as a summary bar (its start and end dates, or the span of
-its tasks) with its tasks underneath. A project with no dates at all is listed as "no dates".
-Switch to **Projects only** for a one-line-per-project roadmap.
+Ways to add dependencies:
+
+- **Task editor**: **Comes after** picks the tasks this one waits for, **Comes before** picks the
+  tasks that wait for this one. If the dates clash, a button offers to schedule it right after.
+- **Quick add**: paste or type several lines and switch on **Do these in order**. Each task then
+  comes after the one above it.
+- **Task table**: select two or more tasks and press **Chain in order** (top to bottom).
+- **Project editor**: **Starts after** picks projects this one follows. When an earlier project's
+  end date moves, the later projects and their open tasks move too. Changing a project's start
+  can also move its own open tasks (a switch appears when it applies).
+
+Done tasks and completed or cancelled projects never move.
+
+## Timeline: drag to change dates
+
+The timeline draws finish-to-start arrows between tasks and between projects, and marks the
+critical path (tasks with zero slack, per project, over open work) in red.
+
+Everything on it can be changed by dragging, and the change is saved to the task or project:
+
+- Drag a **bar** to move it. A project bar moves the project with its open tasks and whatever
+  comes after it.
+- Drag the **left edge** to change the start date, the **right edge** to change the end or due
+  date. Moving a project's end also moves the projects that start after it.
+- Click a bar to open it.
+
+Each project shows as a summary bar (its start and end dates, or the span of its tasks) with its
+tasks underneath. A project with no dates at all is listed as "no dates". Switch to **Projects
+only** for a one-line-per-project roadmap.
+
+## My day
+
+**My day** (`G` `Y`) lays the day out from 6:00 to 23:00, split into morning, afternoon and
+evening, with each task as a card showing its project's icon and colour.
+
+- **To place** on the left lists the tasks due that day and overdue ones (or **All open** with
+  search). Drag one onto the day, or press **+** to put it in the next free slot. Nothing overlaps:
+  if only a shorter gap is left, the block is shortened to fit.
+- Drag a card to another time, drag its bottom edge to change how long it takes, or drag it back
+  onto the list to take it off the day. Times snap to 15 minutes.
+- Each card can be ticked off, started as a focus session, or removed from the day.
+- Double-click an empty time to add a new task there. Use the arrows or the date box to plan
+  another day.
+
+A planned block has its own length, so planning two hours on a 20-hour task does not change the
+task's estimate. Without a set length a block lasts the estimate, up to two hours.
+
+## Board
+
+**Board** (`G` `B`) is the Kanban view of all tasks: drag cards between To do, In progress,
+Review and Done, or within a column to reorder them (mouse, touch or keyboard). The filters work
+as on the Tasks page. The Done column shows the 12 most recent and can show the rest.
+
+## Calendar: drag to change dates
+
+- Drag a task to another day to move it (with anything that comes after it). Drag its edges to
+  change its start and due dates.
+- Drag a project deadline to move the project's end, and the projects that start after it.
+- In week and day views, My day blocks appear at their times. Drag or resize them to replan.
+  Dropping a task onto a time plans it on My day for that time.
+- Click a day or a time to add a task there.
+
+Charts in Analytics and Reports are read-only summaries, so they have no drag editing.
 
 ## Notes on projects and tasks
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   closestCorners,
   DndContext,
@@ -113,26 +113,48 @@ function SortableCard({ task }: { task: Task }) {
 function Column({ status, ids, byId }: { status: TaskStatus; ids: string[]; byId: Map<string, Task> }) {
   const { setNodeRef, isOver } = useDroppable({ id: status });
   const meta = TASK_STATUS_META[status];
-  const tasks = ids.map((id) => byId.get(id)).filter((t): t is Task => !!t);
-  const hours = tasks.reduce((a, t) => a + t.estimatedHours, 0);
+  // Stable arrays matter here: SortableContext re-measures whenever its items array changes.
+  const all = useMemo(() => ids.map((id) => byId.get(id)).filter((t): t is Task => !!t), [ids, byId]);
+  const hours = all.reduce((a, t) => a + t.estimatedHours, 0);
+  // A long Done column buries the board: show the most recently finished unless asked.
+  const [expanded, setExpanded] = useState(false);
+  const DONE_LIMIT = 12;
+  // Keep the column's own order (so drag positions match) and only hide the older ones. A card being
+  // dragged in has no completion time yet: it counts as the newest, so it never vanishes mid-drag.
+  const tasks = useMemo(() => {
+    if (status !== 'done' || expanded || all.length <= DONE_LIMIT) return all;
+    const recent = new Set(
+      [...all]
+        .sort((a, b) => (b.status !== 'done' ? '~' : b.completedAt ?? '').localeCompare(a.status !== 'done' ? '~' : a.completedAt ?? ''))
+        .slice(0, DONE_LIMIT)
+        .map((t) => t.id),
+    );
+    return all.filter((t) => recent.has(t.id));
+  }, [all, status, expanded]);
+  const shownIds = useMemo(() => (tasks === all ? ids : tasks.map((t) => t.id)), [tasks, all, ids]);
   return (
     <div className="flex w-[290px] shrink-0 flex-col rounded-xl bg-muted/50 border border-border/60 sm:w-auto sm:min-w-0 sm:flex-1">
       <div className="flex items-center gap-2 px-3 pt-3 pb-2">
         <span className="size-2 rounded-full" style={{ background: meta.color }} />
         <span className="text-[0.8rem] font-semibold">{meta.label}</span>
-        <span className="rounded-md bg-card px-1.5 text-[0.68rem] font-medium text-muted-foreground tabular-nums ring-1 ring-border">{tasks.length}</span>
+        <span className="rounded-md bg-card px-1.5 text-[0.68rem] font-medium text-muted-foreground tabular-nums ring-1 ring-border">{all.length}</span>
         <span className="ml-auto text-[0.68rem] text-muted-foreground">{formatHours(hours)}</span>
         <button onClick={() => openQuickAdd({ status })} className="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer" aria-label={`Add task to ${meta.label}`}>
           <Plus className="size-3.5" />
         </button>
       </div>
-      <SortableContext id={status} items={ids} strategy={verticalListSortingStrategy}>
+      <SortableContext id={status} items={shownIds} strategy={verticalListSortingStrategy}>
         <div ref={setNodeRef} className={cn('flex min-h-[120px] flex-1 flex-col gap-2 rounded-b-xl p-2 transition-colors', isOver && 'bg-primary/5')}>
           {tasks.map((t) => (
             <motion.div key={t.id} layout="position" transition={{ duration: 0.18 }}>
               <SortableCard task={t} />
             </motion.div>
           ))}
+          {tasks.length < all.length && (
+            <button onClick={() => setExpanded(true)} className="rounded-md py-1.5 text-xs text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer">
+              Show all {all.length} done
+            </button>
+          )}
           {tasks.length === 0 && <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed py-8 text-xs text-muted-foreground">Drop tasks here</div>}
         </div>
       </SortableContext>
@@ -163,12 +185,22 @@ export function KanbanBoard({ tasks }: { tasks: Task[] }) {
 
   const onDragStart = (e: DragStartEvent) => setActiveId(String(e.active.id));
 
+  // Moving a card to another column changes the layout, which can flip the collision back and
+  // forth between the two columns. Allow one column change per frame so the board settles.
+  const recentlyMoved = useRef(false);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => (recentlyMoved.current = false));
+    return () => cancelAnimationFrame(frame);
+  }, [columns]);
+
   const onDragOver = ({ active, over }: DragOverEvent) => {
-    if (!over) return;
+    if (!over || recentlyMoved.current) return;
     const from = findColumn(String(active.id));
     const to = findColumn(String(over.id));
     if (!from || !to || from === to) return;
+    recentlyMoved.current = true;
     setColumns((cols) => {
+      if (cols[to].includes(String(active.id))) return cols;
       const fromItems = cols[from].filter((id) => id !== active.id);
       const overIndex = cols[to].indexOf(String(over.id));
       const toItems = [...cols[to]];

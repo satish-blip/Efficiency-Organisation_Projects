@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Award, Brain, Briefcase, Code2, FlaskConical, LayoutTemplate, Plus, Repeat, Target, Trash2 } from 'lucide-react';
+import { Award, Brain, Briefcase, Code2, FlaskConical, LayoutTemplate, Link2, Plus, Repeat, Target, Trash2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Field, Input, NativeSelect, Textarea } from '@/components/ui/input';
@@ -8,7 +8,10 @@ import { TagInput } from './TagInput';
 import { useWorkspace } from '@/hooks/useData';
 import { uiStore, useUI } from '@/store/ui';
 import { db } from '@/db/database';
-import { deleteProject, newProject, saveProject } from '@/db/repository';
+import { announceMove, dayShift, deleteProject, moveProject, newProject, saveProject } from '@/db/repository';
+import { MultiSelect } from '@/components/common/MultiSelect';
+import { ProjectDot } from '@/components/common/badges';
+import { addDays } from 'date-fns';
 import { PROJECT_COLORS, PRIORITY_META, PROJECT_STATUS_META } from '@/lib/constants';
 import { PRIORITIES, PROJECT_CATEGORIES, PROJECT_FREQUENCIES, PROJECT_STATUSES, type Priority, type Project, type ProjectCategory, type ProjectFrequency, type ProjectStatus } from '@/types/models';
 import { FREQUENCY_LABEL, defaultRecurrence, nextCreationDate, nextPeriodStart, periodLabel, periodsDue, runProjectRecurrences, seriesName, startOfPeriod } from '@/lib/projectRecurrence';
@@ -30,7 +33,9 @@ export function ProjectDialog() {
 }
 
 function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; initialTemplate?: string; onClose: () => void }) {
-  const { tags, progress } = useWorkspace();
+  const { tags, progress, projects, tasks } = useWorkspace();
+  const [original, setOriginal] = useState<Project | null>(null);
+  const [moveTasks, setMoveTasks] = useState(true);
   const [draft, setDraft] = useState<Project | null>(null);
   const [template, setTemplate] = useState<ProjectTemplate | null>(PROJECT_TEMPLATES.find((t) => t.id === initialTemplate) ?? null);
   const [step, setStep] = useState<'template' | 'details'>(id || initialTemplate ? 'details' : 'template');
@@ -40,6 +45,7 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
   useEffect(() => {
     void (async () => {
       const existing = id ? await db.projects.get(id) : undefined;
+      setOriginal(existing ?? null);
       // A repeating project is edited by its plain name; the period label is added on save.
       setDraft(existing ? (existing.recurrence ? { ...existing, name: existing.recurrence.baseName } : existing) : newProject({ name: '' }));
     })();
@@ -76,6 +82,12 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
     }
     await saveProject(final);
     toast(id ? 'Project saved' : 'Project created', { description: final.name, tone: 'success' });
+    if (id && original) {
+      // Dates changed: bring its tasks along (if chosen) and the projects that start after it.
+      const startDays = dayShift(original.startDate, final.startDate);
+      const endDays = dayShift(original.endDate, final.endDate) || startDays;
+      if (startDays || endDays) announceMove(await moveProject(id, { self: 0, ownTasks: moveTasks ? startDays : 0, after: endDays }), final.name);
+    }
     onClose();
     if (!id) navigate('projects', final.id);
     void runProjectRecurrences();
@@ -88,6 +100,18 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
   };
   const setRepeat = (patch: Partial<NonNullable<Project['recurrence']>>) => draft.recurrence && set({ recurrence: { ...draft.recurrence, ...patch } });
   const preview = draft.recurrence ? withRecurrence(draft).recurrence ?? null : null;
+
+  // Projects that already come after this one can't also come before it.
+  const downstream = new Set<string>([draft.id]);
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const p of projects) if (!downstream.has(p.id) && p.dependsOn?.some((d) => downstream.has(d))) (downstream.add(p.id), (grew = true));
+  }
+  const predecessors = projects.filter((p) => draft.dependsOn?.includes(p.id));
+  const latest = predecessors.filter((p) => p.endDate).sort((a, b) => (b.endDate ?? '').localeCompare(a.endDate ?? ''))[0];
+  const startsTooEarly = latest && draft.startDate && latest.endDate! >= draft.startDate;
+  const startDays = original ? dayShift(original.startDate, draft.startDate) : 0;
+  const openDated = id ? tasks.filter((t) => t.projectId === id && t.status !== 'done' && (t.startDate || t.dueDate)).length : 0;
 
   if (step === 'template') {
     return (
@@ -166,6 +190,34 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
         </Field>
         <Field label="End date">
           <Input type="date" value={draft.endDate ?? ''} onChange={(e) => set({ endDate: e.target.value || null })} />
+        </Field>
+        {startDays !== 0 && openDated > 0 && (
+          <label className="flex items-center gap-2 text-xs sm:col-span-2">
+            <Switch checked={moveTasks} onCheckedChange={setMoveTasks} aria-label="Move its tasks too" />
+            Move its {pluralize(openDated, 'open task')} {Math.abs(startDays)} day{Math.abs(startDays) === 1 ? '' : 's'} {startDays > 0 ? 'later' : 'earlier'} too
+          </label>
+        )}
+        <Field label="Starts after (optional)" className="sm:col-span-2" hint="When one of these moves, this project moves with it.">
+          <MultiSelect
+            label="Projects"
+            icon={<Link2 />}
+            options={projects.filter((p) => !downstream.has(p.id)).map((p) => ({ value: p.id, label: <span className="inline-flex items-center gap-2"><ProjectDot color={p.color} />{p.name}</span> }))}
+            selected={draft.dependsOn ?? []}
+            onChange={(dependsOn) => set({ dependsOn })}
+          />
+          {startsTooEarly && (
+            <button
+              type="button"
+              className="mt-1 text-left text-xs font-medium text-primary hover:underline cursor-pointer"
+              onClick={() => {
+                const start = addDays(parseDate(latest.endDate)!, 1);
+                const days = dayShift(draft.startDate, toISODate(start));
+                set({ startDate: toISODate(start), endDate: draft.endDate ? toISODate(addDays(parseDate(draft.endDate)!, days)) : null });
+              }}
+            >
+              It starts before {latest.name} ends. Start it on {formatDate(toISODate(addDays(parseDate(latest.endDate)!, 1)))} instead
+            </button>
+          )}
         </Field>
         <div className="rounded-lg border p-3 sm:col-span-2">
           <label className="flex items-center justify-between gap-3">

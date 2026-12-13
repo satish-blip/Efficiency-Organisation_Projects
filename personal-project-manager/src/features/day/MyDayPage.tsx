@@ -1,0 +1,483 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { addDays, format, isToday } from 'date-fns';
+import {
+  Award,
+  Brain,
+  Briefcase,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  CircleDot,
+  Clock,
+  Code2,
+  Coffee,
+  FlaskConical,
+  GripVertical,
+  Heart,
+  Moon,
+  Play,
+  Plus,
+  Rocket,
+  Search,
+  Sun,
+  Sunrise,
+  Undo2,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
+import { PageHeader } from '@/components/common/PageHeader';
+import { QuickCaptureBar } from '@/components/common/QuickCaptureBar';
+import { PriorityBadge } from '@/components/common/badges';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Segmented } from '@/components/ui/tabs';
+import { useWorkspace } from '@/hooks/useData';
+import { navigate } from '@/hooks/useRoute';
+import { usePersistentState } from '@/hooks/usePersistentState';
+import { updateTask } from '@/db/repository';
+import { isOverdue } from '@/lib/metrics';
+import { PRIORITY_RANK } from '@/lib/priority';
+import { cn, formatHours, parseDate, pluralize, slotMinutes, toISODate } from '@/lib/utils';
+import { openQuickAdd, openTask } from '@/store/ui';
+import { startPomodoro } from '@/store/timer';
+import { toast } from '@/store/toast';
+import { useMinimalisticMode } from '@/lib/minimalMode';
+import type { ProjectCategory, Task } from '@/types/models';
+
+const START_HOUR = 6;
+const END_HOUR = 23;
+const HOUR_PX = 64;
+const SNAP = 15;
+const MIN_MINUTES = 30;
+const PX_PER_MIN = HOUR_PX / 60;
+
+const CATEGORY_ICON: Record<ProjectCategory, LucideIcon> = {
+  Work: Briefcase,
+  'AI/ML Learning': Brain,
+  Certification: Award,
+  'Professional Development': Rocket,
+  Software: Code2,
+  Research: FlaskConical,
+  Career: Rocket,
+  Personal: Heart,
+};
+
+const BANDS = [
+  { from: START_HOUR, to: 12, label: 'Morning', icon: Sunrise, tint: 'bg-amber-500/[0.04]' },
+  { from: 12, to: 17, label: 'Afternoon', icon: Sun, tint: 'bg-sky-500/[0.035]' },
+  { from: 17, to: END_HOUR, label: 'Evening', icon: Moon, tint: 'bg-indigo-500/[0.05]' },
+];
+
+const minutesOf = (at: string) => {
+  const [h, m] = at.slice(11, 16).split(':').map(Number);
+  return h * 60 + m;
+};
+const atOf = (day: string, minutes: number) => `${day}T${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+const clock = (minutes: number) => format(new Date(2000, 0, 1, Math.floor(minutes / 60), minutes % 60), 'H:mm');
+const snap = (m: number) => Math.round(m / SNAP) * SNAP;
+const clampStart = (m: number, len: number) => Math.max(START_HOUR * 60, Math.min(END_HOUR * 60 - len, m));
+const lengthOf = (t: Task) => Math.max(MIN_MINUTES, slotMinutes(t));
+
+interface Placed {
+  task: Task;
+  start: number;
+  length: number;
+  lane: number;
+  lanes: number;
+}
+
+/** Put overlapping items side by side. */
+function layout(items: { task: Task; start: number; length: number }[]): Placed[] {
+  const sorted = [...items].sort((a, b) => a.start - b.start || b.length - a.length);
+  const out: Placed[] = [];
+  let group: Placed[] = [];
+  let groupEnd = -1;
+  const flush = () => {
+    const lanes = Math.max(1, ...group.map((g) => g.lane + 1));
+    group.forEach((g) => out.push({ ...g, lanes }));
+    group = [];
+  };
+  for (const it of sorted) {
+    if (it.start >= groupEnd) {
+      flush();
+      groupEnd = -1;
+    }
+    const used = new Set(group.filter((g) => g.start + g.length > it.start).map((g) => g.lane));
+    let lane = 0;
+    while (used.has(lane)) lane++;
+    group.push({ ...it, lane, lanes: 1 });
+    groupEnd = Math.max(groupEnd, it.start + it.length);
+  }
+  flush();
+  return out;
+}
+
+/**
+ * My day: the day laid out by time. Tasks are floating cards: drag one to another time, drag its
+ * bottom edge to change how long it takes, drag it back to the tray to unschedule. Tray tasks are
+ * dragged onto the day, or placed in the next free slot with one click.
+ */
+export function MyDayPage() {
+  const { tasks, projectById } = useWorkspace();
+  const [minimal] = useMinimalisticMode();
+  const [day, setDay] = useState(() => toISODate(new Date()));
+  const [trayTab, setTrayTab] = usePersistentState<'day' | 'all'>('myday-tray', 'day');
+  const [query, setQuery] = useState('');
+  const [drag, setDrag] = useState<{ id: string; mode: 'move' | 'resize'; originY: number; delta: number; overTray: boolean } | null>(null);
+  const [hover, setHover] = useState<number | null>(null);
+  const [now, setNow] = useState(() => new Date());
+  const gridRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const date = parseDate(day)!;
+  const today = isToday(date);
+
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(t);
+  }, []);
+  useEffect(() => {
+    // Open at the current time (or 8:00) rather than at the top of the day.
+    const minutes = today ? now.getHours() * 60 + now.getMinutes() - 60 : 8 * 60;
+    scrollRef.current?.scrollTo({ top: Math.max(0, (minutes - START_HOUR * 60) * PX_PER_MIN) });
+    // Only when the day changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [day]);
+
+  const scheduled = useMemo(() => tasks.filter((t) => t.scheduledAt?.startsWith(day)), [tasks, day]);
+  const placed = useMemo(() => layout(scheduled.map((t) => ({ task: t, start: clampStart(minutesOf(t.scheduledAt!), lengthOf(t)), length: lengthOf(t) }))), [scheduled]);
+
+  const tray = useMemo(() => {
+    const open = tasks.filter((t) => t.status !== 'done' && !t.scheduledAt?.startsWith(day));
+    const q = query.trim().toLowerCase();
+    const list =
+      trayTab === 'day'
+        ? open.filter((t) => t.dueDate === day || (today && (isOverdue(t) || t.inSprint || t.status === 'in_progress')))
+        : open.filter((t) => !q || t.title.toLowerCase().includes(q));
+    return list.sort((a, b) => PRIORITY_RANK[b.priority] - PRIORITY_RANK[a.priority] || (a.dueDate ?? '9').localeCompare(b.dueDate ?? '9')).slice(0, trayTab === 'all' ? 40 : 100);
+  }, [tasks, day, today, trayTab, query]);
+
+  const plannedMinutes = scheduled.filter((t) => t.status !== 'done').reduce((s, t) => s + lengthOf(t), 0);
+  const doneCount = scheduled.filter((t) => t.status === 'done').length;
+
+  const schedule = async (task: Task, minutes: number | null, announce = true, length?: number) => {
+    const previous = { scheduledAt: task.scheduledAt ?? null, scheduledMinutes: task.scheduledMinutes ?? null };
+    const start = minutes === null ? 0 : clampStart(snap(minutes), length ?? lengthOf(task));
+    await updateTask(task.id, {
+      scheduledAt: minutes === null ? null : atOf(day, start),
+      ...(length ? { scheduledMinutes: length } : {}),
+    });
+    if (announce)
+      toast(minutes === null ? 'Taken off the day' : `Planned for ${clock(start)}`, {
+        description: task.title,
+        action: { label: 'Undo', onClick: () => void updateTask(task.id, previous) },
+      });
+  };
+
+  /**
+   * First free gap for the task, from now (today) or 9:00 (other days), never overlapping other cards.
+   * If no gap fits its full length, the first gap of at least 30 minutes is used and the block shortened.
+   */
+  const nextFree = (task: Task): { start: number; length: number } | null => {
+    const len = lengthOf(task);
+    const from = snap(today ? Math.max(START_HOUR * 60, now.getHours() * 60 + now.getMinutes() + 5) : 9 * 60);
+    const busy = placed
+      .filter((p) => p.task.status !== 'done' && p.task.id !== task.id)
+      .map((p) => [p.start, p.start + p.length] as const)
+      .sort((a, b) => a[0] - b[0]);
+    const gaps: { start: number; length: number }[] = [];
+    let t = from;
+    for (const [s, e] of busy) {
+      if (s > t) gaps.push({ start: t, length: s - t });
+      if (e > t) t = Math.ceil(e / SNAP) * SNAP;
+    }
+    if (END_HOUR * 60 > t) gaps.push({ start: t, length: END_HOUR * 60 - t });
+    const full = gaps.find((g) => g.length >= len);
+    if (full) return { start: full.start, length: len };
+    const part = gaps.find((g) => g.length >= MIN_MINUTES);
+    return part ? { start: part.start, length: Math.floor(part.length / SNAP) * SNAP } : null;
+  };
+
+  const placeNext = (task: Task) => {
+    const slot = nextFree(task);
+    if (!slot) return void toast('No free time left on this day', { description: 'Drag it onto a time, or plan it for another day.' });
+    void schedule(task, slot.start, true, slot.length < lengthOf(task) ? slot.length : undefined);
+  };
+
+  const minutesAtY = (clientY: number) => {
+    const rect = gridRef.current!.getBoundingClientRect();
+    return START_HOUR * 60 + (clientY - rect.top) / PX_PER_MIN;
+  };
+
+  /* Pointer drag for cards already on the day. */
+  const onPointerDown = (e: React.PointerEvent, id: string, mode: 'move' | 'resize') => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    setDrag({ id, mode, originY: e.clientY, delta: 0, overTray: false });
+  };
+  const onPointerMove = (e: React.PointerEvent) => {
+    if (!drag) return;
+    const overTray = !!document.elementsFromPoint(e.clientX, e.clientY).some((el) => (el as HTMLElement).dataset?.tray === 'true');
+    setDrag({ ...drag, delta: snap((e.clientY - drag.originY) / PX_PER_MIN), overTray });
+  };
+  const onPointerUp = async () => {
+    if (!drag) return;
+    const d = drag;
+    setDrag(null);
+    const p = placed.find((x) => x.task.id === d.id);
+    if (!p) return;
+    if (d.mode === 'move' && d.overTray) return void schedule(p.task, null);
+    if (d.delta === 0) return openTask(d.id);
+    if (d.mode === 'move') return void schedule(p.task, p.start + d.delta, false);
+    const minutes = Math.max(SNAP, p.length + d.delta);
+    await updateTask(d.id, { scheduledMinutes: minutes });
+  };
+
+  /* Native drag from the tray onto the day. */
+  const onDragOver = (e: React.DragEvent) => {
+    if (!e.dataTransfer.types.includes('text/orbit-task')) return;
+    e.preventDefault();
+    setHover(clampStart(snap(minutesAtY(e.clientY)), MIN_MINUTES));
+  };
+  const onDrop = (e: React.DragEvent) => {
+    const id = e.dataTransfer.getData('text/orbit-task');
+    setHover(null);
+    const task = tasks.find((t) => t.id === id);
+    if (task) void schedule(task, minutesAtY(e.clientY));
+  };
+
+  const go = (n: number) => setDay(toISODate(addDays(date, n)));
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  const height = (END_HOUR - START_HOUR) * HOUR_PX;
+
+  return (
+    <div onPointerMove={onPointerMove} onPointerUp={() => void onPointerUp()}>
+      <PageHeader
+        icon={<Sun />}
+        title="My day"
+        description={`${format(date, 'EEEE d MMMM')} · ${pluralize(scheduled.length - doneCount, 'thing')} planned · ${formatHours(plannedMinutes / 60)}${doneCount ? ` · ${doneCount} done` : ''}`}
+        actions={
+          <div className="flex items-center gap-1.5">
+            <Button variant="outline" size="icon-sm" onClick={() => go(-1)} aria-label="Previous day">
+              <ChevronLeft />
+            </Button>
+            <Button variant={today ? 'default' : 'outline'} size="sm" onClick={() => setDay(toISODate(new Date()))}>
+              Today
+            </Button>
+            <Button variant="outline" size="icon-sm" onClick={() => go(1)} aria-label="Next day">
+              <ChevronRight />
+            </Button>
+            <Input type="date" value={day} onChange={(e) => e.target.value && setDay(e.target.value)} className="h-8 w-[9.5rem] text-xs" aria-label="Pick a day" />
+          </div>
+        }
+      />
+
+      <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
+        {/* Tray */}
+        <Card data-tray="true" className={cn('flex flex-col overflow-hidden lg:h-[calc(100dvh-170px)]', drag?.overTray && 'ring-2 ring-primary/50')}>
+          <div className="space-y-2 border-b p-3" data-tray="true">
+            <p className="text-xs font-semibold">To place</p>
+            <Segmented
+              size="sm"
+              value={trayTab}
+              onChange={setTrayTab}
+              options={[
+                { value: 'day', label: today ? 'Today & overdue' : 'Due this day' },
+                { value: 'all', label: 'All open' },
+              ]}
+            />
+            {trayTab === 'all' && (
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a task…" className="h-7 pl-7 text-xs" />
+              </div>
+            )}
+            <p className="text-[0.68rem] text-muted-foreground">{drag?.overTray ? 'Let go to take it off the day' : 'Drag onto the day, or press + for the next free slot.'}</p>
+          </div>
+          <div className="flex-1 space-y-1.5 overflow-y-auto p-2" data-tray="true">
+            {tray.length === 0 && <p className="p-4 text-center text-xs text-muted-foreground">{trayTab === 'day' ? 'Nothing waiting. Switch to All open to pull in more.' : 'No matching tasks.'}</p>}
+            {tray.map((t) => {
+              const p = t.projectId ? projectById.get(t.projectId) : undefined;
+              const Icon = p ? CATEGORY_ICON[p.category] : CircleDot;
+              return (
+                <div
+                  key={t.id}
+                  draggable
+                  onDragStart={(e) => {
+                    e.dataTransfer.setData('text/orbit-task', t.id);
+                    e.dataTransfer.effectAllowed = 'move';
+                  }}
+                  onDragEnd={() => setHover(null)}
+                  className="group flex cursor-grab items-center gap-2 rounded-lg border bg-card p-2 shadow-[var(--shadow-soft)] transition-all hover:-translate-y-px hover:shadow-[var(--shadow-float)] active:cursor-grabbing"
+                >
+                  <GripVertical className="size-3.5 shrink-0 text-muted-foreground/50" />
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-md" style={{ background: `${p?.color ?? '#8b8d98'}1f`, color: p?.color ?? '#8b8d98' }}>
+                    <Icon className="size-3.5" />
+                  </span>
+                  <button onClick={() => openTask(t.id)} className="min-w-0 flex-1 text-left cursor-pointer">
+                    <span className="block truncate text-[0.8rem] font-medium">{t.title}</span>
+                    <span className="flex items-center gap-1.5 text-[0.68rem] text-muted-foreground">
+                      <Clock className="size-3" /> {formatHours(lengthOf(t) / 60)}
+                      {isOverdue(t) && <span className="text-red-600 dark:text-red-400">overdue</span>}
+                    </span>
+                  </button>
+                  <PriorityBadge priority={t.priority} compact />
+                  <button onClick={() => placeNext(t)} className="rounded-md p-1 text-primary hover:bg-primary/10 cursor-pointer" aria-label={`Place ${t.title} in the next free slot`} title="Next free slot">
+                    <Plus className="size-4" />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+          <div className="border-t p-2" data-tray="true">
+            <QuickCaptureBar defaults={{ dueDate: day }} placeholder={today ? 'Add something for today' : `Add something for ${format(date, 'EEE d MMM')}`} className="shadow-none" />
+          </div>
+        </Card>
+
+        {/* The day */}
+        <Card className="overflow-hidden">
+          <div ref={scrollRef} className="relative overflow-y-auto lg:h-[calc(100dvh-170px)] max-h-[75dvh] lg:max-h-none">
+            <div className="relative flex" style={{ height }}>
+              {/* Hour gutter with morning / afternoon / evening bands */}
+              <div className="relative w-16 shrink-0 border-r">
+                {Array.from({ length: END_HOUR - START_HOUR }, (_, i) => (
+                  <div key={i} className="absolute right-2 -translate-y-1/2 text-[0.68rem] tabular-nums text-muted-foreground" style={{ top: i * HOUR_PX }}>
+                    {i === 0 ? '' : clock((START_HOUR + i) * 60)}
+                  </div>
+                ))}
+              </div>
+              <div
+                ref={gridRef}
+                data-day-grid="true"
+                className="relative flex-1"
+                onDragOver={onDragOver}
+                onDragLeave={() => setHover(null)}
+                onDrop={onDrop}
+                onDoubleClick={(e) => {
+                  if (e.target !== e.currentTarget && !(e.target as HTMLElement).dataset.slot) return;
+                  openQuickAdd({ dueDate: day, scheduledAt: atOf(day, clampStart(snap(minutesAtY(e.clientY)), MIN_MINUTES)) });
+                }}
+              >
+                {BANDS.map((b) => (
+                  <div key={b.label} data-slot="true" className={cn('absolute inset-x-0', !minimal && b.tint)} style={{ top: (b.from - START_HOUR) * HOUR_PX, height: (b.to - b.from) * HOUR_PX }}>
+                    <span className="pointer-events-none sticky top-1 ml-2 inline-flex items-center gap-1 rounded-full bg-background/80 px-2 py-0.5 text-[0.65rem] font-medium text-muted-foreground backdrop-blur">
+                      <b.icon className="size-3" /> {b.label}
+                    </span>
+                  </div>
+                ))}
+                {Array.from({ length: (END_HOUR - START_HOUR) * 2 }, (_, i) => (
+                  <div key={i} data-slot="true" className={cn('absolute inset-x-0 border-t', i % 2 ? 'border-dashed border-border/40' : 'border-border/70')} style={{ top: i * (HOUR_PX / 2) }} />
+                ))}
+
+                {today && nowMinutes >= START_HOUR * 60 && nowMinutes <= END_HOUR * 60 && (
+                  <div className="pointer-events-none absolute inset-x-0 z-20 flex items-center" style={{ top: (nowMinutes - START_HOUR * 60) * PX_PER_MIN }}>
+                    <span className="-ml-1 size-2.5 rounded-full bg-red-500" />
+                    <span className="h-px flex-1 bg-red-500" />
+                    <span className="mr-2 rounded bg-red-500 px-1 text-[0.6rem] font-semibold text-white">{clock(nowMinutes)}</span>
+                  </div>
+                )}
+
+                {hover !== null && (
+                  <div className="pointer-events-none absolute inset-x-2 z-10 rounded-lg border-2 border-dashed border-primary/60 bg-primary/10" style={{ top: (hover - START_HOUR * 60) * PX_PER_MIN, height: MIN_MINUTES * PX_PER_MIN }}>
+                    <span className="m-1 inline-block rounded bg-primary px-1 text-[0.65rem] font-semibold text-primary-foreground">{clock(hover)}</span>
+                  </div>
+                )}
+
+                {scheduled.length === 0 && hover === null && (
+                  <div className="pointer-events-none absolute inset-x-6 top-[22%] flex flex-col items-center gap-2 rounded-xl border border-dashed bg-card/70 p-6 text-center">
+                    <Coffee className="size-6 text-muted-foreground" />
+                    <p className="text-sm font-medium">Nothing planned yet</p>
+                    <p className="text-xs text-muted-foreground">Drag tasks here from the left, press + on one, or double-click a time to add something new.</p>
+                  </div>
+                )}
+
+                {placed.map(({ task: t, start, length, lane, lanes }) => {
+                  const p = t.projectId ? projectById.get(t.projectId) : undefined;
+                  const color = p?.color ?? 'var(--primary)';
+                  const Icon = p ? CATEGORY_ICON[p.category] : CircleDot;
+                  const dragging = drag?.id === t.id;
+                  const s = dragging && drag.mode === 'move' ? clampStart(start + drag.delta, length) : start;
+                  const len = dragging && drag.mode === 'resize' ? Math.max(SNAP, length + drag.delta) : length;
+                  const done = t.status === 'done';
+                  const compact = len < 45;
+                  return (
+                    <div
+                      key={t.id}
+                      onPointerDown={(e) => onPointerDown(e, t.id, 'move')}
+                      className={cn(
+                        'group absolute z-10 cursor-grab touch-none select-none overflow-hidden rounded-lg border bg-card shadow-[var(--shadow-soft)] active:cursor-grabbing',
+                        !minimal && 'transition-[top,height,box-shadow,transform] duration-150',
+                        dragging && 'z-30 scale-[1.02] shadow-[var(--shadow-float)] ring-2 ring-primary/40',
+                        dragging && drag.overTray && 'opacity-50',
+                        done && 'opacity-60',
+                      )}
+                      style={{
+                        top: (s - START_HOUR * 60) * PX_PER_MIN + 1,
+                        height: len * PX_PER_MIN - 2,
+                        left: `calc(${(lane / lanes) * 100}% + 6px)`,
+                        width: `calc(${100 / lanes}% - 10px)`,
+                      }}
+                      role="button"
+                      aria-label={`${t.title}, ${clock(s)} to ${clock(s + len)}`}
+                    >
+                      <span className="absolute inset-y-0 left-0 w-1" style={{ background: color }} />
+                      <div className={cn('flex h-full gap-2 pl-3 pr-1.5', compact ? 'items-center py-0.5' : 'items-start py-1.5')}>
+                        <span className={cn('flex shrink-0 items-center justify-center rounded-md', compact ? 'size-5' : 'size-7')} style={{ background: `${p?.color ?? '#6e56cf'}1f`, color }}>
+                          <Icon className={compact ? 'size-3' : 'size-3.5'} />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className={cn('truncate text-[0.8rem] font-medium leading-tight', done && 'line-through')}>{t.title}</p>
+                          {!compact && (
+                            <p className="mt-0.5 flex items-center gap-1.5 truncate text-[0.68rem] text-muted-foreground">
+                              {clock(s)}–{clock(s + len)}
+                              {p && <span className="truncate">· {p.name}</span>}
+                            </p>
+                          )}
+                        </div>
+                        {compact && <span className="shrink-0 text-[0.65rem] tabular-nums text-muted-foreground">{clock(s)}</span>}
+                        <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100" onPointerDown={(e) => e.stopPropagation()}>
+                          <button
+                            onClick={async () => {
+                              await updateTask(t.id, { status: done ? 'todo' : 'done' });
+                              if (!done) toast('Done', { description: t.title, tone: 'success', action: { label: 'Undo', onClick: () => void updateTask(t.id, { status: t.status, progress: t.progress }) } });
+                            }}
+                            className="rounded p-1 text-muted-foreground hover:bg-emerald-500/15 hover:text-emerald-600 cursor-pointer"
+                            aria-label={done ? `Reopen ${t.title}` : `Mark ${t.title} done`}
+                            title={done ? 'Reopen' : 'Done'}
+                          >
+                            {done ? <Undo2 className="size-3.5" /> : <Check className="size-3.5" />}
+                          </button>
+                          {!done && (
+                            <button
+                              onClick={() => {
+                                startPomodoro(t.id);
+                                navigate('focus');
+                              }}
+                              className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
+                              aria-label={`Focus on ${t.title}`}
+                              title="Start a focus session"
+                            >
+                              <Play className="size-3.5" />
+                            </button>
+                          )}
+                          <button onClick={() => void schedule(t, null)} className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer" aria-label={`Take ${t.title} off the day`} title="Take off the day">
+                            <X className="size-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                      <span onPointerDown={(e) => onPointerDown(e, t.id, 'resize')} className="absolute inset-x-0 bottom-0 h-1.5 cursor-ns-resize hover:bg-primary/20" aria-hidden />
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </Card>
+      </div>
+      <p className="mt-2 text-[0.7rem] text-muted-foreground">
+        Drag a card to another time, drag its bottom edge to change how long it takes, or drag it back to the list to take it off the day. Double-click a time to add something new there.
+      </p>
+    </div>
+  );
+}

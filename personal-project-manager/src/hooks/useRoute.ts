@@ -3,8 +3,10 @@ import { useSyncExternalStore } from 'react';
 
 export type RouteName =
   | 'dashboard'
+  | 'day'
   | 'projects'
   | 'tasks'
+  | 'board'
   | 'calendar'
   | 'timeline'
   | 'goals'
@@ -20,7 +22,7 @@ export interface Route {
   query: URLSearchParams;
 }
 
-const NAMES: RouteName[] = ['dashboard', 'projects', 'tasks', 'calendar', 'timeline', 'goals', 'notes', 'reports', 'analytics', 'focus', 'settings'];
+const NAMES: RouteName[] = ['dashboard', 'day', 'projects', 'tasks', 'board', 'calendar', 'timeline', 'goals', 'notes', 'reports', 'analytics', 'focus', 'settings'];
 
 export function parseHash(hash: string): Route {
   const [path, qs = ''] = hash.replace(/^#\/?/, '').split('?');

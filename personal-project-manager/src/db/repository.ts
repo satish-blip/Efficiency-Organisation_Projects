@@ -2,13 +2,14 @@
  * Write operations. Every mutation goes through here so derived fields (priority, progress,
  * completion timestamps, recurring follow-ups) stay consistent.
  */
-import { addDays, addMonths, addWeeks } from 'date-fns';
+import { addDays, addMonths, addWeeks, differenceInCalendarDays } from 'date-fns';
 import { db } from './database';
 import type { Goal, ID, Note, Project, SavedView, Task, TimeEntry } from '@/types/models';
 import { effectivePriority } from '@/lib/priority';
 import { nowISO, parseDate, toISODate, uid } from '@/lib/utils';
 import { PROJECT_COLORS } from '@/lib/constants';
 import { getSettings } from '@/store/settings';
+import { toast } from '@/store/toast';
 
 /* ----------------------------------------------------------------------------- Projects */
 
@@ -59,6 +60,8 @@ export async function deleteProject(id: ID, withTasks = false): Promise<void> {
     await db.goals.bulkPut(goals.map((g) => ({ ...g, projectIds: g.projectIds.filter((x) => x !== id) })));
     await db.notes.where('projectId').equals(id).modify({ projectId: null });
     await db.timeEntries.where('projectId').equals(id).modify({ projectId: null });
+    const after = (await db.projects.toArray()).filter((p) => p.dependsOn?.includes(id));
+    await db.projects.bulkPut(after.map((p) => ({ ...p, dependsOn: p.dependsOn!.filter((x) => x !== id) })));
     await db.projects.delete(id);
   });
 }
@@ -147,14 +150,152 @@ function nextOccurrence(task: Task): Task | null {
 export async function saveTask(t: Task): Promise<Task> {
   const previous = await db.tasks.get(t.id);
   const next = normaliseTask({ ...t, updatedAt: nowISO() }, previous);
-  await db.transaction('rw', db.tasks, async () => {
+  const moved: Moved = { tasks: [], projects: [] };
+  await db.transaction('rw', [db.tasks, db.projects], async () => {
     await db.tasks.put(next);
     if (next.status === 'done' && previous && previous.status !== 'done') {
       const follow = nextOccurrence(next);
       if (follow) await db.tasks.put(follow);
     }
+    // The task moved: move what comes after it by the same number of days.
+    const days = previous ? dayShift(previous.dueDate ?? previous.startDate, next.dueDate ?? next.startDate) : 0;
+    if (days && getSettings().moveDependents) await shiftDependentTasks([next.id], days, new Set([next.id]), moved);
   });
+  announceMove(moved, next.title);
   return next;
+}
+
+/* ------------------------------------------------------------------- Moving dependent work */
+
+/** Previous copies of everything a move changed, so it can be undone. */
+export interface Moved {
+  tasks: Task[];
+  projects: Project[];
+}
+
+const shiftISO = (d: string | null, days: number): string | null => {
+  const date = parseDate(d);
+  return date ? toISODate(addDays(date, days)) : d;
+};
+
+/** Whole days from `before` to `after`, or 0 when either is missing. */
+export function dayShift(before: string | null | undefined, after: string | null | undefined): number {
+  const a = parseDate(before);
+  const b = parseDate(after);
+  return a && b ? differenceInCalendarDays(b, a) : 0;
+}
+
+/**
+ * Move every task that depends on `rootIds`, directly or through a chain, by `days`. Finished
+ * tasks stay put (and so does what follows them); tasks without dates are passed through.
+ */
+async function shiftDependentTasks(rootIds: ID[], days: number, seen: Set<ID>, moved: Moved): Promise<void> {
+  const all = await db.tasks.toArray();
+  const after = new Map<ID, Task[]>();
+  for (const t of all) for (const d of t.dependencies) after.set(d, [...(after.get(d) ?? []), t]);
+  const queue = [...rootIds];
+  const now = nowISO();
+  while (queue.length) {
+    for (const t of after.get(queue.shift()!) ?? []) {
+      if (seen.has(t.id) || t.status === 'done') continue;
+      seen.add(t.id);
+      queue.push(t.id);
+      if (!t.startDate && !t.dueDate) continue;
+      moved.tasks.push(t);
+      await db.tasks.put({ ...t, startDate: shiftISO(t.startDate, days), dueDate: shiftISO(t.dueDate, days), updatedAt: now });
+    }
+  }
+}
+
+/** Shift one project's open, dated tasks. */
+async function shiftProjectTasks(projectId: ID, days: number, seen: Set<ID>, moved: Moved): Promise<void> {
+  const now = nowISO();
+  for (const t of await db.tasks.where('projectId').equals(projectId).toArray()) {
+    if (seen.has(t.id) || t.status === 'done') continue;
+    seen.add(t.id);
+    if (!t.startDate && !t.dueDate) continue;
+    moved.tasks.push(t);
+    await db.tasks.put({ ...t, startDate: shiftISO(t.startDate, days), dueDate: shiftISO(t.dueDate, days), updatedAt: now });
+  }
+}
+
+/**
+ * Move a project and what depends on it.
+ * - `self`: days to move the project's own dates (0 when they were already edited).
+ * - `ownTasks`: days to move its open tasks.
+ * - `after`: days to move the projects that start after it (with their tasks), and any tasks
+ *   elsewhere that depend on moved tasks. Ignored when "Move dependent work together" is off.
+ */
+export async function moveProject(id: ID, opts: { self: number; ownTasks: number; after: number }): Promise<Moved> {
+  const moved: Moved = { tasks: [], projects: [] };
+  const follow = getSettings().moveDependents;
+  await db.transaction('rw', [db.projects, db.tasks], async () => {
+    const root = await db.projects.get(id);
+    if (!root) return;
+    const now = nowISO();
+    const movedTasks = new Set<ID>();
+    if (opts.self) {
+      moved.projects.push(root);
+      await db.projects.put({ ...root, startDate: shiftISO(root.startDate, opts.self), endDate: shiftISO(root.endDate, opts.self), updatedAt: now });
+    }
+    if (opts.ownTasks) await shiftProjectTasks(id, opts.ownTasks, movedTasks, moved);
+    if (follow && opts.after) {
+      const projects = await db.projects.toArray();
+      const queue = [id];
+      const seen = new Set([id]);
+      while (queue.length) {
+        const current = queue.shift()!;
+        for (const p of projects.filter((x) => x.dependsOn?.includes(current))) {
+          if (seen.has(p.id) || p.status === 'completed' || p.status === 'cancelled') continue;
+          seen.add(p.id);
+          queue.push(p.id);
+          moved.projects.push(p);
+          await db.projects.put({ ...p, startDate: shiftISO(p.startDate, opts.after), endDate: shiftISO(p.endDate, opts.after), updatedAt: now });
+          await shiftProjectTasks(p.id, opts.after, movedTasks, moved);
+        }
+      }
+    }
+    // Task-level links that cross projects follow the tasks that moved.
+    if (follow && movedTasks.size) {
+      const byDays = opts.after || opts.ownTasks;
+      await shiftDependentTasks([...movedTasks], byDays, movedTasks, moved);
+    }
+  });
+  return moved;
+}
+
+/**
+ * Make tasks sequential: each one comes after the one before it in `ids`. Returns the previous
+ * versions for Undo.
+ */
+export async function chainTasks(ids: ID[]): Promise<Task[]> {
+  const before: Task[] = [];
+  await db.transaction('rw', db.tasks, async () => {
+    for (let i = 1; i < ids.length; i++) {
+      const t = await db.tasks.get(ids[i]);
+      if (!t || t.dependencies.includes(ids[i - 1])) continue;
+      before.push(t);
+      await db.tasks.put({ ...t, dependencies: [...t.dependencies, ids[i - 1]], updatedAt: nowISO() });
+    }
+  });
+  return before;
+}
+
+/** Put back everything a move changed. */
+export async function undoMove(moved: Moved): Promise<void> {
+  await db.transaction('rw', [db.projects, db.tasks], async () => {
+    await db.tasks.bulkPut(moved.tasks);
+    await db.projects.bulkPut(moved.projects);
+  });
+}
+
+/** Tell the person what moved with it, with Undo. */
+export function announceMove(moved: Moved, what: string): void {
+  const t = moved.tasks.length;
+  const p = moved.projects.length;
+  if (!t && !p) return;
+  const parts = [p ? `${p} project${p > 1 ? 's' : ''}` : '', t ? `${t} task${t > 1 ? 's' : ''}` : ''].filter(Boolean).join(' and ');
+  toast(`Moved ${parts} that follow`, { description: `To keep them after ${what}.`, action: { label: 'Undo', onClick: () => void undoMove(moved) } });
 }
 
 export async function updateTask(id: ID, changes: Partial<Task>): Promise<void> {

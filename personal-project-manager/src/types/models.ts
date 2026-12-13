@@ -86,6 +86,8 @@ export interface Project {
   recurrence?: ProjectRecurrence | null;
   /** Shared by every project of a repeating series. */
   seriesId?: ID | null;
+  /** Projects this one starts after (finish-to-start). Moving one of them moves this one too. */
+  dependsOn?: ID[];
   createdAt: ISODateTime;
   updatedAt: ISODateTime;
 }
@@ -134,6 +136,10 @@ export interface Task {
   /** Part of the current sprint (shown in Focus mode). */
   inSprint: boolean;
   recurrence: Recurrence | null;
+  /** Time slot on My day, as local "yyyy-MM-ddTHH:mm" (absent on older data). */
+  scheduledAt?: string | null;
+  /** Length of that slot in minutes. Kept apart from the effort estimate, so planning a long task in a short block leaves its estimate alone. */
+  scheduledMinutes?: number | null;
   /** Sort order inside a Kanban column. */
   order: number;
   completedAt: ISODateTime | null;

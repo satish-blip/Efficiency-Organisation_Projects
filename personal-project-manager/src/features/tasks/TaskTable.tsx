@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, CircleDot, Columns3, Flag, Folder, Maximize2, Plus, Trash2, X, Zap } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, CircleDot, Columns3, Flag, Folder, Link2, Maximize2, Plus, Trash2, X, Zap } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -9,7 +9,7 @@ import { ProjectDot, TagList, TaskMarkers } from '@/components/common/badges';
 import { DateCell, NumberCell, PriorityCell, ProgressCell, ProjectCell, StatusCell, TitleCell } from './cells';
 import { useWorkspace } from '@/hooks/useData';
 import { usePersistentState } from '@/hooks/usePersistentState';
-import { bulkUpdateTasks, deleteTasks, newTask, saveTask, updateTask } from '@/db/repository';
+import { bulkUpdateTasks, chainTasks, deleteTasks, newTask, saveTask, updateTask } from '@/db/repository';
 import { db } from '@/db/database';
 import { openTask } from '@/store/ui';
 import { toast } from '@/store/toast';
@@ -301,6 +301,20 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
             <Button variant="ghost" size="sm" onClick={() => void bulkUpdateTasks(ids, { inSprint: true }).then(() => toast('Added to sprint', { tone: 'success' }))}>
               <Zap /> Sprint
             </Button>
+            {ids.length > 1 && (
+              <Button
+                variant="ghost"
+                size="sm"
+                title="Each selected task comes after the one above it"
+                onClick={async () => {
+                  const ordered = tasks.filter((t) => selected.has(t.id)).map((t) => t.id);
+                  const before = await chainTasks(ordered);
+                  toast(`Linked ${pluralize(ordered.length, 'task')} in order`, { tone: 'success', description: 'Each one now comes after the one above it.', action: { label: 'Undo', onClick: () => void db.tasks.bulkPut(before) } });
+                }}
+              >
+                <Link2 /> Chain in order
+              </Button>
+            )}
             <Button
               variant="ghost"
               size="sm"

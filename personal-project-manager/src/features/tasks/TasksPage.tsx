@@ -8,7 +8,7 @@ import { Segmented } from '@/components/ui/tabs';
 import { TaskTable, type GroupBy } from './TaskTable';
 import { KanbanBoard } from './KanbanBoard';
 import { useWorkspace } from '@/hooks/useData';
-import { useRoute } from '@/hooks/useRoute';
+import { navigate, useRoute } from '@/hooks/useRoute';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { applyTaskFilter, DEFAULT_SORT, EMPTY_FILTER, SMART_VIEWS, sortTasks } from '@/lib/filters';
 import { openQuickAdd } from '@/store/ui';
@@ -16,10 +16,12 @@ import { QuickCaptureBar } from '@/components/common/QuickCaptureBar';
 import type { TaskFilter, TaskSort } from '@/types/models';
 import { formatHours, pluralize, sum } from '@/lib/utils';
 
-export function TasksPage() {
+/** Tasks as a table or a Kanban board. `board` is the Board page: always the Kanban view. */
+export function TasksPage({ board = false }: { board?: boolean }) {
   const { tasks, projects } = useWorkspace();
   const route = useRoute();
-  const [view, setView] = usePersistentState<'table' | 'kanban'>('tasks-view', 'table');
+  const [savedView, setView] = usePersistentState<'table' | 'kanban'>('tasks-view', 'table');
+  const view = board ? 'kanban' : savedView;
   const [groupBy, setGroupBy] = usePersistentState<GroupBy>('tasks-group', 'project');
   const [filter, setFilter] = usePersistentState<TaskFilter>('tasks-filter', EMPTY_FILTER);
   const [sort, setSort] = usePersistentState<TaskSort>('tasks-sort', DEFAULT_SORT);
@@ -44,14 +46,17 @@ export function TasksPage() {
   return (
     <div>
       <PageHeader
-        icon={<CheckSquare />}
-        title="Tasks"
+        icon={board ? <KanbanSquare /> : <CheckSquare />}
+        title={board ? 'Board' : 'Tasks'}
         description={`${pluralize(visible.length, 'task')} · ${open.length} open · ${formatHours(sum(open.map((t) => t.estimatedHours)))} remaining estimate`}
         actions={
           <>
             <Segmented
               value={view}
-              onChange={setView}
+              onChange={(v) => {
+                setView(v);
+                if (board && v === 'table') navigate('tasks');
+              }}
               options={[
                 { value: 'table', label: 'Table', icon: <Table2 /> },
                 { value: 'kanban', label: 'Kanban', icon: <KanbanSquare /> },

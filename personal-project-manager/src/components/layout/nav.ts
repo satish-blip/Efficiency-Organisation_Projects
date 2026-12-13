@@ -5,9 +5,11 @@ import {
   FileText,
   FolderKanban,
   GanttChartSquare,
+  KanbanSquare,
   LayoutDashboard,
   NotebookPen,
   Settings,
+  Sun,
   Target,
   Crosshair,
   type LucideIcon,
@@ -23,8 +25,10 @@ export interface NavItem {
 
 export const NAV_ITEMS: NavItem[] = [
   { name: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, shortcut: 'G D' },
+  { name: 'day', label: 'My day', icon: Sun, shortcut: 'G Y' },
   { name: 'projects', label: 'Projects', icon: FolderKanban, shortcut: 'G P' },
   { name: 'tasks', label: 'Tasks', icon: CheckSquare, shortcut: 'G T' },
+  { name: 'board', label: 'Board', icon: KanbanSquare, shortcut: 'G B' },
   { name: 'calendar', label: 'Calendar', icon: Calendar, shortcut: 'G C' },
   { name: 'timeline', label: 'Timeline', icon: GanttChartSquare, shortcut: 'G L' },
   { name: 'goals', label: 'Goals', icon: Target, shortcut: 'G O' },

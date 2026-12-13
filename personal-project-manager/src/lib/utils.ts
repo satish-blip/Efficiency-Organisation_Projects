@@ -156,3 +156,13 @@ export function sum(values: number[]): number {
 
 export const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 export const modKey = isMac ? '⌘' : 'Ctrl';
+
+/**
+ * How long a task's time slot on My day or the Calendar lasts, in minutes.
+ * Uses the slot's own length when set, otherwise the estimate capped at two hours
+ * (a 20-hour task is planned in blocks, not as one wall-to-wall card), and 30 minutes without one.
+ */
+export function slotMinutes(t: { scheduledMinutes?: number | null; estimatedHours: number }): number {
+  if (t.scheduledMinutes && t.scheduledMinutes > 0) return t.scheduledMinutes;
+  return Math.min(120, Math.max(30, Math.round((t.estimatedHours || 0.5) * 60)));
+}
