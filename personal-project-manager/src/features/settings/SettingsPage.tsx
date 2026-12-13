@@ -8,9 +8,10 @@ import { Switch } from '@/components/ui/checkbox';
 import { Segmented } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { updateSettings, useSettings, type ThemePreference } from '@/store/settings';
+import { openStartFresh } from '@/store/ui';
 import { usingMemoryFallback } from '@/db/database';
 import {
-  clearAllData,
+  startFresh,
   downloadJSONBackup,
   downloadProjectsCSV,
   downloadTasksCSV,
@@ -259,8 +260,13 @@ export function SettingsPage() {
             )}
           </Row>
         )}
+        <Row label="Start fresh" hint="Clear everything, including the sample data, and set up your own goal and projects. A restore point is kept.">
+          <Button size="sm" onClick={openStartFresh}>
+            <Sparkles /> Start fresh
+          </Button>
+        </Row>
         <Row label="Sample data" hint="Adds the AI/ML roadmap, pricing software, certification and career examples.">
-          <Button variant="outline" size="sm" onClick={() => void seedSampleData().then(() => toast('Sample data added', { tone: 'success' }))}>
+          <Button variant="outline" size="sm" onClick={() => void seedSampleData().then(() => { updateSettings({ sampleData: true }); toast('Sample data added', { tone: 'success' }); })}>
             <Sparkles /> Load sample data
           </Button>
         </Row>
@@ -324,8 +330,8 @@ export function SettingsPage() {
             <Button
               variant="destructive"
               onClick={async () => {
-                await writeSnapshot(true);
-                await clearAllData();
+                await startFresh();
+                updateSettings({ sampleData: false });
                 setSnapshots(listSnapshots());
                 setConfirmClear(false);
                 toast('All data deleted', { description: 'A snapshot was kept in backups.' });

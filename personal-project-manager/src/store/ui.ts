@@ -5,6 +5,7 @@ import { createStore, useStore } from './createStore';
 export interface UIState {
   paletteOpen: boolean;
   shortcutsOpen: boolean;
+  startFreshOpen: boolean;
   quickAddOpen: boolean;
   quickAddDefaults: Partial<Task> | null;
   taskDialog: { id: ID | null; defaults?: Partial<Task> } | null;
@@ -16,6 +17,7 @@ export interface UIState {
 export const uiStore = createStore<UIState>({
   paletteOpen: false,
   shortcutsOpen: false,
+  startFreshOpen: false,
   quickAddOpen: false,
   quickAddDefaults: null,
   taskDialog: null,
@@ -30,3 +32,4 @@ export const openTask = (id: ID | null, defaults?: Partial<Task>) => uiStore.set
 export const openProject = (id: ID | null, template?: string) => uiStore.set({ projectDialog: { id, template } });
 export const openGoal = (id: ID | null) => uiStore.set({ goalDialog: { id } });
 export const openQuickAdd = (defaults?: Partial<Task>) => uiStore.set({ quickAddOpen: true, quickAddDefaults: defaults ?? null });
+export const openStartFresh = () => uiStore.set({ startFreshOpen: true });

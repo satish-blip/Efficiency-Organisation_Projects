@@ -9,6 +9,7 @@ import { ShortcutsDialog } from '@/components/command/ShortcutsDialog';
 import { TaskDialog } from '@/components/forms/TaskDialog';
 import { ProjectDialog } from '@/components/forms/ProjectDialog';
 import { GoalDialog } from '@/components/forms/GoalDialog';
+import { StartFreshDialog } from '@/components/forms/StartFreshDialog';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { useGlobalShortcuts } from '@/hooks/useShortcuts';
 import { useRoute } from '@/hooks/useRoute';
@@ -88,6 +89,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <TaskDialog />
       <ProjectDialog />
       <GoalDialog />
+      <StartFreshDialog />
       <Toaster />
     </TooltipProvider>
   );

@@ -81,6 +81,14 @@ Add dependencies in the task editor (**Depends on**). The timeline draws finish-
 marks the critical path (tasks with zero slack, per project, over open work) in red. Drag a bar to
 move it, drag its right edge to change the due date, click it to open the task.
 
+## Start fresh
+
+Orbit opens with sample data so you can explore. **Start fresh** (dashboard, Settings → Data &
+backups, or `Ctrl/⌘ K` → "Start fresh") removes every project, task, goal, note and time entry,
+keeps a restore point, and lets you enter your name, one long-term goal and your first projects:
+type names one per line and/or tick templates. New projects are linked to the goal. Preferences
+(theme, Pomodoro, notifications) are kept. To bring the examples back, use **Load sample data**.
+
 ## Backups
 
 Orbit writes a snapshot to LocalStorage a few seconds after every change, plus an hourly restore
