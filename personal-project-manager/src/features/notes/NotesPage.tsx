@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CheckSquare, FileText, NotebookPen, Pin, PinOff, Plus, Search, Trash2 } from 'lucide-react';
+import { CheckSquare, FileText, Folder, ListTodo, NotebookPen, Pin, PinOff, Plus, Search, Trash2 } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ProjectDot } from '@/components/common/badges';
 import { Card } from '@/components/ui/card';
@@ -15,12 +15,13 @@ import { db } from '@/db/database';
 import { deleteNote, newNote, saveNote } from '@/db/repository';
 import { checklistStats, excerpt } from '@/lib/markdown';
 import { NOTE_TYPE_LABEL } from '@/lib/constants';
-import { NOTE_TYPES, type Note, type NoteType } from '@/types/models';
-import { cn, timeAgo } from '@/lib/utils';
+import type { Note, NoteType } from '@/types/models';
+import { cn, formatDate, timeAgo } from '@/lib/utils';
 import { toast } from '@/store/toast';
 
 export function NotesPage({ noteId }: { noteId: string | null }) {
-  const { notes, projectById } = useWorkspace();
+  const { notes, projectById, tasks } = useWorkspace();
+  const taskTitle = useMemo(() => new Map(tasks.map((t) => [t.id, t.title])), [tasks]);
   const [query, setQuery] = useState('');
   const [type, setType] = useState<NoteType | 'all'>('all');
 
@@ -96,6 +97,11 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
                         <ProjectDot color={p.color} /> <span className="truncate">{p.name}</span>
                       </span>
                     )}
+                    {n.taskId && taskTitle.has(n.taskId) && (
+                      <span className="inline-flex min-w-0 items-center gap-1">
+                        <ListTodo className="size-3 shrink-0" /> <span className="truncate">{taskTitle.get(n.taskId)}</span>
+                      </span>
+                    )}
                     {c.total > 0 && (
                       <span className="inline-flex items-center gap-1">
                         <CheckSquare className="size-3" /> {c.done}/{c.total}
@@ -147,6 +153,13 @@ function NoteEditor({ note }: { note: Note }) {
   };
 
   const projectTasks = tasks.filter((t) => !draft.projectId || t.projectId === draft.projectId);
+  /** Link the note to a project and/or task; its type follows from what it is linked to. */
+  const link = (projectId: string | null, taskId: string | null) => {
+    const task = taskId ? tasks.find((t) => t.id === taskId) : undefined;
+    const pid = task ? task.projectId ?? projectId : projectId;
+    const type: NoteType = taskId ? 'task' : pid ? 'project' : 'personal';
+    set({ projectId: pid, taskId, type });
+  };
 
   return (
     <Card className="flex min-w-0 flex-col overflow-hidden lg:h-[calc(100dvh-190px)]">
@@ -154,13 +167,14 @@ function NoteEditor({ note }: { note: Note }) {
         <button onClick={() => navigate('notes')} className="text-xs text-muted-foreground hover:text-foreground lg:hidden cursor-pointer">
           ← Notes
         </button>
-        <NativeSelect className="h-7 w-36 text-xs" value={draft.type} onChange={(v: NoteType) => set({ type: v })} options={NOTE_TYPES.map((t) => ({ value: t, label: NOTE_TYPE_LABEL[t] }))} aria-label="Note type" />
-        {draft.type !== 'personal' && (
-          <NativeSelect className="h-7 w-48 text-xs" value={draft.projectId ?? ''} onChange={(v) => set({ projectId: v || null, taskId: null })} placeholder="No project" options={projects.map((p) => ({ value: p.id, label: p.name }))} aria-label="Project" />
-        )}
-        {draft.type === 'task' && (
-          <NativeSelect className="h-7 w-52 text-xs" value={draft.taskId ?? ''} onChange={(v) => set({ taskId: v || null })} placeholder="Link a task" options={projectTasks.map((t) => ({ value: t.id, label: t.title }))} aria-label="Task" />
-        )}
+        <span className="inline-flex items-center gap-1 text-[0.7rem] text-muted-foreground">
+          <Folder className="size-3.5" /> Project
+        </span>
+        <NativeSelect className="h-7 w-48 text-xs" value={draft.projectId ?? ''} onChange={(v) => link(v || null, null)} placeholder="None (personal note)" options={projects.map((p) => ({ value: p.id, label: p.name }))} aria-label="Linked project" />
+        <span className="inline-flex items-center gap-1 text-[0.7rem] text-muted-foreground">
+          <ListTodo className="size-3.5" /> Task
+        </span>
+        <NativeSelect className="h-7 w-52 text-xs" value={draft.taskId ?? ''} onChange={(v) => link(draft.projectId, v || null)} placeholder="None" options={projectTasks.map((t) => ({ value: t.id, label: t.title }))} aria-label="Linked task" />
         <span className="ml-auto text-[0.68rem] text-muted-foreground">{saved ? 'Saved' : 'Saving…'}</span>
         <Button variant="ghost" size="icon-sm" onClick={() => set({ pinned: !draft.pinned })} aria-label={draft.pinned ? 'Unpin' : 'Pin'}>
           {draft.pinned ? <PinOff /> : <Pin />}
@@ -184,6 +198,9 @@ function NoteEditor({ note }: { note: Note }) {
       </div>
       <div className="flex-1 space-y-3 overflow-y-auto p-4 sm:p-6">
         <input value={draft.title} onChange={(e) => set({ title: e.target.value })} placeholder="Untitled" className="w-full bg-transparent text-2xl font-semibold tracking-tight outline-none placeholder:text-muted-foreground/40" aria-label="Note title" />
+        <p className="text-[0.7rem] text-muted-foreground">
+          {NOTE_TYPE_LABEL[draft.type]} · created {formatDate(note.createdAt)} · edited {timeAgo(draft.updatedAt)}
+        </p>
         <TagInput value={draft.tags} onChange={(t) => set({ tags: t })} suggestions={tags} className="max-w-md" />
         <MarkdownEditor value={draft.content} onChange={(content) => set({ content })} minHeight={380} defaultMode={draft.content ? 'preview' : 'write'} />
       </div>

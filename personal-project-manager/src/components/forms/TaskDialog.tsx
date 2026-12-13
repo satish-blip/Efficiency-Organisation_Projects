@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Diamond, ExternalLink, FileText, Link2, Paperclip, Play, Repeat, Timer, Trash2, Zap } from 'lucide-react';
+import { Diamond, ExternalLink, FileText, Link2, NotebookPen, Paperclip, Play, Plus, Repeat, Timer, Trash2, Zap } from 'lucide-react';
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Field, Input, NativeSelect, Textarea } from '@/components/ui/input';
@@ -12,7 +12,9 @@ import { PriorityBadge } from '@/components/common/badges';
 import { useWorkspace } from '@/hooks/useData';
 import { uiStore, useUI } from '@/store/ui';
 import { db } from '@/db/database';
-import { deleteTasks, deleteTimeEntry, logTime, newTask, saveTask } from '@/db/repository';
+import { deleteTasks, deleteTimeEntry, logTime, newNote, newTask, saveNote, saveTask } from '@/db/repository';
+import { navigate } from '@/hooks/useRoute';
+import { excerpt } from '@/lib/markdown';
 import { priorityFromScore, priorityScore, suggestUrgency } from '@/lib/priority';
 import { PRIORITY_META, TASK_STATUS_META } from '@/lib/constants';
 import { PRIORITIES, TASK_STATUSES, type Attachment, type Priority, type RecurrenceFrequency, type Task, type TaskStatus } from '@/types/models';
@@ -39,7 +41,7 @@ export function TaskDialog() {
 }
 
 function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: Partial<Task>; onClose: () => void }) {
-  const { projects, tasks, tags, timeEntries } = useWorkspace();
+  const { projects, tasks, tags, timeEntries, notes } = useWorkspace();
   const [draft, setDraft] = useState<Task | null>(null);
   const [link, setLink] = useState('');
   const [manualMinutes, setManualMinutes] = useState('');
@@ -156,6 +158,50 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
             <p className="mb-1.5 text-xs font-medium text-muted-foreground">Notes</p>
             <MarkdownEditor value={draft.notes} onChange={(notes) => set({ notes })} minHeight={140} />
           </div>
+
+          {id && (
+            <div className="my-3">
+              <div className="mb-1.5 flex items-center justify-between">
+                <p className="text-xs font-medium text-muted-foreground">Linked notes</p>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await saveTask(draft);
+                    const n = newNote({ type: 'task', taskId: id, projectId: draft.projectId, title: `${draft.title} note` });
+                    await saveNote(n);
+                    onClose();
+                    navigate('notes', n.id);
+                  }}
+                  className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-primary hover:underline"
+                >
+                  <Plus className="size-3.5" /> New note for this task
+                </button>
+              </div>
+              <div className="space-y-1">
+                {notes
+                  .filter((n) => n.taskId === id)
+                  .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+                  .map((n) => (
+                    <button
+                      type="button"
+                      key={n.id}
+                      onClick={() => {
+                        onClose();
+                        navigate('notes', n.id);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-md border bg-muted/40 px-2 py-1.5 text-left text-xs hover:bg-accent cursor-pointer"
+                    >
+                      <NotebookPen className="size-3.5 shrink-0 text-muted-foreground" />
+                      <span className="min-w-0 flex-1 truncate">
+                        <span className="font-medium">{n.title || 'Untitled'}</span> <span className="text-muted-foreground">{excerpt(n.content, 80)}</span>
+                      </span>
+                      <span className="shrink-0 text-muted-foreground">{formatDate(n.createdAt, 'd MMM yyyy')}</span>
+                    </button>
+                  ))}
+                {!notes.some((n) => n.taskId === id) && <p className="text-xs text-muted-foreground">No notes linked to this task yet.</p>}
+              </div>
+            </div>
+          )}
 
           <div>
             <div className="mb-1.5 flex items-center justify-between">

@@ -75,11 +75,45 @@ a priority by hand; choose **Smart** to go back to the score.
 Turn on **Recurring** in the task editor (daily, weekly or monthly, every N, optional end date).
 Completing the task creates the next occurrence with shifted dates.
 
+## Repeating projects
+
+For work that comes round every period (month-end reporting, a weekly review, a quarterly
+valuation), turn on **Repeat this project** in the project editor and pick **week, month, quarter
+or year**. Orbit names the project after its period (for example "Monthly reporting · Dec 2026")
+and, when the next period starts, creates the next one by itself: same details, the same tasks
+reset to Todo, and every date moved on one period. Dependencies and goal links are carried over.
+
+- **Create the next one** can be set to happen a few days or weeks before the period starts.
+- **Stop after** ends the series on a date. **Stop repeating** on the project page ends it now.
+- **Create next now** on the project page makes the next period straight away.
+- If the start date is in the past, saving creates the periods that have already begun.
+- Orbit checks when it opens, every hour while open and when you come back to it, so periods
+  missed while it was closed are caught up.
+- A task's own **Recurring** setting is switched off in the copies, because the whole project
+  repeats.
+
 ## Dependencies and the timeline
 
 Add dependencies in the task editor (**Depends on**). The timeline draws finish-to-start arrows and
 marks the critical path (tasks with zero slack, per project, over open work) in red. Drag a bar to
 move it, drag its right edge to change the due date, click it to open the task.
+
+The Timeline page shows every project as a summary bar (its start and end dates, or the span of
+its tasks) with its tasks underneath. A project with no dates at all is listed as "no dates".
+Switch to **Projects only** for a one-line-per-project roadmap.
+
+## Notes on projects and tasks
+
+In a note, pick a **Project** and optionally a **Task** to link it; the note type follows. In a
+task, **Linked notes** lists its notes and **New note for this task** starts one. A project's
+**Notes** tab lists every note on the project and its tasks, newest first, with the date each was
+written; the latest three also show on the project page.
+
+## Goal quick edit
+
+The sliders button on a goal card opens a quick editor: change the goal's title, target date and
+category, and each linked project's status and progress (from tasks, or set by hand), without
+opening the full form.
 
 ## Start fresh
 

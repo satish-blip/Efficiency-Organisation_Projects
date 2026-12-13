@@ -1,11 +1,11 @@
 import { useMemo } from 'react';
-import { ArrowLeft, CalendarDays, Clock, GanttChartSquare, KanbanSquare, NotebookPen, Pencil, Plus, Table2, Target, User, Wallet } from 'lucide-react';
+import { ArrowLeft, CalendarDays, CalendarPlus, ListTodo, Repeat, Clock, GanttChartSquare, KanbanSquare, NotebookPen, Pencil, Plus, Table2, Target, User, Wallet } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Ring } from '@/components/ui/progress';
 import { Segmented } from '@/components/ui/tabs';
 import { EmptyState } from '@/components/ui/empty';
-import { PriorityBadge, ProjectStatusBadge, TagList } from '@/components/common/badges';
+import { PriorityBadge, ProjectStatusBadge, RepeatBadge, TagList } from '@/components/common/badges';
 import { TaskTable } from '@/features/tasks/TaskTable';
 import { KanbanBoard } from '@/features/tasks/KanbanBoard';
 import { GanttChart } from '@/features/timeline/GanttChart';
@@ -13,11 +13,13 @@ import { useWorkspace } from '@/hooks/useData';
 import { navigate } from '@/hooks/useRoute';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { openProject, openQuickAdd } from '@/store/ui';
-import { newNote, saveNote } from '@/db/repository';
+import { newNote, saveNote, updateProject } from '@/db/repository';
+import { FREQUENCY_LABEL, createNextPeriod, nextCreationDate, nextPeriodStart, seriesName } from '@/lib/projectRecurrence';
+import { toast } from '@/store/toast';
 import { DEFAULT_SORT, sortTasks } from '@/lib/filters';
 import { excerpt } from '@/lib/markdown';
 import { isOverdue } from '@/lib/metrics';
-import { cn, daysUntil, formatDate, formatHours, sum, timeAgo } from '@/lib/utils';
+import { cn, daysUntil, formatDate, formatHours, sum, timeAgo, toISODate } from '@/lib/utils';
 import type { TaskSort } from '@/types/models';
 
 export function ProjectDetailPage({ id }: { id: string }) {
@@ -43,8 +45,14 @@ export function ProjectDetailPage({ id }: { id: string }) {
   const done = own.filter((t) => t.status === 'done').length;
   const overdue = own.filter((t) => isOverdue(t)).length;
   const remainingDays = daysUntil(project.endDate);
-  const projectNotes = notes.filter((n) => n.projectId === id).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const ownIds = new Set(own.map((t) => t.id));
+  // Notes on the project itself and on any of its tasks, newest first.
+  const projectNotes = notes.filter((n) => n.projectId === id || (n.taskId && ownIds.has(n.taskId))).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const taskTitle = new Map(own.map((t) => [t.id, t.title]));
   const linkedGoals = goals.filter((g) => g.projectIds.includes(id));
+  const series = project.seriesId ? projects.filter((p) => p.seriesId === project.seriesId).sort((a, b) => (a.startDate ?? '').localeCompare(b.startDate ?? '')) : [];
+  const r = project.recurrence;
+  const nextOn = r ? nextCreationDate(r) : null;
 
   return (
     <div className="space-y-5">
@@ -61,6 +69,7 @@ export function ProjectDetailPage({ id }: { id: string }) {
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <ProjectStatusBadge status={project.status} />
                 <PriorityBadge priority={project.priority} />
+                <RepeatBadge project={project} />
                 <TagList tags={project.tags} max={5} />
               </div>
             </div>
@@ -137,6 +146,88 @@ export function ProjectDetailPage({ id }: { id: string }) {
               ))}
             </div>
           )}
+          {(r || series.length > 1) && (
+            <div className="space-y-2 rounded-md border p-2.5">
+              {r ? (
+                <>
+                  <p className="flex items-start gap-1.5 leading-relaxed">
+                    <Repeat className="mt-0.5 size-3.5 shrink-0 text-primary" />
+                    <span>
+                      Repeats every {FREQUENCY_LABEL[r.frequency].noun}.{' '}
+                      {nextOn ? (
+                        <>
+                          <span className="font-medium">{seriesName(r.baseName, nextPeriodStart(r), r.frequency)}</span> will be created on {formatDate(toISODate(nextOn))}.
+                        </>
+                      ) : (
+                        'The series has reached its stop date.'
+                      )}
+                    </span>
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {nextOn && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={async () => {
+                          const next = await createNextPeriod(id);
+                          if (next) {
+                            toast('Next period created', { description: next.name, tone: 'success' });
+                            navigate('projects', next.id);
+                          }
+                        }}
+                      >
+                        <CalendarPlus /> Create next now
+                      </Button>
+                    )}
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={async () => {
+                        await updateProject(id, { recurrence: null });
+                        toast('Stopped repeating', { description: 'Existing periods are kept.' });
+                      }}
+                    >
+                      Stop repeating
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <p className="flex items-center gap-1.5 text-muted-foreground">
+                  <Repeat className="size-3.5" /> Earlier period of a repeating project.
+                </p>
+              )}
+              {series.length > 1 && (
+                <div className="flex flex-wrap gap-1">
+                  {series.map((p) => (
+                    <button
+                      key={p.id}
+                      onClick={() => navigate('projects', p.id)}
+                      className={cn('rounded-md px-1.5 py-0.5 text-[0.68rem] cursor-pointer', p.id === id ? 'bg-primary/15 font-medium text-primary' : 'bg-muted hover:bg-accent')}
+                    >
+                      {formatDate(p.startDate, 'MMM yy')}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+          {projectNotes.length > 0 && (
+            <div className="space-y-1 pt-1">
+              <div className="flex items-center justify-between">
+                <p className="font-medium">Notes</p>
+                <button onClick={() => setTab('notes')} className="text-[0.7rem] text-primary hover:underline cursor-pointer">
+                  All {projectNotes.length}
+                </button>
+              </div>
+              {projectNotes.slice(0, 3).map((n) => (
+                <button key={n.id} onClick={() => navigate('notes', n.id)} className="flex w-full items-center gap-2 rounded px-1 py-0.5 text-left hover:bg-accent cursor-pointer">
+                  <NotebookPen className="size-3 shrink-0 text-muted-foreground" />
+                  <span className="min-w-0 flex-1 truncate">{n.title || 'Untitled'}</span>
+                  <span className="shrink-0 text-[0.68rem] text-muted-foreground">{formatDate(n.createdAt, 'd MMM')}</span>
+                </button>
+              ))}
+            </div>
+          )}
           {project.notes && <p className="rounded-md bg-muted/60 p-2.5 text-[0.75rem] leading-relaxed">{project.notes}</p>}
         </Card>
       </div>
@@ -154,7 +245,7 @@ export function ProjectDetailPage({ id }: { id: string }) {
 
       {tab === 'board' && <KanbanBoard tasks={own} />}
       {tab === 'table' && <TaskTable tasks={sorted} sort={sort} onSort={setSort} groupBy="status" />}
-      {tab === 'timeline' && <GanttChart tasks={own} />}
+      {tab === 'timeline' && <GanttChart tasks={own} groupByProject projects={[project]} />}
       {tab === 'notes' && (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           <button
@@ -169,9 +260,17 @@ export function ProjectDetailPage({ id }: { id: string }) {
           {projectNotes.map((n) => (
             <Card key={n.id} className="cursor-pointer transition-shadow hover:shadow-[var(--shadow-float)]" onClick={() => navigate('notes', n.id)}>
               <CardHeader>
-                <CardTitle className="truncate">{n.title}</CardTitle>
+                <div className="min-w-0">
+                  <p className="text-[0.68rem] font-medium text-muted-foreground">{formatDate(n.createdAt, 'EEE d MMM yyyy')}</p>
+                  <CardTitle className="truncate">{n.title || 'Untitled'}</CardTitle>
+                </div>
               </CardHeader>
               <CardContent>
+                {n.taskId && taskTitle.has(n.taskId) && (
+                  <p className="mb-1 inline-flex max-w-full items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[0.68rem] text-muted-foreground">
+                    <ListTodo className="size-3 shrink-0" /> <span className="truncate">{taskTitle.get(n.taskId)}</span>
+                  </p>
+                )}
                 <p className="line-clamp-3 text-xs text-muted-foreground">{excerpt(n.content, 200)}</p>
                 <p className="mt-2 text-[0.68rem] text-muted-foreground">Edited {timeAgo(n.updatedAt)}</p>
               </CardContent>

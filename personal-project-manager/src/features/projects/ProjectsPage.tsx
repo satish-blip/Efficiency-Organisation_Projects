@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { ArrowDownUp, CalendarDays, CircleDot, Flag, FolderKanban, LayoutGrid, Layers, List, Plus, Search, Wallet } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { MultiSelect } from '@/components/common/MultiSelect';
-import { PriorityBadge, ProjectStatusBadge, TagList } from '@/components/common/badges';
+import { PriorityBadge, ProjectStatusBadge, RepeatBadge, TagList } from '@/components/common/badges';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input, NativeSelect } from '@/components/ui/input';
@@ -167,6 +167,7 @@ export function ProjectsPage() {
                 <div className="mt-3 flex flex-wrap items-center gap-1.5">
                   <ProjectStatusBadge status={p.status} />
                   <PriorityBadge priority={p.priority} />
+                  <RepeatBadge project={p} />
                   <TagList tags={p.tags} max={2} />
                 </div>
                 <div className="mt-4 grid grid-cols-3 gap-2 border-t pt-3 text-[0.7rem]">
@@ -210,6 +211,7 @@ export function ProjectsPage() {
                       <span className="flex items-center gap-2 font-medium">
                         <span className="h-4 w-1 rounded-full" style={{ background: p.color }} />
                         {p.name}
+                        <RepeatBadge project={p} />
                       </span>
                     </td>
                     <td className="px-3 text-muted-foreground">{p.category}</td>
