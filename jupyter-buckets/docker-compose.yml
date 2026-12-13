@@ -1,0 +1,11 @@
+services:
+  jupyter-buckets:
+    build: .
+    ports:
+      - "8888:8888"
+    volumes:
+      - ./examples:/workspace/notebooks/examples:ro
+      - ./notebooks:/workspace/notebooks
+    environment:
+      - JUPYTER_TOKEN=${JUPYTER_TOKEN:-buckets-dev}
+    restart: unless-stopped

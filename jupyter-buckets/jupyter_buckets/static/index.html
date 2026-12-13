@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jupyter Buckets — Live Panel</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #131c2e;
+      --card: #182234;
+      --border: #26334a;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --warn: #f59e0b;
+      --danger: #f87171;
+      --ok: #34d399;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, sans-serif;
+      min-height: 100vh;
+    }
+    header {
+      background: var(--panel); border-bottom: 1px solid var(--border);
+      padding: 14px 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+      justify-content: space-between;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.05rem; }
+    .brand span.tag {
+      font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em;
+      background: rgba(56,189,248,0.14); color: var(--accent); padding: 2px 8px; border-radius: 99px;
+    }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    select, input[type="search"], button, a.btn {
+      background: var(--card); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 7px 11px; font-size: 0.85rem; text-decoration: none;
+    }
+    button, a.btn { cursor: pointer; font-weight: 600; }
+    button:hover, a.btn:hover { border-color: var(--accent); }
+    button.primary { background: var(--accent); color: #041222; border-color: var(--accent); }
+    label.toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 0.82rem; color: var(--muted); cursor: pointer; }
+    main { max-width: 1100px; margin: 0 auto; padding: 20px; }
+    .stats {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px;
+      margin-bottom: 18px;
+    }
+    .stat {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px;
+    }
+    .stat .num { font-size: 1.5rem; font-weight: 800; }
+    .stat .lbl { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+    .bar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      margin-bottom: 14px;
+    }
+    .tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tab {
+      background: var(--panel); border: 1px solid var(--border); color: var(--muted);
+      padding: 8px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.86rem;
+    }
+    .tab.active { background: rgba(56,189,248,0.14); color: var(--accent); border-color: var(--accent); }
+    .list { display: flex; flex-direction: column; gap: 8px; }
+    .item {
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px 14px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;
+      align-items: flex-start;
+    }
+    .item code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.88rem; color: #f8fafc;
+    }
+    .meta { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
+    .badges { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .badge {
+      font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 99px;
+      border: 1px solid var(--border); background: var(--panel); color: var(--muted);
+    }
+    .badge.cell { color: var(--accent); border-color: rgba(56,189,248,0.35); }
+    .badge.warn { color: var(--warn); border-color: rgba(245,158,11,0.4); background: rgba(245,158,11,0.1); }
+    .badge.danger { color: var(--danger); border-color: rgba(248,113,113,0.4); background: rgba(248,113,113,0.1); }
+    .badge.ok { color: var(--ok); border-color: rgba(52,211,153,0.35); background: rgba(52,211,153,0.08); }
+    .empty {
+      text-align: center; padding: 36px 16px; color: var(--muted);
+      background: var(--panel); border: 1px dashed var(--border); border-radius: 12px;
+    }
+    .copy-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+    .warn-box {
+      background: rgba(245,158,11,0.08); border: 1px solid rgba(245,158,11,0.35);
+      border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; font-size: 0.84rem;
+    }
+    .warn-box ul { margin: 6px 0 0 18px; padding: 0; }
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; background: #0f172a; color: var(--ok);
+      border: 1px solid var(--ok); padding: 10px 16px; border-radius: 10px;
+      font-size: 0.85rem; font-weight: 600; display: none;
+    }
+    .trace-controls { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>Jupyter Buckets</span>
+      <span class="tag">Step 1 · Non-Destructive</span>
+    </div>
+    <div class="controls">
+      <select id="nbSelect" aria-label="Select notebook"></select>
+      <button id="refreshBtn" type="button">↻ Refresh</button>
+      <label class="toggle"><input type="checkbox" id="autoRefresh" /> Auto (3s)</label>
+      <a id="openNbLink" class="btn" href="#" target="_blank" rel="noopener">Open in NB7 ↗</a>
+    </div>
+  </header>
+
+  <main>
+    <div class="stats" id="stats"></div>
+    <div id="warningsBox"></div>
+
+    <div class="bar">
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-tab="installs">📦 Installs</button>
+        <button class="tab" data-tab="imports">📥 Imports</button>
+        <button class="tab" data-tab="declarations">🧱 Declarations</button>
+        <button class="tab" data-tab="trace">🔍 Scoped Trace</button>
+      </div>
+      <input type="search" id="searchInput" placeholder="Filter current tab…" />
+    </div>
+
+    <div id="content"></div>
+
+    <div class="copy-bar">
+      <button type="button" class="primary" id="copyImportsBtn">Copy Clean Imports</button>
+      <button type="button" id="copyReqsBtn">Copy requirements.txt</button>
+    </div>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const state = {
+      notebooks: [],
+      currentPath: null,
+      data: null,
+      activeTab: 'installs',
+      query: '',
+      selectedSymbol: '',
+      timer: null,
+    };
+
+    const baseUrl = window.location.pathname.replace(/\/jupyter-buckets\/?$/, '');
+    const apiBase = `${baseUrl}/jupyter-buckets/api`;
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      setTimeout(() => { el.style.display = 'none'; }, 2200);
+    }
+
+    function esc(str) {
+      return String(str ?? '').replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[c]));
+    }
+
+    async function loadNotebooks() {
+      const res = await fetch(`${apiBase}/notebooks`, { credentials: 'same-origin' });
+      const json = await res.json();
+      state.notebooks = json.notebooks || [];
+      const sel = document.getElementById('nbSelect');
+      sel.innerHTML = '';
+      if (!state.notebooks.length) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = 'No .ipynb files found';
+        sel.appendChild(opt);
+        state.currentPath = null;
+        render();
+        return;
+      }
+      state.notebooks.forEach(nb => {
+        const opt = document.createElement('option');
+        opt.value = nb.path;
+        opt.textContent = nb.path;
+        sel.appendChild(opt);
+      });
+      if (!state.currentPath || !state.notebooks.some(n => n.path === state.currentPath)) {
+        state.currentPath = state.notebooks[0].path;
+      }
+      sel.value = state.currentPath;
+      document.getElementById('openNbLink').href = `${baseUrl}/notebooks/${encodeURI(state.currentPath)}`;
+      await analyzeCurrent();
+    }
+
+    async function analyzeCurrent() {
+      if (!state.currentPath) return;
+      const res = await fetch(`${apiBase}/analyze?path=${encodeURIComponent(state.currentPath)}`, {
+        credentials: 'same-origin'
+      });
+      if (!res.ok) {
+        showToast(`Failed to analyze (${res.status})`);
+        return;
+      }
+      state.data = await res.json();
+      render();
+    }
+
+    function renderStats(s) {
+      document.getElementById('stats').innerHTML = `
+        <div class="stat"><div class="num">${s.installs_count}</div><div class="lbl">Installs</div></div>
+        <div class="stat"><div class="num">${s.imports_count}</div><div class="lbl">Imports</div></div>
+        <div class="stat"><div class="num">${s.declarations_count}</div><div class="lbl">Declarations</div></div>
+        <div class="stat"><div class="num" style="color:${s.warnings_count ? 'var(--warn)' : 'var(--ok)'}">${s.warnings_count}</div><div class="lbl">Warnings</div></div>
+      `;
+    }
+
+    function renderWarnings(d) {
+      const box = document.getElementById('warningsBox');
+      const items = [
+        ...(d.warnings || []).map(w => w.message),
+        ...(d.parse_errors || []).map(e => `SyntaxError in cell #${e.cell_index} (line ${e.line}): ${e.message}`)
+      ];
+      if (!items.length) { box.innerHTML = ''; return; }
+      box.innerHTML = `<div class="warn-box"><strong>Notebook Hygiene Notes (${items.length})</strong><ul>${items.map(m => `<li>${esc(m)}</li>`).join('')}</ul></div>`;
+    }
+
+    function render() {
+      const content = document.getElementById('content');
+      if (!state.data) {
+        document.getElementById('stats').innerHTML = '';
+        document.getElementById('warningsBox').innerHTML = '';
+        content.innerHTML = '<div class="empty">Select a notebook above to inspect its Installs, Imports, and Declarations.</div>';
+        return;
+      }
+      const d = state.data;
+      const q = state.query.toLowerCase();
+      renderStats(d.summary);
+      renderWarnings(d);
+
+      if (state.activeTab === 'installs') {
+        const rows = (d.installs || []).filter(i => i.raw.toLowerCase().includes(q));
+        if (!rows.length) { content.innerHTML = '<div class="empty">No package install commands found.</div>'; return; }
+        content.innerHTML = `<div class="list">${rows.map(i => `
+          <div class="item">
+            <div>
+              <code>${esc(i.raw)}</code>
+              <div class="meta">Packages: ${esc(i.packages.join(', ') || 'none')}${i.flags.length ? ` · Flags: ${esc(i.flags.join(' '))}` : ''}</div>
+            </div>
+            <div class="badges">
+              <span class="badge">${esc(i.tool)}</span>
+              <span class="badge cell">Cell #${i.cell_index}</span>
+            </div>
+          </div>`).join('')}</div>`;
+        return;
+      }
+
+      if (state.activeTab === 'imports') {
+        const rows = (d.imports || []).filter(i => i.statement.toLowerCase().includes(q) || i.category.includes(q));
+        if (!rows.length) { content.innerHTML = '<div class="empty">No imports found.</div>'; return; }
+        content.innerHTML = `<div class="list">${rows.map(i => `
+          <div class="item">
+            <div>
+              <code>${esc(i.statement)}</code>
+              ${i.unsafe_reason ? `<div class="meta">Kept in-place: ${esc(i.unsafe_reason)}</div>` : ''}
+            </div>
+            <div class="badges">
+              <span class="badge">${esc(i.category)}</span>
+              ${i.duplicate ? '<span class="badge warn">duplicate</span>' : ''}
+              ${i.unused ? '<span class="badge warn">unused</span>' : ''}
+              ${i.alias_conflict ? '<span class="badge danger">alias conflict</span>' : ''}
+              ${i.unsafe_to_hoist ? '<span class="badge warn">in-place</span>' : '<span class="badge ok">hoist-safe</span>'}
+              <span class="badge cell">Cell #${i.cell_index}</span>
+            </div>
+          </div>`).join('')}</div>`;
+        return;
+      }
+
+      if (state.activeTab === 'declarations') {
+        const rows = (d.declarations || []).filter(x => x.signature.toLowerCase().includes(q) || x.kind.includes(q));
+        if (!rows.length) { content.innerHTML = '<div class="empty">No functions, classes, or UPPER_CASE constants found.</div>'; return; }
+        content.innerHTML = `<div class="list">${rows.map(x => `
+          <div class="item">
+            <div>
+              <code>${esc(x.signature)}</code>
+              <div class="meta">${x.docstring ? esc(x.docstring) + ' · ' : ''}Used in: ${x.referenced_in_cells.length ? x.referenced_in_cells.map(c => '#' + c).join(', ') : 'none'}</div>
+            </div>
+            <div class="badges">
+              <span class="badge">${esc(x.kind)}</span>
+              ${x.shadowed ? '<span class="badge danger">shadowed</span>' : ''}
+              <span class="badge cell">Cell #${x.cell_index}</span>
+            </div>
+          </div>`).join('')}</div>`;
+        return;
+      }
+
+      // Scoped Trace tab
+      const symbols = new Set();
+      (d.cells_lineage || []).forEach(c => {
+        (c.defines || []).forEach(n => symbols.add(n));
+        (c.uses || []).forEach(n => symbols.add(n));
+      });
+      const symList = Array.from(symbols).sort();
+      if (!state.selectedSymbol && symList.length) state.selectedSymbol = symList[0];
+
+      const matchingCells = (d.cells_lineage || []).filter(c =>
+        !state.selectedSymbol ||
+        (c.defines || []).includes(state.selectedSymbol) ||
+        (c.uses || []).includes(state.selectedSymbol)
+      );
+
+      content.innerHTML = `
+        <div class="trace-controls">
+          <select id="symSelect">${symList.map(s => `<option value="${esc(s)}" ${s === state.selectedSymbol ? 'selected' : ''}>Symbol: ${esc(s)}</option>`).join('')}</select>
+          <span class="meta" style="align-self:center;">Static reference trace (honest note: in-place mutations like <code>df[col] = ...</code> or <code>.fit()</code> are flagged below).</span>
+        </div>
+        <div class="list">${matchingCells.map(c => {
+          const isDef = (c.defines || []).includes(state.selectedSymbol);
+          const isUse = (c.uses || []).includes(state.selectedSymbol);
+          return `<div class="item">
+            <div>
+              <strong>Cell #${c.cell_index}</strong>
+              <div class="meta">Defines: ${esc((c.defines || []).join(', ') || '—')} · Uses: ${esc((c.uses || []).join(', ') || '—')}</div>
+              ${c.has_inplace_mutation ? `<div class="meta" style="color:var(--warn);">In-place mutation detected: ${esc(c.inplace_examples.join(', '))}</div>` : ''}
+            </div>
+            <div class="badges">
+              ${isDef ? '<span class="badge ok">defines</span>' : ''}
+              ${isUse ? '<span class="badge cell">uses</span>' : ''}
+              ${c.has_inplace_mutation ? '<span class="badge warn">in-place mutation</span>' : ''}
+            </div>
+          </div>`;
+        }).join('')}</div>`;
+
+      const symEl = document.getElementById('symSelect');
+      if (symEl) {
+        symEl.addEventListener('change', e => { state.selectedSymbol = e.target.value; render(); });
+      }
+    }
+
+    document.querySelectorAll('.tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.activeTab = btn.dataset.tab;
+        render();
+      });
+    });
+
+    document.getElementById('nbSelect').addEventListener('change', e => {
+      state.currentPath = e.target.value;
+      document.getElementById('openNbLink').href = `${baseUrl}/notebooks/${encodeURI(state.currentPath)}`;
+      analyzeCurrent();
+    });
+    document.getElementById('refreshBtn').addEventListener('click', analyzeCurrent);
+    document.getElementById('searchInput').addEventListener('input', e => { state.query = e.target.value; render(); });
+    document.getElementById('autoRefresh').addEventListener('change', e => {
+      if (state.timer) clearInterval(state.timer);
+      state.timer = e.target.checked ? setInterval(analyzeCurrent, 3000) : null;
+    });
+    document.getElementById('copyImportsBtn').addEventListener('click', async () => {
+      if (!state.data) return;
+      await navigator.clipboard.writeText(state.data.consolidated_imports || '');
+      showToast('Copied clean consolidated imports');
+    });
+    document.getElementById('copyReqsBtn').addEventListener('click', async () => {
+      if (!state.data) return;
+      await navigator.clipboard.writeText(state.data.requirements_txt || '');
+      showToast('Copied requirements.txt');
+    });
+
+    loadNotebooks();
+  </script>
+</body>
+</html>

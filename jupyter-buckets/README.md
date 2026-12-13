@@ -1,0 +1,73 @@
+# Jupyter Buckets
+
+An ultra-minimalist, non-destructive **Buckets** layer built **on top of Jupyter Notebook 7 and JupyterLab 4**.
+
+It automatically organizes scattered `!pip install` / `%pip install` commands, `import` statements, and `def` / `class` / `UPPER_CASE` declarations from anywhere in your `.ipynb` notebook into clean, searchable buckets—without breaking Python execution order or locking you out of standard Jupyter.
+
+- **Live Project Hub & Browser Preview:** [Launch on GitHub Pages](https://satish-blip.github.io/Efficiency-Organisation_Projects/jupyter-buckets/)
+- **Living Plan & Architecture Docs:** [`docs/README.md`](docs/README.md)
+
+---
+
+## Why This Exists
+
+Data science notebooks get messy fast: `!pip install` ends up in Cell 14, `import seaborn as sns` in Cell 19, and helper functions get redefined in Cell 27.
+
+Instead of building a brand-new notebook IDE from scratch, **Jupyter Buckets** runs directly inside your existing **Jupyter Notebook 7 / JupyterLab 4** server:
+- **📦 Installs Bucket** — Finds every `!pip`, `%pip`, `!uv`, and `%conda` install across all cells and generates a clean `requirements.txt`.
+- **📥 Imports Bucket** — Groups all imports into Standard Library / Third-Party / Local, flags duplicates, unused imports, alias conflicts, and unsafe-to-hoist ordering hazards (`sys.path`, `os.environ`, `try/except`).
+- **🧱 Declarations Bucket** — Lists every `def`, `async def`, `class`, and `UPPER_CASE` constant with signatures, docstrings, reference counts, and shadowed-name warnings.
+- **🔍 Scoped Trace** — Pick any symbol or cell to see which cells define or use it (with honest caveats when in-place mutations like `.fit()` or `df[col] = ...` are detected).
+
+---
+
+## Quick Start (Local — Existing Jupyter Notebook 7 / JupyterLab 4)
+
+Requires **Python 3.10+** and `jupyter_server` (`notebook>=7` or `jupyterlab>=4`). Zero Node.js build step required for Step 1.
+
+```bash
+cd jupyter-buckets
+pip install --no-build-isolation --no-deps -e .
+jupyter server extension enable jupyter_buckets
+jupyter notebook
+```
+
+Once Jupyter starts, open **`http://localhost:8888/jupyter-buckets/`** in a browser tab alongside your notebook. Select any `.ipynb` file (or try `examples/messy_demo.ipynb`) and toggle **Auto-Refresh** to watch your buckets update live as you save.
+
+### Quick CLI Check (No Server Needed)
+
+```bash
+python3 -m jupyter_buckets.parser examples/messy_demo.ipynb --summary
+```
+
+---
+
+## Quick Start (Self-Hosted with Docker)
+
+```bash
+cd jupyter-buckets
+docker compose up --build
+```
+
+Then open `http://localhost:8888/jupyter-buckets/` (Buckets UI) or `http://localhost:8888/tree` (Jupyter Notebook 7). Notebooks in `./notebooks` persist on disk as 100% standard `.ipynb` files.
+
+---
+
+## Project Status
+
+| Step | Scope | Status |
+| :--- | :--- | :--- |
+| **Step 1** | Ultra-minimalist pure-Python `ast` parser, Jupyter Server extension, zero-build live Buckets UI, CLI, demo notebook, tests, Docker setup, living docs | **Complete** |
+| **Step 2** | Native JupyterLab 4 / Notebook 7 left-sidebar plugin, opt-in previewed "Tidy Imports" action, cell-margin lineage highlight, top-4 beginner error hints | Planned |
+| **Step 3** | Self-hosted low-code DS bundle (`uv`, Buckaroo, PyGWalker, beginner quick-insert toolbar) | Planned |
+
+See [`docs/04-roadmap-and-milestones.md`](docs/04-roadmap-and-milestones.md) for the full checklist.
+
+---
+
+## Running Tests
+
+```bash
+cd jupyter-buckets
+python3 -m pytest tests -v
+```

@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jupyter Buckets — Project Hub & Interactive Preview</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #131c2e;
+      --card: #182234;
+      --border: #26334a;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --warn: #f59e0b;
+      --danger: #f87171;
+      --ok: #34d399;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, sans-serif;
+      line-height: 1.55;
+    }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 28px 20px 60px; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .top-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; font-size: 0.88rem; }
+    .badge {
+      display: inline-block; font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.06em; color: var(--accent); background: rgba(56,189,248,0.14);
+      padding: 3px 10px; border-radius: 99px;
+    }
+    h1 { margin: 10px 0 8px; font-size: 2rem; letter-spacing: -0.02em; }
+    .sub { color: var(--muted); max-width: 720px; margin: 0 0 24px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-bottom: 20px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 20px;
+      margin-bottom: 16px;
+    }
+    .card h2 { margin: 0 0 10px; font-size: 1.15rem; }
+    .card p { margin: 0 0 12px; color: var(--muted); font-size: 0.9rem; }
+    pre {
+      background: #090f1d; border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px 14px; overflow-x: auto; font-size: 0.83rem; color: #e2e8f0; margin: 0;
+    }
+    textarea {
+      width: 100%; min-height: 240px; background: #090f1d; color: #e2e8f0;
+      border: 1px solid var(--border); border-radius: 10px; padding: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.83rem; resize: vertical;
+    }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    button, a.btn {
+      display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px;
+      border-radius: 8px; font-weight: 700; font-size: 0.85rem; cursor: pointer;
+      border: 1px solid var(--border); background: var(--panel); color: var(--text);
+      text-decoration: none;
+    }
+    button.primary, a.btn-primary { background: var(--accent); color: #041222; border-color: var(--accent); }
+    button:hover, a.btn:hover { filter: brightness(1.08); text-decoration: none; }
+    .pill {
+      display: inline-block; font-size: 0.72rem; font-weight: 700; padding: 2px 8px;
+      border-radius: 99px; border: 1px solid var(--border); margin-left: 6px;
+    }
+    .pill.warn { color: var(--warn); border-color: rgba(245,158,11,0.4); }
+    .pill.danger { color: var(--danger); border-color: rgba(248,113,113,0.4); }
+    .pill.ok { color: var(--ok); border-color: rgba(52,211,153,0.4); }
+    .bucket-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+    .bucket-item {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+      padding: 8px 10px; font-size: 0.83rem; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    }
+    .bucket-item code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    ul.clean { margin: 8px 0 0 18px; padding: 0; color: var(--muted); font-size: 0.9rem; }
+    ul.clean li { margin-bottom: 6px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top-nav">
+      <a href="../">← Back to Efficiency &amp; Organisation Projects</a>
+      <a href="https://github.com/satish-blip/Efficiency-Organisation_Projects/tree/main/jupyter-buckets">View Source &amp; Docs on GitHub ↗</a>
+    </div>
+
+    <span class="badge">Jupyter Notebook 7 / Lab 4 Extension · Step 1 Complete</span>
+    <h1>Jupyter Buckets</h1>
+    <p class="sub">
+      An ultra-minimalist, non-destructive Buckets layer built <strong>on top of Jupyter</strong>.
+      Automatically groups scattered <code>!pip install</code>, <code>import</code>, and <code>def</code> / <code>class</code> / <code>UPPER_CASE</code> declarations into clean buckets without breaking Python execution order.
+    </p>
+
+    <div class="card">
+      <h2>Interactive Browser Preview <span class="pill ok">Lightweight JS Preview of the Python AST Extension</span></h2>
+      <p>Paste Python notebook cells separated by <code># %%</code> (or load the messy demo) to see how Jupyter Buckets classifies Installs, Imports, Declarations, and hygiene warnings.</p>
+      <div class="grid-2">
+        <div>
+          <textarea id="codeInput" aria-label="Notebook cells"></textarea>
+          <div class="btn-row">
+            <button type="button" class="primary" id="runBtn">Analyze Cells</button>
+            <button type="button" id="demoBtn">Load Messy Demo</button>
+          </div>
+        </div>
+        <div id="previewOut"></div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h2>Quick Start (Local Jupyter)</h2>
+        <p>Works directly inside your existing Python 3.10+ &amp; Jupyter Notebook 7 / JupyterLab 4 install (zero Node.js build step):</p>
+        <pre>cd jupyter-buckets
+pip install --no-build-isolation --no-deps -e .
+jupyter server extension enable jupyter_buckets
+jupyter notebook
+# Open http://localhost:8888/jupyter-buckets/</pre>
+      </div>
+      <div class="card">
+        <h2>Quick Start (Self-Hosted Docker)</h2>
+        <p>Run as a self-contained Notebook 7 server with persistent <code>./notebooks</code>:</p>
+        <pre>cd jupyter-buckets
+docker compose up --build
+# Buckets UI: http://localhost:8888/jupyter-buckets/
+# Notebook 7: http://localhost:8888/tree</pre>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h2>5 Critical-Analysis Guardrails</h2>
+        <ul class="clean">
+          <li><strong>Built on Jupyter:</strong> Never rebuild a full notebook IDE from scratch.</li>
+          <li><strong>Non-destructive default:</strong> Live read-only buckets first; never silently delete code on cell run.</li>
+          <li><strong>Scoped Trace:</strong> Avoid spaghetti full-notebook AST graphs; flag in-place mutations honestly.</li>
+          <li><strong>Reuse OSS visual tools:</strong> Pair with Buckaroo, PyGWalker, and <code>uv</code> in Step 3.</li>
+          <li><strong>Zero lock-in:</strong> Notebooks stay 100% standard <code>.ipynb</code> files.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h2>Living Plan &amp; Architecture Docs</h2>
+        <p>Structured so both humans and AI agents can pick up cleanly:</p>
+        <ul class="clean">
+          <li><a href="https://github.com/satish-blip/Efficiency-Organisation_Projects/blob/main/jupyter-buckets/docs/README.md">docs/README.md</a> — Quick-reference index</li>
+          <li><a href="https://github.com/satish-blip/Efficiency-Organisation_Projects/blob/main/jupyter-buckets/docs/01-vision-and-guardrails.md">01-vision-and-guardrails.md</a> — Persona &amp; guardrails</li>
+          <li><a href="https://github.com/satish-blip/Efficiency-Organisation_Projects/blob/main/jupyter-buckets/docs/02-architecture.md">02-architecture.md</a> — Jupyter Server &amp; Lab 4 layers</li>
+          <li><a href="https://github.com/satish-blip/Efficiency-Organisation_Projects/blob/main/jupyter-buckets/docs/03-buckets-spec.md">03-buckets-spec.md</a> — Parsing rules &amp; edge cases</li>
+          <li><a href="https://github.com/satish-blip/Efficiency-Organisation_Projects/blob/main/jupyter-buckets/docs/04-roadmap-and-milestones.md">04-roadmap-and-milestones.md</a> — Step 1 / 2 / 3 checklist</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DEMO_CODE = `# %%
+!pip install -q pandas plotly
+import pandas as pd
+import json
+
+MIN_REVENUE = 500
+# %%
+def clean_sales(df, min_rev=MIN_REVENUE):
+    return df.dropna()
+# %%
+import sys
+sys.path.append("../src")
+import local_helpers
+
+df = pd.DataFrame({"revenue": [200, 800]})
+clean_df = clean_sales(df)
+# %%
+%pip install scikit-learn
+import pandas as pd
+# %%
+class SalesSummary:
+    pass
+
+def clean_sales(df):
+    return df`;
+
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function previewAnalyze(raw) {
+      const cells = raw.split(/^#\s*%%\s*$/m).map(c => c.trim()).filter(Boolean);
+      const installs = [], imports = [], decls = [];
+      const importCounts = {}, declCounts = {};
+
+      cells.forEach((cell, idx) => {
+        const cNum = idx + 1;
+        let sawHazard = false;
+        cell.split('\n').forEach(line => {
+          const t = line.trim();
+          if (/^(?:!|%)\s*(?:uv\s+pip\s+install|uv\s+add|pip3?\s+install|conda\s+install)/.test(t)) {
+            installs.push({ cell: cNum, text: t });
+          } else if (t.includes('sys.path') || t.includes('os.environ') || t.includes('matplotlib.use(')) {
+            sawHazard = true;
+          } else if (/^(?:import\s+|from\s+\S+\s+import\s+)/.test(t)) {
+            importCounts[t] = (importCounts[t] || 0) + 1;
+            imports.push({ cell: cNum, text: t, hazard: sawHazard });
+          } else if (/^(?:async\s+)?def\s+([A-Za-z_]\w*)/.test(t)) {
+            const name = t.match(/def\s+([A-Za-z_]\w*)/)[1];
+            declCounts[name] = (declCounts[name] || 0) + 1;
+            decls.push({ cell: cNum, kind: 'function', name, text: t.replace(/:$/, '') });
+          } else if (/^class\s+([A-Za-z_]\w*)/.test(t)) {
+            const name = t.match(/^class\s+([A-Za-z_]\w*)/)[1];
+            declCounts[name] = (declCounts[name] || 0) + 1;
+            decls.push({ cell: cNum, kind: 'class', name, text: t.replace(/:$/, '') });
+          } else if (/^([A-Z][A-Z0-9_]{1,})\s*=/.test(t)) {
+            const name = t.match(/^([A-Z][A-Z0-9_]{1,})/)[1];
+            declCounts[name] = (declCounts[name] || 0) + 1;
+            decls.push({ cell: cNum, kind: 'constant', name, text: t });
+          }
+        });
+      });
+
+      const section = (title, items) => `
+        <div style="margin-bottom:12px;">
+          <strong style="font-size:0.86rem;">${title} (${items.length})</strong>
+          <div class="bucket-list">
+            ${items.length ? items.join('') : '<div class="bucket-item" style="color:var(--muted);">None detected</div>'}
+          </div>
+        </div>`;
+
+      document.getElementById('previewOut').innerHTML =
+        section('📦 Installs', installs.map(i => `<div class="bucket-item"><code>${esc(i.text)}</code><span class="pill">Cell #${i.cell}</span></div>`)) +
+        section('📥 Imports', imports.map(i => `<div class="bucket-item"><code>${esc(i.text)}</code><span>${importCounts[i.text] > 1 ? '<span class="pill warn">duplicate</span>' : ''}${i.hazard ? '<span class="pill warn">in-place (sys.path)</span>' : ''}<span class="pill">Cell #${i.cell}</span></span></div>`)) +
+        section('🧱 Declarations', decls.map(d => `<div class="bucket-item"><code>${esc(d.text)}</code><span>${declCounts[d.name] > 1 ? '<span class="pill danger">shadowed</span>' : ''}<span class="pill">${d.kind} · Cell #${d.cell}</span></span></div>`));
+    }
+
+    const inputEl = document.getElementById('codeInput');
+    document.getElementById('demoBtn').addEventListener('click', () => {
+      inputEl.value = DEMO_CODE;
+      previewAnalyze(inputEl.value);
+    });
+    document.getElementById('runBtn').addEventListener('click', () => previewAnalyze(inputEl.value));
+
+    inputEl.value = DEMO_CODE;
+    previewAnalyze(DEMO_CODE);
+  </script>
+</body>
+</html>

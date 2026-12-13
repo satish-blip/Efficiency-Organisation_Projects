@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "jupyter-buckets"
+version = "0.1.0"
+description = "Ultra-minimalist, non-destructive Installs, Imports, and Declarations buckets for Jupyter Notebook 7 and JupyterLab 4."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = [
+    "jupyter_server>=2.0",
+    "nbformat>=5.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.0"]
+
+[project.scripts]
+jupyter-buckets = "jupyter_buckets.parser:main"
+
+[tool.setuptools.packages.find]
+include = ["jupyter_buckets*"]
+
+[tool.setuptools.package-data]
+jupyter_buckets = ["static/*"]
+
+[tool.setuptools.data-files]
+"etc/jupyter/jupyter_server_config.d" = [
+    "jupyter-config/jupyter_server_config.d/jupyter_buckets.json"
+]
