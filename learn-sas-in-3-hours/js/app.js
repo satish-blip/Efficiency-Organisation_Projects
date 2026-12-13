@@ -27,6 +27,9 @@
     return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }
 
+  // ---- Minimalistic Mode helpers (shared runtime: js/minimal-mode.js) ----
+  const MM = window.EOMinimal || { get: () => false, adv: (h) => h, autosave: () => ({ restored: false, clear() {}, stop() {} }), draft: () => ({ load: () => null, save() {}, clear() {} }), undo() {}, onChange() {} };
+
   // ---- Theme ----
   function applyTheme() {
     document.documentElement.setAttribute('data-theme', state.theme || 'dark');
@@ -134,14 +137,14 @@
         <div class="workbench-header">
           <strong>💻 Interactive SAS Editor</strong>
           ${showTemplates ? `
-            <div class="toolbar-group">
+            ${MM.adv(`<div class="toolbar-group">
               ${SL.PLAYGROUND_TEMPLATES.map((t, idx) => `<button type="button" class="btn btn-secondary btn-xs" data-tpl="${idx}">${esc(t.name)}</button>`).join('')}
-            </div>
+            </div>`, { label: 'Starter templates' })}
           ` : '<span class="muted" style="font-size:0.78rem;">Shortcut: Ctrl/Cmd + Enter to Run</span>'}
         </div>
         ${prompt ? `<div class="workbench-prompt">${esc(prompt)}</div>` : ''}
         <div class="editor-wrap">
-          <textarea class="sas-editor" spellcheck="false" aria-label="SAS Code Editor">${esc(starter)}</textarea>
+          <textarea class="sas-editor" spellcheck="false" aria-label="SAS Code Editor" data-eo-save="code">${esc(starter)}</textarea>
         </div>
         <div class="workbench-toolbar">
           <div class="toolbar-group">
@@ -150,7 +153,7 @@
             ${solution ? '<button type="button" class="btn btn-secondary btn-sm" data-act="solution">👁️ Solution</button>' : ''}
             <button type="button" class="btn btn-ghost btn-sm" data-act="reset">↺ Reset</button>
           </div>
-          <span class="muted" style="font-size:0.76rem;" data-role="status">Ready</span>
+          <span class="muted" style="font-size:0.76rem;"><span class="eo-mm-saved" data-role="saved"></span> <span data-role="status">Ready</span></span>
         </div>
         <div class="hint-box" data-role="hint-box"></div>
         <div class="feedback-banner" data-role="feedback"></div>
@@ -158,6 +161,7 @@
           <button type="button" class="out-tab active" data-tab="data">Output Data</button>
           <button type="button" class="out-tab" data-tab="report">Report Output</button>
           <button type="button" class="out-tab" data-tab="log">SAS Log</button>
+          <button type="button" class="out-tab eo-min-only" data-act="copy" style="margin-left:auto;">Copy output</button>
         </div>
         <div class="output-panel" data-role="out-panel">
           <p class="muted" style="margin:0;">Click <strong>Run SAS Code</strong> to execute your program and inspect the output dataset, report, and SAS Log.</p>
@@ -172,6 +176,18 @@
     const outPanel = container.querySelector('[data-role="out-panel"]');
     let lastRes = null;
     let activeTab = 'data';
+    // Minimalistic Mode: keep typed code across reloads (per editor), with a calm "Saved" note.
+    const savedEl = container.querySelector('[data-role="saved"]');
+    const codeDraft = MM.autosave(editor, 'sas:code:' + id, { status: savedEl });
+    if (codeDraft.restored) statusEl.textContent = 'Your last code was restored';
+    function replaceCode(next, message) {
+      const prev = editor.value;
+      editor.value = next;
+      if (MM.get()) {
+        codeDraft.clear();
+        if (prev !== next) MM.undo(message, () => { editor.value = prev; editor.dispatchEvent(new Event('input', { bubbles: true })); });
+      }
+    }
 
     function renderOutput() {
       if (!lastRes) return;
@@ -233,7 +249,7 @@
 
     container.querySelector('[data-act="run"]').addEventListener('click', execute);
     container.querySelector('[data-act="reset"]').addEventListener('click', () => {
-      editor.value = starter;
+      replaceCode(starter, 'Code reset to the starter program.');
       fbEl.className = 'feedback-banner';
       hintBox.className = 'hint-box';
     });
@@ -247,20 +263,28 @@
     const solBtn = container.querySelector('[data-act="solution"]');
     if (solBtn) {
       solBtn.addEventListener('click', () => {
-        editor.value = solution;
+        replaceCode(solution, 'Your code was replaced by the solution.');
         if (explanation) {
           hintBox.innerHTML = `<strong>Explanation:</strong> ${esc(explanation)}`;
           hintBox.classList.add('show');
         }
       });
     }
-    container.querySelectorAll('.out-tab').forEach(btn => {
+    container.querySelectorAll('.out-tab[data-tab]').forEach(btn => {
       btn.addEventListener('click', () => { activeTab = btn.dataset.tab; renderOutput(); });
+    });
+    const copyBtn = container.querySelector('[data-act="copy"]');
+    copyBtn.addEventListener('click', () => {
+      const text = outPanel.innerText.trim();
+      const done = (label) => { copyBtn.textContent = label; setTimeout(() => { copyBtn.textContent = 'Copy output'; }, 1800); };
+      if (!lastRes) return done('Run the code first');
+      if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => done('Copied'), () => done('Copy blocked by the browser'));
+      else done('Copy blocked by the browser');
     });
     container.querySelectorAll('[data-tpl]').forEach(btn => {
       btn.addEventListener('click', () => {
         const tpl = SL.PLAYGROUND_TEMPLATES[parseInt(btn.dataset.tpl, 10)];
-        if (tpl) { editor.value = tpl.code; execute(); }
+        if (tpl) { replaceCode(tpl.code, 'Template loaded.'); execute(); }
       });
     });
     editor.addEventListener('keydown', (e) => {
@@ -286,18 +310,18 @@
         </p>
         <div class="hero-actions">
           <a href="#module/${nextMod.id}" class="btn btn-primary">▶ ${state.completedModules.length ? 'Continue: Module ' + nextMod.number : 'Start Module 1'}</a>
-          <a href="#mental-model" class="btn btn-secondary">🧠 SAS Mental Model</a>
+          ${MM.adv(`<a href="#mental-model" class="btn btn-secondary">🧠 SAS Mental Model</a>
           <a href="#playground" class="btn btn-secondary">⚡ Open Playground</a>
-          <a href="cheatsheet.html" target="_blank" class="btn btn-secondary">🖨️ One-Page A4 Cheat Sheet</a>
+          <a href="cheatsheet.html" target="_blank" class="btn btn-secondary">🖨️ One-Page A4 Cheat Sheet</a>`, { label: 'Other ways in' })}
         </div>
       </div>
 
-      <div class="stats-grid">
+      ${MM.adv(`<div class="stats-grid">
         <div class="stat-card"><div class="stat-val">${state.completedModules.length} / 10</div><div class="stat-lbl">Modules Completed</div></div>
         <div class="stat-card"><div class="stat-val">${state.completedExercises.length} / 10</div><div class="stat-lbl">Practice Exercises</div></div>
         <div class="stat-card"><div class="stat-val">2h 50m</div><div class="stat-lbl">Total Course Time</div></div>
         <div class="stat-card"><div class="stat-val">${state.assessmentScore !== null ? state.assessmentScore + '/10' : '—'}</div><div class="stat-lbl">Assessment Score</div></div>
-      </div>
+      </div>`, { label: 'Your progress in numbers', summary: `${state.completedModules.length} of 10 modules done`, cls: 'eo-adv-block' })}
 
       <h2 style="margin:0 0 14px;font-size:1.25rem;">Your 10-Module Learning Path</h2>
       <div class="module-grid">
@@ -512,7 +536,9 @@
   }
 
   function renderAssessment(main) {
-    const answers = {};
+    // Minimalistic Mode: unsubmitted answers survive a reload.
+    const answerDraft = MM.draft('sas:assessment');
+    const answers = (MM.get() && answerDraft.load()) || {};
     let submitted = false;
 
     function draw() {
@@ -557,11 +583,13 @@
         btn.addEventListener('click', () => {
           if (submitted) return;
           answers[btn.dataset.q] = parseInt(btn.dataset.o, 10);
+          if (MM.get()) answerDraft.save(answers);
           draw();
         });
       });
       document.getElementById('submit-quiz-btn').addEventListener('click', () => {
         submitted = true;
+        answerDraft.clear();
         let sc = 0;
         SL.ASSESSMENT.forEach(q => { if (answers[q.id] === q.answer) sc++; });
         state.assessmentScore = sc;
@@ -634,10 +662,11 @@
       `;
     }
 
-    document.getElementById('open-datasets-btn').addEventListener('click', () => {
+    document.querySelectorAll('#open-datasets-btn, [data-open-datasets]').forEach(b => b.addEventListener('click', () => {
       showDs('claims');
       modal.classList.remove('hidden');
-    });
+    }));
+    document.addEventListener('keydown', (e) => { if (MM.get() && e.key === 'Escape' && !modal.classList.contains('hidden')) modal.classList.add('hidden'); });
     document.getElementById('close-datasets-btn').addEventListener('click', () => modal.classList.add('hidden'));
     modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.add('hidden'); });
   }
@@ -697,6 +726,7 @@
     setupDatasetModal();
 
     if (window.EODesign) window.EODesign.picker(document.getElementById('design-btn'));
+    if (window.EODesign) window.EODesign.picker(document.getElementById('design-btn-2'));
     document.getElementById('theme-toggle').addEventListener('click', () => {
       state.theme = state.theme === 'dark' ? 'light' : 'dark';
       applyTheme();
@@ -713,8 +743,16 @@
     });
 
     document.getElementById('reset-progress-btn').addEventListener('click', () => {
-      if (confirm('Reset all module, exercise, and assessment progress?')) {
-        state = { completedModules: [], completedPractices: [], completedExercises: [], assessmentScore: null, theme: state.theme };
+      const fresh = { completedModules: [], completedPractices: [], completedExercises: [], assessmentScore: null, theme: state.theme };
+      if (MM.get()) {
+        // Minimalistic Mode: no pop-up; reset at once and offer Undo.
+        const before = state;
+        state = fresh;
+        saveProgress();
+        route();
+        MM.undo('Progress reset.', () => { state = before; saveProgress(); route(); });
+      } else if (confirm('Reset all module, exercise, and assessment progress?')) {
+        state = fresh;
         saveProgress();
         route();
       }

@@ -10,6 +10,7 @@ import { ReactNode, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { label } from "@/lib/format";
 import { Avatar, Modal } from "./ui";
+import { MinimalisticModeToggle } from "@/lib/minimalMode";
 import { useSession } from "./session";
 
 const NAV = [
@@ -174,6 +175,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <button onClick={() => setPalette(true)} className="input muted mx-2 mb-3 flex w-auto items-center gap-2 text-left text-sm">
           <Search size={14} /> Search <kbd className="ml-auto text-xs">⌘K</kbd>
         </button>
+        <div className="mx-2 mb-3"><MinimalisticModeToggle className="w-full justify-between" /></div>
         {nav}
         <div className="mt-auto px-2">
           <div className="hairline flex items-center gap-2 border-t px-2 pt-3">
@@ -194,7 +196,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         <header className="hairline sticky top-0 z-20 flex items-center gap-2 border-b bg-[var(--panel)] px-3 py-2 lg:hidden">
           <button onClick={() => setMobileNav(true)} className="rounded p-1.5" aria-label="Open menu"><Menu size={18} /></button>
           <span className="font-semibold">Team OS</span>
-          <button onClick={() => setPalette(true)} className="ml-auto rounded p-1.5" aria-label="Search"><Search size={18} /></button>
+          <span className="ml-auto"><MinimalisticModeToggle /></span>
+          <button onClick={() => setPalette(true)} className="rounded p-1.5" aria-label="Search"><Search size={18} /></button>
         </header>
         <main className="mx-auto w-full max-w-[1400px] flex-1 p-4 sm:p-6">{children}</main>
       </div>

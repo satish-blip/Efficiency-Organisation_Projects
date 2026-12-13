@@ -1,0 +1,17 @@
+/* ---- Orbit: Minimalistic Mode layout ---- */
+:root[data-minimalistic-mode=true] body{background:var(--background)}
+/* Reading views get one calm column; boards, tables, calendar and timeline keep their width. */
+:root[data-minimalistic-mode=true] main>[data-route=dashboard],:root[data-minimalistic-mode=true] main>[data-route=settings],:root[data-minimalistic-mode=true] main>[data-route=goals],:root[data-minimalistic-mode=true] main>[data-route=reports]{max-width:960px;padding-top:2.25rem;padding-bottom:5rem}
+:root[data-minimalistic-mode=true] main>[data-route]>.space-y-5>*+*{margin-top:1.75rem}
+:root[data-minimalistic-mode=true] main p{max-width:72ch}
+/* Solid, quiet surfaces: no glass blur, no theme hard shadows. */
+:root[data-minimalistic-mode=true] .glass{background:var(--card);-webkit-backdrop-filter:none;backdrop-filter:none}
+:root[data-minimalistic-mode=true] .print-card,:root[data-minimalistic-mode=true] [role=dialog],:root[data-minimalistic-mode=true] [role=menu],:root[data-minimalistic-mode=true] .orbit-btn{box-shadow:none}
+/* Comfortable targets. */
+:root[data-minimalistic-mode=true] .orbit-btn{min-height:2.75rem;min-width:2.75rem;font-size:.9rem}
+:root[data-minimalistic-mode=true] aside nav button,:root[data-minimalistic-mode=true] aside>div>button{min-height:2.5rem;font-size:.9rem}
+:root[data-minimalistic-mode=true] main input:not([type=checkbox]):not([type=radio]):not([type=range]),:root[data-minimalistic-mode=true] main select,:root[data-minimalistic-mode=true] [role=dialog] input:not([type=checkbox]):not([type=radio]):not([type=range]),:root[data-minimalistic-mode=true] [role=dialog] select{min-height:2.5rem;font-size:.9rem}
+:root[data-minimalistic-mode=true] header .eo-mm-toggle{min-height:2.75rem}
+:root[data-minimalistic-mode=true] aside .eo-adv{margin-top:.75rem}
+:root[data-minimalistic-mode=true] aside .eo-adv-body{padding:8px}
+:root[data-minimalistic-mode=true] [data-state=open].backdrop-blur-\[2px\]{-webkit-backdrop-filter:none;backdrop-filter:none}

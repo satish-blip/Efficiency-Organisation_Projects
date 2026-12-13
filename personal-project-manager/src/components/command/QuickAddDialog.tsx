@@ -11,6 +11,7 @@ import { parseQuickAdd } from '@/lib/quickParse';
 import { suggestUrgency } from '@/lib/priority';
 import { shortDate } from '@/lib/utils';
 import { toast } from '@/store/toast';
+import { useMinimalisticMode } from '@/lib/minimalMode';
 
 export function QuickAddDialog() {
   const open = useUI((s) => s.quickAddOpen);
@@ -22,6 +23,7 @@ export function QuickAddDialog() {
   }, [open]);
   const parsed = useMemo(() => parseQuickAdd(text, projects), [text, projects]);
   const close = () => uiStore.set({ quickAddOpen: false });
+  const [minimal] = useMinimalisticMode();
 
   const build = () => {
     const due = parsed.dueDate ?? defaults?.dueDate ?? null;
@@ -52,6 +54,12 @@ export function QuickAddDialog() {
       <DialogContent className="max-w-xl top-[18vh]" hideClose aria-describedby={undefined}>
         <DialogTitle className="sr-only">Quick add task</DialogTitle>
         <div className="p-4">
+          {minimal && (
+            <div className="mb-3">
+              <p className="text-[0.95rem] font-semibold">New task</p>
+              <p className="text-sm text-muted-foreground">Type what needs doing, then press Enter. Optional extras: @project #tag !high ~2h and a day such as friday.</p>
+            </div>
+          )}
           <input
             autoFocus
             value={text}
@@ -63,7 +71,7 @@ export function QuickAddDialog() {
               }
             }}
             placeholder="What needs doing?  e.g. Draft abstract @conference #writing !high ~2h friday"
-            className="w-full bg-transparent text-[0.95rem] outline-none placeholder:text-muted-foreground/60"
+            className={minimal ? 'w-full rounded-md border bg-card px-3 py-2.5 text-[0.95rem] outline-none placeholder:text-muted-foreground/60' : 'w-full bg-transparent text-[0.95rem] outline-none placeholder:text-muted-foreground/60'}
             aria-label="Task"
           />
           <div className="mt-3 flex min-h-6 flex-wrap items-center gap-1.5 text-xs">

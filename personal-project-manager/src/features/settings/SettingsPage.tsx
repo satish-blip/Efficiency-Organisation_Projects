@@ -32,6 +32,7 @@ import { formatDate, readFileAsText, timeAgo } from '@/lib/utils';
 import { toast } from '@/store/toast';
 import { useWorkspace } from '@/hooks/useData';
 import type { BackupFile } from '@/types/models';
+import { useMinimalisticMode } from '@/lib/minimalMode';
 
 declare const __APP_VERSION__: string;
 declare const __STANDALONE__: boolean;
@@ -96,6 +97,7 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
 
 export function SettingsPage() {
   const s = useSettings((x) => x);
+  const [minimal, setMinimal] = useMinimalisticMode();
   const { projects, tasks, notes, goals, timeEntries } = useWorkspace();
   const fileRef = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<BackupFile | null>(null);
@@ -160,6 +162,9 @@ export function SettingsPage() {
               { value: 'system', label: 'System', icon: <Monitor /> },
             ]}
           />
+        </Row>
+        <Row label="Minimalistic Mode" hint="Fewer distractions: one clear next step, calm colours, no motion, extra options tucked away, and drafts kept while you type. Shared with the other tools. Shortcut: Alt+M">
+          <Switch checked={minimal} onCheckedChange={setMinimal} aria-label="Minimalistic Mode" />
         </Row>
         <Row label="Collapsed sidebar" hint="Shortcut: [">
           <Switch checked={s.sidebarCollapsed} onCheckedChange={(sidebarCollapsed) => updateSettings({ sidebarCollapsed })} />

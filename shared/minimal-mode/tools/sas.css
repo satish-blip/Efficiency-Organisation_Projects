@@ -1,0 +1,32 @@
+/* ---- Learn SAS: Minimalistic Mode layout ---- */
+:root{--mm-bg:var(--bg);--mm-card:var(--card);--mm-ink:var(--text);--mm-muted:var(--text-muted);--mm-line:var(--border);--mm-soft:var(--surface);--mm-acc:var(--accent-fill,var(--accent));--mm-acc-ink:var(--accent-ink,#041222)}
+:root[data-minimalistic-mode=true] body{background:var(--bg)}
+/* One calm focus column. */
+:root[data-minimalistic-mode=true] .main-content{max-width:860px;padding:40px 44px 110px}
+:root[data-minimalistic-mode=true] .main-content p,:root[data-minimalistic-mode=true] .callout,:root[data-minimalistic-mode=true] .info-box,:root[data-minimalistic-mode=true] .workbench-prompt{max-width:70ch}
+:root[data-minimalistic-mode=true] .module-grid,:root[data-minimalistic-mode=true] .cards-2col,:root[data-minimalistic-mode=true] .info-trio{grid-template-columns:1fr}
+:root[data-minimalistic-mode=true] .stats-grid{grid-template-columns:repeat(2,1fr);margin-bottom:0}
+:root[data-minimalistic-mode=true] .concept-card{padding:30px;margin-bottom:36px}
+:root[data-minimalistic-mode=true] .page-header{margin-bottom:32px}
+:root[data-minimalistic-mode=true] .hero-card{background:var(--card);padding:34px}
+:root[data-minimalistic-mode=true] .hero-card .page-eyebrow{display:none}
+:root[data-minimalistic-mode=true] .hero-card .eo-adv,:root[data-minimalistic-mode=true] .main-content>.eo-adv{margin:0 0 28px}
+:root[data-minimalistic-mode=true] .hero-actions .eo-adv{margin:6px 0 0}
+/* Quiet chrome: no badges, no decoration, no hard theme shadows or tilted labels. */
+:root[data-minimalistic-mode=true] .nav-badge{display:none}
+:root[data-minimalistic-mode=true] .hero-card,:root[data-minimalistic-mode=true] .stat-card,:root[data-minimalistic-mode=true] .module-card,:root[data-minimalistic-mode=true] .concept-card,:root[data-minimalistic-mode=true] .workbench,:root[data-minimalistic-mode=true] .modal-card,:root[data-minimalistic-mode=true] .btn,:root[data-minimalistic-mode=true] .icon-btn{box-shadow:none}
+:root[data-minimalistic-mode=true] .page-eyebrow,:root[data-minimalistic-mode=true] .module-num,:root[data-minimalistic-mode=true] .module-card:hover{transform:none}
+:root[data-minimalistic-mode=true] .progress-fill{background:var(--accent-fill,var(--accent))}
+/* Colour for meaning: Run is the primary action. */
+:root[data-minimalistic-mode=true] .btn-emerald{background:var(--mm-acc);color:var(--mm-acc-ink)}
+/* Comfortable targets. */
+:root[data-minimalistic-mode=true] .btn{min-height:44px}
+:root[data-minimalistic-mode=true] .btn-sm,:root[data-minimalistic-mode=true] .btn-xs{padding:8px 14px;font-size:.86rem}
+:root[data-minimalistic-mode=true] .icon-btn{width:44px;height:44px}
+:root[data-minimalistic-mode=true] .nav-item,:root[data-minimalistic-mode=true] .out-tab{min-height:44px}
+:root[data-minimalistic-mode=true] .pill-btn{min-height:40px;padding:8px 14px}
+:root[data-minimalistic-mode=true] .sidebar-footer .eo-adv-body{gap:8px}
+:root[data-minimalistic-mode=true] .sidebar-footer .eo-adv-body .btn{width:100%;justify-content:flex-start}
+:root[data-minimalistic-mode=true] .workbench-toolbar{gap:12px}
+:root[data-minimalistic-mode=true] .output-panel{padding:18px}
+@media (max-width:900px){:root[data-minimalistic-mode=true] .main-content{padding:28px 18px 96px}}

@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
 import { Toaster } from './Toaster';
@@ -20,6 +20,7 @@ import { notify } from '@/lib/notifications';
 import { isOverdue } from '@/lib/metrics';
 import { getSettings } from '@/store/settings';
 import { todayISO } from '@/lib/utils';
+import { useMinimalisticMode } from '@/lib/minimalMode';
 
 /** Remind once a day about tasks due today and overdue work (local notifications). */
 function useDueReminders() {
@@ -42,6 +43,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const route = useRoute();
   const mobileOpen = useUI((s) => s.mobileNavOpen);
   const focus = route.name === 'focus';
+  const [minimal] = useMinimalisticMode();
   useGlobalShortcuts();
   useDueReminders();
 
@@ -51,6 +53,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, []);
 
   return (
+    // Minimalistic Mode switches all framer-motion off; otherwise follow the OS reduced-motion setting.
+    <MotionConfig reducedMotion={minimal ? 'always' : 'user'}>
     <TooltipProvider delayDuration={300}>
       <div className="flex h-dvh overflow-hidden">
         {!focus && (
@@ -73,6 +77,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <main className="flex-1 overflow-y-auto">
             <motion.div
               key={`${route.name}/${route.param ?? ''}`}
+              data-route={route.name}
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.2, ease: 'easeOut' }}
@@ -92,5 +97,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       <StartFreshDialog />
       <Toaster />
     </TooltipProvider>
+    </MotionConfig>
   );
 }
