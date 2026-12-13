@@ -1,0 +1,87 @@
+/**
+ * Orbit build configuration.
+ *
+ * Three modes share one source tree:
+ *  - development (`npm run dev`): hot-reloading dev server.
+ *  - pages (`npm run build:pages`): multi-file PWA build written to `app/`, served by GitHub Pages.
+ *  - standalone (`npm run build:standalone`): one self-contained HTML file written to `download/`,
+ *    with every script, style, font and icon inlined so it runs offline from disk (file://).
+ */
+import { defineConfig, type PluginOption } from 'vite';
+import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
+import { VitePWA } from 'vite-plugin-pwa';
+import { viteSingleFile } from 'vite-plugin-singlefile';
+import { fileURLToPath, URL } from 'node:url';
+
+export default defineConfig(({ mode }) => {
+  const standalone = mode === 'standalone';
+  const plugins: PluginOption[] = [react(), tailwindcss()];
+
+  if (standalone) {
+    plugins.push(viteSingleFile({ removeViteModuleLoader: true }));
+  } else {
+    plugins.push(
+      VitePWA({
+        registerType: 'autoUpdate',
+        injectRegister: false,
+        includeAssets: ['icon.svg', 'apple-touch-icon.png'],
+        manifest: {
+          name: 'Orbit: Personal Project & Goal Manager',
+          short_name: 'Orbit',
+          description: 'Offline-first projects, tasks, goals, notes and time tracking for one professional.',
+          theme_color: '#5b5bd6',
+          background_color: '#0b0b0f',
+          display: 'standalone',
+          orientation: 'any',
+          start_url: './',
+          scope: './',
+          categories: ['productivity', 'business'],
+          icons: [
+            { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
+            { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
+            { src: 'icon-512-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          ],
+          shortcuts: [
+            { name: 'Focus mode', url: './#/focus', icons: [{ src: 'icon-192.png', sizes: '192x192' }] },
+            { name: 'Tasks', url: './#/tasks', icons: [{ src: 'icon-192.png', sizes: '192x192' }] },
+          ],
+        },
+        workbox: {
+          globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+          navigateFallback: 'index.html',
+          cleanupOutdatedCaches: true,
+          maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
+          // Design-theme web fonts load from Google Fonts on demand; keep them for offline use.
+          runtimeCaching: [
+            {
+              urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\/.*/i,
+              handler: 'CacheFirst',
+              options: { cacheName: 'design-theme-fonts', expiration: { maxEntries: 40, maxAgeSeconds: 60 * 60 * 24 * 365 }, cacheableResponse: { statuses: [0, 200] } },
+            },
+          ],
+        },
+      }),
+    );
+  }
+
+  return {
+    base: './',
+    publicDir: standalone ? false : 'public',
+    plugins,
+    define: { __STANDALONE__: JSON.stringify(standalone), __APP_VERSION__: JSON.stringify('1.0.0') },
+    resolve: {
+      alias: {
+        '@': fileURLToPath(new URL('./src', import.meta.url)),
+        // The standalone file has no service worker: point the PWA registration at a no-op.
+        ...(standalone ? { 'virtual:pwa-register': fileURLToPath(new URL('./src/lib/pwaStub.ts', import.meta.url)) } : {}),
+      },
+    },
+    build: {
+      outDir: standalone ? 'download' : 'app',
+      emptyOutDir: true,
+      chunkSizeWarningLimit: 4000,
+      assetsInlineLimit: standalone ? 100_000_000 : 4096,
+    },
+  };
+});

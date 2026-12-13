@@ -3,12 +3,31 @@
 Organisation & efficiency tools for everyday team work. Each tool lives in its own folder with its own
 README, documentation and setup instructions.
 
+**Live site:** https://satish-blip.github.io/Efficiency-Organisation_Projects/ (GitHub Pages, served straight from
+the `main` branch; [`index.html`](index.html) is the landing page that links to every tool).
+
+## Design themes
+
+Every tool offers ten design themes (five from each style-guide set) next to its own original look, chosen in the tool's
+settings (or the 🎨 button on the landing page and SAS course) and remembered in your browser. See
+[`shared/design-themes/`](shared/design-themes/) for the tokens and how to regenerate them.
+
+## Minimalistic Mode
+
+Every tool has a **Minimalistic Mode** switch in its header (or `Alt+M`), built for ADHD-friendly focus: one clear next
+step, calm colours, no motion, secondary options tucked behind **Advanced options**, drafts kept while you type, and
+Undo instead of pop-ups. It works with every design theme and with light and dark, and one switch applies to all tools
+in the same browser. With it off, every tool looks and works as before. See
+[`shared/minimal-mode/`](shared/minimal-mode/) for how it is built and tested.
+
 ## Tools
 
-| Tool | Folder | Live App | What it does | Stack |
+| Tool | Folder | Live app | What it does | Stack |
 |---|---|---|---|---|
-| Team Management System | [`team-management-system/`](team-management-system/) | — | Team operating system: directory, org chart, projects, tasks, feedback, meeting notes, dashboards, Excel import/export, backups and an AI assistant | Next.js, FastAPI, PostgreSQL |
+| Team Management System | [`team-management-system/`](team-management-system/) | [Open](https://satish-blip.github.io/Efficiency-Organisation_Projects/team-management-system/web/) (single HTML page, data stays in your browser) | Team operating system: directory, org chart, projects, tasks, feedback, meeting notes, dashboards, Excel import/export, backups and an AI assistant | Next.js, FastAPI, PostgreSQL; browser version is one static HTML file |
 | Learn SAS in 3 Hours | [`learn-sas-in-3-hours/`](learn-sas-in-3-hours/) | [Launch App](https://satish-blip.github.io/Efficiency-Organisation_Projects/learn-sas-in-3-hours/) · [A4 Cheat Sheet](https://satish-blip.github.io/Efficiency-Organisation_Projects/learn-sas-in-3-hours/cheatsheet.html) | Interactive 2–3 hour SAS data manipulation course with in-browser SAS engine, PDV & Join simulators, 10 insurance exercises, assessment, and 1-page A4 printable cheat sheet | Static HTML, CSS, JavaScript (GitHub Pages) |
+| Orbit: Personal Project & Goal Manager | [`personal-project-manager/`](personal-project-manager/) | [Open](https://satish-blip.github.io/Efficiency-Organisation_Projects/personal-project-manager/app/) · [Download offline HTML](https://satish-blip.github.io/Efficiency-Organisation_Projects/personal-project-manager/download/orbit-standalone.html) | Personal projects, tasks (table + Kanban), calendar, Gantt timeline with critical path, goals, Markdown notes, time tracking, Pomodoro focus mode, reports and analytics; installable PWA, data stays in your browser | React, TypeScript, Vite, Tailwind, Dexie (IndexedDB), Chart.js, FullCalendar |
+| Communication & Influence Plan | [`communication-skills/`](communication-skills/) | [Open PDF](https://satish-blip.github.io/Efficiency-Organisation_Projects/communication-skills/actuarial-communication-plan.pdf) | 14-slide, 6-month communication development playbook for actuarial pricing professionals: influence foundations, self-assessment, phased roadmap, seven pillar playbooks, milestone tracker and a 1-page meeting quick-reference card | PDF slide pack |
 | 5 Website Design Style Guides | [`design-style-guides/`](design-style-guides/) | [Launch Visual Gallery](https://satish-blip.github.io/Efficiency-Organisation_Projects/design-style-guides/) | Interactive visual representations of 5 brand design systems (Chrono Swiss, Marginalia Boardroom, Phosphor & Putty, Travertine & Moss, Specimen Lab 04) with live quirks, swatches & 390px preview | Static HTML, CSS, JavaScript (GitHub Pages) |
 | Jupyter Buckets | [`jupyter-buckets/`](jupyter-buckets/) | [Project Hub & Preview](https://satish-blip.github.io/Efficiency-Organisation_Projects/jupyter-buckets/) | Non-destructive Installs, Imports, and Declarations buckets + Scoped Trace built on top of Jupyter Notebook 7 & JupyterLab 4 | Python (`ast`, Jupyter Server), HTML/JS, Docker |
 
@@ -17,7 +36,10 @@ README, documentation and setup instructions.
 1. Create a folder at the repository root named after the tool in `kebab-case`.
 2. Give it a `README.md` covering purpose, setup and configuration, and put design notes in a `docs/` folder.
 3. Keep the tool self-contained (its own dependencies, Dockerfiles and tests).
-4. Add a row to the table above.
+4. If it can run in the browser, put a static entry page in the folder (for example `<tool>/web/index.html`);
+   GitHub Pages serves it as soon as it is on `main`.
+5. Give it the design-theme picker and the Minimalistic Mode toggle (see `shared/design-themes/` and `shared/minimal-mode/`).
+6. Add a row to the table above and a card to the landing page [`index.html`](index.html).
 
 ## Licence
 

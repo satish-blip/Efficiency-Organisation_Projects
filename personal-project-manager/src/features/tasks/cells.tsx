@@ -1,0 +1,178 @@
+/** Inline-editable table cells (Monday.com style). Each cell saves on change/blur. */
+import { useEffect, useState } from 'react';
+import { Check, Sparkles } from 'lucide-react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Progress } from '@/components/ui/progress';
+import { PriorityBadge, ProjectDot } from '@/components/common/badges';
+import { updateTask } from '@/db/repository';
+import { PRIORITY_META, TASK_STATUS_META } from '@/lib/constants';
+import { priorityFromScore, priorityScore } from '@/lib/priority';
+import { PRIORITIES, TASK_STATUSES, type Project, type Task } from '@/types/models';
+import { cn, daysUntil } from '@/lib/utils';
+
+export function StatusCell({ task }: { task: Task }) {
+  const meta = TASK_STATUS_META[task.status];
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button className="flex h-full w-full items-center justify-center px-2 text-[0.72rem] font-semibold text-white transition-[filter] hover:brightness-110 cursor-pointer" style={{ background: meta.color }}>
+          {meta.label}
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="center" className="w-44">
+        {TASK_STATUSES.map((s) => (
+          <DropdownMenuItem key={s} onSelect={() => void updateTask(task.id, { status: s })}>
+            <span className="size-2.5 rounded-sm" style={{ background: TASK_STATUS_META[s].color }} />
+            <span className="flex-1">{TASK_STATUS_META[s].label}</span>
+            {s === task.status && <Check />}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+export function PriorityCell({ task }: { task: Task }) {
+  const computed = priorityFromScore(priorityScore(task));
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button className="flex h-full w-full items-center px-2 hover:bg-accent/60 cursor-pointer">
+          <PriorityBadge priority={task.priority} task={task} />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="w-52">
+        <DropdownMenuItem onSelect={() => void updateTask(task.id, { priorityOverride: false })}>
+          <Sparkles />
+          <span className="flex-1">Smart ({PRIORITY_META[computed].label})</span>
+          {!task.priorityOverride && <Check />}
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel>Manual override</DropdownMenuLabel>
+        {PRIORITIES.map((p) => (
+          <DropdownMenuItem key={p} onSelect={() => void updateTask(task.id, { priority: p, priorityOverride: true })}>
+            <span className="size-2.5 rounded-sm" style={{ background: PRIORITY_META[p].color }} />
+            <span className="flex-1">{PRIORITY_META[p].label}</span>
+            {task.priorityOverride && task.priority === p && <Check />}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+export function ProjectCell({ task, projects, projectById }: { task: Task; projects: Project[]; projectById: Map<string, Project> }) {
+  const p = task.projectId ? projectById.get(task.projectId) : undefined;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button className="flex h-full w-full items-center gap-1.5 px-2 text-left text-[0.78rem] hover:bg-accent/60 cursor-pointer min-w-0">
+          {p ? (
+            <>
+              <ProjectDot color={p.color} />
+              <span className="truncate">{p.name}</span>
+            </>
+          ) : (
+            <span className="text-muted-foreground/60">No project</span>
+          )}
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="w-64">
+        <DropdownMenuItem onSelect={() => void updateTask(task.id, { projectId: null })}>No project</DropdownMenuItem>
+        <DropdownMenuSeparator />
+        {projects.map((x) => (
+          <DropdownMenuItem key={x.id} onSelect={() => void updateTask(task.id, { projectId: x.id })}>
+            <ProjectDot color={x.color} />
+            <span className="flex-1 truncate">{x.name}</span>
+            {x.id === task.projectId && <Check />}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+export function DateCell({ task }: { task: Task }) {
+  const d = daysUntil(task.dueDate);
+  const late = task.status !== 'done' && d !== null && d < 0;
+  return (
+    <input
+      type="date"
+      value={task.dueDate ?? ''}
+      onChange={(e) => void updateTask(task.id, { dueDate: e.target.value || null })}
+      className={cn('h-full w-full bg-transparent px-2 text-[0.78rem] tabular-nums outline-none hover:bg-accent/60 focus:bg-accent/60 cursor-pointer', late && 'text-red-600 dark:text-red-400 font-medium', !task.dueDate && 'text-muted-foreground/60')}
+      aria-label="Due date"
+    />
+  );
+}
+
+export function NumberCell({ value, onCommit, suffix = 'h', label }: { value: number; onCommit: (v: number) => void; suffix?: string; label: string }) {
+  const [draft, setDraft] = useState(String(value));
+  useEffect(() => setDraft(String(value)), [value]);
+  const commit = () => {
+    const n = Number(draft);
+    if (!Number.isNaN(n) && n !== value) onCommit(Math.max(0, n));
+    else setDraft(String(value));
+  };
+  return (
+    <div className="flex h-full items-center px-2 hover:bg-accent/60 focus-within:bg-accent/60">
+      <input
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+        inputMode="decimal"
+        className="w-full bg-transparent text-right text-[0.78rem] tabular-nums outline-none"
+        aria-label={label}
+      />
+      <span className="ml-0.5 text-[0.7rem] text-muted-foreground">{suffix}</span>
+    </div>
+  );
+}
+
+export function ProgressCell({ task }: { task: Task }) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button className="flex h-full w-full items-center gap-2 px-2 hover:bg-accent/60 cursor-pointer">
+          <Progress value={task.progress} size="sm" className="flex-1" />
+          <span className="w-8 text-right text-[0.72rem] tabular-nums text-muted-foreground">{task.progress}%</span>
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="w-56">
+        <p className="mb-2 text-xs font-medium">Progress · {task.progress}%</p>
+        <input type="range" min={0} max={100} step={5} defaultValue={task.progress} onChange={(e) => void updateTask(task.id, { progress: Number(e.target.value) })} className="w-full accent-[var(--primary)]" aria-label="Progress" />
+        <div className="mt-2 flex justify-between gap-1">
+          {[0, 25, 50, 75, 100].map((v) => (
+            <button key={v} onClick={() => void updateTask(task.id, { progress: v, ...(v === 100 ? { status: 'done' as const } : {}) })} className="rounded bg-muted px-1.5 py-0.5 text-[0.7rem] hover:bg-accent cursor-pointer">
+              {v}%
+            </button>
+          ))}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+export function TitleCell({ task, onOpen }: { task: Task; onOpen: () => void }) {
+  const [draft, setDraft] = useState(task.title);
+  useEffect(() => setDraft(task.title), [task.title]);
+  return (
+    <input
+      value={draft}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => (draft.trim() && draft !== task.title ? void updateTask(task.id, { title: draft.trim() }) : setDraft(task.title))}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+        if (e.key === 'Escape') {
+          setDraft(task.title);
+          (e.target as HTMLInputElement).blur();
+        }
+      }}
+      onDoubleClick={onOpen}
+      className={cn('w-full min-w-0 bg-transparent text-[0.8rem] font-medium outline-none rounded px-1 -mx-1 focus:bg-accent/60', task.status === 'done' && 'text-muted-foreground line-through decoration-muted-foreground/40')}
+      aria-label="Task title"
+    />
+  );
+}

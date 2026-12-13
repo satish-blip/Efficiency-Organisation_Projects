@@ -1,0 +1,145 @@
+import { motion } from 'framer-motion';
+import { ChevronsLeft, ChevronsRight, Plus } from 'lucide-react';
+import { FOCUS_ITEM, NAV_ITEMS, type NavItem } from './nav';
+import { Logo } from './Logo';
+import { navigate, useRoute } from '@/hooks/useRoute';
+import { useWorkspace } from '@/hooks/useData';
+import { updateSettings, useSettings } from '@/store/settings';
+import { openProject, uiStore } from '@/store/ui';
+import { Tooltip } from '@/components/ui/tooltip';
+import { ProjectDot } from '@/components/common/badges';
+import { cn } from '@/lib/utils';
+import { AdvancedOptions, useMinimalisticMode } from '@/lib/minimalMode';
+
+/** Minimalistic Mode keeps these views in sight; the rest sit under "More views". */
+const CORE = new Set(['dashboard', 'tasks', 'projects']);
+
+function NavButton({ item, active, collapsed, onClick }: { item: NavItem; active: boolean; collapsed: boolean; onClick: () => void }) {
+  const Icon = item.icon;
+  const btn = (
+    <button
+      onClick={onClick}
+      aria-current={active ? 'page' : undefined}
+      className={cn(
+        'group relative flex h-8 w-full items-center gap-2.5 rounded-md px-2.5 text-[0.82rem] font-medium transition-colors cursor-pointer',
+        active ? 'text-foreground' : 'text-muted-foreground hover:bg-accent/70 hover:text-foreground',
+        collapsed && 'justify-center px-0',
+      )}
+    >
+      {active && (
+        <motion.span
+          layoutId="nav-active"
+          className="absolute inset-0 rounded-md bg-card shadow-[var(--shadow-soft)] ring-1 ring-border"
+          transition={{ type: 'spring', bounce: 0.15, duration: 0.4 }}
+        />
+      )}
+      <Icon className={cn('relative z-10 size-4 shrink-0', active && 'text-primary')} />
+      {!collapsed && <span className="relative z-10 flex-1 text-left truncate">{item.label}</span>}
+      {!collapsed && <span className="relative z-10 hidden text-[0.65rem] font-normal text-muted-foreground/60 group-hover:inline">{item.shortcut}</span>}
+    </button>
+  );
+  return collapsed ? (
+    <Tooltip content={item.label} side="right">
+      {btn}
+    </Tooltip>
+  ) : (
+    btn
+  );
+}
+
+export function Sidebar({ mobile = false }: { mobile?: boolean }) {
+  const route = useRoute();
+  const collapsedSetting = useSettings((s) => s.sidebarCollapsed);
+  const [minimal] = useMinimalisticMode();
+  const collapsed = mobile || minimal ? false : collapsedSetting;
+  const { projects, progress } = useWorkspace();
+  const active = projects.filter((p) => ['active', 'planning', 'blocked', 'waiting'].includes(p.status)).slice(0, 8);
+  const go = (n: NavItem['name'], param?: string) => {
+    navigate(n, param);
+    uiStore.set({ mobileNavOpen: false });
+  };
+
+  return (
+    <aside
+      className={cn(
+        'flex h-full flex-col border-r bg-sidebar transition-[width] duration-200 ease-out',
+        collapsed ? 'w-[60px]' : 'w-[236px]',
+      )}
+    >
+      <div className={cn('flex h-14 items-center gap-2 px-3', collapsed && 'justify-center px-0')}>
+        <Logo />
+        {!collapsed && (
+          <div className="flex-1 leading-tight">
+            <div className="text-[0.9rem] font-semibold tracking-tight">Orbit</div>
+            <div className="text-[0.65rem] text-muted-foreground">Personal workspace</div>
+          </div>
+        )}
+        {!mobile && !collapsed && (
+          <button onClick={() => updateSettings({ sidebarCollapsed: true })} className="rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer" aria-label="Collapse sidebar">
+            <ChevronsLeft className="size-4" />
+          </button>
+        )}
+      </div>
+
+      <nav className="flex-1 overflow-y-auto px-2 pb-3">
+        <div className="space-y-0.5">
+          {NAV_ITEMS.slice(0, 9)
+            .filter((item) => !minimal || CORE.has(item.name))
+            .map((item) => (
+              <NavButton key={item.name} item={item} active={route.name === item.name} collapsed={collapsed} onClick={() => go(item.name)} />
+            ))}
+        </div>
+
+        <div className="my-3 h-px bg-border/70" />
+        <NavButton item={FOCUS_ITEM} active={route.name === 'focus'} collapsed={collapsed} onClick={() => go('focus')} />
+
+        <AdvancedOptions block label="More views" summary={minimal && !CORE.has(route.name) && route.name !== 'focus' && route.name !== 'settings' ? `On: ${NAV_ITEMS.find((i) => i.name === route.name)?.label ?? ''}` : undefined}>
+        {minimal && (
+          <div className="space-y-0.5">
+            {NAV_ITEMS.slice(0, 9)
+              .filter((item) => !CORE.has(item.name))
+              .map((item) => (
+                <NavButton key={item.name} item={item} active={route.name === item.name} collapsed={false} onClick={() => go(item.name)} />
+              ))}
+          </div>
+        )}
+        {!collapsed && (
+          <div className="mt-5">
+            <div className="mb-1 flex items-center justify-between px-2.5">
+              <span className="text-[0.66rem] font-semibold uppercase tracking-wider text-muted-foreground/80">Active projects</span>
+              <button onClick={() => openProject(null)} className="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer" aria-label="New project">
+                <Plus className="size-3.5" />
+              </button>
+            </div>
+            <div className="space-y-px">
+              {active.map((p) => (
+                <button
+                  key={p.id}
+                  onClick={() => go('projects', p.id)}
+                  className={cn(
+                    'flex h-7 w-full items-center gap-2 rounded-md px-2.5 text-[0.78rem] text-muted-foreground hover:bg-accent/70 hover:text-foreground cursor-pointer',
+                    route.name === 'projects' && route.param === p.id && 'bg-accent text-foreground',
+                  )}
+                >
+                  <ProjectDot color={p.color} />
+                  <span className="flex-1 truncate text-left">{p.name}</span>
+                  <span className="text-[0.65rem] tabular-nums opacity-70">{progress.get(p.id) ?? 0}%</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        </AdvancedOptions>
+      </nav>
+
+      <div className="border-t p-2">
+        <NavButton item={NAV_ITEMS[9]} active={route.name === 'settings'} collapsed={collapsed} onClick={() => go('settings')} />
+        {!mobile && collapsed && (
+          <button onClick={() => updateSettings({ sidebarCollapsed: false })} className="mt-1 flex h-8 w-full items-center justify-center rounded-md text-muted-foreground hover:bg-accent cursor-pointer" aria-label="Expand sidebar">
+            <ChevronsRight className="size-4" />
+          </button>
+        )}
+      </div>
+    </aside>
+  );
+}

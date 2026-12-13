@@ -1,0 +1,62 @@
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import './index.css';
+import App from './App';
+import { DataProvider } from '@/hooks/useData';
+import { db, initDatabase } from '@/db/database';
+import { importBackup, readLatestSnapshot, startAutoBackup, writeSnapshot } from '@/db/backup';
+import { seedSampleData } from '@/db/seed';
+import { applyDesign, applyTheme, getSettings, readDesign, settingsStore, updateSettings } from '@/store/settings';
+import { DESIGN_STORAGE_KEY } from '@/lib/designThemes';
+import iconSvg from '../public/icon.svg?raw';
+
+declare const __STANDALONE__: boolean;
+
+async function bootstrap() {
+  applyTheme(getSettings().theme);
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => applyTheme(getSettings().theme));
+  settingsStore.subscribe(() => applyTheme(getSettings().theme));
+  applyDesign(getSettings().design);
+  settingsStore.subscribe(() => applyDesign(getSettings().design));
+  // Another tab (or another tool on this site) changed the design theme.
+  window.addEventListener('storage', (e) => {
+    if (e.key === DESIGN_STORAGE_KEY && readDesign() !== getSettings().design) updateSettings({ design: readDesign() });
+  });
+
+  if (__STANDALONE__) {
+    // The single-file build has no separate icon file: inline the favicon.
+    const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (link) link.href = `data:image/svg+xml,${encodeURIComponent(iconSvg)}`;
+  }
+
+  await initDatabase();
+
+  // First run (or the in-memory fallback): restore the LocalStorage backup, else seed samples.
+  const empty = (await db.projects.count()) === 0 && (await db.tasks.count()) === 0;
+  if (empty) {
+    const snapshot = readLatestSnapshot();
+    if (snapshot && (snapshot.projects.length || snapshot.tasks.length)) {
+      await importBackup(snapshot, 'replace');
+    } else if (!getSettings().seeded) {
+      await seedSampleData();
+      updateSettings({ seeded: true, sampleData: true });
+      await writeSnapshot(true);
+    }
+  }
+  startAutoBackup();
+
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <DataProvider>
+        <App />
+      </DataProvider>
+    </StrictMode>,
+  );
+
+  if (!__STANDALONE__ && 'serviceWorker' in navigator && location.protocol.startsWith('http') && import.meta.env.PROD) {
+    const { registerSW } = await import('virtual:pwa-register');
+    registerSW({ immediate: true });
+  }
+}
+
+void bootstrap();

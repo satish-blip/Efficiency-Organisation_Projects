@@ -1,0 +1,212 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  closestCorners,
+  DndContext,
+  DragOverlay,
+  KeyboardSensor,
+  PointerSensor,
+  TouchSensor,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+  type DragOverEvent,
+  type DragStartEvent,
+} from '@dnd-kit/core';
+import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { motion } from 'framer-motion';
+import { CheckSquare, Clock, Link2, Paperclip, Plus } from 'lucide-react';
+import { DueLabel, PriorityBadge, ProjectDot, TagList, TaskMarkers } from '@/components/common/badges';
+import { Progress } from '@/components/ui/progress';
+import { useWorkspace } from '@/hooks/useData';
+import { db } from '@/db/database';
+import { updateTask } from '@/db/repository';
+import { openQuickAdd, openTask } from '@/store/ui';
+import { TASK_STATUS_META } from '@/lib/constants';
+import { checklistStats } from '@/lib/markdown';
+import { TASK_STATUSES, type Task, type TaskStatus } from '@/types/models';
+import { cn, formatHours } from '@/lib/utils';
+
+type Columns = Record<TaskStatus, string[]>;
+
+function buildColumns(tasks: Task[]): Columns {
+  const cols = { todo: [], in_progress: [], review: [], done: [] } as Columns;
+  [...tasks].sort((a, b) => a.order - b.order).forEach((t) => cols[t.status].push(t.id));
+  return cols;
+}
+
+function TaskCard({ task, overlay }: { task: Task; overlay?: boolean }) {
+  const { projectById } = useWorkspace();
+  const p = task.projectId ? projectById.get(task.projectId) : undefined;
+  const checks = checklistStats(task.notes);
+  return (
+    <div
+      className={cn(
+        'group rounded-lg border bg-card p-3 text-left shadow-[var(--shadow-soft)] transition-shadow',
+        overlay ? 'rotate-[1.5deg] shadow-[var(--shadow-float)] ring-1 ring-primary/30' : 'hover:shadow-[var(--shadow-float)] hover:border-primary/25',
+      )}
+    >
+      <div className="mb-1.5 flex items-center gap-1.5">
+        <PriorityBadge priority={task.priority} task={overlay ? undefined : task} />
+        <TaskMarkers task={task} />
+        <span className="ml-auto">
+          <DueLabel task={task} className="text-[0.7rem]" />
+        </span>
+      </div>
+      <p className={cn('text-[0.82rem] font-medium leading-snug', task.status === 'done' && 'text-muted-foreground line-through decoration-muted-foreground/40')}>{task.title}</p>
+      {p && (
+        <p className="mt-1 flex items-center gap-1.5 text-[0.7rem] text-muted-foreground">
+          <ProjectDot color={p.color} /> <span className="truncate">{p.name}</span>
+        </p>
+      )}
+      {task.tags.length > 0 && (
+        <div className="mt-2">
+          <TagList tags={task.tags} max={3} />
+        </div>
+      )}
+      {task.progress > 0 && task.status !== 'done' && <Progress value={task.progress} size="sm" className="mt-2.5" />}
+      <div className="mt-2.5 flex items-center gap-3 text-[0.68rem] text-muted-foreground">
+        <span className="inline-flex items-center gap-1">
+          <Clock className="size-3" /> {formatHours(task.actualHours)}/{formatHours(task.estimatedHours)}
+        </span>
+        {checks.total > 0 && (
+          <span className="inline-flex items-center gap-1">
+            <CheckSquare className="size-3" /> {checks.done}/{checks.total}
+          </span>
+        )}
+        {task.dependencies.length > 0 && (
+          <span className="inline-flex items-center gap-1">
+            <Link2 className="size-3" /> {task.dependencies.length}
+          </span>
+        )}
+        {task.attachments.length > 0 && (
+          <span className="inline-flex items-center gap-1">
+            <Paperclip className="size-3" /> {task.attachments.length}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function SortableCard({ task }: { task: Task }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: task.id, data: { status: task.status } });
+  return (
+    <div
+      ref={setNodeRef}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      className={cn('touch-manipulation select-none outline-none focus-visible:ring-2 focus-visible:ring-ring/50 rounded-lg', isDragging && 'opacity-30')}
+      {...attributes}
+      {...listeners}
+      onClick={() => openTask(task.id)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') openTask(task.id);
+        listeners?.onKeyDown?.(e);
+      }}
+    >
+      <TaskCard task={task} />
+    </div>
+  );
+}
+
+function Column({ status, ids, byId }: { status: TaskStatus; ids: string[]; byId: Map<string, Task> }) {
+  const { setNodeRef, isOver } = useDroppable({ id: status });
+  const meta = TASK_STATUS_META[status];
+  const tasks = ids.map((id) => byId.get(id)).filter((t): t is Task => !!t);
+  const hours = tasks.reduce((a, t) => a + t.estimatedHours, 0);
+  return (
+    <div className="flex w-[290px] shrink-0 flex-col rounded-xl bg-muted/50 border border-border/60 sm:w-auto sm:min-w-0 sm:flex-1">
+      <div className="flex items-center gap-2 px-3 pt-3 pb-2">
+        <span className="size-2 rounded-full" style={{ background: meta.color }} />
+        <span className="text-[0.8rem] font-semibold">{meta.label}</span>
+        <span className="rounded-md bg-card px-1.5 text-[0.68rem] font-medium text-muted-foreground tabular-nums ring-1 ring-border">{tasks.length}</span>
+        <span className="ml-auto text-[0.68rem] text-muted-foreground">{formatHours(hours)}</span>
+        <button onClick={() => openQuickAdd({ status })} className="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer" aria-label={`Add task to ${meta.label}`}>
+          <Plus className="size-3.5" />
+        </button>
+      </div>
+      <SortableContext id={status} items={ids} strategy={verticalListSortingStrategy}>
+        <div ref={setNodeRef} className={cn('flex min-h-[120px] flex-1 flex-col gap-2 rounded-b-xl p-2 transition-colors', isOver && 'bg-primary/5')}>
+          {tasks.map((t) => (
+            <motion.div key={t.id} layout="position" transition={{ duration: 0.18 }}>
+              <SortableCard task={t} />
+            </motion.div>
+          ))}
+          {tasks.length === 0 && <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed py-8 text-xs text-muted-foreground">Drop tasks here</div>}
+        </div>
+      </SortableContext>
+    </div>
+  );
+}
+
+/** Kanban board: drag between columns to change status, within a column to reorder. */
+export function KanbanBoard({ tasks }: { tasks: Task[] }) {
+  const byId = useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
+  const [columns, setColumns] = useState<Columns>(() => buildColumns(tasks));
+  const [activeId, setActiveId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!activeId) setColumns(buildColumns(tasks));
+  }, [tasks, activeId]);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+
+  const findColumn = (id: string): TaskStatus | null => {
+    if ((TASK_STATUSES as readonly string[]).includes(id)) return id as TaskStatus;
+    return (Object.keys(columns) as TaskStatus[]).find((k) => columns[k].includes(id)) ?? null;
+  };
+
+  const onDragStart = (e: DragStartEvent) => setActiveId(String(e.active.id));
+
+  const onDragOver = ({ active, over }: DragOverEvent) => {
+    if (!over) return;
+    const from = findColumn(String(active.id));
+    const to = findColumn(String(over.id));
+    if (!from || !to || from === to) return;
+    setColumns((cols) => {
+      const fromItems = cols[from].filter((id) => id !== active.id);
+      const overIndex = cols[to].indexOf(String(over.id));
+      const toItems = [...cols[to]];
+      toItems.splice(overIndex >= 0 ? overIndex : toItems.length, 0, String(active.id));
+      return { ...cols, [from]: fromItems, [to]: toItems };
+    });
+  };
+
+  const onDragEnd = async ({ active, over }: DragEndEvent) => {
+    const id = String(active.id);
+    const to = over ? findColumn(String(over.id)) : null;
+    if (!to) {
+      setActiveId(null);
+      return;
+    }
+    let items = columns[to];
+    const oldIndex = items.indexOf(id);
+    const newIndex = items.indexOf(String(over!.id));
+    if (oldIndex >= 0 && newIndex >= 0 && oldIndex !== newIndex) items = arrayMove(items, oldIndex, newIndex);
+    setColumns((c) => ({ ...c, [to]: items }));
+    const task = byId.get(id);
+    if (task && task.status !== to) await updateTask(id, { status: to, order: items.indexOf(id) });
+    await db.tasks.bulkUpdate(
+      items.map((key, i) => ({ key, changes: { order: i } })).filter((u) => u.key !== id || task?.status === to),
+    );
+    setActiveId(null);
+  };
+
+  const active = activeId ? byId.get(activeId) : undefined;
+
+  return (
+    <DndContext sensors={sensors} collisionDetection={closestCorners} onDragStart={onDragStart} onDragOver={onDragOver} onDragEnd={(e) => void onDragEnd(e)} onDragCancel={() => setActiveId(null)}>
+      <div className="flex gap-3 overflow-x-auto pb-2">
+        {TASK_STATUSES.map((s) => (
+          <Column key={s} status={s} ids={columns[s]} byId={byId} />
+        ))}
+      </div>
+      <DragOverlay dropAnimation={{ duration: 180, easing: 'cubic-bezier(0.2, 0, 0, 1)' }}>{active ? <TaskCard task={active} overlay /> : null}</DragOverlay>
+    </DndContext>
+  );
+}
