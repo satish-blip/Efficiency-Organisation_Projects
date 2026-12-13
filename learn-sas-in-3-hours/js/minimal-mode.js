@@ -81,7 +81,8 @@
     var bs = bar.querySelectorAll("button");
     bs[0].onclick = function () { hideBar(); if (fn) fn(); };
     bs[1].onclick = hideBar;
-    document.body.appendChild(bar);
+    // Inside an open modal <dialog> the rest of the page is inert, so the bar goes into the dialog.
+    (document.querySelector("dialog[open]") || document.body).appendChild(bar);
     barT = setTimeout(hideBar, ms || 8000);
   }
 
@@ -187,5 +188,7 @@
 
   var u = fromUrl();
   if (u !== null) set(u); else apply(get());
-  window.EOMinimal = { get: isOn, set: set, toggle: toggle, onChange: onChange, adv: adv, undo: undo, draft: draft, autosave: autosave };
+  /** Puts saved values back into the safe fields inside rootEl (used for Undo after a draft is discarded). */
+  function fill(rootEl, obj) { if (rootEl && obj) write(fields(rootEl), obj); }
+  window.EOMinimal = { get: isOn, set: set, toggle: toggle, onChange: onChange, adv: adv, undo: undo, draft: draft, autosave: autosave, fill: fill, snapshot: function (rootEl) { return read(fields(rootEl)); } };
 })();
