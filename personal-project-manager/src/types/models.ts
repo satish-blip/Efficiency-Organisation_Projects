@@ -43,6 +43,28 @@ export type NoteType = (typeof NOTE_TYPES)[number];
 /** A 1–5 rating used by the smart prioritisation formula. */
 export type Rating = 1 | 2 | 3 | 4 | 5;
 
+export const PROJECT_FREQUENCIES = ['weekly', 'monthly', 'quarterly', 'yearly'] as const;
+export type ProjectFrequency = (typeof PROJECT_FREQUENCIES)[number];
+
+/**
+ * A repeating project. Only the newest project of a series carries this; when its next period
+ * starts, Orbit creates the next project (named `baseName · period`) with the tasks copied and
+ * their dates moved forward one period, then hands the schedule over to it.
+ */
+export interface ProjectRecurrence {
+  frequency: ProjectFrequency;
+  /** Name without the period label, e.g. "Monthly reporting". */
+  baseName: string;
+  /** Start date of the first period. Later periods are counted from here so dates never drift. */
+  anchorDate: ISODate;
+  /** Which period this project is: 0 for the first, 1 for the next, and so on. */
+  occurrence: number;
+  /** Create the next project this many days before its period starts. */
+  leadDays: number;
+  /** Stop repeating after this date (no period starts later than it). */
+  until: ISODate | null;
+}
+
 export interface Project {
   id: ID;
   name: string;
@@ -60,6 +82,10 @@ export interface Project {
   notes: string;
   tags: string[];
   color: string;
+  /** Set on the newest project of a repeating series (absent on older data). */
+  recurrence?: ProjectRecurrence | null;
+  /** Shared by every project of a repeating series. */
+  seriesId?: ID | null;
   createdAt: ISODateTime;
   updatedAt: ISODateTime;
 }

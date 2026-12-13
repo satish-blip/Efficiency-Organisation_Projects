@@ -4,7 +4,8 @@ import { Tooltip } from '@/components/ui/tooltip';
 import { PRIORITY_META, PROJECT_STATUS_META, TASK_STATUS_META } from '@/lib/constants';
 import { priorityScore } from '@/lib/priority';
 import { cn, daysUntil, relativeDue, shortDate } from '@/lib/utils';
-import type { Priority, ProjectStatus, Task, TaskStatus } from '@/types/models';
+import type { Priority, Project, ProjectStatus, Task, TaskStatus } from '@/types/models';
+import { FREQUENCY_LABEL } from '@/lib/projectRecurrence';
 
 const PRIORITY_ICON = { critical: ChevronsUp, high: ArrowUp, medium: Equal, low: ArrowDown };
 
@@ -103,6 +104,17 @@ export function TagList({ tags, max = 3 }: { tags: string[]; max?: number }) {
         </span>
       ))}
       {tags.length > max && <span className="text-[0.68rem] text-muted-foreground">+{tags.length - max}</span>}
+    </span>
+  );
+}
+
+/** Marks a project that repeats (or belongs to a repeating series). */
+export function RepeatBadge({ project }: { project: Pick<Project, 'recurrence' | 'seriesId'> }) {
+  if (!project.recurrence && !project.seriesId) return null;
+  const label = project.recurrence ? FREQUENCY_LABEL[project.recurrence.frequency].adjective : 'Series';
+  return (
+    <span className="inline-flex items-center gap-1 rounded-md bg-primary/8 px-1.5 py-0.5 text-[0.68rem] font-medium text-primary" title={project.recurrence ? `Repeats ${label.toLowerCase()}` : 'Earlier period of a repeating project'}>
+      <Repeat className="size-3" /> {label}
     </span>
   );
 }

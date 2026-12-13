@@ -10,6 +10,7 @@ import { useWorkspace } from '@/hooks/useData';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { updateTask } from '@/db/repository';
 import { openTask } from '@/store/ui';
+import { navigate } from '@/hooks/useRoute';
 import { criticalPath } from '@/lib/criticalPath';
 import { TASK_STATUS_META } from '@/lib/constants';
 import { cn, parseDate, pluralize, toISODate } from '@/lib/utils';
@@ -37,8 +38,20 @@ interface Row {
  * Microsoft Project style Gantt chart: tasks, milestones (diamonds), finish-to-start dependency
  * arrows, critical-path highlighting, a today marker and drag-to-reschedule (move or resize).
  */
-export function GanttChart({ tasks, groupByProject = false }: { tasks: Task[]; groupByProject?: boolean }) {
-  const { projectById } = useWorkspace();
+export function GanttChart({
+  tasks,
+  groupByProject = false,
+  projects: projectRows,
+  projectsOnly = false,
+}: {
+  tasks: Task[];
+  groupByProject?: boolean;
+  /** Projects to show as summary rows even when none of their tasks has dates (grouped mode). */
+  projects?: Project[];
+  /** Show only the project summary bars, not their tasks. */
+  projectsOnly?: boolean;
+}) {
+  const { projectById, progress } = useWorkspace();
   const [zoom, setZoom] = usePersistentState<Zoom>('gantt-zoom', 'week');
   const [showDeps, setShowDeps] = usePersistentState('gantt-deps', true);
   const [showCritical, setShowCritical] = usePersistentState('gantt-critical', true);
@@ -73,27 +86,28 @@ export function GanttChart({ tasks, groupByProject = false }: { tasks: Task[]; g
     if (!groupByProject) return sorted.map((t) => taskRow(t, 0));
     const out: Row[] = [];
     const groups = new Map<string, Task[]>();
+    // Every requested project gets a row, even before any of its tasks has a date.
+    (projectRows ?? []).forEach((p) => groups.set(p.id, []));
     sorted.forEach((t) => groups.set(t.projectId ?? 'none', [...(groups.get(t.projectId ?? 'none') ?? []), t]));
-    Array.from(groups.entries())
-      .sort(([a], [b]) => (projectById.get(a)?.startDate ?? '9') < (projectById.get(b)?.startDate ?? '9') ? -1 : 1)
-      .forEach(([pid, list]) => {
-        const p = projectById.get(pid);
-        const starts = list.map((t) => span(t)[0]);
-        const ends = list.map((t) => span(t)[1]);
-        out.push({
-          kind: 'project',
-          id: pid,
-          label: p?.name ?? 'No project',
-          color: p?.color ?? '#8b8d98',
-          start: parseDate(p?.startDate) ?? minDate(starts),
-          end: parseDate(p?.endDate) ?? maxDate(ends),
-          project: p,
-          depth: 0,
-        });
-        if (!collapsed.has(pid)) list.forEach((t) => out.push(taskRow(t, 1)));
+    const summary = Array.from(groups.entries()).map(([pid, list]) => {
+      const p = projectById.get(pid);
+      const starts = list.map((t) => span(t)[0]);
+      const ends = list.map((t) => span(t)[1]);
+      const ps = parseDate(p?.startDate);
+      const pe = parseDate(p?.endDate);
+      const start = ps ?? (starts.length ? minDate(starts) : pe);
+      const end = pe ?? (ends.length ? maxDate(ends) : ps);
+      const row: Row = { kind: 'project', id: pid, label: p?.name ?? 'No project', color: p?.color ?? '#8b8d98', start, end: start && end && end < start ? start : end, project: p, depth: 0 };
+      return { row, list };
+    });
+    summary
+      .sort((a, b) => (a.row.start?.getTime() ?? Infinity) - (b.row.start?.getTime() ?? Infinity) || a.row.label.localeCompare(b.row.label))
+      .forEach(({ row, list }) => {
+        out.push(row);
+        if (!projectsOnly && !collapsed.has(row.id)) list.forEach((t) => out.push(taskRow(t, 1)));
       });
     return out;
-  }, [scheduled, groupByProject, projectById, collapsed]);
+  }, [scheduled, groupByProject, projectById, collapsed, projectRows, projectsOnly]);
 
   const today = startOfDay(new Date());
   const allDates = rows.flatMap((r) => [r.start, r.end]).filter((d): d is Date => !!d);
@@ -158,10 +172,10 @@ export function GanttChart({ tasks, groupByProject = false }: { tasks: Task[]; g
     return { left: x(s), width: Math.max(px, (differenceInCalendarDays(e, s) + 1) * px), s, e };
   };
 
-  if (scheduled.length === 0) {
+  if (rows.length === 0) {
     return (
       <div className="rounded-xl border bg-card">
-        <EmptyState icon={<Route />} title="Nothing scheduled" description="Give tasks a start or due date to see them on the timeline." />
+        <EmptyState icon={<Route />} title="Nothing scheduled" description="Give projects or tasks a start or due date to see them on the timeline." />
       </div>
     );
   }
@@ -197,7 +211,7 @@ export function GanttChart({ tasks, groupByProject = false }: { tasks: Task[]; g
             {/* Header */}
             <div className="sticky top-0 z-20 flex" style={{ height: HEADER }}>
               <div className="sticky left-0 z-40 flex items-end border-b border-r bg-muted px-3 pb-2 text-[0.7rem] font-medium text-muted-foreground" style={{ width: LEFT, minWidth: LEFT }}>
-                Task
+                {groupByProject ? 'Project / task' : 'Task'}
               </div>
               <div className="relative border-b bg-muted/95 backdrop-blur" style={{ width }}>
                 {top.map((m) => (
@@ -266,21 +280,37 @@ export function GanttChart({ tasks, groupByProject = false }: { tasks: Task[]; g
                     className={cn('sticky left-0 z-30 flex items-center gap-1.5 border-b border-r bg-card pr-2 text-[0.78rem] group-hover:bg-accent', r.kind === 'project' && 'bg-muted font-semibold')}
                     style={{ width: LEFT, minWidth: LEFT, paddingLeft: 10 + r.depth * 16 }}
                   >
-                    {r.kind === 'project' ? (
+                    {r.kind === 'project' && projectsOnly ? (
+                      <span className="h-3.5 w-1 shrink-0 rounded-full" style={{ background: r.color }} />
+                    ) : r.kind === 'project' ? (
                       <button onClick={() => setCollapsed((s) => { const n = new Set(s); if (n.has(r.id)) n.delete(r.id); else n.add(r.id); return n; })} className="rounded p-0.5 hover:bg-accent cursor-pointer" aria-label="Toggle project">
                         {collapsed.has(r.id) ? <ChevronRight className="size-3.5" /> : <ChevronDown className="size-3.5" />}
                       </button>
                     ) : (
                       <span className="size-1.5 shrink-0 rounded-full" style={{ background: TASK_STATUS_META[t!.status].color }} />
                     )}
-                    <button onClick={() => t && openTask(t.id)} className={cn('flex-1 truncate text-left', t && 'hover:text-primary cursor-pointer', t?.status === 'done' && 'text-muted-foreground line-through')}>
+                    <button
+                      onClick={() => (t ? openTask(t.id) : r.project && navigate('projects', r.project.id))}
+                      className={cn('flex-1 truncate text-left', (t || r.project) && 'hover:text-primary cursor-pointer', t?.status === 'done' && 'text-muted-foreground line-through')}
+                    >
                       {r.label}
                     </button>
+                    {r.kind === 'project' && !g && <span className="shrink-0 text-[0.62rem] font-normal text-muted-foreground">no dates</span>}
                     {isCrit && <span className="shrink-0 rounded bg-red-500/10 px-1 text-[0.6rem] font-semibold text-red-600 dark:text-red-400">CP</span>}
                   </div>
                   <div className="relative border-b border-border/50" style={{ width }}>
                     {g && r.kind === 'project' && (
-                      <div className="absolute top-1/2 h-2.5 -translate-y-1/2 rounded-full opacity-80" style={{ left: g.left, width: g.width, background: `linear-gradient(90deg, ${r.color}, ${r.color}aa)` }} />
+                      <Tooltip content={`${r.label} · ${format(g.s, 'd MMM yyyy')} → ${format(g.e, 'd MMM yyyy')} · ${progress.get(r.id) ?? 0}%`}>
+                        <button
+                          onClick={() => r.project && navigate('projects', r.project.id)}
+                          className={cn('absolute top-1/2 z-10 -translate-y-1/2 overflow-hidden rounded-full cursor-pointer', projectsOnly ? 'h-[18px]' : 'h-3')}
+                          style={{ left: g.left, width: g.width, background: `${r.color}40` }}
+                          aria-label={`Project bar ${r.label}`}
+                        >
+                          <span className="absolute inset-y-0 left-0" style={{ width: `${progress.get(r.id) ?? 0}%`, background: r.color }} />
+                          {projectsOnly && g.width > 70 && <span className="relative z-10 block truncate px-2 text-left text-[0.66rem] font-medium text-white [text-shadow:0_1px_1px_rgba(0,0,0,0.35)]">{r.label}</span>}
+                        </button>
+                      </Tooltip>
                     )}
                     {g && t && t.milestone && (
                       <Tooltip content={`${t.title} · ${format(g.e, 'd MMM yyyy')}`}>

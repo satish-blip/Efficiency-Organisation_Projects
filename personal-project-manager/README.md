@@ -18,18 +18,18 @@ Everything you enter stays in your browser (IndexedDB). There is no backend and 
 | Area | What you get |
 |---|---|
 | **Dashboard** | Active/completed projects, tasks this week, overdue, upcoming deadlines, high priority; completion rate, weekly progress, focus hours, time tracked, productivity score; completion trend, priority distribution, time allocation and weekly velocity charts; up-next list, goals and deadlines |
-| **Projects** | Unlimited projects with name, description, category, priority, 8 statuses, owner, dates, auto or manual progress, optional budget, notes, tags and colour; card and list layouts; filters and sorting; project page with board, table, timeline and notes tabs |
+| **Projects** | Unlimited projects with name, description, category, priority, 8 statuses, owner, dates, auto or manual progress, optional budget, notes, tags and colour; card and list layouts; filters and sorting; project page with board, table, timeline and notes tabs (notes on the project and its tasks, with dates); **repeating projects** (weekly, monthly, quarterly or yearly) that create each new period's project with its tasks and dates moved on |
 | **Templates** | AI Learning Project, Certification Study Plan, Software Development Project, Research Project, Business Initiative, Personal Goal: each creates scheduled tasks, milestones and dependencies |
 | **Tasks** | Title, description, status, smart priority, start/due dates, dependencies, notes, tags, estimated/actual hours, attachments (files or links), related project, owner, milestone, sprint flag, recurrence |
 | **Table view** | Monday.com-style grouped table (by project, status or priority) with sorting, multi-filtering, column visibility, bulk edit, search and inline editing of every cell |
 | **Kanban** | Todo / In Progress / Review / Done with drag and drop (mouse, touch and keyboard), reordering, drag overlay and animated live updates |
 | **Calendar** | Month, week, day and agenda views of tasks, milestones and project deadlines; drag to reschedule, click a day to add a task |
-| **Timeline** | Gantt chart with day/week/month/quarter zoom, milestones, finish-to-start dependency arrows, critical-path highlighting, today marker, drag to move and resize bars |
+| **Timeline** | Gantt chart of projects and their tasks (or projects only), including projects with no dated tasks yet, with day/week/month/quarter zoom, milestones, finish-to-start dependency arrows, critical-path highlighting, today marker, drag to move and resize bars |
 | **Smart prioritisation** | `Priority Score = Importance × Impact × Urgency` (each 1–5) → Critical ≥ 64, High ≥ 27, Medium ≥ 8, Low; manual override; urgency suggested from the due date |
 | **Filtering & sorting** | Status, priority, project, category, tags, owner, date range, completion %; sort by priority, deadline, risk, progress, project, estimated, actual, creation date; saved filters and smart views |
 | **Focus mode** | Distraction-free view of today's tasks, critical work, overdue work and the current sprint with a Pomodoro timer |
-| **Goals** | Long-term goals linked to projects; completion calculated automatically with progress rings and bars |
-| **Notes** | Project, task and personal notes in Markdown with a formatting toolbar, live preview, clickable checklists, code blocks, tables, images (paste or upload) and links |
+| **Goals** | Long-term goals linked to projects; completion calculated automatically with progress rings and bars; quick edit on each goal card for its title, date, category and its projects' status and progress |
+| **Notes** | Project, task and personal notes (link any note to a project and a task; tasks list their notes) in Markdown with a formatting toolbar, live preview, clickable checklists, code blocks, tables, images (paste or upload) and links |
 | **Time tracking** | Start / pause / resume / stop timer, Pomodoro sessions and manual entries; planned vs actual vs variance; daily, weekly and monthly time reports |
 | **Reports** | Weekly, monthly and quarterly reviews: projects and tasks completed, delayed items, productivity metrics and trends vs the previous period; export to Markdown or print |
 | **Analytics** | Burndown, velocity, priority distribution, time distribution, completion rate and project progress (Chart.js) |

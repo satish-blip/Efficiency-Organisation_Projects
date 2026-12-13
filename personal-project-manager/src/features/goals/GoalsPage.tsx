@@ -11,6 +11,7 @@ import { useWorkspace } from '@/hooks/useData';
 import { navigate } from '@/hooks/useRoute';
 import { openGoal } from '@/store/ui';
 import { goalProgress } from '@/lib/metrics';
+import { GoalQuickEdit } from './GoalQuickEdit';
 import { cn, daysUntil, formatDate, formatHours, pluralize, sum } from '@/lib/utils';
 
 export function GoalsPage({ highlight }: { highlight: string | null }) {
@@ -71,9 +72,12 @@ export function GoalsPage({ highlight }: { highlight: string | null }) {
                         </span>
                       </div>
                     </div>
-                    <Button variant="ghost" size="icon-sm" onClick={() => openGoal(g.id)} aria-label="Edit goal">
-                      <Pencil />
-                    </Button>
+                    <div className="flex shrink-0 gap-0.5">
+                      <GoalQuickEdit goal={g} linked={linked} progress={progress} />
+                      <Button variant="ghost" size="icon-sm" onClick={() => openGoal(g.id)} aria-label="Edit goal" title="Edit goal">
+                        <Pencil />
+                      </Button>
+                    </div>
                   </div>
                   <div className="divide-y border-t">
                     {linked.length === 0 && <p className="px-5 py-4 text-xs text-muted-foreground">Link projects to this goal to track its progress.</p>}

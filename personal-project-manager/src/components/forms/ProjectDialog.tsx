@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Award, Brain, Briefcase, Code2, FlaskConical, LayoutTemplate, Plus, Target, Trash2 } from 'lucide-react';
+import { Award, Brain, Briefcase, Code2, FlaskConical, LayoutTemplate, Plus, Repeat, Target, Trash2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Field, Input, NativeSelect, Textarea } from '@/components/ui/input';
@@ -10,9 +10,10 @@ import { uiStore, useUI } from '@/store/ui';
 import { db } from '@/db/database';
 import { deleteProject, newProject, saveProject } from '@/db/repository';
 import { PROJECT_COLORS, PRIORITY_META, PROJECT_STATUS_META } from '@/lib/constants';
-import { PRIORITIES, PROJECT_CATEGORIES, PROJECT_STATUSES, type Priority, type Project, type ProjectCategory, type ProjectStatus } from '@/types/models';
+import { PRIORITIES, PROJECT_CATEGORIES, PROJECT_FREQUENCIES, PROJECT_STATUSES, type Priority, type Project, type ProjectCategory, type ProjectFrequency, type ProjectStatus } from '@/types/models';
+import { FREQUENCY_LABEL, defaultRecurrence, nextCreationDate, nextPeriodStart, periodLabel, periodsDue, runProjectRecurrences, seriesName, startOfPeriod } from '@/lib/projectRecurrence';
 import { PROJECT_TEMPLATES, instantiateTemplate, type ProjectTemplate } from '@/lib/templates';
-import { cn, parseDate, pluralize } from '@/lib/utils';
+import { cn, formatDate, parseDate, pluralize, toISODate } from '@/lib/utils';
 import { navigate } from '@/hooks/useRoute';
 import { toast } from '@/store/toast';
 
@@ -37,7 +38,8 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
   useEffect(() => {
     void (async () => {
       const existing = id ? await db.projects.get(id) : undefined;
-      setDraft(existing ?? newProject({ name: '' }));
+      // A repeating project is edited by its plain name; the period label is added on save.
+      setDraft(existing ? (existing.recurrence ? { ...existing, name: existing.recurrence.baseName } : existing) : newProject({ name: '' }));
     })();
   }, [id]);
 
@@ -55,10 +57,11 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
       toast('A project needs a name', { tone: 'error' });
       return;
     }
+    const final = withRecurrence(draft);
     if (!id && template) {
       const start = parseDate(draft.startDate) ?? new Date();
-      const { project, tasks } = instantiateTemplate(template, { ...draft, id: draft.id, endDate: draft.endDate ?? undefined }, start);
-      const finalProject = { ...project, endDate: draft.endDate ?? project.endDate, name: draft.name.trim() };
+      const { project, tasks } = instantiateTemplate(template, { ...final, id: final.id, endDate: final.endDate ?? undefined }, start);
+      const finalProject = { ...project, endDate: final.endDate ?? project.endDate, name: final.name, recurrence: final.recurrence ?? null, seriesId: final.seriesId ?? null };
       await db.transaction('rw', db.projects, db.tasks, async () => {
         await db.projects.put(finalProject);
         await db.tasks.bulkPut(tasks);
@@ -66,13 +69,23 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
       toast('Project created from template', { description: `${finalProject.name} · ${pluralize(tasks.length, 'task')}`, tone: 'success' });
       onClose();
       navigate('projects', finalProject.id);
+      void runProjectRecurrences();
       return;
     }
-    await saveProject({ ...draft, name: draft.name.trim() });
-    toast(id ? 'Project saved' : 'Project created', { description: draft.name, tone: 'success' });
+    await saveProject(final);
+    toast(id ? 'Project saved' : 'Project created', { description: final.name, tone: 'success' });
     onClose();
-    if (!id) navigate('projects', draft.id);
+    if (!id) navigate('projects', final.id);
+    void runProjectRecurrences();
   };
+
+  const toggleRepeat = (on: boolean) => {
+    if (!on) return set({ recurrence: null });
+    const r = defaultRecurrence(draft);
+    set({ recurrence: r, startDate: r.anchorDate });
+  };
+  const setRepeat = (patch: Partial<NonNullable<Project['recurrence']>>) => draft.recurrence && set({ recurrence: { ...draft.recurrence, ...patch } });
+  const preview = draft.recurrence ? withRecurrence(draft).recurrence ?? null : null;
 
   if (step === 'template') {
     return (
@@ -176,6 +189,63 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
         <Field label="Tags" className="sm:col-span-2">
           <TagInput value={draft.tags} onChange={(t) => set({ tags: t })} suggestions={tags} />
         </Field>
+        <div className="rounded-lg border p-3 sm:col-span-2">
+          <label className="flex items-center justify-between gap-3">
+            <span className="flex items-center gap-2 text-sm font-medium">
+              <Repeat className="size-4 text-muted-foreground" /> Repeat this project
+            </span>
+            <Switch checked={!!draft.recurrence} onCheckedChange={toggleRepeat} aria-label="Repeat this project" />
+          </label>
+          {!draft.recurrence ? (
+            <p className="mt-1 text-xs text-muted-foreground">Set it up once and Orbit creates a fresh copy for each week, month, quarter or year, with its tasks and dates moved forward.</p>
+          ) : (
+            <div className="mt-3 grid gap-3 sm:grid-cols-3">
+              <Field label="Every">
+                <NativeSelect
+                  value={draft.recurrence.frequency}
+                  onChange={(v: ProjectFrequency) => {
+                    const start = parseDate(draft.startDate) ?? startOfPeriod(new Date(), v);
+                    set({ recurrence: { ...draft.recurrence!, frequency: v }, startDate: toISODate(start) });
+                  }}
+                  options={PROJECT_FREQUENCIES.map((f) => ({ value: f, label: FREQUENCY_LABEL[f].noun }))}
+                />
+              </Field>
+              <Field label="Create the next one">
+                <NativeSelect
+                  value={String(draft.recurrence.leadDays)}
+                  onChange={(v: string) => setRepeat({ leadDays: Number(v) })}
+                  options={[
+                    { value: '0', label: 'When its period starts' },
+                    { value: '3', label: '3 days before' },
+                    { value: '7', label: '1 week before' },
+                    { value: '14', label: '2 weeks before' },
+                  ]}
+                />
+              </Field>
+              <Field label="Stop after (optional)">
+                <Input type="date" value={draft.recurrence.until ?? ''} onChange={(e) => setRepeat({ until: e.target.value || null })} />
+              </Field>
+              {preview && (
+                <p className="text-xs leading-relaxed text-muted-foreground sm:col-span-3">
+                  This project will be named <span className="font-medium text-foreground">{withRecurrence(draft).name}</span>.{' '}
+                  {nextCreationDate(preview) ? (
+                    <>
+                      Next: <span className="font-medium text-foreground">{seriesName(preview.baseName, nextPeriodStart(preview), preview.frequency)}</span>, created on{' '}
+                      {formatDate(toISODate(nextCreationDate(preview)!))} with {id ? 'this project’s' : 'its'} tasks copied and dates moved on one {FREQUENCY_LABEL[preview.frequency].noun}.
+                    </>
+                  ) : (
+                    'No further periods: the stop date is before the next one starts.'
+                  )}
+                  {periodsDue(preview) > 0 && (
+                    <span className="mt-1 block font-medium text-amber-700 dark:text-amber-400">
+                      The start date is in the past, so saving also creates the {pluralize(periodsDue(preview), 'period')} that {periodsDue(preview) === 1 ? 'has' : 'have'} already begun.
+                    </span>
+                  )}
+                </p>
+              )}
+            </div>
+          )}
+        </div>
         <Field label="Notes" className="sm:col-span-2">
           <Textarea value={draft.notes} onChange={(e) => set({ notes: e.target.value })} rows={3} placeholder="Context, links, stakeholders…" />
         </Field>
@@ -223,4 +293,18 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
       </DialogFooter>
     </DialogContent>
   );
+}
+
+/** Fill in the repeat settings from the form: the start date anchors the series and the name gets its period label. */
+function withRecurrence(draft: Project): Project {
+  const name = draft.name.trim();
+  if (!draft.recurrence) return { ...draft, name };
+  const start = parseDate(draft.startDate) ?? startOfPeriod(new Date(), draft.recurrence.frequency);
+  return {
+    ...draft,
+    startDate: toISODate(start),
+    name: `${name} · ${periodLabel(start, draft.recurrence.frequency)}`,
+    seriesId: draft.seriesId ?? draft.id,
+    recurrence: { ...draft.recurrence, baseName: name, anchorDate: toISODate(start), occurrence: 0 },
+  };
 }

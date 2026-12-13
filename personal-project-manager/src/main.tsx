@@ -8,6 +8,8 @@ import { importBackup, readLatestSnapshot, startAutoBackup, writeSnapshot } from
 import { seedSampleData } from '@/db/seed';
 import { applyDesign, applyTheme, getSettings, readDesign, settingsStore, updateSettings } from '@/store/settings';
 import { DESIGN_STORAGE_KEY } from '@/lib/designThemes';
+import { runProjectRecurrences } from '@/lib/projectRecurrence';
+import { toast } from '@/store/toast';
 import iconSvg from '../public/icon.svg?raw';
 
 declare const __STANDALONE__: boolean;
@@ -52,6 +54,18 @@ async function bootstrap() {
       </DataProvider>
     </StrictMode>,
   );
+
+  // Repeating projects: create any period that has come due, now and whenever the app is in use.
+  const checkRecurring = async () => {
+    const created = await runProjectRecurrences();
+    if (created.length === 1) toast('New period started', { description: created[0].name, tone: 'success' });
+    else if (created.length > 1) toast(`${created.length} repeating projects created`, { description: created.map((p) => p.name).join(', '), tone: 'success' });
+  };
+  void checkRecurring();
+  setInterval(() => void checkRecurring(), 60 * 60 * 1000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void checkRecurring();
+  });
 
   if (!__STANDALONE__ && 'serviceWorker' in navigator && location.protocol.startsWith('http') && import.meta.env.PROD) {
     const { registerSW } = await import('virtual:pwa-register');
