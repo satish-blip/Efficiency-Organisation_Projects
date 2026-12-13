@@ -183,13 +183,8 @@ export function useToolAutosave<T extends Record<string, unknown>>(
   const [status, setStatus] = useState<AutosaveStatus>('idle');
   const excl = excludeKeys.join('|');
   const json = enabled && save ? JSON.stringify(safeDraft(state, excl ? excl.split('|') : [])) : '';
-  const first = useRef(true);
   useEffect(() => {
     if (!enabled || !save) return;
-    if (first.current) {
-      first.current = false;
-      return;
-    }
     const t = setTimeout(() => {
       if (json.length > maxBytes) return setStatus('too-big');
       try {

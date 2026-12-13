@@ -269,6 +269,7 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
                 const before = draft;
                 setDraft({ ...draft, title: '', description: '', dueDate: null });
                 setUsedDraft(false);
+                autosave.clear();
                 toast('Draft discarded', { action: { label: 'Undo', onClick: () => setDraft(before) } });
               }}
             >

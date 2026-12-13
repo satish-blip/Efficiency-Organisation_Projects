@@ -12,6 +12,14 @@ Every tool offers ten design themes (five from each style-guide set) next to its
 settings (or the 🎨 button on the landing page and SAS course) and remembered in your browser. See
 [`shared/design-themes/`](shared/design-themes/) for the tokens and how to regenerate them.
 
+## Minimalistic Mode
+
+Every tool has a **Minimalistic Mode** switch in its header (or `Alt+M`), built for ADHD-friendly focus: one clear next
+step, calm colours, no motion, secondary options tucked behind **Advanced options**, drafts kept while you type, and
+Undo instead of pop-ups. It works with every design theme and with light and dark, and one switch applies to all tools
+in the same browser. With it off, every tool looks and works as before. See
+[`shared/minimal-mode/`](shared/minimal-mode/) for how it is built and tested.
+
 ## Tools
 
 | Tool | Folder | Live app | What it does | Stack |
@@ -28,7 +36,8 @@ settings (or the 🎨 button on the landing page and SAS course) and remembered 
 3. Keep the tool self-contained (its own dependencies, Dockerfiles and tests).
 4. If it can run in the browser, put a static entry page in the folder (for example `<tool>/web/index.html`);
    GitHub Pages serves it as soon as it is on `main`.
-5. Add a row to the table above and a card to the landing page [`index.html`](index.html).
+5. Give it the design-theme picker and the Minimalistic Mode toggle (see `shared/design-themes/` and `shared/minimal-mode/`).
+6. Add a row to the table above and a card to the landing page [`index.html`](index.html).
 
 ## Licence
 
