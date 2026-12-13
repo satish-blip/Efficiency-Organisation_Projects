@@ -16,6 +16,8 @@ export interface Settings {
   weekStartsOn: 0 | 1;
   density: 'comfortable' | 'compact';
   seeded: boolean;
+  /** True while the built-in sample workspace is loaded (cleared by Start fresh). */
+  sampleData: boolean;
 }
 
 const KEY = 'orbit:settings';
@@ -33,6 +35,7 @@ export const DEFAULT_SETTINGS: Settings = {
   weekStartsOn: 1,
   density: 'comfortable',
   seeded: false,
+  sampleData: true,
 };
 
 function load(): Settings {

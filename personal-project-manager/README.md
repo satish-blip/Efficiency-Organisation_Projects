@@ -46,8 +46,10 @@ npm run dev        # http://localhost:5173
 ```
 
 The first launch loads realistic sample data (AI/ML learning roadmap, actuarial pricing software
-project, professional certifications, career and personal goals). Remove it any time from
-**Settings → Data & backups → Delete everything**.
+project, professional certifications, career and personal goals). When you're ready to use your
+own data, click **Start fresh** (dashboard banner, dashboard header, Settings → Data & backups, or
+the command palette). It clears everything, keeps a restore point, and can set up your name, a
+long-term goal and your first projects (typed or from templates) in one step.
 
 | Command | What it does |
 |---|---|

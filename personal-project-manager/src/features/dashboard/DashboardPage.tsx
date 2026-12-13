@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { Bar, Doughnut, Line } from 'react-chartjs-2';
 import { format } from 'date-fns';
-import { AlarmClock, CalendarClock, CheckCircle2, Flame, FolderKanban, ListTodo, Plus, Target, TrendingUp } from 'lucide-react';
+import { AlarmClock, CalendarClock, CheckCircle2, Flame, FolderKanban, ListTodo, Plus, Sparkles, Target, TrendingUp, X } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Progress, Ring } from '@/components/ui/progress';
@@ -11,7 +11,8 @@ import { baseOptions, ChartLegend, SERIES, useChartTheme } from '@/components/co
 import { useWorkspace } from '@/hooks/useData';
 import { navigate } from '@/hooks/useRoute';
 import { useSettings } from '@/store/settings';
-import { openProject, openQuickAdd, openTask } from '@/store/ui';
+import { openProject, openQuickAdd, openStartFresh, openTask } from '@/store/ui';
+import { updateSettings } from '@/store/settings';
 import { completedPerWeek, createdPerWeek, dashboardStats, goalProgress, lastWeeks, periodInterval, priorityDistribution, timeByProject, velocityPerWeek } from '@/lib/metrics';
 import { PRIORITY_META } from '@/lib/constants';
 import { PRIORITIES } from '@/types/models';
@@ -29,6 +30,8 @@ export function DashboardPage() {
   const weekStartsOn = useSettings((s) => s.weekStartsOn);
   const focusTarget = useSettings((s) => s.weeklyFocusTargetHours);
   const theme = useChartTheme();
+  const sampleFlag = useSettings((s) => s.sampleData);
+  const showSample = sampleFlag && projects.some((p) => p.name === 'Actuarial Pricing Software');
 
   const stats = useMemo(() => dashboardStats(projects, tasks, timeEntries, weekStartsOn, focusTarget), [projects, tasks, timeEntries, weekStartsOn, focusTarget]);
   const weeks = useMemo(() => lastWeeks(8, weekStartsOn), [weekStartsOn]);
@@ -60,6 +63,9 @@ export function DashboardPage() {
           </p>
         </div>
         <div className="flex gap-2 no-print">
+          <Button variant="outline" onClick={openStartFresh} title="Remove the sample data and enter your own work">
+            <Sparkles /> Start fresh
+          </Button>
           <Button variant="outline" onClick={() => openProject(null)}>
             <FolderKanban /> New project
           </Button>
@@ -68,6 +74,21 @@ export function DashboardPage() {
           </Button>
         </div>
       </div>
+
+      {showSample && (
+        <div className="no-print flex flex-wrap items-center gap-3 rounded-xl border border-primary/25 bg-primary/[0.06] px-4 py-3">
+          <Sparkles className="size-4 shrink-0 text-primary" />
+          <p className="min-w-0 flex-1 text-[0.82rem]">
+            <b>You're exploring sample data.</b> <span className="text-muted-foreground">When you're ready, clear it and set up your own goals and projects.</span>
+          </p>
+          <Button size="sm" onClick={openStartFresh}>
+            Start fresh with my work
+          </Button>
+          <Button variant="ghost" size="icon-sm" onClick={() => updateSettings({ sampleData: false })} aria-label="Keep sample data and hide this message">
+            <X />
+          </Button>
+        </div>
+      )}
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <StatCard index={0} label="Active projects" value={stats.activeProjects} icon={<FolderKanban />} onClick={() => navigate('projects')} />

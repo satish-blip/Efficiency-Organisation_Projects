@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import './index.css';
 import App from './App';
 import { DataProvider } from '@/hooks/useData';
-import { db, initDatabase, usingMemoryFallback } from '@/db/database';
+import { db, initDatabase } from '@/db/database';
 import { importBackup, readLatestSnapshot, startAutoBackup, writeSnapshot } from '@/db/backup';
 import { seedSampleData } from '@/db/seed';
 import { applyTheme, getSettings, settingsStore, updateSettings } from '@/store/settings';
@@ -30,9 +30,9 @@ async function bootstrap() {
     const snapshot = readLatestSnapshot();
     if (snapshot && (snapshot.projects.length || snapshot.tasks.length)) {
       await importBackup(snapshot, 'replace');
-    } else if (!getSettings().seeded || usingMemoryFallback) {
+    } else if (!getSettings().seeded) {
       await seedSampleData();
-      updateSettings({ seeded: true });
+      updateSettings({ seeded: true, sampleData: true });
       await writeSnapshot(true);
     }
   }

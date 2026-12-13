@@ -272,3 +272,17 @@ export async function clearAllData(): Promise<void> {
     await Promise.all([db.projects.clear(), db.tasks.clear(), db.goals.clear(), db.notes.clear(), db.timeEntries.clear(), db.savedViews.clear()]);
   });
 }
+
+/**
+ * Start fresh: keep a restore point of the current data, delete every record, and record an
+ * empty latest snapshot so a reload does not bring the old data back.
+ */
+export async function startFresh(): Promise<void> {
+  await writeSnapshot(true);
+  await clearAllData();
+  try {
+    localStorage.setItem(LATEST_KEY, JSON.stringify(await exportBackup()));
+  } catch {
+    /* ignore quota errors */
+  }
+}
