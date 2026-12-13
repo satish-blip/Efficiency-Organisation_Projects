@@ -152,8 +152,88 @@ dialog::backdrop{background:#0b3d2c44;backdrop-filter:blur(2px)}
 .report{white-space:pre-wrap;font-size:13.5px;background:var(--soft);border-radius:12px;padding:12px;max-height:420px;overflow:auto}
 .legal{font-size:12px;color:var(--muted);margin-top:30px}
 .menu-btn{display:none}
+/* ---- fast entry & calmer layout ---- */
+.newbtn{min-height:36px;padding:0 14px}
+.appmenu{position:relative}
+.appmenu>summary{list-style:none}.appmenu>summary::-webkit-details-marker{display:none}
+.menu{position:absolute;right:0;top:calc(100% + 6px);z-index:40;min-width:250px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.14);display:flex;flex-direction:column}
+.menu button,.menu a{all:unset;box-sizing:border-box;display:flex;gap:10px;align-items:center;padding:9px 12px;border-radius:8px;cursor:pointer;font-size:14px;font-weight:600}
+.menu button:hover,.menu a:hover,.menu button:focus-visible,.menu a:focus-visible{background:var(--soft)}
+.menu .k{margin-left:auto}
+.menu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+.side .grp{font-size:11px;letter-spacing:.12em;font-weight:700;color:var(--muted);padding:12px 10px 6px}
+.side a.mini{padding:6px 10px}
+.side a.mini .n{width:22px;height:22px;font-size:11px;border-radius:6px}
+.side a.mini b{font-size:13.5px;font-weight:500}
+.side small.hot{color:var(--bad)}
+/* quick add */
+.qa{margin-bottom:16px}
+.qa-row{display:flex;gap:8px;align-items:flex-start;background:var(--card);border:1px solid color-mix(in srgb,var(--ink) 28%,transparent);border-radius:12px;padding:6px 6px 6px 12px}
+.qa-row:focus-within{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 18%,transparent)}
+.qa-plus{font-weight:800;font-size:18px;line-height:34px;color:var(--muted)}
+.qa-in{flex:1;border:0;outline:0;background:none;resize:none;font-size:15px;line-height:22px;padding:6px 0;min-height:34px;max-height:240px;overflow:auto}
+.qa-prev{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;font-size:12.5px;min-height:0}
+.qa-prev:empty{display:none}
+.qa-prev .pill{font-weight:600}
+.qa-prev .miss{background:var(--warnbg);color:var(--warn);border-color:transparent}
+.qa-hint{display:none;font-size:12px;color:var(--muted);margin-top:6px}
+.qa:focus-within .qa-hint{display:block}
+.qa-hint code{font-family:"JetBrains Mono",monospace;background:var(--soft);border-radius:4px;padding:0 4px}
+.qa-list{margin:6px 0 0;padding:0;list-style:none;font-size:13px;max-height:180px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+.qa-list li{padding:5px 10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.qa-list li+li{border-top:1px solid var(--line)}
+/* forms: chip choices, date shortcuts, details */
+.chipset{display:flex;flex-wrap:wrap;gap:6px}
+.chipset label,.pchip{position:relative;display:inline-flex}
+.chipset input,.pchip input,.stars input{position:absolute;opacity:0;width:1px;height:1px}
+.chipset span,.pchip span{display:inline-block;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:5px 12px;font-size:13px;font-weight:600;color:var(--ink);cursor:pointer;white-space:nowrap}
+.chipset span:hover,.pchip span:hover{border-color:var(--acc)}
+.chipset input:checked+span,.pchip input:checked+span{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+.chipset input:focus-visible+span,.pchip input:focus-visible+span,.stars input:focus-visible+label{outline:3px solid var(--blue);outline-offset:2px}
+.f .chipset,.f .datef,.f .pick,.f .starrow{font-weight:600;color:var(--ink)}
+.datef{display:flex;flex-direction:column;gap:6px}
+.dchips{display:flex;flex-wrap:wrap;gap:4px}
+.dchip{border:1px solid var(--line);background:none;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:600;cursor:pointer;color:var(--muted)}
+.dchip:hover{border-color:var(--acc);color:var(--ink)}
+.dchip.on{background:var(--soft);color:var(--ink);border-color:var(--acc)}
+details.more{margin-top:12px;border-top:1px dashed var(--line);padding-top:10px}
+details.more>summary{cursor:pointer;font-weight:700;font-size:13px;color:var(--muted);padding:4px 0;margin-bottom:6px}
+details.more>summary span{font-weight:500}
+details.more[open]>summary{margin-bottom:10px}
+.lede-big input{font-size:17px!important;padding:9px 11px!important;font-weight:600}
+.starrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.stars{display:inline-flex;flex-direction:row-reverse;gap:2px}
+.stars label{font-size:24px;line-height:1;color:var(--line);cursor:pointer;padding:0 1px}
+.stars input:checked~label,.stars label:hover,.stars label:hover~label{color:var(--s4)}
+.pick{display:flex;flex-direction:column;gap:6px}
+.pick input[type=search]{max-width:260px}
+.pick-list{display:flex;flex-wrap:wrap;gap:6px;max-height:196px;overflow:auto;padding:2px}
+.pchip.hide{display:none}
+.df .again{order:-1}
+.df .kh{font-size:11.5px;color:var(--muted);margin-right:auto}
+.tip{font-size:12px;color:var(--muted);font-weight:500}
+/* task tables: one-click done */
+.tbl td.ck{width:28px;padding-right:0}
+.tbl td.ck input{width:17px;height:17px;cursor:pointer;accent-color:var(--acc)}
+.tbl tr.isdone b{text-decoration:line-through;color:var(--muted)}
+/* notes: tucked away until used */
+details.notes{margin-top:18px;padding:0}
+details.notes>summary{cursor:pointer;padding:12px 18px;font-weight:700;color:var(--muted);font-size:14px}
+details.notes[open]>summary{padding-bottom:4px}
+details.notes textarea{display:block;margin:0 18px 16px;width:calc(100% - 36px)}
+/* command palette */
+.srch{position:relative}
+.cmdk{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:45;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.16);padding:6px;max-height:min(70vh,460px);overflow:auto;min-width:320px}
+.cmdk .g{font-size:11px;letter-spacing:.1em;font-weight:700;color:var(--muted);padding:6px 10px 2px}
+.cmdk .it{display:flex;gap:10px;align-items:center;padding:7px 10px;border-radius:8px;cursor:pointer;font-size:13.5px}
+.cmdk .it.on,.cmdk .it:hover{background:var(--soft)}
+.cmdk .it small{color:var(--muted);margin-left:auto;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:50%}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px}
+@media (max-width:600px){.f{grid-template-columns:1fr}.f label{grid-column:1/-1}.newbtn .t{display:none}.srch .kbd{display:none}.top{flex-wrap:wrap;row-gap:8px}.top .home{white-space:nowrap}.top .srch{order:10;flex-basis:100%}.side{top:104px!important}.qa-in{font-size:14px}.sec-h .acts{width:100%;justify-content:flex-start}.sec-h{flex-wrap:wrap}.sec-h>.n{display:none}.top{gap:6px}#themeBtn{display:none}.menu .mob-only{display:flex}}
+.menu .mob-only{display:none}
+.qa-in:placeholder-shown{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:880px){.top .kbd,.top .tag{display:none}.top{gap:8px;padding:10px 12px}.shell{grid-template-columns:1fr}.side{position:fixed;inset:57px auto 0 0;width:270px;background:var(--bg);z-index:25;transform:translateX(-100%);transition:transform .2s}.side.open{transform:none}.menu-btn{display:grid}.srch{min-width:0;flex:1}.hdr .lede{display:none}main{padding:16px}.wl{grid-template-columns:110px 1fr 44px}.wl>:last-child{display:none}}
-@media print{.top,.side,.hdr,.acts,.toolbar,.notes{display:none!important}.shell{display:block}main{background:none}}
+@media print{.top,.side,.hdr,.acts,.toolbar,.notes,.qa{display:none!important}.shell{display:block}main{background:none}}
 </style>
 <style id="eo-design-css">
 /* eo-design:begin */
@@ -639,21 +719,25 @@ dialog::backdrop{background:#0b3d2c44;backdrop-filter:blur(2px)}
   <a class="home" href="../../">← Tools</a>
   <span class="tag">TEAM OS</span>
   <span class="sp"></span>
-  <label class="srch"><span aria-hidden="true">⌕</span><input id="gsearch" placeholder="Search people, projects, tasks…" aria-label="Search everything"><span class="kbd">/</span></label>
-  <a class="ibtn" href="#settings" title="Settings: design theme and appearance" aria-label="Settings" style="text-decoration:none">⚙</a>
+  <label class="srch"><span aria-hidden="true">⌕</span><input id="gsearch" placeholder="Find or jump to anything…" aria-label="Find people, projects, tasks or a page" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="cmdk"><span class="kbd">/</span></label>
+  <button type="button" class="btn primary newbtn" id="newBtn" onclick="quickNew()" title="Add tasks fast (N)">+ <span class="t">New</span></button>
   <button type="button" class="eo-mm-toggle" data-eo-minimal-toggle aria-pressed="false" aria-label="Minimalistic Mode" title="Minimalistic Mode: fewer distractions (Alt+M)"><span class="eo-mm-l">Minimalistic Mode</span><span class="eo-mm-s">Off</span></button>
   <button class="ibtn" id="themeBtn" title="Switch light / dark (Shift+D)" aria-label="Switch light / dark">☾</button>
+  <details class="appmenu" id="appMenu"><summary class="ibtn" title="App menu: download, start fresh, settings" aria-label="App menu">⋯</summary><div class="menu" role="menu">
+    <button type="button" role="menuitem" onclick="closeMenu();downloadDialog()">⤓ Download app (.html)</button>
+    <button type="button" role="menuitem" onclick="closeMenu();teamSetup(true)">✦ Start fresh with my team</button>
+    <button type="button" role="menuitem" onclick="closeMenu();teamSetup(false)">👥 Add several people</button>
+    <button type="button" role="menuitem" class="mob-only" onclick="closeMenu();$('#themeBtn').click()">☾ Light / dark</button>
+    <hr><a role="menuitem" href="#settings" onclick="closeMenu()">⚙ Settings &amp; design theme</a>
+    <a role="menuitem" href="#backup" onclick="closeMenu()">⟲ Backup &amp; recovery</a>
+    <button type="button" role="menuitem" onclick="closeMenu();shortcuts()">⌨ Keyboard shortcuts <span class="kbd k">?</span></button>
+  </div></details>
 </header>
-<div class="hdr">
-  <h1>Team OS</h1>
-  <div class="lede">Org chart, people, projects, tasks, feedback and meeting notes for a small team. <b>Your data stays in this browser on this computer</b>: nothing is saved to GitHub or any server.</div>
-  <div class="hacts"><div class="eo-adv eo-adv-inline" data-open="false"><button type="button" class="eo-adv-btn" aria-expanded="false" aria-controls="hdr-more"><span class="eo-adv-ch" aria-hidden="true">▸</span>App options</button><div class="eo-adv-body" id="hdr-more"><button class="btn" onclick="teamSetup(true)" title="Remove the sample data and enter your own team">✦ Start fresh with my team</button><button class="btn eo-min-only" onclick="downloadDialog()" title="Save this app as one HTML file you can open anywhere, offline">⤓ Download app (.html)</button></div></div><button class="btn primary eo-min-hide" onclick="downloadDialog()" title="Save this app as one HTML file you can open anywhere, offline">⤓ Download app (.html)</button></div>
-</div>
 <div class="shell">
   <nav class="side" id="side" aria-label="Modules"></nav>
   <main id="main"></main>
 </div>
-<dialog id="dlg"><form method="dialog" id="dlgForm"><div class="dh"><h3 id="dlgT"></h3><button class="ibtn" value="cancel" aria-label="Close">✕</button></div><div class="db" id="dlgB"></div><div class="df" id="dlgF"></div></form></dialog>
+<dialog id="dlg"><form method="dialog" id="dlgForm"><div class="dh"><h3 id="dlgT"></h3><button class="ibtn" type="button" onclick="dlg.close()" aria-label="Close">✕</button></div><div class="db" id="dlgB"></div><div class="df" id="dlgF"></div></form></dialog>
 <div class="toast" id="toast" role="status"></div>
 <input type="file" id="fileIn" hidden>
 
@@ -671,7 +755,7 @@ const MTYPE = {one_on_one:"1:1",project_review:"Project review",team_meeting:"Te
 const MSTAT = {pending:"Pending",done:"Done",missed:"Missed"};
 const RTYPE = {dotted:"Dotted line",functional:"Functional",project:"Project"};
 const MODS = [
-  ["org","Org chart","double-click a name to open"],
+  ["org","Org chart","who reports to whom"],
   ["dashboard","Dashboard","health, workload, risks"],
   ["people","People","directory & profiles"],
   ["projects","Projects","list · kanban · gantt"],
@@ -686,9 +770,9 @@ const MODS = [
 
 /* ---------- Minimalistic Mode (shared runtime in the eo-minimal block above) ---------- */
 const calm = () => !!(window.EOMinimal && EOMinimal.get());
-/** Normal mode: the usual confirm(). Minimalistic Mode: no pop-up; the change happens and a calm Undo bar restores the data exactly. */
+/** No "Are you sure?" pop-ups in either mode: the change happens and an Undo bar restores the data exactly (everything else in the app can be undone this way too). */
 function sure(msg, label) {
-  if (!calm()) return msg ? confirm(msg) : true;
+  if (!window.EOMinimal) return msg ? confirm(msg) : true;
   const before = JSON.stringify(S);
   label = label || (/recycle bin/.test(msg) ? "Moved to the recycle bin." : /permanently/.test(msg) ? "Deleted permanently." : /demo team/.test(msg) ? "Demo data loaded." : /Remove all/.test(msg) ? "All data cleared." : /report to/.test(msg) ? "Manager changed." : /snapshot/.test(msg) ? "Snapshot restored." : "Done.");
   setTimeout(() => EOMinimal.undo(label, () => { S = JSON.parse(before); save("Undo: " + label); toast("Undone"); }), 0);
@@ -780,7 +864,13 @@ function softDelete(kind, id) {
   S.bin.unshift({kind, rec, at:new Date().toISOString()});
   if (kind === "people") { S.people.forEach(p => { if (p.manager_id === id) p.manager_id = rec.manager_id || null; }); S.lines = S.lines.filter(l => l.employee_id !== id && l.manager_id !== id); }
   save(`Deleted ${kind.replace(/s$/, "")} “${rec.name || rec.title || rec.comments?.slice(0, 30) || ""}”`);
-  toast("Moved to the recycle bin");
+}
+/** Runs a change and offers Undo for it (restores the whole data set exactly as it was). */
+function withUndo(label, fn) {
+  const before = JSON.stringify(S);
+  fn();
+  if (window.EOMinimal) EOMinimal.undo(label, () => { S = JSON.parse(before); save("Undo: " + label); toast("Undone"); });
+  else toast(label);
 }
 function wouldLoop(empId, mgrId) { let cur = mgrId, n = 0; while (cur && n++ < 500) { if (cur === empId) return true; cur = person(cur)?.manager_id; } return false; }
 
@@ -828,17 +918,39 @@ const statusPill = s => `<span class="pill ${s === "completed" ? "b-ok" : s === 
 function dueText(t) { if (!t.due_date) return "—"; if (t.status === "completed") return fmtDate(t.due_date); const d = daysBetween(todayISO(), t.due_date); return d < 0 ? `<span class="pill b-bad">${-d}d overdue</span>` : d === 0 ? `<span class="pill b-warn">Today</span>` : d <= 7 ? `${fmtDate(t.due_date)} <span class="muted">(${d}d)</span>` : fmtDate(t.due_date); }
 
 /* ---------- rendering frame ---------- */
+const UI = "teamos-lite-ui"; // remembered list views and filters, so pages open the way you left them
 let route = "dashboard", view = {projects:"list", tasks:"list", org:"tree", feedback:"list"}, filters = {};
+try { const u = JSON.parse(localStorage.getItem(UI)); if (u) { Object.assign(view, u.view || {}); filters = u.filters || {}; } } catch (e) {}
+const ME = "teamos-lite-me"; // "who are you?" (Settings): used as the default reviewer, attendee and for @me / "Mine"
+const meId = () => { const id = localStorage.getItem(ME); return id && person(id) ? id : null; };
+/** Live one-line status for each main module, so the sidebar says what needs attention instead of what the page is. */
+function sideStatus(k) {
+  const open = S.tasks.filter(t => t.status !== "completed"), over = open.filter(isOverdue).length;
+  switch (k) {
+    case "org": return [`${S.people.length} people · ${S.teams.length} teams`];
+    case "dashboard": { const red = S.projects.filter(p => p.status !== "completed" && projectStats(p).health === "red").length; return red ? [`${red} project${red > 1 ? "s" : ""} off track`, 1] : ["all projects on track"]; }
+    case "people": return [`${S.people.length} people`];
+    case "projects": return [`${S.projects.filter(p => p.status === "in_progress").length} active`];
+    case "tasks": return over ? [`${open.length} open · ${over} overdue`, 1] : [`${open.length} open`];
+    case "feedback": { const n = S.feedback.filter(f => f.follow_up_status === "open" || f.follow_up_status === "in_progress").length; return [n ? `${n} follow-up${n > 1 ? "s" : ""} open` : "no open follow-ups"]; }
+    case "meetings": { const n = S.meetings.reduce((a, m) => a + (m.action_items || []).filter(x => !x.done).length, 0); return [n ? `${n} open action${n > 1 ? "s" : ""}` : "no open actions"]; }
+  }
+  return [""];
+}
 function renderSide() {
-  $("#side").innerHTML = `<div class="t">MODULES</div>` + MODS.map(([k, t, s], i) => (i === 7 ? `<div class="div"></div>` : "") +
-    `<a href="#${k}" class="${route === k ? "on" : ""}"><span class="n">${i + 1}</span><span><b>${t}</b><small>${s}</small></span></a>`).join("") +
-    `<div class="foot">Saved in this browser only. ${S.people.length} people · ${S.projects.length} projects · ${S.tasks.length} tasks</div>`;
+  $("#side").innerHTML = `<div class="t">TEAM</div>` + MODS.map(([k, t], i) => {
+    if (i >= 7) return (i === 7 ? `<div class="grp">TOOLS</div>` : "") + `<a href="#${k}" class="mini ${route === k ? "on" : ""}"><span class="n">${i + 1}</span><span><b>${t}</b></span></a>`;
+    const [s, hot] = sideStatus(k);
+    return `<a href="#${k}" class="${route === k ? "on" : ""}"><span class="n">${i + 1}</span><span><b>${t}</b><small class="${hot ? "hot" : ""}">${esc(s)}</small></span></a>`;
+  }).join("") +
+    `<div class="foot">🔒 Your data stays in this browser on this computer. Nothing is sent to GitHub or any server.<br>Press <span class="kbd">N</span> to add a task, <span class="kbd">?</span> for shortcuts.</div>`;
 }
 const N = k => MODS.findIndex(m => m[0] === k) + 1;
 function head(i, title, sub, acts = "") { return `<div class="sec-h"><span class="n">${i}</span><div><h2>${title}</h2><p>${sub}</p></div><div class="acts">${calm() ? splitActs(acts) : acts}</div></div>`; }
 function notesCard(key) {
   let all = {}; try { all = JSON.parse(localStorage.getItem(NOTES)) || {}; } catch (e) {}
-  return `<div class="card notes" style="margin-top:18px"><h3>📝 My notes</h3><p class="sub">Saved in this browser only, as you type.</p><textarea data-notes="${key}" placeholder="e.g. decisions, reminders, what to follow up…">${esc(all[key] || "")}</textarea></div>`;
+  const txt = all[key] || "";
+  return `<details class="card notes"${txt.trim() ? " open" : ""}><summary>📝 My notes for this page${txt.trim() ? "" : ` <span class="tip">(empty, click to write)</span>`}</summary><textarea data-notes="${key}" placeholder="Saved in this browser as you type: decisions, reminders, what to follow up…">${esc(txt)}</textarea></details>`;
 }
 function render() {
   const h = location.hash.slice(1).split("/"); route = MODS.some(m => m[0] === h[0]) ? h[0] : (h[0] === "person" || h[0] === "project" || h[0] === "search" ? h[0] : "org");
@@ -851,6 +963,7 @@ function render() {
   if (keepOpen) m.querySelectorAll(".toolbar .eo-adv").forEach(a => { a.dataset.open = "true"; a.querySelector(".eo-adv-btn").setAttribute("aria-expanded", "true"); });
   render.last = location.hash;
   $("#side").classList.remove("open");
+  try { localStorage.setItem(UI, JSON.stringify({view, filters})); } catch (e) {}
 }
 window.addEventListener("hashchange", () => { render(); window.scrollTo(0, 0); });
 if (window.EOMinimal) EOMinimal.onChange(() => { if (S) render(); });
@@ -880,7 +993,7 @@ function dashboard() {
   const next = calm() ? `<div class="card next-step"><h3>Your next step</h3><p class="sub">${over.length ? `${over.length} overdue task${over.length > 1 ? "s" : ""} first, then what is due in the next 7 days.` : "Nothing is overdue. These are due in the next 7 days."} Open one to update it.</p>
     ${nextUp.length ? `<ol class="next-list">${nextUp.map(x => `<li><button type="button" class="next-item" onclick="editTask('${x.id}')"><b>${esc(x.name)}</b><span class="muted">${esc(pname(x.assignee_id))} · ${esc(project(x.project_id)?.name || "No project")}</span><span class="${isOverdue(x) ? "late" : "muted"}">${dueText(x)}</span></button></li>`).join("")}</ol>` : `<div class="empty">Nothing due in the next 7 days.</div>`}
     <p style="margin:12px 0 0"><a class="btn primary" href="#tasks">Open all tasks</a></p></div>` : "";
-  return head(N("dashboard"), "Dashboard", "Where the team stands today: delivery health, workload and what is coming up.", `<button class="btn" onclick="print()">Print</button>`) + next +
+  return head(N("dashboard"), "Dashboard", "Where the team stands today: delivery health, workload and what is coming up.", `<button class="btn" onclick="print()">Print</button>`) + quickBar("dash") + next +
   wrapCalm(`<div class="grid g5" style="margin-bottom:16px">
     ${kpi("Team size", S.people.length, `${S.teams.length} teams`)}
     ${kpi("Active projects", active.length, `${hc.red} off track · ${hc.amber} at risk`)}
@@ -932,8 +1045,8 @@ function personPage(id) {
     <div class="grid g5" style="margin-bottom:12px">${kpi("Tasks completed", done.length, `${ts.length - done.length} still open`)}${kpi("Projects", prs.length, `${led.length} led · ${msDone} milestone${msDone === 1 ? "" : "s"} hit`)}${kpi("Action items", acts.filter(a => a.done).length + "/" + acts.length, "done / owned")}${kpi("Feedback", fb.length, `received${rat.length ? " · avg " + (rat.reduce((a, b) => a + b, 0) / rat.length).toFixed(1) + "/5" : ""} · ${given} given`)}${kpi("Meetings", mt.length, "attended")}</div>
     ${done.length ? `<b>Recently completed</b><div class="tblw"><table class="tbl"><tr><th>Task</th><th>Project</th><th>Completed</th></tr>${done.slice(0, 10).map(t => `<tr class="click" onclick="editTask('${t.id}')"><td>✓ ${esc(t.name)}</td><td>${esc(project(t.project_id)?.name || "—")}</td><td class="mono">${fmtDate(t.completed_at || t.due_date)}</td></tr>`).join("")}</table></div>` : `<div class="muted">No completed tasks yet.</div>`}
     ${acts.length ? `<div style="margin-top:10px"><b>Action items</b>${acts.map(a => `<div>${a.done ? "☑" : "☐"} ${esc(a.description)} <span class="muted">· ${esc(a.m.title)}${a.due_date ? " · " + fmtDate(a.due_date) : ""}</span></div>`).join("")}</div>` : ""}</div>`;
-  return `<p><a href="#org">← Org chart</a> · <a href="#people">People</a></p>` + `<div class="sec-h"><span class="av" style="width:46px;height:46px;font-size:16px">${initials(p.name)}</span><div><h2>${esc(p.name)}</h2><p>${esc(p.job_title || "")} · ${esc(team(p.team_id)?.name || "No team")} · reports to ${esc(pname(p.manager_id))}</p><div class="chips" style="margin-top:6px">${(p.skills || []).map(s => `<span class="pill">${esc(s)}</span>`).join("")}</div></div><div class="acts"><button class="btn" onclick="editPerson('${id}')">Edit</button><button class="btn" onclick="editFeedback(null,'${id}')">+ Feedback</button><button class="btn" onclick="editTask(null,{assignee_id:'${id}'})">+ Task</button><button class="btn danger" onclick="if(sure('Move ${esc(p.name).replace(/'/g, "")} to the recycle bin?')){softDelete('people','${id}');location.hash='people'}">Delete</button></div></div>
-  ${contrib}<div class="prof">
+  return `<p><a href="#org">← Org chart</a> · <a href="#people">People</a></p>` + `<div class="sec-h"><span class="av" style="width:46px;height:46px;font-size:16px">${initials(p.name)}</span><div><h2>${esc(p.name)}</h2><p>${esc(p.job_title || "")} · ${esc(team(p.team_id)?.name || "No team")} · reports to ${esc(pname(p.manager_id))}</p><div class="chips" style="margin-top:6px">${(p.skills || []).map(s => `<span class="pill">${esc(s)}</span>`).join("")}</div></div><div class="acts"><button class="btn" onclick="editPerson('${id}')">Edit</button><button class="btn" onclick="editFeedback(null,'${id}')">+ Feedback</button><button class="btn" onclick="editMeeting(null,{meeting_type:'one_on_one',attendee_ids:[${[meId(), id].filter((x, i, a) => x && a.indexOf(x) === i).map(x => `'${x}'`).join(",")}]})">+ 1:1 notes</button><button class="btn danger" onclick="if(sure('Move this person to the recycle bin?')){softDelete('people','${id}');location.hash='people'}">Delete</button></div></div>
+  ${quickBar("person", {assignee_id:id}, `Add a task for ${p.name.split(" ")[0]}… e.g. Review results #project fri`)}${contrib}<div class="prof">
     <div class="card"><h3>Workload</h3><p class="sub">${wlPill(w.status)}</p><div class="kpi" style="border:0;padding:0"><div class="v">${w.alloc}%</div><div class="h">${w.open} open tasks · ${w.overdue} overdue · ${w.week} due this week · ${w.projects} active projects</div></div></div>
     <div class="card"><h3>Reporting</h3><p class="sub">Chain: ${chain.map(x => `<a href="#person/${x.id}">${esc(x.name)}</a>`).join(" › ") || "top of the organisation"} › <b>${esc(p.name)}</b></p>
       <div>Direct reports: ${reports.map(x => `<a href="#person/${x.id}">${esc(x.name)}</a>`).join(", ") || "—"}</div>
@@ -942,7 +1055,7 @@ function personPage(id) {
     <div class="card"><h3>Areas of responsibility</h3><p class="sub">${esc(p.responsibilities || "—")}</p><h3>Notes</h3><p class="sub">${esc(p.notes || "—")}</p></div>
   </div>
   <div class="grid g2" style="margin-top:16px">
-    <div class="card"><h3>Tasks</h3>${taskTable(ts.slice(0, 25), true)}</div>
+    <div class="card" style="grid-column:1/-1"><h3>Tasks</h3>${taskTable(ts.slice(0, 25), true)}</div>
     <div class="card"><h3>Projects</h3><table class="tbl"><tr><th>Project</th><th>Role</th><th>Alloc.</th><th>Status</th></tr>${prs.map(pr => { const m = (pr.members || []).find(m => m.employee_id === id); return `<tr class="click" onclick="location.hash='project/${pr.id}'"><td>${esc(pr.name)}</td><td>${pr.project_manager_id === id ? "PM" : esc(m?.role || "")}</td><td class="mono">${m ? m.allocation_pct + "%" : "—"}</td><td>${statusPill(pr.status)}</td></tr>`; }).join("") || `<tr><td colspan=4 class="muted">No projects.</td></tr>`}</table></div>
     <div class="card"><h3>Feedback</h3><p class="sub">Rating trend: ${spark(fb.filter(f => f.rating).reverse().map(f => +f.rating))}</p>${feedbackList(fb.slice(0, 10), true)}</div>
     <div class="card"><h3>Meetings</h3>${mt.slice(0, 10).map(m => `<div style="margin-bottom:8px"><b class="mono">${fmtDate(m.date)}</b> ${esc(m.title)} <span class="pill">${MTYPE[m.meeting_type]}</span></div>`).join("") || `<div class="muted">No meetings.</div>`}</div>
@@ -955,26 +1068,28 @@ function spark(vals) {
 }
 const peopleOpts = (sel, blank = "—") => `<option value="">${blank}</option>` + [...S.people].sort((a, b) => a.name.localeCompare(b.name)).map(p => `<option value="${p.id}"${p.id === sel ? " selected" : ""}>${esc(p.name)}</option>`).join("");
 const projOpts = (sel) => `<option value="">—</option>` + S.projects.map(p => `<option value="${p.id}"${p.id === sel ? " selected" : ""}>${esc(p.name)}</option>`).join("");
-function editPerson(id) {
-  const p = id ? person(id) : {name:"", job_title:"", manager_id:null, team_id:null, skills:[], responsibilities:"", notes:""};
+function editPerson(id, preset = {}) {
+  const p = id ? person(id) : {name:"", job_title:"", manager_id:null, team_id:null, skills:[], responsibilities:"", notes:"", ...preset};
   const lines = S.lines.filter(l => l.employee_id === id);
   dialog(id ? "Edit person" : "New person", `<div class="f">
-    <label>Name *<input name="name" required value="${esc(p.name)}"></label>
-    <label>Job title<input name="job_title" value="${esc(p.job_title)}"></label>
+    <label>Name *<input name="name" required value="${esc(p.name)}" placeholder="First and last name"></label>
+    <label>Job title<input name="job_title" value="${esc(p.job_title)}" list="titleList" placeholder="optional"><datalist id="titleList">${[...new Set(S.people.map(x => x.job_title).filter(Boolean))].sort().map(t => `<option value="${esc(t)}">`).join("")}</datalist></label>
     <label>Manager<select name="manager_id">${peopleOpts(p.manager_id, "No manager")}</select></label>
-    <label>Team<input name="team" list="teamList" value="${esc(team(p.team_id)?.name || "")}"><datalist id="teamList">${S.teams.map(t => `<option value="${esc(t.name)}">`).join("")}</datalist></label>
-    <label class="w">Skills (comma separated)<input name="skills" value="${esc((p.skills || []).join(", "))}"></label>
+    <label>Team<input name="team" list="teamList" value="${esc(team(p.team_id)?.name || "")}" placeholder="pick or type a new one"><datalist id="teamList">${S.teams.map(t => `<option value="${esc(t.name)}">`).join("")}</datalist></label>
+  </div>
+  <details class="more"${(p.skills || []).length || p.responsibilities || p.notes || lines.length ? " open" : ""}><summary>More details <span>(skills, responsibilities, notes, dotted lines)</span></summary><div class="f">
+    <label class="w">Skills <span class="tip">comma separated</span><input name="skills" value="${esc((p.skills || []).join(", "))}" placeholder="e.g. Reserving, Python, IFRS 17"></label>
     <label class="w">Areas of responsibility<textarea name="responsibilities">${esc(p.responsibilities)}</textarea></label>
     <label class="w">Notes<textarea name="notes">${esc(p.notes)}</textarea></label>
-    <label class="w">Matrix / dotted-line managers (one per line: Name | dotted, functional or project)<textarea name="lines" placeholder="Satish Kumar | dotted">${esc(lines.map(l => `${pname(l.manager_id)} | ${l.relationship_type}`).join("\n"))}</textarea></label>
-  </div><p class="muted" style="font-size:12px">This is not an HR record: no employee IDs, salary, contact or personal data.</p>`, fd => {
+    <label class="w">Matrix / dotted-line managers <span class="tip">one per line: Name | dotted, functional or project</span><textarea name="lines" placeholder="Satish Kumar | dotted">${esc(lines.map(l => `${pname(l.manager_id)} | ${l.relationship_type}`).join("\n"))}</textarea></label>
+  </div></details><p class="muted" style="font-size:12px">This is not an HR record: no employee IDs, salary, contact or personal data.</p>`, fd => {
     const name = fd.get("name").trim(); if (!name) return "Name is required.";
     const mgr = fd.get("manager_id") || null;
     const rec = id ? p : {id:uid()};
     if (mgr && (mgr === rec.id || wouldLoop(rec.id, mgr))) return "That manager would create a reporting loop.";
     const newLines = [];
     for (const ln of fd.get("lines").split("\n").map(s => s.trim()).filter(Boolean)) {
-      const [n, t = "dotted"] = ln.split("|").map(s => s.trim()); const m = S.people.find(x => x.name.toLowerCase() === n.toLowerCase());
+      const [n, t = "dotted"] = ln.split("|").map(s => s.trim()); const m = findPerson(n);
       if (!m) return `Matrix manager “${n}” not found.`; if (m.id === rec.id) return "A person cannot be their own matrix manager.";
       newLines.push({id:uid(), employee_id:rec.id, manager_id:m.id, relationship_type:RTYPE[t.toLowerCase()] ? t.toLowerCase() : "dotted"});
     }
@@ -982,7 +1097,8 @@ function editPerson(id) {
     if (!id) S.people.push(rec);
     S.lines = S.lines.filter(l => l.employee_id !== rec.id).concat(newLines);
     save(`${id ? "Updated" : "Added"} person “${name}”`);
-  });
+  }, id ? `<button class="btn danger" type="button" onclick="dlg.close();if(sure(null,'Moved to the recycle bin.')){softDelete('people','${id}');if(location.hash.includes('${id}'))location.hash='people'}">Delete</button>` : "",
+  id ? null : fd => editPerson(null, {manager_id:fd.get("manager_id") || null, team_id:teamIdFor(fd.get("team"))}));
 }
 function editTeams() {
   dialog("Teams", `<p class="muted">One team per line. Format: Team name | parent team (optional). Removing a line removes the team from its members.</p><div class="f"><label class="w"><textarea name="teams" style="min-height:200px">${esc(S.teams.map(t => t.name + (t.parent_team_id ? " | " + (team(t.parent_team_id)?.name || "") : "")).join("\n"))}</textarea></label></div>`, fd => {
@@ -1007,7 +1123,7 @@ function org() {
   else if (v === "outline") { const ol = (p, d) => `<div style="padding-left:${d * 22}px;margin:3px 0">${d ? "└ " : ""}<a href="#person/${p.id}"><b>${esc(p.name)}</b></a> <span class="muted">${esc(p.job_title || "")}</span></div>` + kids(p.id).map(k => ol(k, d + 1)).join(""); body = kids(null).map(r => ol(r, 0)).join(""); }
   else body = `<div class="grid g2">${[...S.teams, {id:null, name:"No team"}].map(t => { const m = S.people.filter(p => (p.team_id || null) === t.id); return m.length ? `<div class="card"><h3>${esc(t.name)}</h3><p class="sub">${m.length} people${t.parent_team_id ? " · part of " + esc(team(t.parent_team_id)?.name) : ""}</p>${m.map(p => `<div><a href="#person/${p.id}">${esc(p.name)}</a> <span class="muted">${esc(p.job_title || "")} · reports to ${esc(pname(p.manager_id))}</span></div>`).join("")}</div>` : ""; }).join("")}</div>`;
   return head(N("org"), "Org chart", "Primary reporting lines as a tree, with matrix lines shown on each card.", `<div class="seg">${[["tree", "Chart"], ["outline", "Outline"], ["team", "By team"]].map(([k, l]) => `<button class="${v === k ? "on" : ""}" onclick="view.org='${k}';render()">${l}</button>`).join("")}</div>`) +
-  `<div class="card"><div class="toolbar"><input placeholder="Find person…" value="${esc(filters.org || "")}" oninput="filters.org=this.value;rerenderKeep(this)"><button class="btn" onclick="orgCollapsed.clear();render()">⊕ Expand all</button><button class="btn" onclick="S.people.forEach(p=>{if(S.people.some(k=>k.manager_id===p.id))orgCollapsed.add(p.id)});S.people.filter(p=>!p.manager_id).forEach(p=>orgCollapsed.delete(p.id));render()">⊖ Collapse</button><span style="flex:1"></span><button class="btn" onclick="teamSetup(false)">+ Add people</button><button class="btn" onclick="teamSetup(true)">✦ Start fresh</button></div>${body}</div>` + notesCard("org");
+  `<div class="card"><div class="toolbar"><input placeholder="Find person…" value="${esc(filters.org || "")}" oninput="filters.org=this.value;rerenderKeep(this)"><button class="btn" onclick="orgCollapsed.clear();render()">⊕ Expand all</button><button class="btn" onclick="S.people.forEach(p=>{if(S.people.some(k=>k.manager_id===p.id))orgCollapsed.add(p.id)});S.people.filter(p=>!p.manager_id).forEach(p=>orgCollapsed.delete(p.id));render()">⊖ Collapse</button><span style="flex:1"></span><button class="btn" onclick="teamSetup(false)">+ Add people</button></div>${body}</div>` + notesCard("org");
 }
 function toggleOrg(id) { orgCollapsed.has(id) ? orgCollapsed.delete(id) : orgCollapsed.add(id); render(); }
 org.after = () => {
@@ -1037,7 +1153,7 @@ function projects() {
   if (v === "list") body = `<div class="tblw"><table class="tbl"><tr><th>Project</th><th>Client</th><th>PM</th><th>Dates</th><th>Status</th><th>Priority</th><th>Progress</th><th>Health</th></tr>${list.map(({p, s}) => `<tr class="click" onclick="location.hash='project/${p.id}'"><td><b>${esc(p.name)}</b><br><span class="muted">${(p.members || []).length} members · ${s.open} open tasks</span></td><td>${esc(p.client)}</td><td>${esc(pname(p.project_manager_id))}</td><td class="mono" style="font-size:12px">${fmtDate(p.start_date)}<br>${fmtDate(p.end_date)}</td><td>${statusPill(p.status)}</td><td>${prioPill(p.priority)}</td><td><div class="bar"><i style="width:${s.progress}%"></i></div><span class="muted">${s.progress}%</span></td><td>${healthPill(s.health)}</td></tr>`).join("") || `<tr><td colspan=8 class="empty">No projects.</td></tr>`}</table></div>`;
   else if (v === "kanban") body = `<div class="kb">${Object.entries(PSTAT).map(([k, l]) => `<div class="kc" data-col="${k}"><h4>${l}<span class="muted">${list.filter(x => x.p.status === k).length}</span></h4>${list.filter(x => x.p.status === k).map(({p, s}) => `<div class="ki" draggable="true" data-id="${p.id}" onclick="location.hash='project/${p.id}'"><b>${esc(p.name)}</b><br>${healthPill(s.health)} <span class="muted">${s.progress}% · ${esc(pname(p.project_manager_id))}</span></div>`).join("")}</div>`).join("")}</div>`;
   else body = gantt(list.map(x => x.p));
-  return head(N("projects"), "Projects", "Status, staffing and automatic RAG health. Health looks at dates, progress against time used, overdue and blocked tasks and missed milestones (same rules as the full-stack version).", `<div class="seg">${[["list", "List"], ["kanban", "Kanban"], ["gantt", "Gantt"]].map(([k, l]) => `<button class="${v === k ? "on" : ""}" onclick="view.projects='${k}';render()">${l}</button>`).join("")}</div><button class="btn primary" onclick="editProject()">+ Project</button>`) +
+  return head(N("projects"), "Projects", "Status, staffing and health. Health (RAG) is worked out for you from dates, progress, overdue and blocked tasks and missed milestones.", `<div class="seg">${[["list", "List"], ["kanban", "Kanban"], ["gantt", "Gantt"]].map(([k, l]) => `<button class="${v === k ? "on" : ""}" onclick="view.projects='${k}';render()">${l}</button>`).join("")}</div><button class="btn primary" onclick="editProject()">+ Project</button>`) +
   `<div class="card"><div class="toolbar"><input placeholder="Filter projects…" value="${esc(filters.proj || "")}" oninput="filters.proj=this.value;rerenderKeep(this)"><select onchange="filters.projStatus=this.value;render()"><option value="">All statuses</option>${opts(PSTAT, sf)}</select></div>${body}</div>` + notesCard("projects");
 }
 projects.after = () => kanbanDnD((id, col) => { const p = project(id); if (p && p.status !== col) { p.status = col; save(`Moved project “${p.name}” to ${PSTAT[col]}`); } });
@@ -1057,71 +1173,100 @@ function gantt(list) {
 function projectPage(id) {
   const p = project(id); if (!p) return `<div class="empty">Project not found. <a href="#projects">Back</a></div>`;
   const s = projectStats(p), ts = S.tasks.filter(t => t.project_id === id), mt = S.meetings.filter(m => m.project_id === id);
-  return `<p><a href="#projects">← Projects</a></p>` + `<div class="sec-h"><span class="n">▤</span><div><h2>${esc(p.name)}</h2><p>${esc(p.client || "")} · PM ${esc(pname(p.project_manager_id))} · ${fmtDate(p.start_date)} → ${fmtDate(p.end_date)}</p><p>${statusPill(p.status)} ${prioPill(p.priority)} ${healthPill(s.health)} <span class="muted">${esc(s.reasons.join(" · "))}</span></p></div><div class="acts"><button class="btn" onclick="editProject('${id}')">Edit</button><button class="btn" onclick="editTask(null,{project_id:'${id}'})">+ Task</button><button class="btn danger" onclick="if(sure('Move this project to the recycle bin?')){softDelete('projects','${id}');location.hash='projects'}">Delete</button></div></div>
+  return `<p><a href="#projects">← Projects</a></p>` + `<div class="sec-h"><span class="n">▤</span><div><h2>${esc(p.name)}</h2><p>${esc(p.client || "")} · PM ${esc(pname(p.project_manager_id))} · ${fmtDate(p.start_date)} → ${fmtDate(p.end_date)}</p><p>${statusPill(p.status)} ${prioPill(p.priority)} ${healthPill(s.health)} <span class="muted">${esc(s.reasons.join(" · "))}</span></p></div><div class="acts"><button class="btn" onclick="editProject('${id}')">Edit</button><button class="btn" onclick="editMeeting(null,{meeting_type:'project_review',project_id:'${id}',attendee_ids:(project('${id}').members||[]).map(m=>m.employee_id)})">+ Review notes</button><button class="btn danger" onclick="if(sure('Move this project to the recycle bin?')){softDelete('projects','${id}');location.hash='projects'}">Delete</button></div></div>
+  ${quickBar("project", {project_id:id}, `Add a task to ${p.name}… e.g. Draft paper @name fri`)}
   <div class="grid g5" style="margin-bottom:16px">${kpi("Progress", s.progress + "%", `${s.tasks} tasks`)}${kpi("Open tasks", s.open, `${s.overdue} overdue · ${s.blocked} blocked`)}${kpi("Team", (p.members || []).length, (p.members || []).reduce((a, m) => a + (+m.allocation_pct || 0), 0) + "% total allocation")}</div>
   <div class="grid g2">
     <div class="card"><h3>Team & allocation</h3><table class="tbl"><tr><th>Person</th><th>Role</th><th>Allocation</th><th>Their total</th></tr>${(p.members || []).map(m => { const w = workload(m.employee_id); return `<tr><td><a href="#person/${m.employee_id}">${esc(pname(m.employee_id))}</a></td><td>${esc(m.role)}</td><td class="mono">${m.allocation_pct}%</td><td>${wlPill(w.status)} <span class="mono muted">${w.alloc}%</span></td></tr>`; }).join("") || `<tr><td colspan=4 class="muted">No members.</td></tr>`}</table></div>
     <div class="card"><h3>Milestones</h3><table class="tbl"><tr><th>Milestone</th><th>Due</th><th>Status</th></tr>${(p.milestones || []).map(m => `<tr><td>${esc(m.name)}</td><td class="mono">${fmtDate(m.due_date)}</td><td><span class="pill ${m.status === "done" ? "b-ok" : m.status === "missed" || (m.due_date && m.due_date < todayISO()) ? "b-bad" : ""}">${MSTAT[m.status]}</span></td></tr>`).join("") || `<tr><td colspan=3 class="muted">No milestones.</td></tr>`}</table>
       <p class="sub" style="margin-top:10px">${esc(p.description || "")}</p></div>
-    <div class="card"><h3>Tasks</h3>${taskTable(ts)}</div>
+    <div class="card" style="grid-column:1/-1"><h3>Tasks</h3>${taskTable(ts)}</div>
     <div class="card"><h3>Meetings</h3>${mt.map(m => `<div style="margin-bottom:8px"><b class="mono">${fmtDate(m.date)}</b> ${esc(m.title)}<br><span class="muted">${esc(m.decisions || "")}</span></div>`).join("") || `<div class="muted">No meetings linked.</div>`}</div>
   </div>`;
 }
-function editProject(id) {
-  const p = id ? project(id) : {name:"", client:"", description:"", start_date:todayISO(), end_date:addDays(todayISO(), 60), status:"not_started", priority:"medium", project_manager_id:null, members:[], milestones:[]};
+function editProject(id, preset = {}) {
+  const p = id ? project(id) : {name:"", client:"", description:"", start_date:todayISO(), end_date:addDays(todayISO(), 90), status:"in_progress", priority:"medium", project_manager_id:meId(), members:[], milestones:[], ...preset};
+  const has = !!(p.description || (p.members || []).length || (p.milestones || []).length);
   dialog(id ? "Edit project" : "New project", `<div class="f">
-    <label>Name *<input name="name" required value="${esc(p.name)}"></label><label>Client<input name="client" value="${esc(p.client)}"></label>
-    <label>Start date<input type="date" name="start_date" value="${p.start_date || ""}"></label><label>End date<input type="date" name="end_date" value="${p.end_date || ""}"></label>
-    <label>Status<select name="status">${opts(PSTAT, p.status)}</select></label><label>Priority<select name="priority">${opts(PRIO, p.priority)}</select></label>
-    <label>Project manager<select name="pm">${peopleOpts(p.project_manager_id)}</select></label><label></label>
+    <label class="w lede-big">Project name *<input name="name" required value="${esc(p.name)}" placeholder="e.g. Q1 Reserving Review"></label>
+    <label>Project manager<select name="pm">${peopleOpts(p.project_manager_id)}</select></label><label>Client or stakeholder<input name="client" value="${esc(p.client)}" list="clientList" placeholder="optional"><datalist id="clientList">${[...new Set(S.projects.map(x => x.client).filter(Boolean))].map(c => `<option value="${esc(c)}">`).join("")}</datalist></label>
+    <label>Start<input type="date" name="start_date" value="${p.start_date || ""}"></label>
+    <label>End${dateField("end_date", p.end_date, endChips)}</label>
+    <label class="w">Priority${seg("priority", PRIO, p.priority)}</label>
+    <label class="w">Status${seg("status", PSTAT, p.status)}</label>
+  </div>
+  <details class="more"${has ? " open" : ""}><summary>Team, milestones and description <span>(optional, add later if you like)</span></summary><div class="f">
+    <label class="w">Members <span class="tip">One per line: Name | role | allocation %. Only the name is needed; first names work.</span><textarea name="members" placeholder="Aisha | Analyst | 40\nTom">${esc((p.members || []).map(m => `${pname(m.employee_id)} | ${m.role || ""} | ${m.allocation_pct}`).join("\n"))}</textarea></label>
+    <label class="w">Milestones <span class="tip">One per line: Name | date. Dates can be 20 Dec, next fri, in 3 weeks…</span><textarea name="milestones" placeholder="Data ready | in 2 weeks\nSign-off | 31 Mar">${esc((p.milestones || []).map(m => `${m.name} | ${m.due_date || ""}${m.status !== "pending" ? " | " + m.status : ""}`).join("\n"))}</textarea></label>
     <label class="w">Description<textarea name="description">${esc(p.description)}</textarea></label>
-    <label class="w">Members (one per line: Name | role | allocation %)<textarea name="members" placeholder="Aisha Bello | Analyst | 40">${esc((p.members || []).map(m => `${pname(m.employee_id)} | ${m.role || ""} | ${m.allocation_pct}`).join("\n"))}</textarea></label>
-    <label class="w">Milestones (one per line: Name | YYYY-MM-DD | pending, done or missed)<textarea name="milestones" placeholder="Draft results | ${addDays(todayISO(), 30)} | pending">${esc((p.milestones || []).map(m => `${m.name} | ${m.due_date || ""} | ${m.status}`).join("\n"))}</textarea></label>
-  </div>`, fd => {
+  </div></details>`, fd => {
     const name = fd.get("name").trim(); if (!name) return "Name is required.";
     const sd = fd.get("start_date") || null, ed = fd.get("end_date") || null; if (sd && ed && ed < sd) return "End date is before the start date.";
     const members = [];
     for (const ln of fd.get("members").split("\n").map(s => s.trim()).filter(Boolean)) {
-      const [n, role = "", pct = "0"] = ln.split("|").map(s => s.trim()); const e = S.people.find(x => x.name.toLowerCase() === n.toLowerCase());
+      const [n, role = "", pct = "0"] = ln.split("|").map(s => s.trim()); const e = findPerson(n);
       if (!e) return `Member “${n}” not found in People.`; const a = Math.round(parsePct(pct)); if (isNaN(a) || a < 0 || a > 100) return `Allocation for ${n} must be 0–100.`;
-      if (members.some(m => m.employee_id === e.id)) return `${n} is listed twice.`; members.push({employee_id:e.id, role, allocation_pct:a});
+      if (members.some(m => m.employee_id === e.id)) return `${e.name} is listed twice.`; members.push({employee_id:e.id, role, allocation_pct:a});
     }
     const milestones = [];
-    for (const ln of fd.get("milestones").split("\n").map(s => s.trim()).filter(Boolean)) { const [n, d = "", st = "pending"] = ln.split("|").map(s => s.trim()); milestones.push({name:n, due_date:parseDate(d), status:MSTAT[st.toLowerCase()] ? st.toLowerCase() : "pending"}); }
+    for (const ln of fd.get("milestones").split("\n").map(s => s.trim()).filter(Boolean)) { const [n, d = "", st = "pending"] = ln.split("|").map(s => s.trim()); const due = d ? anyDate(d) : null; if (due === undefined) return `Milestone “${n}”: can't read the date “${d}”.`; milestones.push({name:n, due_date:due, status:MSTAT[st.toLowerCase()] ? st.toLowerCase() : "pending"}); }
     const rec = id ? p : {id:uid()};
-    Object.assign(rec, {name, client:fd.get("client").trim(), description:fd.get("description").trim(), start_date:sd, end_date:ed, status:fd.get("status"), priority:fd.get("priority"), project_manager_id:fd.get("pm") || null, members, milestones});
+    const pm = fd.get("pm") || null;
+    if (pm && !members.some(m => m.employee_id === pm) && !id) members.unshift({employee_id:pm, role:"Lead", allocation_pct:0});
+    Object.assign(rec, {name, client:fd.get("client").trim(), description:fd.get("description").trim(), start_date:sd, end_date:ed, status:fd.get("status"), priority:fd.get("priority"), project_manager_id:pm, members, milestones});
     if (!id) S.projects.push(rec); save(`${id ? "Updated" : "Added"} project “${name}”`);
-  });
+  }, id ? `<button class="btn danger" type="button" onclick="dlg.close();sure(null,'Moved to the recycle bin.')&&softDelete('projects','${id}')">Delete</button>` : "", id ? null : fd => editProject(null, {status:fd.get("status"), priority:fd.get("priority"), project_manager_id:fd.get("pm") || null, client:fd.get("client").trim(), start_date:fd.get("start_date") || todayISO(), end_date:fd.get("end_date") || null}));
 }
+const endChips = () => [["+1 month", 30], ["+3 months", 91], ["+6 months", 182], ["+1 year", 365]].map(([l, n]) => [l, null, n]);
 
 /* ---------- 5 tasks ---------- */
 function taskTable(ts, hideWho) {
   if (!ts.length) return `<div class="muted">No tasks.</div>`;
-  return `<div class="tblw"><table class="tbl"><tr><th>Task</th>${hideWho ? "" : "<th>Assignee</th>"}<th>Priority</th><th>Due</th><th>Progress</th><th>Status</th></tr>${ts.map(t => `<tr class="click" onclick="editTask('${t.id}')"><td>${t.status === "completed" ? "✓ " : ""}<b>${esc(t.name)}</b>${t.project_id ? `<br><span class="muted">${esc(project(t.project_id)?.name || "")}</span>` : ""}</td>${hideWho ? "" : `<td>${esc(pname(t.assignee_id))}</td>`}<td>${prioPill(t.priority)}</td><td>${dueText(t)}</td><td class="mono">${t.status === "completed" ? 100 : t.progress || 0}%</td><td>${statusPill(t.status)}</td></tr>`).join("")}</table></div>`;
+  return `<div class="tblw"><table class="tbl"><tr><th aria-label="Done"></th><th>Task</th>${hideWho ? "" : "<th>Assignee</th>"}<th>Priority</th><th>Due</th><th>Progress</th><th>Status</th></tr>${ts.map(t => `<tr class="click${t.status === "completed" ? " isdone" : ""}" onclick="editTask('${t.id}')"><td class="ck"><input type="checkbox" aria-label="Done: ${esc(t.name)}" title="Mark done" ${t.status === "completed" ? "checked" : ""} onclick="event.stopPropagation()" onchange="setDone('${t.id}',this.checked)"></td><td><b>${esc(t.name)}</b>${t.project_id ? `<br><span class="muted">${esc(project(t.project_id)?.name || "")}</span>` : ""}</td>${hideWho ? "" : `<td>${esc(pname(t.assignee_id))}</td>`}<td>${prioPill(t.priority)}</td><td>${dueText(t)}</td><td class="mono">${t.status === "completed" ? 100 : t.progress || 0}%</td><td>${statusPill(t.status)}</td></tr>`).join("")}</table></div>`;
+}
+/** One click to finish (or reopen) a task, with Undo. */
+function setDone(id, done) {
+  const t = byId("tasks", id); if (!t) return;
+  withUndo(done ? `Done: “${t.name}”.` : `Reopened “${t.name}”.`, () => {
+    if (done) { t.status = "completed"; t.progress = 100; t.completed_at = todayISO(); } else { t.status = "in_progress"; t.completed_at = null; if (t.progress === 100) t.progress = 75; }
+    save(`${done ? "Completed" : "Reopened"} task “${t.name}”`);
+  });
 }
 function tasks() {
-  const v = view.tasks, f = filters, q = (f.task || "").toLowerCase(), t = todayISO();
+  const v = view.tasks, f = filters, q = (f.task || "").toLowerCase(), t = todayISO(), me = meId();
+  if (f.taskWho && !person(f.taskWho)) f.taskWho = ""; if (f.taskProj && !project(f.taskProj)) f.taskProj = "";
   const list = S.tasks.filter(x => (!f.taskWho || x.assignee_id === f.taskWho) && (!f.taskProj || x.project_id === f.taskProj) && (!f.taskStat || x.status === f.taskStat) &&
     (!f.taskDue || (f.taskDue === "overdue" ? isOverdue(x) : f.taskDue === "week" ? x.status !== "completed" && x.due_date >= t && x.due_date <= addDays(t, 7) : x.status !== "completed")) &&
     (!q || x.name.toLowerCase().includes(q))).sort((a, b) => (a.status === "completed") - (b.status === "completed") || (a.due_date || "9").localeCompare(b.due_date || "9"));
   const body = v === "list" ? taskTable(list) : `<div class="kb">${Object.entries(TSTAT).map(([k, l]) => `<div class="kc" data-col="${k}"><h4>${l}<span class="muted">${list.filter(x => x.status === k).length}</span></h4>${list.filter(x => x.status === k).slice(0, 60).map(x => `<div class="ki" draggable="true" data-id="${x.id}" onclick="editTask('${x.id}')"><b>${esc(x.name)}</b><br><span class="muted">${esc(pname(x.assignee_id))}</span> ${prioPill(x.priority)}<br>${dueText(x)}</div>`).join("")}</div>`).join("")}</div>`;
-  return head(N("tasks"), "Tasks", "Everyone's work in one list. Drag cards between columns on the board to change status.", `<div class="seg">${[["list", "List"], ["board", "Board"]].map(([k, l]) => `<button class="${v === k ? "on" : ""}" onclick="view.tasks='${k}';render()">${l}</button>`).join("")}</div><button class="btn primary" onclick="editTask()">+ Task</button>`) +
-  `<div class="card"><div class="toolbar"><input placeholder="Filter tasks…" value="${esc(f.task || "")}" oninput="filters.task=this.value;rerenderKeep(this)"><select onchange="filters.taskWho=this.value;render()">${peopleOpts(f.taskWho, "Anyone")}</select><select onchange="filters.taskProj=this.value;render()"><option value="">Any project</option>${S.projects.map(p => `<option value="${p.id}"${p.id === f.taskProj ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select><select onchange="filters.taskStat=this.value;render()"><option value="">Any status</option>${opts(TSTAT, f.taskStat)}</select><div class="seg">${[["", "All"], ["open", "Open"], ["overdue", "Overdue"], ["week", "Due this week"]].map(([k, l]) => `<button class="${(f.taskDue || "") === k ? "on" : ""}" onclick="filters.taskDue='${k}';render()">${l}</button>`).join("")}</div><span class="muted">${list.length} tasks</span></div>${body}</div>` + notesCard("tasks");
+  const preset = {}; if (f.taskWho) preset.assignee_id = f.taskWho; if (f.taskProj) preset.project_id = f.taskProj;
+  return head(N("tasks"), "Tasks", "Type a task below and press Enter. Tick the box when it's done.", `<div class="seg">${[["list", "List"], ["board", "Board"]].map(([k, l]) => `<button class="${v === k ? "on" : ""}" onclick="view.tasks='${k}';render()">${l}</button>`).join("")}</div><button class="btn primary" onclick="editTask()">+ Task</button>`) +
+  quickBar("tasks", preset) +
+  `<div class="card"><div class="toolbar"><input placeholder="Filter tasks…" value="${esc(f.task || "")}" oninput="filters.task=this.value;rerenderKeep(this)"><select onchange="filters.taskWho=this.value;render()" aria-label="Assignee">${peopleOpts(f.taskWho, "Anyone")}</select><select onchange="filters.taskProj=this.value;render()" aria-label="Project"><option value="">Any project</option>${S.projects.map(p => `<option value="${p.id}"${p.id === f.taskProj ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select><select onchange="filters.taskStat=this.value;render()" aria-label="Status"><option value="">Any status</option>${opts(TSTAT, f.taskStat)}</select><div class="seg">${[["", "All"], ["open", "Open"], ["overdue", "Overdue"], ["week", "Due this week"]].map(([k, l]) => `<button class="${(f.taskDue || "") === k ? "on" : ""}" onclick="filters.taskDue='${k}';render()">${l}</button>`).join("")}</div>${me ? `<button class="btn sm${f.taskWho === me ? " primary" : ""}" onclick="filters.taskWho=filters.taskWho==='${me}'?'':'${me}';render()" title="Only tasks assigned to you">Mine</button>` : ""}${f.taskWho || f.taskProj || f.taskStat || f.taskDue || f.task ? `<button class="btn sm" onclick="filters.taskWho=filters.taskProj=filters.taskStat=filters.taskDue=filters.task='';render()">✕ Clear filters</button>` : ""}<span class="muted">${list.length} tasks</span></div>${body}</div>` + notesCard("tasks");
 }
 tasks.after = () => kanbanDnD((id, col) => { const t = byId("tasks", id); if (t && t.status !== col) { t.status = col; if (col === "completed") { t.progress = 100; t.completed_at = todayISO(); } save(`Moved task “${t.name}” to ${TSTAT[col]}`); } });
 function editTask(id, preset = {}) {
-  const t = id ? byId("tasks", id) : {name:"", description:"", assignee_id:null, project_id:null, priority:"medium", due_date:addDays(todayISO(), 7), progress:0, status:"not_started", ...preset};
+  const t = id ? byId("tasks", id) : {name:"", description:"", assignee_id:null, project_id:null, priority:"medium", due_date:null, progress:0, status:"not_started", ...preset};
   dialog(id ? "Edit task" : "New task", `<div class="f">
-    <label class="w">Task *<input name="name" required value="${esc(t.name)}"></label>
+    <label class="w lede-big">Task *<input name="name" required value="${esc(t.name)}" placeholder="e.g. Draft committee paper @Aisha #IFRS fri"${id ? "" : ` data-quick="1"`}>${id ? "" : `<span class="tip">Shortcut: type <b>@name</b>, <b>#project</b>, <b>!high</b> or a day (<b>fri</b>, <b>tomorrow</b>, <b>20 dec</b>) in the name and the fields below fill themselves.</span>`}</label>
     <label>Assignee<select name="assignee_id">${peopleOpts(t.assignee_id, "Unassigned")}</select></label><label>Project<select name="project_id">${projOpts(t.project_id)}</select></label>
-    <label>Priority<select name="priority">${opts(PRIO, t.priority)}</select></label><label>Due date<input type="date" name="due_date" value="${t.due_date || ""}"></label>
-    <label>Status<select name="status">${opts(TSTAT, t.status)}</select></label><label>Progress %<input type="number" min="0" max="100" step="5" name="progress" value="${t.progress || 0}"></label>
-    <label class="w">Description<textarea name="description">${esc(t.description)}</textarea></label></div>`, fd => {
-    const name = fd.get("name").trim(); if (!name) return "Task name is required.";
-    const rec = id ? t : {id:uid()}; const st = fd.get("status");
-    Object.assign(rec, {name, description:fd.get("description").trim(), assignee_id:fd.get("assignee_id") || null, project_id:fd.get("project_id") || null, priority:fd.get("priority"), due_date:fd.get("due_date") || null, status:st, progress:st === "completed" ? 100 : Math.max(0, Math.min(100, +fd.get("progress") || 0)), completed_at:st === "completed" ? (rec.completed_at || todayISO()) : null});
+    <label class="w">Due${dateField("due_date", t.due_date, dueChips)}</label>
+    <label class="w">Priority${seg("priority", PRIO, t.priority)}</label>
+    ${id ? `<label class="w">Status${seg("status", TSTAT, t.status)}</label>` : ""}
+  </div>
+  <details class="more"${t.description || (id && t.progress && t.status !== "completed") ? " open" : ""}><summary>More details <span>(${id ? "" : "status, "}progress, description)</span></summary><div class="f">
+    ${id ? "" : `<label class="w">Status${seg("status", TSTAT, t.status)}</label>`}
+    <label class="w">Progress <span class="tip" id="progV">${t.progress || 0}%</span><input type="range" min="0" max="100" step="5" name="progress" value="${t.progress || 0}" oninput="$('#progV').textContent=this.value+'%'"></label>
+    <label class="w">Description<textarea name="description">${esc(t.description)}</textarea></label></div></details>`, fd => {
+    let name = fd.get("name").trim(); if (!name) return "Task name is required.";
+    const rec = id ? t : {id:uid()}; let st = fd.get("status") || "not_started";
+    const vals = {assignee_id:fd.get("assignee_id") || null, project_id:fd.get("project_id") || null, priority:fd.get("priority"), due_date:fd.get("due_date") || null};
+    if (!id) { const q = parseQuick(name); if (q.name) { name = q.name; for (const k of ["assignee_id", "project_id", "due_date"]) if (q[k] && !vals[k]) vals[k] = q[k]; if (q.priority && vals.priority === "medium") vals.priority = q.priority; if (q.status && st === "not_started") st = q.status; } }
+    let prog = Math.max(0, Math.min(100, +fd.get("progress") || 0)); if (st === "in_progress" && !prog) prog = 0;
+    Object.assign(rec, {name, description:fd.get("description").trim(), ...vals, status:st, progress:st === "completed" ? 100 : prog, completed_at:st === "completed" ? (rec.completed_at || todayISO()) : null});
     if (!id) S.tasks.push(rec); save(`${id ? "Updated" : "Added"} task “${name}”`);
-  }, id ? `<button class="btn danger" type="button" onclick="dlg.close();sure(null,'Moved to the recycle bin.')&&softDelete('tasks','${id}')">Delete</button>` : "");
+  }, id ? `<button class="btn danger" type="button" onclick="dlg.close();sure(null,'Moved to the recycle bin.')&&softDelete('tasks','${id}')">Delete</button>` : "",
+  id ? null : fd => editTask(null, {assignee_id:fd.get("assignee_id") || preset.assignee_id || null, project_id:fd.get("project_id") || preset.project_id || null, due_date:fd.get("due_date") || null, priority:fd.get("priority")}));
 }
 
 /* ---------- 6 feedback ---------- */
@@ -1145,19 +1290,26 @@ function feedback() {
   return head(N("feedback"), "Feedback & development", "Manager, project, peer, development and coaching feedback, with ratings and follow-ups.", `<div class="seg">${[["list", "Timeline"], ["trends", "Trends"]].map(([k, l]) => `<button class="${v === k ? "on" : ""}" onclick="view.feedback='${k}';render()">${l}</button>`).join("")}</div><button class="btn primary" onclick="editFeedback()">+ Feedback</button>`) +
   `<div class="card"><div class="toolbar"><select onchange="filters.fbWho=this.value;render()">${peopleOpts(f.fbWho, "Everyone")}</select><select onchange="filters.fbType=this.value;render()"><option value="">All types</option>${opts(FTYPE, f.fbType)}</select><label><input type="checkbox" ${f.fbOpen ? "checked" : ""} onchange="filters.fbOpen=this.checked;render()"> Open follow-ups only</label><span class="muted">${list.length} entries</span></div>${body}</div>` + notesCard("feedback");
 }
-function editFeedback(id, who) {
-  const f = id ? byId("feedback", id) : {date:todayISO(), employee_id:who || null, reviewer_id:who ? person(who)?.manager_id : null, feedback_type:"manager", comments:"", rating:"", follow_up_actions:"", follow_up_status:"none", project_id:null};
+function editFeedback(id, who, preset = {}) {
+  const me = meId();
+  const f = id ? byId("feedback", id) : {date:todayISO(), employee_id:who || null, reviewer_id:me && me !== who ? me : who ? person(who)?.manager_id : null, feedback_type:"manager", comments:"", rating:"", follow_up_actions:"", follow_up_status:"none", project_id:null, ...preset};
   dialog(id ? "Edit feedback" : "New feedback", `<div class="f">
-    <label>Date *<input type="date" name="date" required value="${f.date}"></label><label>Type<select name="feedback_type">${opts(FTYPE, f.feedback_type)}</select></label>
-    <label>About *<select name="employee_id" required>${peopleOpts(f.employee_id)}</select></label><label>From<select name="reviewer_id">${peopleOpts(f.reviewer_id)}</select></label>
-    <label>Rating (1–5)<select name="rating"><option value="">No rating</option>${[1, 2, 3, 4, 5].map(n => `<option${+f.rating === n ? " selected" : ""}>${n}</option>`).join("")}</select></label><label>Project<select name="project_id">${projOpts(f.project_id)}</select></label>
-    <label class="w">Comments *<textarea name="comments" required>${esc(f.comments)}</textarea></label>
-    <label>Follow-up actions<input name="follow_up_actions" value="${esc(f.follow_up_actions)}"></label><label>Follow-up status<select name="follow_up_status">${opts(FUP, f.follow_up_status)}</select></label></div>`, fd => {
+    <label>About *<select name="employee_id" required>${peopleOpts(f.employee_id, "Choose a person")}</select></label><label>From<select name="reviewer_id">${peopleOpts(f.reviewer_id)}</select></label>
+    <label class="w">Type${seg("feedback_type", FTYPE, f.feedback_type)}</label>
+    <label class="w">Comments *<textarea name="comments" required placeholder="What went well, what to change…">${esc(f.comments)}</textarea></label>
+    <div class="w starrow"><span class="tip" style="font-weight:700">Rating</span><span class="stars" role="radiogroup" aria-label="Rating out of 5">${[5, 4, 3, 2, 1].map(n => `<input type="radio" name="rating" value="${n}" id="rt${n}"${+f.rating === n ? " checked" : ""}><label for="rt${n}" title="${n} of 5">★</label>`).join("")}</span><span class="chipset"><label><input type="radio" name="rating" value=""${f.rating ? "" : " checked"}><span>No rating</span></label></span></div>
+    <label class="w">Follow-up <span class="tip">optional: what should happen next</span><input name="follow_up_actions" value="${esc(f.follow_up_actions)}" placeholder="e.g. Practise a 5-slide summary"></label>
+  </div>
+  <details class="more"${id && (f.project_id || f.follow_up_status !== "none") ? " open" : ""}><summary>More details <span>(date, project, follow-up status)</span></summary><div class="f">
+    <label>Date${dateField("date", f.date, pastChips)}</label><label>Project<select name="project_id">${projOpts(f.project_id)}</select></label>
+    <label class="w">Follow-up status${seg("follow_up_status", FUP, f.follow_up_status)}</label></div></details>`, fd => {
     if (!fd.get("employee_id")) return "Choose who the feedback is about."; if (!fd.get("comments").trim()) return "Comments are required.";
-    const rec = id ? f : {id:uid()};
-    Object.assign(rec, {date:fd.get("date"), feedback_type:fd.get("feedback_type"), employee_id:fd.get("employee_id"), reviewer_id:fd.get("reviewer_id") || null, rating:fd.get("rating") ? +fd.get("rating") : null, project_id:fd.get("project_id") || null, comments:fd.get("comments").trim(), follow_up_actions:fd.get("follow_up_actions").trim(), follow_up_status:fd.get("follow_up_status")});
+    const rec = id ? f : {id:uid()}, fu = fd.get("follow_up_actions").trim(); let fus = fd.get("follow_up_status");
+    if (fu && fus === "none") fus = "open"; // a follow-up you just wrote is open until someone closes it
+    Object.assign(rec, {date:fd.get("date") || todayISO(), feedback_type:fd.get("feedback_type"), employee_id:fd.get("employee_id"), reviewer_id:fd.get("reviewer_id") || null, rating:fd.get("rating") ? +fd.get("rating") : null, project_id:fd.get("project_id") || null, comments:fd.get("comments").trim(), follow_up_actions:fu, follow_up_status:fus});
     if (!id) S.feedback.push(rec); save(`${id ? "Updated" : "Added"} feedback for ${pname(rec.employee_id)}`);
-  }, id ? `<button class="btn danger" type="button" onclick="dlg.close();sure(null,'Moved to the recycle bin.')&&softDelete('feedback','${id}')">Delete</button>` : "");
+  }, id ? `<button class="btn danger" type="button" onclick="dlg.close();sure(null,'Moved to the recycle bin.')&&softDelete('feedback','${id}')">Delete</button>` : "",
+  id ? null : fd => editFeedback(null, null, {reviewer_id:fd.get("reviewer_id") || null, feedback_type:fd.get("feedback_type"), date:fd.get("date") || todayISO(), project_id:fd.get("project_id") || null}));
 }
 
 /* ---------- 7 meetings ---------- */
@@ -1170,27 +1322,40 @@ function meetings() {
   <div class="card"><h3>Open action items</h3><p class="sub">Tick to mark done.</p>${openActs.map(a => `<label style="display:block;margin-bottom:6px"><input type="checkbox" onchange="doneAction('${a.m.id}',${a.m.action_items.indexOf(a.m.action_items.find(x => x.description === a.description && !x.done))})"> ${esc(a.description)} <span class="muted">· ${esc(pname(a.owner_id))}${a.due_date ? " · due " + fmtDate(a.due_date) : ""} · ${esc(a.m.title)}</span></label>`).join("") || `<div class="muted">All action items are done.</div>`}</div></div>` + notesCard("meetings");
 }
 function doneAction(mid, i) { const m = byId("meetings", mid); if (m && m.action_items[i]) { m.action_items[i].done = true; save(`Closed action “${m.action_items[i].description}”`); } }
-function editMeeting(id) {
-  const m = id ? byId("meetings", id) : {date:todayISO(), meeting_type:"one_on_one", title:"", notes:"", decisions:"", project_id:null, attendee_ids:[], action_items:[]};
+function editMeeting(id, preset = {}) {
+  const me = meId();
+  const m = id ? byId("meetings", id) : {date:todayISO(), meeting_type:"one_on_one", title:"", notes:"", decisions:"", project_id:null, attendee_ids:me ? [me] : [], action_items:[], ...preset};
+  const ppl = [...S.people].sort((a, b) => a.name.localeCompare(b.name));
   dialog(id ? "Edit meeting" : "New meeting", `<div class="f">
-    <label>Date *<input type="date" name="date" required value="${m.date}"></label><label>Type<select name="meeting_type">${opts(MTYPE, m.meeting_type)}</select></label>
-    <label>Title *<input name="title" required value="${esc(m.title)}"></label><label>Project<select name="project_id">${projOpts(m.project_id)}</select></label>
-    <label class="w">Attendees (Ctrl/⌘-click for several)<select name="att" multiple>${[...S.people].sort((a, b) => a.name.localeCompare(b.name)).map(p => `<option value="${p.id}"${(m.attendee_ids || []).includes(p.id) ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>
-    <label class="w">Notes<textarea name="notes">${esc(m.notes)}</textarea></label>
+    <label class="w">Type${seg("meeting_type", MTYPE, m.meeting_type)}</label>
+    <label>Title <span class="tip">${id ? "" : "leave blank to name it for you"}</span><input name="title" value="${esc(m.title)}" placeholder="e.g. 1:1: Satish / Aisha"></label><label>Date${dateField("date", m.date, pastChips)}</label>
+    <div class="w pick"><span class="tip" style="font-weight:700">Who was there <span id="attN">(${(m.attendee_ids || []).length})</span></span>${ppl.length > 8 ? `<input type="search" placeholder="Filter people…" aria-label="Filter people" oninput="const q=this.value.toLowerCase();this.parentNode.querySelectorAll('.pchip').forEach(c=>c.classList.toggle('hide',!!q&&!c.textContent.toLowerCase().includes(q)))">` : ""}<div class="pick-list" onchange="$('#attN').textContent='('+this.querySelectorAll('input:checked').length+')'">${ppl.map(p => `<label class="pchip"><input type="checkbox" name="att" value="${p.id}"${(m.attendee_ids || []).includes(p.id) ? " checked" : ""}><span>${esc(p.name)}</span></label>`).join("")}</div></div>
+    <label class="w">Notes<textarea name="notes" placeholder="What was discussed">${esc(m.notes)}</textarea></label>
+    <label class="w">Action items <span class="tip">One per line, e.g. <b>Draft Q4 plan @Aisha fri</b>. Start a line with [x] when it's done.</span><textarea name="acts" placeholder="Draft Q4 plan @Aisha fri\nBook review slot @Tom next week">${esc(actionsToQuick(m.action_items))}</textarea></label>
+  </div>
+  <details class="more"${m.decisions || m.project_id ? " open" : ""}><summary>More details <span>(decisions, project)</span></summary><div class="f">
     <label class="w">Decisions<textarea name="decisions">${esc(m.decisions)}</textarea></label>
-    <label class="w">Action items (one per line: [ ] description | Owner | YYYY-MM-DD, use [x] for done)<textarea name="acts" placeholder="[ ] Draft Q4 plan | Aisha Bello | ${addDays(todayISO(), 7)}">${esc(actionsToText(m.action_items))}</textarea></label></div>`, fd => {
-    if (!fd.get("title").trim()) return "Title is required.";
+    <label>Project<select name="project_id">${projOpts(m.project_id)}</select></label></div></details>`, fd => {
     const acts = parseActions(fd.get("acts")); if (typeof acts === "string") return acts;
+    const att = fd.getAll("att"), type = fd.get("meeting_type") || "one_on_one", date = fd.get("date") || todayISO();
+    let title = fd.get("title").trim();
+    if (!title) { const firsts = att.map(i => pname(i).split(" ")[0]); title = type === "one_on_one" && firsts.length ? `1:1: ${firsts.join(" / ")}` : `${MTYPE[type]}${fd.get("project_id") ? ": " + (project(fd.get("project_id"))?.name || "") : ""} (${fmtDate(date)})`; }
     const rec = id ? m : {id:uid()};
-    Object.assign(rec, {date:fd.get("date"), meeting_type:fd.get("meeting_type"), title:fd.get("title").trim(), project_id:fd.get("project_id") || null, attendee_ids:fd.getAll("att"), notes:fd.get("notes").trim(), decisions:fd.get("decisions").trim(), action_items:acts});
+    Object.assign(rec, {date, meeting_type:type, title, project_id:fd.get("project_id") || null, attendee_ids:att, notes:fd.get("notes").trim(), decisions:fd.get("decisions").trim(), action_items:acts});
     if (!id) S.meetings.push(rec); save(`${id ? "Updated" : "Added"} meeting “${rec.title}”`);
   }, id ? `<button class="btn danger" type="button" onclick="dlg.close();sure(null,'Moved to the recycle bin.')&&softDelete('meetings','${id}')">Delete</button>` : "");
 }
+/** The form shows action items in the quick style ("Draft plan @Aisha Bello due 2026-12-20"); Excel keeps the pipe style below. */
+const actionsToQuick = a => (a || []).map(x => `${x.done ? "[x] " : ""}${x.description}${x.owner_id ? " @" + pname(x.owner_id) : ""}${x.due_date ? " due " + x.due_date : ""}`).join("\n");
 const actionsToText = a => (a || []).map(x => `[${x.done ? "x" : " "}] ${x.description} | ${x.owner_id ? pname(x.owner_id) : ""} | ${x.due_date || ""}`).join("\n");
 function parseActions(txt) {
   const out = [];
   for (let ln of String(txt || "").split("\n").map(s => s.trim()).filter(Boolean)) {
     let done = false; const mm = ln.match(/^\[( |x|X)?\]\s*/); if (mm) { done = /x/i.test(mm[1] || ""); ln = ln.slice(mm[0].length); }
+    if (!ln.includes("|")) { // quick style: description @owner due-date
+      const q = parseQuick(ln); if (q.missPerson) return `Action owner “${q.missPerson}” not found.`;
+      out.push({description:q.name || ln, owner_id:q.assignee_id || null, due_date:q.due_date || null, done}); continue;
+    }
     const [d, o = "", due = ""] = ln.split("|").map(s => s.trim()); let owner = null;
     if (o) { const e = S.people.find(x => x.name.toLowerCase() === o.toLowerCase()); if (!e) return `Action owner “${o}” not found.`; owner = e.id; }
     out.push({description:d, owner_id:owner, due_date:parseDate(due), done});
@@ -1432,7 +1597,8 @@ function backup() {
 function settings() {
   const dark = document.documentElement.dataset.theme === "dark";
   return head(N("settings"), "Settings", "How Team OS looks on this computer. Saved in this browser; your team data is not affected.") +
-  `<div class="grid"><div class="card"><h3>Design theme</h3><p class="sub">Pick a look. Classic is the original Team OS design. The choice is shared with the other tools on this site in this browser.</p><div id="designCards">${EODesign.cards()}</div></div>
+  `<div class="grid"><div class="card"><h3>Who are you?</h3><p class="sub">Optional. Pick yourself and Team OS fills you in as the reviewer on new feedback and as an attendee on new meeting notes, adds a “Mine” filter to Tasks, and lets you type <code>@me</code> in quick add.</p><select id="meSel" onchange="this.value?localStorage.setItem(ME,this.value):localStorage.removeItem(ME);toast(this.value?'Saved: you are '+pname(this.value):'Cleared')">${peopleOpts(meId(), "Not set")}</select></div>
+  <div class="card"><h3>Design theme</h3><p class="sub">Pick a look. Classic is the original Team OS design. The choice is shared with the other tools on this site in this browser.</p><div id="designCards">${EODesign.cards()}</div></div>
   <div class="card"><h3>Light or dark</h3><p class="sub">Every design theme has a light and a dark version. Shortcut: Shift+D.</p><div class="seg" id="modeSeg"><button type="button" data-m="light" class="${dark ? "" : "on"}">☀ Light</button><button type="button" data-m="dark" class="${dark ? "on" : ""}">☾ Dark</button></div></div></div>`;
 }
 settings.after = () => {
@@ -1503,20 +1669,232 @@ async function downloadApp(withData) {
 
 /* ---------- dialog helper ---------- */
 const dlg = $("#dlg");
-function dialog(title, body, onSave, extra = "") {
+/**
+ * Opens the shared form dialog. Enter (in a one-line field) or Ctrl/⌘+Enter saves. With `again`, new-record forms get
+ * "Save & add another": the record is saved and the form opens empty again, keeping the useful choices (team, project…).
+ */
+function dialog(title, body, onSave, extra = "", again = null) {
+  if (dialog.ad) dialog.ad.stop();
   $("#dlgT").textContent = title; $("#dlgB").innerHTML = body + `<p id="dlgErr" style="color:var(--bad);font-weight:600"></p>`;
-  $("#dlgF").innerHTML = extra + `<span style="flex:1"></span>${calm() ? `<span class="eo-mm-saved" id="dlgSaved" role="status"></span>` : ""}<button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="save">Save</button>`;
+  $("#dlgF").innerHTML = extra + `<span class="kh">Ctrl+Enter saves</span>${calm() ? `<span class="eo-mm-saved" id="dlgSaved" role="status"></span>` : ""}<button class="btn" type="button" onclick="dlg.close()">Cancel</button><button class="btn primary" value="save">Save</button>${again ? `<button class="btn again" value="again" title="Save, then start the next one">Save &amp; add another</button>` : ""}`;
   // Minimalistic Mode: new-record forms keep a local draft while you type (nothing sensitive is stored in Team OS forms; file inputs are never saved).
   const draftKey = "teamos:" + title, keepDraft = calm() && /^(New |Start fresh|Add several)/.test(title);
-  const ad = keepDraft ? EOMinimal.autosave($("#dlgB"), draftKey, {status:$("#dlgSaved")}) : null;
+  const ad = dialog.ad = keepDraft ? EOMinimal.autosave($("#dlgB"), draftKey, {status:$("#dlgSaved")}) : null;
   if (ad && ad.restored) {
     $("#dlgSaved").insertAdjacentHTML("afterend", `<button type="button" class="btn" id="dlgDiscard">Discard draft</button>`);
     $("#dlgSaved").textContent = "Your unsaved draft is back";
     $("#dlgDiscard").onclick = () => { const was = EOMinimal.snapshot($("#dlgB")); $("#dlgForm").reset(); ad.clear(); $("#dlgDiscard").remove(); EOMinimal.undo("Draft discarded.", () => EOMinimal.fill($("#dlgB"), was)); };
   }
-  dlg.addEventListener("close", () => ad && ad.stop(), {once:true});
-  $("#dlgForm").onsubmit = e => { if (e.submitter?.value !== "save") return; const err = onSave(new FormData($("#dlgForm"))); if (err) { e.preventDefault(); $("#dlgErr").textContent = err; } else if (ad) ad.clear(); };
-  dlg.showModal(); setTimeout(() => dlg.querySelector("input,select,textarea")?.focus(), 30);
+  syncDateChips($("#dlgB"));
+  $("#dlgForm").onsubmit = e => {
+    const v = e.submitter?.value; if (v !== "save" && v !== "again") return;
+    const fd = new FormData($("#dlgForm")), err = onSave(fd);
+    if (err) { e.preventDefault(); $("#dlgErr").textContent = err; return; }
+    if (ad) ad.clear();
+    if (v === "again" && again) { e.preventDefault(); again(fd); toast("Saved. Ready for the next one."); }
+  };
+  if (!dlg.open) dlg.showModal();
+  setTimeout(() => dlg.querySelector(".db input:not([type=radio]):not([type=checkbox]):not([type=search]),.db select,.db textarea")?.focus(), 30);
+}
+dlg.addEventListener("close", () => { if (dialog.ad) { dialog.ad.stop(); dialog.ad = null; } });
+dlg.addEventListener("keydown", e => {
+  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { const b = $("#dlgF button[value=save]"); if (b) { e.preventDefault(); $("#dlgForm").requestSubmit(b); } }
+});
+
+/* ---------- form building blocks ---------- */
+/** One-tap choice chips (radio buttons), instead of a drop-down. */
+const seg = (name, map, sel) => `<span class="chipset" role="radiogroup">${Object.entries(map).map(([k, v]) => `<label><input type="radio" name="${name}" value="${k}"${k === sel ? " checked" : ""}><span>${esc(v)}</span></label>`).join("")}</span>`;
+/** A date field with one-tap shortcuts. chips(): [label, iso] or [label, null, days after the form's start date]. */
+const dateField = (name, val, chips) => `<span class="datef"><input type="date" name="${name}" value="${val || ""}"><span class="dchips">${chips().map(([l, iso, rel]) => `<button type="button" class="dchip" data-for="${name}" ${rel != null ? `data-rel="${rel}"` : `data-date="${iso}"`}>${l}</button>`).join("")}</span></span>`;
+const fri = () => { const t = todayISO(), d = new Date(t + "T00:00:00Z").getUTCDay(); return addDays(t, (5 - d + 7) % 7); };
+const nextMon = () => { const t = todayISO(), d = new Date(t + "T00:00:00Z").getUTCDay(); return addDays(t, (8 - d) % 7 || 7); };
+const dueChips = () => [["Today", todayISO()], ["Tomorrow", addDays(todayISO(), 1)], ["Friday", fri()], ["Next week", nextMon()], ["In 2 weeks", addDays(todayISO(), 14)], ["No date", ""]];
+const pastChips = () => [["Today", todayISO()], ["Yesterday", addDays(todayISO(), -1)]];
+function syncDateChips(root) {
+  root.querySelectorAll(".dchip").forEach(b => { const f = b.closest("form")?.elements[b.dataset.for]; b.classList.toggle("on", !!f && b.dataset.date != null && f.value === b.dataset.date && (b.dataset.date !== "" || !f.value)); });
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest?.(".dchip"); if (!b) return;
+  const form = b.closest("form"), f = form?.elements[b.dataset.for]; if (!f) return;
+  f.value = b.dataset.rel != null ? addDays(form.elements.start_date?.value || todayISO(), +b.dataset.rel) : b.dataset.date;
+  f.dispatchEvent(new Event("input", {bubbles:true})); syncDateChips(form);
+});
+document.addEventListener("input", e => { if (e.target.type === "date" && e.target.form) syncDateChips(e.target.form); });
+
+/* ---------- quick entry: one line per task, in plain words ---------- */
+/** Finds a person from a full name, first name, last name or the start of one. Exact matches win; ties go to the first alphabetically. */
+function findPerson(q) {
+  q = String(q || "").trim().toLowerCase().replace(/^@/, ""); if (!q) return null;
+  if (q === "me") return person(meId()) || null;
+  const ppl = [...S.people].sort((a, b) => a.name.localeCompare(b.name)), nm = p => p.name.toLowerCase();
+  return ppl.find(p => nm(p) === q) || ppl.find(p => nm(p).split(/\s+/).includes(q)) || ppl.find(p => nm(p).startsWith(q)) || ppl.find(p => nm(p).split(/\s+/).some(w => w.startsWith(q))) || null;
+}
+function findProject(q) {
+  q = String(q || "").trim().toLowerCase().replace(/^#/, ""); if (!q) return null;
+  const ps = [...S.projects].sort((a, b) => (a.status === "completed") - (b.status === "completed")), nm = p => p.name.toLowerCase();
+  return ps.find(p => nm(p) === q) || ps.find(p => nm(p).startsWith(q)) || ps.find(p => nm(p).split(/[\s\-–:]+/).some(w => w.startsWith(q))) || ps.find(p => nm(p).includes(q)) || null;
+}
+const WD = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"], MON = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+/** Reads dates the way people type them: today, tomorrow, fri, next tue, next week, end of month, in 3 days, 2w, 20 dec, dec 20, 20/12, 2026-12-20. Returns ISO or null. */
+function quickDate(raw) {
+  const s = String(raw || "").trim().toLowerCase().replace(/[.,]$/, "").replace(/\s+/g, " "); if (!s) return null;
+  const t = todayISO(), dow = new Date(t + "T00:00:00Z").getUTCDay(); let m;
+  if (/^(today|tod|tdy|now|asap)$/.test(s)) return t;
+  if (/^(tomorrow|tmr|tmrw|tom|tomo)$/.test(s)) return addDays(t, 1);
+  if (s === "yesterday") return addDays(t, -1);
+  if (/^(next week|nw|next wk)$/.test(s)) return nextMon();
+  if (/^(eow|end of (the )?week|this week)$/.test(s)) return fri();
+  if (/^(eom|end of (the )?month|this month)$/.test(s)) { const d = new Date(t + "T00:00:00Z"); d.setUTCMonth(d.getUTCMonth() + 1, 0); return d.toISOString().slice(0, 10); }
+  if (/^next month$/.test(s)) { const d = new Date(t + "T00:00:00Z"); d.setUTCMonth(d.getUTCMonth() + 1, 1); return d.toISOString().slice(0, 10); }
+  if ((m = s.match(/^(this |next )?(sun|mon|tue|wed|thu|fri|sat)[a-z]*$/)) && /^(sun|mon|tues?|wed(nes)?|thu(rs?)?|fri|sat(ur)?)(day)?$/.test(s.replace(/^(this|next) /, ""))) {
+    const w = WD.indexOf(m[2]); if (m[1] === "next ") return addDays(nextMon(), (w + 6) % 7);
+    return addDays(t, (w - dow + 7) % 7 || 7);
+  }
+  if ((m = s.match(/^(?:in )?\+?(\d{1,3}) ?(d|day|days|w|wk|wks|week|weeks|m|mo|month|months)$/))) {
+    const n = +m[1], u = m[2][0]; if (u === "d") return addDays(t, n); if (u === "w") return addDays(t, 7 * n);
+    const d = new Date(t + "T00:00:00Z"); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 10);
+  }
+  if ((m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+  const mk = (y, mo, d) => { if (mo < 1 || mo > 12 || d < 1 || d > 31) return null; let yy = y ?? +t.slice(0, 4); if (yy < 100) yy += 2000; let iso = `${yy}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`; if (y == null && iso < addDays(t, -30)) iso = `${yy + 1}${iso.slice(4)}`; return iso; };
+  if ((m = s.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?$/))) return mk(m[3] ? +m[3] : null, +m[2], +m[1]); // day first, as in the UK
+  if ((m = s.match(/^(\d{1,2})(?:st|nd|rd|th)? ([a-z]{3})[a-z]*\.?(?: (\d{4}))?$/)) && MON.includes(m[2])) return mk(m[3] ? +m[3] : null, MON.indexOf(m[2]) + 1, +m[1]);
+  if ((m = s.match(/^([a-z]{3})[a-z]*\.? (\d{1,2})(?:st|nd|rd|th)?(?:,? (\d{4}))?$/)) && MON.includes(m[1])) return mk(m[3] ? +m[3] : null, MON.indexOf(m[1]) + 1, +m[2]);
+  return null;
+}
+/** For milestone and action-item dates typed in a form: plain words first, then the Excel-style formats. undefined = unreadable. */
+const anyDate = v => quickDate(v) || parseDate(v);
+const PRIO_WORDS = {"":"high", "!":"critical", "!!":"critical", l:"low", low:"low", 1:"low", m:"medium", med:"medium", medium:"medium", 2:"medium", h:"high", hi:"high", high:"high", 3:"high", c:"critical", crit:"critical", critical:"critical", u:"critical", urgent:"critical", 4:"critical"};
+const STAT_WORDS = {todo:"not_started", new:"not_started", doing:"in_progress", wip:"in_progress", started:"in_progress", progress:"in_progress", blocked:"blocked", stuck:"blocked", waiting:"waiting", wait:"waiting", done:"completed", completed:"completed"};
+/**
+ * Parses one line such as "Draft committee paper @Aisha #IFRS !high fri" into task fields.
+ * @name or @me = assignee, #project = project, !high / !1-4 / ! = priority, ~blocked = status, a date at the end or after "due"/"by"/"^" = due date.
+ * Anything it does not recognise stays in the task name, so nothing typed is ever lost.
+ */
+function parseQuick(line, preset = {}) {
+  const out = {...preset}; let s = " " + String(line || "").replace(/^\s*(?:[-*•▪]|\d+[.)]|\[[ xX]?\])\s+/, "").trim() + " ";
+  const W = "[^\\s@#!~^]+";
+  s = s.replace(/\s!(!{0,2}|[a-z]+|[1-4])(?=\s)/gi, (all, v) => { const p = PRIO_WORDS[v.toLowerCase()]; if (!p) return all; out.priority = p; return " "; });
+  s = s.replace(/\s~([a-z]+)(?=\s)/gi, (all, v) => { const st = STAT_WORDS[v.toLowerCase()]; if (!st) return all; out.status = st; return " "; });
+  const grab = (sigil, find, set, miss) => { s = s.replace(new RegExp(`\\s\\${sigil}(${W}(?:\\s+${W}){0,4})`, "g"), (all, words) => {
+    const w = words.split(/\s+/);
+    for (let k = w.length; k >= 1; k--) { const hit = find(w.slice(0, k).join(" ")); if (hit && (k === 1 || hit.name.toLowerCase().startsWith(w.slice(0, k).join(" ").toLowerCase()) || hit.name.toLowerCase().includes(w.slice(0, k).join(" ").toLowerCase()))) { set(hit); return " " + w.slice(k).join(" ") + " "; } }
+    miss(w[0]); return all;
+  }); };
+  grab("@", findPerson, p => out.assignee_id = p.id, w => out.missPerson = w);
+  grab("#", findProject, p => out.project_id = p.id, w => out.missProject = w);
+  // explicit dates: "due fri", "by 20 dec", "^tomorrow"
+  s = s.replace(/\s(?:due|by|\^)\s*((?:\S+)(?:\s+\S+){0,2})/gi, (all, words) => {
+    const w = words.split(/\s+/);
+    for (let k = w.length; k >= 1; k--) { const d = quickDate(w.slice(0, k).join(" ")); if (d) { out.due_date = d; return " " + w.slice(k).join(" ") + " "; } }
+    return all;
+  });
+  // a date at the end of the line: "… fri", "… next week", "… 20 dec"
+  if (!out.due_date || out.due_date === preset.due_date) {
+    const w = s.trim().split(/\s+/);
+    for (let k = Math.min(3, w.length - 1); k >= 1; k--) { const d = quickDate(w.slice(-k).join(" ")); if (d) { out.due_date = d; s = " " + w.slice(0, -k).join(" ") + " "; s = s.replace(/\s(?:on|for|before|until|due|by)\s*$/i, " "); break; } }
+  }
+  out.name = s.replace(/\s+/g, " ").trim();
+  return out;
+}
+/** The quick-add bar: type a task and press Enter, or paste many lines to add them all at once. */
+function quickBar(key, preset = {}, placeholder = "Add a task… e.g. Send pack @Tom #IFRS fri") {
+  return `<div class="qa" data-qa="${key}" data-preset="${esc(JSON.stringify(preset))}"><div class="qa-row"><span class="qa-plus" aria-hidden="true">+</span><textarea class="qa-in" rows="1" placeholder="${esc(placeholder)}" aria-label="Quick add a task: press Enter to add" data-eo-nosave></textarea><button type="button" class="btn primary qa-go">Add</button></div><div class="qa-prev" aria-live="polite"></div>
+  <div class="qa-hint"><code>@name</code> assignee · <code>#project</code> · <code>!high</code> priority · a day at the end (<code>fri</code>, <code>tomorrow</code>, <code>20 dec</code>, <code>in 2w</code>) · paste many lines to add many · <b>Enter</b> adds, <b>Shift+Enter</b> new line · <a href="javascript:void 0" onclick="openFullForm(this)">full form</a></div></div>`;
+}
+const qaPreset = el => { try { return JSON.parse(el.closest(".qa").dataset.preset || "{}"); } catch (e) { return {}; } };
+const qaLines = txt => String(txt || "").split("\n").map(l => l.trim()).filter(Boolean);
+function qaPreview(inp) {
+  const box = inp.closest(".qa").querySelector(".qa-prev"), lines = qaLines(inp.value), pre = qaPreset(inp);
+  inp.style.height = "auto"; inp.style.height = Math.min(240, inp.scrollHeight) + "px";
+  if (!lines.length) { box.innerHTML = ""; return; }
+  const chips = q => [q.assignee_id ? `<span class="pill">👤 ${esc(pname(q.assignee_id))}</span>` : "", q.project_id ? `<span class="pill">📁 ${esc(project(q.project_id)?.name || "")}</span>` : "", q.due_date ? `<span class="pill">📅 ${fmtDate(q.due_date)}</span>` : "", q.priority && q.priority !== "medium" ? prioPill(q.priority) : "", q.status ? statusPill(q.status) : "", q.missPerson ? `<span class="pill miss" title="Kept in the name">No one called “${esc(q.missPerson)}”</span>` : "", q.missProject ? `<span class="pill miss" title="Kept in the name">No project “${esc(q.missProject)}”</span>` : ""].join("");
+  if (lines.length === 1) { const q = parseQuick(lines[0], pre); box.innerHTML = `<span class="muted">Will add:</span> <b>${esc(q.name || "…")}</b> ${chips(q)}`; return; }
+  box.innerHTML = `<div style="width:100%"><b>${lines.length} tasks</b> <span class="muted">will be added. Press Enter or Add.</span><ul class="qa-list">${lines.slice(0, 50).map(l => { const q = parseQuick(l, pre); return `<li><b>${esc(q.name || "…")}</b> ${chips(q)}</li>`; }).join("")}${lines.length > 50 ? `<li class="muted">…and ${lines.length - 50} more</li>` : ""}</ul></div>`;
+}
+function qaSubmit(inp) {
+  const lines = qaLines(inp.value); if (!lines.length) { inp.focus(); return; }
+  const pre = qaPreset(inp), key = inp.closest(".qa").dataset.qa, recs = lines.map(l => parseQuick(l, pre)).filter(q => q.name);
+  if (!recs.length) { toast("Type a task name first"); return; }
+  withUndo(recs.length === 1 ? `Added “${recs[0].name}”.` : `Added ${recs.length} tasks.`, () => {
+    for (const q of recs) S.tasks.push({id:uid(), name:q.name, description:"", assignee_id:q.assignee_id || null, project_id:q.project_id || null, priority:q.priority || "medium", due_date:q.due_date || null, status:q.status || "not_started", progress:q.status === "completed" ? 100 : 0, completed_at:q.status === "completed" ? todayISO() : null});
+    inp.value = ""; save(recs.length === 1 ? `Added task “${recs[0].name}”` : `Added ${recs.length} tasks`);
+  });
+  const again = document.querySelector(`.qa[data-qa="${key}"] .qa-in`); // the page re-rendered: keep typing in the same bar
+  if (again) { again.value = ""; again.focus(); qaPreview(again); }
+}
+function openFullForm(a) {
+  const inp = a.closest(".qa").querySelector(".qa-in"), q = parseQuick(qaLines(inp.value)[0] || "", qaPreset(inp));
+  const pre = {}; for (const k of ["assignee_id", "project_id", "due_date", "priority", "status"]) if (q[k]) pre[k] = q[k];
+  inp.value = ""; qaPreview(inp); if (dlg.open) dlg.close();
+  editTask(null, pre); if (q.name) setTimeout(() => { const n = $("#dlgB input[name=name]"); if (n) n.value = q.name; }, 40);
+}
+document.addEventListener("input", e => { if (e.target.classList?.contains("qa-in")) qaPreview(e.target); });
+document.addEventListener("keydown", e => {
+  if (!e.target.classList?.contains("qa-in")) return;
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); qaSubmit(e.target); }
+  else if (e.key === "Escape" && e.target.value) { e.preventDefault(); e.stopPropagation(); e.target.value = ""; qaPreview(e.target); }
+});
+document.addEventListener("paste", e => { if (e.target.classList?.contains("qa-in")) setTimeout(() => qaPreview(e.target), 0); });
+document.addEventListener("click", e => { const b = e.target.closest?.(".qa-go"); if (b) qaSubmit(b.closest(".qa").querySelector(".qa-in")); });
+/** "+ New" (or N): a quick-add box in a dialog, with one-tap links to every other kind of record. Uses the page you are on as context. */
+function quickNew() {
+  const pre = {}, h = location.hash.slice(1).split("/");
+  if (h[0] === "project" && project(h[1])) pre.project_id = h[1];
+  if (h[0] === "person" && person(h[1])) pre.assignee_id = h[1];
+  if (h[0] === "tasks") { if (filters.taskWho) pre.assignee_id = filters.taskWho; if (filters.taskProj) pre.project_id = filters.taskProj; }
+  quickNew.pre = pre;
+  const ctx = [pre.assignee_id ? `for <b>${esc(pname(pre.assignee_id))}</b>` : "", pre.project_id ? `in <b>${esc(project(pre.project_id)?.name)}</b>` : ""].filter(Boolean).join(" ");
+  const who = pre.assignee_id ? `'${pre.assignee_id}'` : "null";
+  dialog("Add", `<p class="muted" style="margin-top:0">Type a task and press <b>Enter</b>. The box stays open so you can add the next one straight away${ctx ? `. New tasks go ${ctx} unless you type another <code>@name</code> or <code>#project</code>` : ""}.</p>${quickBar("dlg", pre)}
+    <p class="tip" style="margin:14px 0 6px">Or add something else:</p><div class="chips" style="gap:6px">
+    <button type="button" class="btn" onclick="editTask(null,{...quickNew.pre})">Task (full form)</button><button type="button" class="btn" onclick="editPerson()">Person</button><button type="button" class="btn" onclick="teamSetup(false)">Several people</button><button type="button" class="btn" onclick="editProject()">Project</button><button type="button" class="btn" onclick="editFeedback(null,${who})">Feedback</button><button type="button" class="btn" onclick="editMeeting()">Meeting notes</button></div>`, () => {});
+  $("#dlgF").innerHTML = `<span class="kh">Esc closes</span><button class="btn" type="button" onclick="dlg.close()">Done</button>`;
+  setTimeout(() => $('#dlgB .qa-in')?.focus(), 40);
+}
+
+/* ---------- find anything (top search box) ---------- */
+const CMDS = () => [
+  ["New task", "N", () => quickNew()], ["New person", "", () => editPerson()], ["Add several people", "", () => teamSetup(false)], ["New project", "", () => editProject()],
+  ["New feedback", "", () => editFeedback()], ["New meeting notes", "", () => editMeeting()], ["Download app (.html)", "", () => downloadDialog()], ["Keyboard shortcuts", "?", () => shortcuts()],
+  ...MODS.map(([k, t]) => [`Go to ${t}`, "", () => { location.hash = k; }])
+];
+let cmdSel = 0, cmdItems = [];
+function cmdOpen() {
+  const inp = $("#gsearch"), q = inp.value.trim().toLowerCase(); let box = $("#cmdk");
+  if (!box) { box = document.createElement("div"); box.className = "cmdk"; box.id = "cmdk"; box.setAttribute("role", "listbox"); inp.closest(".srch").appendChild(box); }
+  const has = s => String(s || "").toLowerCase().includes(q);
+  cmdItems = [];
+  const add = (g, label, hint, run) => cmdItems.push({g, label, hint, run});
+  if (q) {
+    S.people.filter(p => has(p.name) || has(p.job_title)).slice(0, 5).forEach(p => add("People", p.name, p.job_title, () => { location.hash = "person/" + p.id; }));
+    S.projects.filter(p => has(p.name) || has(p.client)).slice(0, 4).forEach(p => add("Projects", p.name, p.client, () => { location.hash = "project/" + p.id; }));
+    S.tasks.filter(t => has(t.name)).sort((a, b) => (a.status === "completed") - (b.status === "completed")).slice(0, 5).forEach(t => add("Tasks", (t.status === "completed" ? "✓ " : "") + t.name, pname(t.assignee_id), () => editTask(t.id)));
+  }
+  CMDS().filter(([l]) => !q || l.toLowerCase().includes(q)).slice(0, q ? 4 : 8).forEach(([l, k, run]) => add("Actions", l, k, run));
+  if (q) add("Search", `Search everything for “${inp.value.trim()}”`, "Enter", () => { location.hash = "search/" + encodeURIComponent(inp.value.trim()); });
+  cmdSel = Math.min(cmdSel, cmdItems.length - 1); if (cmdSel < 0) cmdSel = 0;
+  let g = "";
+  box.innerHTML = cmdItems.map((it, i) => (it.g !== g ? `<div class="g">${(g = it.g).toUpperCase()}</div>` : "") + `<div class="it${i === cmdSel ? " on" : ""}" role="option" data-i="${i}" aria-selected="${i === cmdSel}">${esc(it.label)}${it.hint ? `<small>${esc(it.hint)}</small>` : ""}</div>`).join("") || `<div class="g">NO MATCHES</div>`;
+  inp.setAttribute("aria-expanded", "true");
+}
+function cmdClose() { $("#cmdk")?.remove(); $("#gsearch").setAttribute("aria-expanded", "false"); cmdSel = 0; }
+function cmdRun(i) { const it = cmdItems[i]; if (!it) return; const inp = $("#gsearch"); cmdClose(); inp.value = ""; inp.blur(); it.run(); }
+
+/* ---------- small helpers for the top bar ---------- */
+function closeMenu() { $("#appMenu").open = false; }
+function shortcuts() {
+  dialog("Keyboard shortcuts", `<div class="keys">
+    <span class="kbd">N</span><span>Add tasks (quick add)</span>
+    <span class="kbd">/</span><span>Find anything: people, projects, tasks, pages and actions</span>
+    <span class="kbd">Enter</span><span>In a quick-add box: add the task. Shift+Enter starts a new line, so you can add many at once</span>
+    <span class="kbd">Ctrl+Enter</span><span>Save the open form</span>
+    <span class="kbd">Esc</span><span>Close a form or menu</span>
+    <span class="kbd">G</span><span>then D dashboard · O org chart · E people · P projects · T tasks · F feedback · M meetings · R reports · I import · B backup · S settings</span>
+    <span class="kbd">Shift+D</span><span>Light / dark</span>
+    <span class="kbd">Alt+M</span><span>Minimalistic Mode</span>
+    <span class="kbd">?</span><span>This list</span></div>
+    <p class="muted" style="margin-bottom:0">In a quick-add box: <code>@name</code> sets who, <code>#project</code> the project, <code>!high</code> (or <code>!1</code>–<code>!4</code>, <code>!</code> = high) the priority, <code>~blocked</code> the status, and a day at the end (<code>fri</code>, <code>tomorrow</code>, <code>next week</code>, <code>20 dec</code>, <code>in 3d</code>) the due date.</p>`, () => {});
+  $("#dlgF").innerHTML = `<button class="btn primary" type="button" onclick="dlg.close()">Got it</button>`;
 }
 
 /* ---------- demo data ---------- */
@@ -1557,12 +1935,26 @@ function demo() {
   document.documentElement.dataset.theme = th;
   $("#themeBtn").onclick = () => { const n = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = n; localStorage.setItem("teamos-theme", n); if (route === "settings") render(); };
   $("#menuBtn").onclick = () => $("#side").classList.toggle("open");
-  $("#gsearch").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.value.trim()) location.hash = "search/" + encodeURIComponent(e.target.value.trim()); });
+  const gs = $("#gsearch");
+  gs.addEventListener("focus", cmdOpen);
+  gs.addEventListener("input", () => { cmdSel = 0; cmdOpen(); });
+  gs.addEventListener("blur", () => setTimeout(cmdClose, 150));
+  gs.addEventListener("keydown", e => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (!$("#cmdk")) cmdOpen(); cmdSel = (cmdSel + (e.key === "ArrowDown" ? 1 : -1) + cmdItems.length) % Math.max(1, cmdItems.length); cmdOpen(); $("#cmdk .it.on")?.scrollIntoView({block:"nearest"}); }
+    else if (e.key === "Enter") { e.preventDefault(); if (cmdItems.length) cmdRun(cmdSel); }
+    else if (e.key === "Escape") { cmdClose(); gs.value = ""; gs.blur(); }
+  });
+  document.addEventListener("mousedown", e => { const it = e.target.closest?.("#cmdk .it"); if (it) { e.preventDefault(); cmdRun(+it.dataset.i); } });
+  document.addEventListener("click", e => { const m = $("#appMenu"); if (m.open && !m.contains(e.target)) m.open = false; });
   document.addEventListener("input", e => { const k = e.target.dataset?.notes; if (!k) return; let all = {}; try { all = JSON.parse(localStorage.getItem(NOTES)) || {}; } catch (_) {} all[k] = e.target.value; localStorage.setItem(NOTES, JSON.stringify(all)); });
   let g = false;
   document.addEventListener("keydown", e => {
-    if (e.target.matches("input,textarea,select") || dlg.open) return;
-    if (e.key === "/" || (e.key === "k" && (e.metaKey || e.ctrlKey))) { e.preventDefault(); $("#gsearch").focus(); return; }
+    if (e.key === "Escape" && $("#appMenu").open) { closeMenu(); return; }
+    if (e.key === "k" && (e.metaKey || e.ctrlKey) && !dlg.open) { e.preventDefault(); $("#gsearch").focus(); return; }
+    if (e.target.matches("input,textarea,select") || dlg.open || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === "/") { e.preventDefault(); $("#gsearch").focus(); return; }
+    if ((e.key === "n" || e.key === "N") && !g) { e.preventDefault(); quickNew(); return; }
+    if (e.key === "?") { e.preventDefault(); shortcuts(); return; }
     if (e.key === "D" && e.shiftKey) { $("#themeBtn").click(); return; }
     if (g) { const m = {d:"dashboard", e:"people", o:"org", p:"projects", t:"tasks", f:"feedback", m:"meetings", r:"reports", i:"data", b:"backup", s:"settings"}[e.key]; g = false; if (m) location.hash = m; return; }
     if (e.key === "g") { g = true; setTimeout(() => g = false, 1200); }

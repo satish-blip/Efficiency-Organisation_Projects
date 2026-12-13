@@ -36,6 +36,12 @@ with one simple, fast application.
 * Excel/CSV import and export with the **same sheet and column names** as the full-stack version, with preview
   (create / update / unchanged / duplicate / error) and an error report. So files move between the two versions.
 * Health and workload rules match `backend/app/services/analytics.py`.
+* **Fast entry**: type a task in one line and press Enter, e.g. `Draft committee paper @Aisha #IFRS !high fri`
+  (`@` person, `#` project, `!` priority, a day at the end for the due date), or paste many lines to add them all.
+  Press **N** anywhere for quick add, **/** to find or jump to anything, **?** for all shortcuts. Forms keep the rare
+  fields under "More details", use one-tap chips and date shortcuts, and offer **Save & add another**; Ctrl+Enter saves.
+  Tick a box to finish a task. Nothing asks "Are you sure?": every change can be undone from the Undo bar.
+  See [docs/08-ui-design.md](docs/08-ui-design.md#82a-fast-data-entry).
 * Opens on the org chart. Double-click a name (or "Open page") for that person's page with their contributions:
   completed tasks, projects, action items, feedback and meetings.
 * **Start fresh with my team** clears the sample data and adds your people in one go

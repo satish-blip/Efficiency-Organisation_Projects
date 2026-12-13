@@ -23,6 +23,33 @@
 
 Sidebar items are role-aware: employees do not see Import/Export or Recovery; only admins see Admin.
 
+## 8.2a Fast data entry
+
+Entering work should take one line, not one form. Both versions share the same quick-add rules
+(`frontend/src/lib/quickAdd.ts` and `parseQuick` in `web/index.html`):
+
+| Type | Sets | Examples |
+|---|---|---|
+| `@name` | Assignee (full, first or last name, or the start of one; `@me` = you) | `@Aisha`, `@Satish Kumar`, `@me` |
+| `#project` | Project (start of the name or of any word in it) | `#IFRS`, `#motor` |
+| `!word` | Priority | `!` or `!high`, `!!` = critical, `!low`, `!1` to `!4` |
+| `~word` | Status | `~blocked`, `~waiting`, `~doing`, `~done` |
+| a date at the end, or after `due` / `by` / `^` | Due date | `fri`, `tomorrow`, `next week`, `eom`, `in 3d`, `2w`, `20 dec`, `20/12` |
+
+Anything not recognised stays in the task name, and a preview shows what was understood before saving.
+Pasting several lines (bullets and numbering are stripped) adds one task per line.
+
+* **Quick-add bar** on Tasks, the dashboard and project and person pages (the page sets the default project or assignee).
+  **Enter** adds and keeps the cursor in the box for the next one; **Shift+Enter** starts a new line.
+* **Forms** show only the fields most people fill; the rest sit under "More details". Choices with a handful of options
+  are one-tap chips instead of drop-downs, dates have shortcut chips (Today, Tomorrow, Friday, Next week…),
+  and new-record forms have **Save & add another**. **Ctrl/⌘+Enter** saves.
+* **Smart defaults** (single-file version): "Who are you?" in Settings makes you the default reviewer and attendee,
+  adds a "Mine" filter and `@me`; meeting titles name themselves from the type and attendees; writing a feedback
+  follow-up opens it; a project's manager joins its team; list views and filters are remembered.
+* **No confirmation pop-ups** in the single-file version: deletes, completes and bulk adds happen at once with an
+  Undo bar.
+
 ## 8.3 Wireframes
 
 ### Application shell and executive dashboard
