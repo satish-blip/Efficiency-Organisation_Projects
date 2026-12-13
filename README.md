@@ -6,6 +6,12 @@ README, documentation and setup instructions.
 **Live site:** https://satish-blip.github.io/Efficiency-Organisation_Projects/ (GitHub Pages, served straight from
 the `main` branch; [`index.html`](index.html) is the landing page that links to every tool).
 
+## Design themes
+
+Every tool offers ten design themes (five from each style-guide set) next to its own original look, chosen in the tool's
+settings (or the 🎨 button on the landing page and SAS course) and remembered in your browser. See
+[`shared/design-themes/`](shared/design-themes/) for the tokens and how to regenerate them.
+
 ## Tools
 
 | Tool | Folder | Live app | What it does | Stack |
