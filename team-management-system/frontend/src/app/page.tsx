@@ -9,6 +9,7 @@ import { Badge, Card, Empty, ErrorBox, HealthDot, Loading, PageHeader, PersonLin
 import { useApi } from "@/lib/api";
 import { fmtDate, label, relDue } from "@/lib/format";
 import type { Feedback, Project, Task, Workload } from "@/lib/types";
+import { AdvancedOptions } from "@/lib/minimalMode";
 
 interface Executive {
   team_size: number; active_projects: number; project_health: Record<string, number>; at_risk_projects: Project[];
@@ -44,6 +45,7 @@ function ExecutiveView() {
         <Stat label="Capacity utilisation" value={`${d.capacity_utilisation_pct}%`} hint={`${d.workload_summary.overloaded ?? 0} overloaded · ${d.workload_summary.available ?? 0} available`}
           tone={d.capacity_utilisation_pct > 95 ? "bad" : d.capacity_utilisation_pct > 85 ? "warn" : undefined} />
       </div>
+      <AdvancedOptions block label="Charts, risks and milestones">
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Project health">
           <HealthBar counts={d.project_health} />
@@ -80,6 +82,7 @@ function ExecutiveView() {
           </ul>
         </Card>
       </div>
+      </AdvancedOptions>
     </div>
   );
 }
@@ -96,6 +99,7 @@ function ManagerView() {
         <Stat label="Available capacity" value={d.available.length} hint="people under 70% allocated" />
         <Stat label="Blocked / waiting" value={d.blocked_tasks.length} tone={d.blocked_tasks.length ? "warn" : undefined} />
       </div>
+      <AdvancedOptions block label="Workload, deadlines and feedback">
       <div className="grid gap-4 xl:grid-cols-5">
         <Card title="Workload distribution" className="xl:col-span-3"><WorkloadChart data={d.workload} /></Card>
         <Card title="Direct reports" className="xl:col-span-2">
@@ -136,6 +140,7 @@ function ManagerView() {
           </ul>
         </Card>
       </div>
+      </AdvancedOptions>
     </div>
   );
 }
@@ -157,6 +162,7 @@ function EmployeeView() {
         <Card title="My tasks" pad={false} actions={<Link href="/tasks" className="muted text-xs hover:underline">All tasks →</Link>}>
           {d.tasks_due.length ? d.tasks_due.slice(0, 12).map((t) => <TaskRow key={t.id} task={t} onChange={reload} />) : <Empty>No open tasks.</Empty>}
         </Card>
+      <AdvancedOptions block label="Projects, actions and feedback">
         <Card title="My projects">
           <ul className="space-y-3">{d.current_projects.map((p) => (
             <li key={p.id}><div className="flex items-center gap-2 text-sm"><HealthDot health={p.health} /><Link href={`/projects/${p.id}`} className="font-medium hover:underline">{p.name}</Link>
@@ -179,6 +185,7 @@ function EmployeeView() {
             {!d.feedback_received.length && <Empty>No feedback yet.</Empty>}
           </ul>
         </Card>
+      </AdvancedOptions>
       </div>
     </div>
   );

@@ -48,4 +48,14 @@
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 /* An inline disclosure (in a toolbar): sits after the primary action and opens downward. */
 :root[data-minimalistic-mode=true] .eo-adv.eo-adv-inline{order:2;width:auto;flex-basis:auto}
-/* ---- nextjs: Minimalistic Mode layout ---- */
+/* ---- Team OS full-stack (Next.js): Minimalistic Mode layout ---- */
+:root[data-minimalistic-mode=true] main{max-width:1100px;padding-top:2rem;padding-bottom:5rem}
+:root[data-minimalistic-mode=true] main p{max-width:72ch}
+:root[data-minimalistic-mode=true] main .grid{grid-template-columns:1fr;gap:1.5rem}
+:root[data-minimalistic-mode=true] main .grid.grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+:root[data-minimalistic-mode=true] .panel{box-shadow:none}
+:root[data-minimalistic-mode=true] .btn{min-height:44px;padding:.6rem 1rem;font-size:.9rem}
+:root[data-minimalistic-mode=true] .input{min-height:44px;font-size:.95rem}
+:root[data-minimalistic-mode=true] .table td{padding:.8rem .75rem}
+:root[data-minimalistic-mode=true] aside nav a{min-height:44px;font-size:.95rem}
+:root[data-minimalistic-mode=true] aside kbd{display:none}

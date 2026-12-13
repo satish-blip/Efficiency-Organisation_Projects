@@ -13,11 +13,7 @@ export const DRAFT_MAX_BYTES = 50000;
 const ATTR = 'data-minimalistic-mode';
 const EVENT = 'eo-minimal';
 
-/** Inline <head> script: applies the saved mode (or ?minimal=1 / ?minimal=0) before first paint. */
-export const MINIMAL_HEAD_SCRIPT =
-  "try{var m=/[?&]minimal=(1|0|true|false|on|off)\\b/.exec(location.search),v=m?/^(1|true|on)$/.test(m[1]):localStorage.getItem('eo-minimal')==='1';" +
-  "if(m){if(v)localStorage.setItem('eo-minimal','1');else localStorage.removeItem('eo-minimal')}" +
-  "if(v)document.documentElement.setAttribute('data-minimalistic-mode','true')}catch(e){}";
+export { MINIMAL_HEAD_SCRIPT } from './minimalModeScript';
 
 export function readMinimal(): boolean {
   if (typeof document !== 'undefined' && document.documentElement.getAttribute(ATTR) === 'true') return true;
