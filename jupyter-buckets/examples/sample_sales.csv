@@ -1,0 +1,11 @@
+order_id,region,product,revenue,cost,quarter
+1001,North,Analytics Suite,1200,450,Q1
+1002,South,Starter Pack,320,140,Q1
+1003,East,Analytics Suite,1450,510,Q1
+1004,West,Data Connector,680,220,Q2
+1005,North,Starter Pack,290,130,Q2
+1006,South,Analytics Suite,1310,470,Q2
+1007,East,Data Connector,740,260,Q3
+1008,West,Analytics Suite,1590,540,Q3
+1009,North,Data Connector,810,290,Q4
+1010,East,Starter Pack,410,160,Q4

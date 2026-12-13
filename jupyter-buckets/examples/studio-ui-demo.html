@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jupyter Buckets Studio — Interactive UI Example</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #11192b;
+      --card: #182234;
+      --border: #26334a;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --warn: #f59e0b;
+      --danger: #f87171;
+      --ok: #34d399;
+      --nb-bg: #f8fafc;
+      --nb-card: #ffffff;
+      --nb-ink: #0f172a;
+      --nb-border: #cbd5e1;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, sans-serif; }
+    body { display: flex; flex-direction: column; overflow: hidden; }
+    header {
+      background: var(--panel); border-bottom: 1px solid var(--border);
+      padding: 9px 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+      justify-content: space-between; flex-shrink: 0;
+    }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 0.95rem; }
+    .tag {
+      font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.06em;
+      background: rgba(56,189,248,0.14); color: var(--accent); padding: 2px 8px; border-radius: 99px;
+    }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    select, input[type="search"], input[type="text"], input[type="number"], button, a.btn {
+      background: var(--card); color: var(--text); border: 1px solid var(--border);
+      border-radius: 7px; padding: 6px 10px; font-size: 0.81rem; text-decoration: none;
+    }
+    button, a.btn { cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; }
+    button:hover, a.btn:hover { border-color: var(--accent); }
+    button.primary { background: var(--accent); color: #041222; border-color: var(--accent); }
+    button.active-toggle { background: rgba(56,189,248,0.18); color: var(--accent); border-color: var(--accent); }
+    .tour-bar {
+      background: #0d1629; border-bottom: 1px solid var(--border);
+      padding: 7px 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+      font-size: 0.78rem; color: var(--muted); flex-shrink: 0;
+    }
+    .tour-bar button { font-size: 0.74rem; padding: 4px 9px; }
+    .workspace { display: flex; flex: 1; min-height: 0; }
+    .sidebar {
+      width: 385px; min-width: 310px; max-width: 480px;
+      background: var(--panel); border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .workspace.buckets-only .sidebar { width: 100%; max-width: 900px; margin: 0 auto; border-right: 0; }
+    .workspace.buckets-only .nb-pane { display: none; }
+    .sidebar-body { flex: 1; overflow-y: auto; padding: 12px; }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
+    .stat { background: var(--card); border: 1px solid var(--border); border-radius: 9px; padding: 8px 10px; }
+    .stat .num { font-size: 1.15rem; font-weight: 800; }
+    .stat .lbl { font-size: 0.69rem; color: var(--muted); }
+    .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 10px; }
+    .tab {
+      background: var(--card); border: 1px solid var(--border); color: var(--muted);
+      padding: 6px 4px; border-radius: 7px; font-size: 0.75rem; justify-content: center;
+    }
+    .tab.active { background: rgba(56,189,248,0.14); color: var(--accent); border-color: var(--accent); }
+    .list { display: flex; flex-direction: column; gap: 7px; }
+    .item {
+      background: var(--card); border: 1px solid var(--border); border-radius: 9px;
+      padding: 9px 11px; display: flex; flex-direction: column; gap: 5px;
+    }
+    .item.clickable { cursor: pointer; }
+    .item.clickable:hover { border-color: var(--accent); }
+    .item-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .item code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.79rem; color: #f8fafc; word-break: break-word; }
+    .meta { font-size: 0.73rem; color: var(--muted); }
+    .badges { display: flex; flex-wrap: wrap; gap: 4px; }
+    .badge {
+      font-size: 0.67rem; font-weight: 700; padding: 1px 7px; border-radius: 99px;
+      border: 1px solid var(--border); background: var(--panel); color: var(--muted);
+    }
+    .badge.cell { color: var(--accent); border-color: rgba(56,189,248,0.35); }
+    .badge.warn { color: var(--warn); border-color: rgba(245,158,11,0.4); background: rgba(245,158,11,0.1); }
+    .badge.danger { color: var(--danger); border-color: rgba(248,113,113,0.4); background: rgba(248,113,113,0.1); }
+    .badge.ok { color: var(--ok); border-color: rgba(52,211,153,0.35); background: rgba(52,211,153,0.08); }
+    .const-edit { display: flex; gap: 6px; align-items: center; margin-top: 2px; }
+    .const-edit input { width: 100px; padding: 4px 7px; font-size: 0.78rem; }
+    .const-edit button { padding: 4px 8px; font-size: 0.73rem; }
+    .install-box { background: var(--card); border: 1px solid var(--border); border-radius: 9px; padding: 10px; margin-bottom: 10px; }
+    .install-row { display: flex; gap: 6px; margin-top: 6px; }
+    .install-row input { flex: 1; }
+    .packs { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+    .packs button { font-size: 0.71rem; padding: 3px 8px; }
+    .warn-box {
+      background: rgba(245,158,11,0.08); border: 1px solid rgba(245,158,11,0.35);
+      border-radius: 9px; padding: 9px 11px; margin-bottom: 10px; font-size: 0.75rem;
+    }
+    .warn-box ul { margin: 4px 0 0 16px; padding: 0; }
+
+    /* Simulated Jupyter Notebook 7 Canvas */
+    .nb-pane {
+      flex: 1; background: var(--nb-bg); color: var(--nb-ink);
+      overflow-y: auto; padding: 20px 26px 60px; min-width: 0;
+    }
+    .nb-sheet { max-width: 860px; margin: 0 auto; }
+    .nb-titlebar {
+      display: flex; justify-content: space-between; align-items: center;
+      padding-bottom: 12px; margin-bottom: 16px; border-bottom: 1px solid var(--nb-border);
+      font-size: 0.85rem; color: #475569;
+    }
+    .nb-cell {
+      background: var(--nb-card); border: 1px solid var(--nb-border); border-radius: 10px;
+      margin-bottom: 12px; overflow: hidden; transition: border-color 0.2s, box-shadow 0.2s, opacity 0.2s;
+      border-left: 4px solid transparent;
+    }
+    .nb-cell.flash { box-shadow: 0 0 0 3px rgba(56,189,248,0.55); border-color: #0284c7; }
+    .nb-cell.trace-def { border-left-color: #0284c7; }
+    .nb-cell.trace-use { border-left-color: #10b981; }
+    .nb-cell.folded .nb-code, .nb-cell.folded .nb-out { display: none; }
+    .nb-cell.folded { opacity: 0.72; background: #f1f5f9; }
+    .nb-cell-head {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 6px 12px; background: #f8fafc; border-bottom: 1px solid #e2e8f0;
+      font-size: 0.74rem; color: #475569; font-weight: 600;
+    }
+    .nb-role {
+      font-size: 0.68rem; padding: 1px 7px; border-radius: 99px;
+      background: #e2e8f0; color: #334155; font-weight: 700;
+    }
+    .nb-role.setup { background: #e0f2fe; color: #0369a1; }
+    .nb-role.decl { background: #ede9fe; color: #5b21b6; }
+    .nb-role.analysis { background: #dcfce7; color: #166534; }
+    .nb-code {
+      margin: 0; padding: 11px 14px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.81rem; line-height: 1.5; background: #ffffff; color: #0f172a; overflow-x: auto;
+    }
+    .nb-md { padding: 12px 14px; font-size: 0.9rem; line-height: 1.5; }
+    .nb-md h2 { margin: 0 0 4px; font-size: 1.15rem; }
+    .nb-out {
+      padding: 8px 14px; background: #f8fafc; border-top: 1px dashed #e2e8f0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.77rem; color: #334155;
+    }
+    dialog {
+      background: var(--panel); color: var(--text); border: 1px solid var(--border);
+      border-radius: 12px; padding: 18px; width: min(560px, 92vw);
+    }
+    dialog::backdrop { background: rgba(2, 6, 23, 0.7); }
+    dialog h3 { margin: 0 0 8px; font-size: 1rem; }
+    dialog pre {
+      background: #090f1d; border: 1px solid var(--border); border-radius: 8px;
+      padding: 10px; max-height: 240px; overflow: auto; font-size: 0.78rem;
+    }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+    .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; font-size: 0.82rem; }
+    .toast {
+      position: fixed; bottom: 16px; right: 16px; background: #0f172a; color: var(--ok);
+      border: 1px solid var(--ok); padding: 9px 14px; border-radius: 9px;
+      font-size: 0.82rem; font-weight: 600; display: none; z-index: 2000;
+    }
+    @media (max-width: 820px) {
+      .workspace { flex-direction: column; overflow-y: auto; }
+      .sidebar { width: 100%; max-width: none; border-right: 0; border-bottom: 1px solid var(--border); }
+      body { overflow: auto; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>Jupyter Buckets Studio</span>
+      <span class="tag">Interactive UI Example</span>
+    </div>
+    <div class="controls">
+      <button id="focusBtn" type="button">👁 Focus Mode</button>
+      <button id="tidyBtn" type="button">✨ Tidy Imports</button>
+      <button id="undoBtn" type="button" style="display:none;">↩ Undo</button>
+      <button id="blockBtn" type="button" class="primary">+ Visual Block</button>
+      <button id="layoutBtn" type="button">Split View</button>
+      <a class="btn" href="../">← Project Hub</a>
+    </div>
+  </header>
+
+  <div class="tour-bar">
+    <strong>Try the UI in 15 seconds:</strong>
+    <button type="button" id="tourFocus">1. Toggle Focus Mode</button>
+    <button type="button" id="tourTidy">2. Preview Tidy Imports</button>
+    <button type="button" id="tourTrace">3. Trace <code>orders</code></button>
+    <button type="button" id="tourConst">4. Tune <code>TAX_RATE</code></button>
+    <span style="margin-left:auto;">Browser simulation of the real Jupyter Server Studio at <code>/jupyter-buckets/</code></span>
+  </div>
+
+  <div class="workspace" id="workspace">
+    <aside class="sidebar">
+      <div class="sidebar-body">
+        <div class="stats" id="stats"></div>
+        <div id="warningsBox"></div>
+        <div class="tabs" role="tablist">
+          <button class="tab active" data-tab="installs">📦 Installs</button>
+          <button class="tab" data-tab="imports">📥 Imports</button>
+          <button class="tab" data-tab="declarations">🧱 Decls</button>
+          <button class="tab" data-tab="trace">🔍 Trace</button>
+        </div>
+        <div id="sidebarContent"></div>
+      </div>
+    </aside>
+
+    <section class="nb-pane">
+      <div class="nb-sheet">
+        <div class="nb-titlebar">
+          <span><strong>buckets_walkthrough.ipynb</strong> · Python 3 (ipykernel)</span>
+          <span id="nbStatus">7 cells · Saved</span>
+        </div>
+        <div id="nbCells"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Tidy Imports Modal -->
+  <dialog id="tidyDialog">
+    <h3>✨ Preview: Consolidate Safe Imports</h3>
+    <p class="meta" id="tidyMeta"></p>
+    <pre id="tidyPreview"></pre>
+    <div class="modal-actions">
+      <button type="button" id="tidyCancel">Cancel</button>
+      <button type="button" class="primary" id="tidyApply">Apply (with Undo Backup)</button>
+    </div>
+  </dialog>
+
+  <!-- Visual Block Modal -->
+  <dialog id="blockDialog">
+    <h3>+ Insert Visual Block (Appends Clean Python)</h3>
+    <div class="field">
+      <label for="blockKind">Block Type</label>
+      <select id="blockKind">
+        <option value="load_file">📂 Load CSV: examples/sample_sales.csv</option>
+        <option value="explore_table">🧹 Explore Table (Buckaroo)</option>
+        <option value="build_chart">📈 Drag-and-Drop Chart (PyGWalker)</option>
+        <option value="recipe_missing">🧩 Recipe: Missing Values &amp; Duplicates</option>
+      </select>
+    </div>
+    <div class="modal-actions">
+      <button type="button" id="blockCancel">Cancel</button>
+      <button type="button" class="primary" id="blockInsert">Append Cell</button>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const INITIAL_CELLS = [
+      {
+        id: 1, type: 'markdown', role: 'markdown', pureSetup: false,
+        title: 'Sales Analysis Walkthrough (Messy Demo)',
+        body: 'Scattered installs, duplicate/unused imports, constants, a shadowed function, and an in-place mutation—all organized live by Jupyter Buckets.'
+      },
+      {
+        id: 2, type: 'code', role: 'setup', pureSetup: true,
+        code: '!pip install -q pandas plotly\nimport math\nimport statistics\nimport json  # unused',
+        output: 'Requirement already satisfied: pandas, plotly'
+      },
+      {
+        id: 3, type: 'code', role: 'decl', pureSetup: false,
+        code: 'TAX_RATE = 0.18\nMIN_ORDER_VALUE = 100\n\ndef compute_net_revenue(orders, tax_rate=TAX_RATE):\n    """Sum qualifying orders and deduct tax."""\n    gross = sum(o["amount"] for o in orders if o["amount"] >= MIN_ORDER_VALUE)\n    return round(gross * (1 - tax_rate), 2)',
+        output: ''
+      },
+      {
+        id: 4, type: 'code', role: 'analysis', pureSetup: false,
+        code: 'import math  # duplicate\ntry:\n    import cupy as cp\nexcept ImportError:\n    cp = None\n\norders = [{"region": "North", "amount": 250}, {"region": "South", "amount": 80}, {"region": "West", "amount": 420}]\norders.append({"region": "East", "amount": 310})  # in-place mutation\nprint("Baseline net:", compute_net_revenue(orders))',
+        output: 'Baseline net: 803.6'
+      },
+      {
+        id: 5, type: 'code', role: 'decl', pureSetup: false,
+        code: '%pip install scikit-learn\nclass SalesReport:\n    """Container for order metrics."""\n    def __init__(self, items): self.items = items\n\ndef compute_net_revenue(orders):\n    """Experimental override (shadowed)."""\n    return round(sum(o["amount"] for o in orders) * (1 - TAX_RATE), 2)',
+        output: 'Requirement already satisfied: scikit-learn'
+      },
+      {
+        id: 6, type: 'code', role: 'analysis', pureSetup: false,
+        code: 'import sys\nsys.path.append("../src")\nimport local_helpers  # ordering-sensitive (kept in-place)\n\nreport = SalesReport(orders)\nprint("Total orders:", len(report.items))',
+        output: 'Total orders: 4'
+      }
+    ];
+
+    const state = {
+      cells: JSON.parse(JSON.stringify(INITIAL_CELLS)),
+      backup: null,
+      activeTab: 'installs',
+      focusMode: false,
+      splitView: true,
+      selectedSymbol: 'orders',
+      taxRate: 0.18,
+      minOrder: 100,
+      installLog: '',
+      tidied: false,
+    };
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(el._t);
+      el._t = setTimeout(() => { el.style.display = 'none'; }, 2400);
+    }
+
+    function recomputeNet() {
+      const amounts = [250, 80, 420, 310];
+      const gross = amounts.filter(a => a >= state.minOrder).reduce((a, b) => a + b, 0);
+      return Math.round(gross * (1 - state.taxRate) * 100) / 100;
+    }
+
+    function computeBuckets() {
+      const installs = [];
+      const imports = [];
+      const decls = [];
+      const lineage = [];
+
+      state.cells.forEach((cell, i) => {
+        const cNum = i + 1;
+        if (cell.type !== 'code') return;
+        let sawHazard = false;
+        const defs = new Set();
+        const uses = new Set();
+        const lines = cell.code.split('\n');
+        lines.forEach(line => {
+          const t = line.trim();
+          if (/^(?:!|%)\s*(?:pip|uv)\b/.test(t)) installs.push({ cell: cNum, raw: t, tool: t.includes('uv') ? 'uv' : 'pip' });
+          if (t.includes('sys.path')) sawHazard = true;
+          if (/^(?:import\s+|from\s+\S+\s+import\s+)/.test(t)) {
+            const cond = line.startsWith('    ');
+            const unsafe = cond || sawHazard;
+            const reason = cond ? 'inside conditional' : (sawHazard ? 'preceded by sys.path' : '');
+            const stmt = t.split('#')[0].trim();
+            imports.push({ cell: cNum, stmt, unsafe, reason, cat: /^(?:import\s+(?:math|statistics|json|sys))/.test(stmt) ? 'stdlib' : 'third_party' });
+          }
+          if (/^TAX_RATE\s*=/.test(t)) { decls.push({ cell: cNum, kind: 'constant', name: 'TAX_RATE', sig: t, editable: 'taxRate', val: state.taxRate }); defs.add('TAX_RATE'); }
+          if (/^MIN_ORDER_VALUE\s*=/.test(t)) { decls.push({ cell: cNum, kind: 'constant', name: 'MIN_ORDER_VALUE', sig: t, editable: 'minOrder', val: state.minOrder }); defs.add('MIN_ORDER_VALUE'); }
+          if (/^def\s+compute_net_revenue/.test(t)) { decls.push({ cell: cNum, kind: 'function', name: 'compute_net_revenue', sig: t.replace(/:$/, '') }); defs.add('compute_net_revenue'); }
+          if (/^class\s+SalesReport/.test(t)) { decls.push({ cell: cNum, kind: 'class', name: 'SalesReport', sig: 'class SalesReport' }); defs.add('SalesReport'); }
+          if (/\borders\s*=/.test(t)) defs.add('orders');
+        });
+        ['orders', 'compute_net_revenue', 'TAX_RATE', 'SalesReport'].forEach(sym => {
+          if (cell.code.includes(sym) && !defs.has(sym)) uses.add(sym);
+        });
+        lineage.push({
+          cell: cNum,
+          defines: Array.from(defs),
+          uses: Array.from(uses),
+          inplace: cell.code.includes('orders.append(') ? ['orders.append(...)'] : []
+        });
+      });
+
+      const stmtCount = {};
+      imports.forEach(i => { stmtCount[i.stmt] = (stmtCount[i.stmt] || 0) + 1; });
+      imports.forEach(i => {
+        i.dup = stmtCount[i.stmt] > 1;
+        i.unused = i.stmt === 'import json';
+      });
+      const declCount = {};
+      decls.forEach(d => { declCount[d.name] = (declCount[d.name] || 0) + 1; });
+      decls.forEach(d => { d.shadowed = declCount[d.name] > 1; });
+
+      const warnings = [];
+      if (imports.some(i => i.dup)) warnings.push("Duplicate import 'import math'");
+      if (imports.some(i => i.unused)) warnings.push("Unused import 'json'");
+      if (decls.some(d => d.shadowed)) warnings.push("'compute_net_revenue' is defined multiple times (shadowed)");
+
+      return { installs, imports, decls, lineage, warnings };
+    }
+
+    function scrollToCell(cNum) {
+      const el = document.getElementById(`nb-cell-${cNum}`);
+      if (!el) return;
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.classList.add('flash');
+      setTimeout(() => el.classList.remove('flash'), 1200);
+    }
+
+    function render() {
+      const b = computeBuckets();
+      document.getElementById('undoBtn').style.display = state.backup ? 'inline-flex' : 'none';
+      document.getElementById('nbStatus').textContent = `${state.cells.length} cells · ${state.focusMode ? 'Focus Mode ON' : 'All cells visible'}`;
+
+      document.getElementById('stats').innerHTML = `
+        <div class="stat"><div class="num">${b.installs.length}</div><div class="lbl">Installs</div></div>
+        <div class="stat"><div class="num">${b.imports.length}</div><div class="lbl">Imports</div></div>
+        <div class="stat"><div class="num">${b.decls.length}</div><div class="lbl">Decls</div></div>
+        <div class="stat"><div class="num" style="color:${b.warnings.length ? 'var(--warn)' : 'var(--ok)'}">${b.warnings.length}</div><div class="lbl">Warnings</div></div>
+      `;
+
+      document.getElementById('warningsBox').innerHTML = b.warnings.length
+        ? `<div class="warn-box"><strong>Hygiene (${b.warnings.length})</strong><ul>${b.warnings.map(w => `<li>${esc(w)}</li>`).join('')}</ul></div>`
+        : '';
+
+      const side = document.getElementById('sidebarContent');
+      if (state.activeTab === 'installs') {
+        side.innerHTML = `
+          <div class="install-box">
+            <div class="meta"><strong>Install Package</strong> (interactive preview)</div>
+            <div class="install-row">
+              <input type="text" id="pkgIn" placeholder="e.g. seaborn" />
+              <button type="button" class="primary" id="pkgGo">Install</button>
+            </div>
+            <div class="packs">
+              <button type="button" data-pack="pandas numpy openpyxl">+ Data Basics</button>
+              <button type="button" data-pack="plotly pygwalker">+ Charts</button>
+              <button type="button" data-pack="buckaroo">+ Table UI</button>
+            </div>
+            ${state.installLog ? `<div class="meta" style="margin-top:6px;color:var(--ok);">${esc(state.installLog)}</div>` : ''}
+          </div>
+          <div class="list">${b.installs.map(i => `
+            <div class="item clickable" data-cell="${i.cell}">
+              <div class="item-top"><code>${esc(i.raw)}</code><span class="badge cell">#${i.cell}</span></div>
+              <div class="meta">Tool: ${esc(i.tool)}</div>
+            </div>`).join('')}</div>`;
+        document.getElementById('pkgGo').addEventListener('click', () => {
+          const val = document.getElementById('pkgIn').value.trim();
+          if (!val) return;
+          state.installLog = `Simulated uv pip install ${val} (works live in local Jupyter)`;
+          showToast(`Simulated install: ${val}`);
+          render();
+        });
+        document.querySelectorAll('[data-pack]').forEach(btn => btn.addEventListener('click', () => {
+          document.getElementById('pkgIn').value = btn.dataset.pack;
+        }));
+      } else if (state.activeTab === 'imports') {
+        side.innerHTML = `<div class="list">${b.imports.map(i => `
+          <div class="item clickable" data-cell="${i.cell}">
+            <div class="item-top"><code>${esc(i.stmt)}</code><span class="badge cell">#${i.cell}</span></div>
+            <div class="badges">
+              <span class="badge">${i.cat}</span>
+              ${i.dup ? '<span class="badge warn">duplicate</span>' : ''}
+              ${i.unused ? '<span class="badge warn">unused</span>' : ''}
+              ${i.unsafe ? '<span class="badge warn">in-place</span>' : '<span class="badge ok">hoist-safe</span>'}
+            </div>
+            ${i.reason ? `<div class="meta">${esc(i.reason)}</div>` : ''}
+          </div>`).join('')}</div>`;
+      } else if (state.activeTab === 'declarations') {
+        side.innerHTML = `<div class="list">${b.decls.map(d => `
+          <div class="item clickable" data-cell="${d.cell}">
+            <div class="item-top"><code>${esc(d.sig)}</code><span class="badge cell">#${d.cell}</span></div>
+            <div class="badges">
+              <span class="badge">${d.kind}</span>
+              ${d.shadowed ? '<span class="badge danger">shadowed</span>' : ''}
+            </div>
+            ${d.editable ? `<div class="const-edit" data-stop="1">
+              <input type="number" step="any" id="edit-${d.editable}" value="${d.val}" />
+              <button type="button" data-apply-const="${d.editable}" data-cell="${d.cell}">Update</button>
+            </div>` : ''}
+          </div>`).join('')}</div>`;
+        document.querySelectorAll('[data-stop]').forEach(el => el.addEventListener('click', e => e.stopPropagation()));
+        document.querySelectorAll('[data-apply-const]').forEach(btn => btn.addEventListener('click', e => {
+          e.stopPropagation();
+          const key = btn.dataset.applyConst;
+          const v = Number(document.getElementById(`edit-${key}`).value);
+          if (Number.isNaN(v)) return;
+          state[key] = v;
+          state.cells.forEach(c => {
+            if (c.type === 'code') {
+              c.code = c.code.replace(/^TAX_RATE\s*=.*/m, `TAX_RATE = ${state.taxRate}`);
+              c.code = c.code.replace(/^MIN_ORDER_VALUE\s*=.*/m, `MIN_ORDER_VALUE = ${state.minOrder}`);
+              if (c.output && c.output.startsWith('Baseline net:')) {
+                c.output = `Baseline net: ${recomputeNet()}`;
+              }
+            }
+          });
+          showToast(`Updated ${key === 'taxRate' ? 'TAX_RATE' : 'MIN_ORDER_VALUE'} -> ${v}`);
+          render();
+          scrollToCell(Number(btn.dataset.cell));
+        }));
+      } else {
+        const syms = ['orders', 'compute_net_revenue', 'TAX_RATE', 'SalesReport'];
+        const matches = b.lineage.filter(l => l.defines.includes(state.selectedSymbol) || l.uses.includes(state.selectedSymbol));
+        side.innerHTML = `
+          <div class="field">
+            <select id="symSel">${syms.map(s => `<option value="${s}" ${s === state.selectedSymbol ? 'selected' : ''}>Symbol: ${s}</option>`).join('')}</select>
+            <span class="meta">Blue rail = defines · Green rail = uses</span>
+          </div>
+          <div class="list">${matches.map(m => `
+            <div class="item clickable" data-cell="${m.cell}">
+              <div class="item-top"><strong>Cell #${m.cell}</strong>
+                <span class="badges">
+                  ${m.defines.includes(state.selectedSymbol) ? '<span class="badge cell">defines</span>' : ''}
+                  ${m.uses.includes(state.selectedSymbol) ? '<span class="badge ok">uses</span>' : ''}
+                  ${m.inplace.length ? '<span class="badge warn">in-place</span>' : ''}
+                </span>
+              </div>
+              ${m.inplace.length ? `<div class="meta" style="color:var(--warn);">In-place mutation: ${esc(m.inplace.join(', '))}</div>` : ''}
+            </div>`).join('')}</div>`;
+        document.getElementById('symSel').addEventListener('change', e => { state.selectedSymbol = e.target.value; render(); });
+      }
+
+      document.querySelectorAll('.item.clickable[data-cell]').forEach(el => {
+        el.addEventListener('click', () => scrollToCell(Number(el.dataset.cell)));
+      });
+
+      // Render Right Notebook Pane
+      const traceDef = new Set();
+      const traceUse = new Set();
+      if (state.activeTab === 'trace') {
+        b.lineage.forEach(l => {
+          if (l.defines.includes(state.selectedSymbol)) traceDef.add(l.cell);
+          if (l.uses.includes(state.selectedSymbol)) traceUse.add(l.cell);
+        });
+      }
+
+      document.getElementById('nbCells').innerHTML = state.cells.map((cell, i) => {
+        const cNum = i + 1;
+        const folded = state.focusMode && cell.pureSetup;
+        const traceCls = traceDef.has(cNum) ? 'trace-def' : (traceUse.has(cNum) ? 'trace-use' : '');
+        if (cell.type === 'markdown') {
+          return `<div class="nb-cell" id="nb-cell-${cNum}"><div class="nb-md"><h2>${esc(cell.title)}</h2><div>${esc(cell.body)}</div></div></div>`;
+        }
+        return `<div class="nb-cell ${folded ? 'folded' : ''} ${traceCls}" id="nb-cell-${cNum}">
+          <div class="nb-cell-head">
+            <span>Cell #${cNum}${folded ? ' · Setup folded (Focus Mode)' : ''}</span>
+            <span class="nb-role ${cell.role}">${cell.role}</span>
+          </div>
+          <pre class="nb-code">${esc(cell.code)}</pre>
+          ${cell.output ? `<div class="nb-out">${esc(cell.output)}</div>` : ''}
+        </div>`;
+      }).join('');
+    }
+
+    document.querySelectorAll('.tab').forEach(btn => btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.activeTab = btn.dataset.tab;
+      render();
+    }));
+
+    document.getElementById('focusBtn').addEventListener('click', e => {
+      state.focusMode = !state.focusMode;
+      e.currentTarget.classList.toggle('active-toggle', state.focusMode);
+      showToast(state.focusMode ? 'Focus Mode ON (setup cells folded)' : 'Focus Mode OFF');
+      render();
+    });
+
+    document.getElementById('layoutBtn').addEventListener('click', e => {
+      state.splitView = !state.splitView;
+      document.getElementById('workspace').classList.toggle('buckets-only', !state.splitView);
+      e.currentTarget.textContent = state.splitView ? 'Split View' : 'Buckets Only';
+    });
+
+    const tidyDlg = document.getElementById('tidyDialog');
+    const CONSOLIDATED = '# [Jupyter Buckets] Consolidated Imports\nimport json\nimport math\nimport statistics\nimport sys\n\n# Kept in-place (conditional or ordering-sensitive):\n# Cell #4: import cupy as cp  (inside conditional)\n# Cell #6: import local_helpers  (preceded by sys.path)';
+
+    document.getElementById('tidyBtn').addEventListener('click', () => {
+      document.getElementById('tidyMeta').textContent = state.tidied
+        ? 'Safe imports are already consolidated in Cell #1.'
+        : 'Will move 5 safe top-level imports into Cell #1 and keep 2 conditional/sys.path imports untouched.';
+      document.getElementById('tidyPreview').textContent = CONSOLIDATED;
+      document.getElementById('tidyApply').disabled = state.tidied;
+      tidyDlg.showModal();
+    });
+    document.getElementById('tidyCancel').addEventListener('click', () => tidyDlg.close());
+    document.getElementById('tidyApply').addEventListener('click', () => {
+      state.backup = JSON.parse(JSON.stringify(state.cells));
+      state.cells.forEach(c => {
+        if (c.type !== 'code') return;
+        c.code = c.code.split('\n').filter(ln => !/^import\s+(?:math|statistics|json|sys)\b/.test(ln.trim())).join('\n').trim();
+      });
+      state.cells.unshift({ id: 99, type: 'code', role: 'setup', pureSetup: true, code: CONSOLIDATED, output: '' });
+      state.tidied = true;
+      tidyDlg.close();
+      showToast('Consolidated safe imports into Cell #1 (Undo available)');
+      render();
+    });
+
+    document.getElementById('undoBtn').addEventListener('click', () => {
+      if (!state.backup) return;
+      state.cells = state.backup;
+      state.backup = null;
+      state.tidied = false;
+      showToast('Restored original notebook');
+      render();
+    });
+
+    const blockDlg = document.getElementById('blockDialog');
+    document.getElementById('blockBtn').addEventListener('click', () => blockDlg.showModal());
+    document.getElementById('blockCancel').addEventListener('click', () => blockDlg.close());
+    document.getElementById('blockInsert').addEventListener('click', () => {
+      const kind = document.getElementById('blockKind').value;
+      const templates = {
+        load_file: { code: '# [Visual Block] Load examples/sample_sales.csv\nimport pandas as pd\ndf = pd.read_csv("examples/sample_sales.csv")\ndf.head()', out: 'Loaded 10 rows x 6 columns' },
+        explore_table: { code: '# [Visual Block] Explore Table (Buckaroo)\nimport buckaroo\ndisplay(df)', out: '[Interactive Buckaroo DataGrid with column histograms]' },
+        build_chart: { code: '# [Visual Block] Drag-and-Drop Chart (PyGWalker)\nimport pygwalker as pyg\npyg.walk(df)', out: '[Interactive PyGWalker Tableau-style Chart Builder]' },
+        recipe_missing: { code: '# [Recipe] Missing Values & Duplicates\nprint("Duplicates:", int(df.duplicated().sum()))\ndf.isna().sum()', out: 'Duplicates: 0' },
+      };
+      const t = templates[kind];
+      state.cells.push({ id: Date.now(), type: 'code', role: 'analysis', pureSetup: false, code: t.code, output: t.out });
+      blockDlg.close();
+      showToast(`Appended Visual Block at Cell #${state.cells.length}`);
+      render();
+      scrollToCell(state.cells.length);
+    });
+
+    // Quick Tour buttons
+    document.getElementById('tourFocus').addEventListener('click', () => document.getElementById('focusBtn').click());
+    document.getElementById('tourTidy').addEventListener('click', () => document.getElementById('tidyBtn').click());
+    document.getElementById('tourTrace').addEventListener('click', () => {
+      document.querySelector('.tab[data-tab="trace"]').click();
+      showToast('Tracing symbol "orders" (blue = defines, green = uses)');
+    });
+    document.getElementById('tourConst').addEventListener('click', () => {
+      document.querySelector('.tab[data-tab="declarations"]').click();
+      showToast('Edit TAX_RATE or MIN_ORDER_VALUE and click Update');
+    });
+
+    render();
+  </script>
+</body>
+</html>

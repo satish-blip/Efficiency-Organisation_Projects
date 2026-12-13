@@ -36,8 +36,10 @@ Once Jupyter starts, open **`http://localhost:8888/jupyter-buckets/`** in a brow
 
 ### Examples
 
+- **[`examples/studio-ui-demo.html`](examples/studio-ui-demo.html)** ([Launch Live Interactive UI Demo](https://satish-blip.github.io/Efficiency-Organisation_Projects/jupyter-buckets/examples/studio-ui-demo.html)) — Interactive Split-View Studio UI demo right in your browser (Focus Mode, Previewed Tidy Imports + Undo, Live Constant Controls, Scoped Trace margin rails, and `+ Visual Block` inserter).
 - **[`examples/buckets_walkthrough.ipynb`](examples/buckets_walkthrough.ipynb)** — Fully executed walkthrough notebook with saved outputs showing `jupyter_buckets.show(...)` inline tables, hygiene warnings, consolidated imports, and Scoped Trace.
 - **[`examples/messy_demo.ipynb`](examples/messy_demo.ipynb)** — Compact messy-notebook fixture with scattered `!pip` / `%pip` installs, duplicates, unused imports, and shadowed definitions.
+- **[`examples/sample_sales.csv`](examples/sample_sales.csv)** — Sample dataset automatically discovered by `+ Visual Block → Load File`.
 
 ### Quick CLI Check (No Server Needed)
 
