@@ -11,7 +11,7 @@
 | `[` | Collapse / expand sidebar |
 | `F` | Focus mode (`Esc` exits, `Space` starts/pauses the Pomodoro) |
 | `Shift D` | Toggle dark mode |
-| `G` then `D` `Y` `I` `P` `T` `C` `L` `O` `N` `R` `S` | Go to Home, Today, Briefing, Projects, Tasks, Calendar, Timeline, Goals, Notes, Review, Settings |
+| `G` then `D` `Y` `I` `P` `T` `C` `L` `O` `N` `R` `S` `H` | Go to Home, Today, Briefing, Projects, Tasks, Calendar, Timeline, Goals, Notes, Review, Settings, Help! |
 | `Ctrl/⌘ Enter` | Save in the task editor |
 | `Ctrl/⌘ B` / `I` | Bold / italic in the notes editor |
 

@@ -17,6 +17,7 @@ import { TimelinePage } from '@/features/timeline/TimelinePage';
 import { MyDayPage } from '@/features/day/MyDayPage';
 const CalendarPage = lazy(() => import('@/features/calendar/CalendarPage'));
 const ReviewPage = lazy(() => import('@/features/review/ReviewPage'));
+const HelpPage = lazy(() => import('@/features/help/HelpPage'));
 
 function PageSkeleton() {
   return (
@@ -60,6 +61,8 @@ export default function App() {
         return <FocusPage />;
       case 'settings':
         return <SettingsPage />;
+      case 'help':
+        return <HelpPage />;
       default:
         return <DashboardPage />;
     }

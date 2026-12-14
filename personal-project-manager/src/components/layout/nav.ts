@@ -6,6 +6,7 @@ import {
   FolderKanban,
   GanttChartSquare,
   Home,
+  LifeBuoy,
   LineChart,
   NotebookPen,
   Settings,
@@ -27,6 +28,7 @@ export interface NavItem {
  *  Home: where things stand · Today: what to do now (with Focus mode inside it) · Tasks: all work,
  *  as a table or a board · Projects, Goals, Notes · Calendar and Timeline: work over time ·
  *  Review: looking back (period review and trends).
+ * Settings and Help! sit at the foot of the sidebar.
  * The morning Briefing opens from Home and Today (G I); Focus mode from Today (F).
  */
 export const NAV_ITEMS: NavItem[] = [
@@ -40,6 +42,7 @@ export const NAV_ITEMS: NavItem[] = [
   { name: 'timeline', label: 'Timeline', icon: GanttChartSquare, shortcut: 'G L' },
   { name: 'review', label: 'Review', icon: LineChart, shortcut: 'G R' },
   { name: 'settings', label: 'Settings', icon: Settings, shortcut: 'G S' },
+  { name: 'help', label: 'Help!', icon: LifeBuoy, shortcut: 'G H' },
 ];
 
 /** Reached from Home and Today (and the shortcuts and ⌘K), not the sidebar. */
