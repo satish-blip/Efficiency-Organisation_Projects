@@ -1,8 +1,14 @@
 /** RFC 4180 CSV serialisation and parsing (quoted fields, embedded commas, quotes and newlines). */
 
+/** Cells a spreadsheet would run as a formula (CWE-1236): =, +, -, @, tab or carriage return first. */
+const FORMULA_START = /^[=+\-@\t\r]/;
+
 export function toCSV(rows: Record<string, unknown>[], columns: string[]): string {
   const esc = (v: unknown): string => {
-    const s = v === null || v === undefined ? '' : Array.isArray(v) ? v.join('; ') : String(v);
+    let s = v === null || v === undefined ? '' : Array.isArray(v) ? v.join('; ') : String(v);
+    // Text that would start a formula gets a leading apostrophe, so Excel and Sheets show it as text.
+    // Real numbers (such as -2) are left alone.
+    if (typeof v !== 'number' && FORMULA_START.test(s)) s = `'${s}`;
     return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   return [columns.join(','), ...rows.map((r) => columns.map((c) => esc(r[c])).join(','))].join('\r\n');
@@ -41,5 +47,7 @@ export function parseCSV(text: string): Record<string, string>[] {
   const nonEmpty = rows.filter((r) => r.some((x) => x.trim() !== ''));
   if (nonEmpty.length === 0) return [];
   const header = nonEmpty[0].map((h) => h.trim());
-  return nonEmpty.slice(1).map((r) => Object.fromEntries(header.map((h, i) => [h, (r[i] ?? '').trim()])));
+  // Undo the export's formula guard, so an exported file imports back unchanged.
+  const unguard = (v: string) => (/^'[=+\-@\t\r]/.test(v) ? v.slice(1) : v);
+  return nonEmpty.slice(1).map((r) => Object.fromEntries(header.map((h, i) => [h, unguard((r[i] ?? '').trim())])));
 }

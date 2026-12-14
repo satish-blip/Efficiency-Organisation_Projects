@@ -7,6 +7,7 @@ import { createStore, useStore } from './createStore';
 import { logTime } from '@/db/repository';
 import { getSettings } from './settings';
 import { notify } from '@/lib/notifications';
+import { toast } from './toast';
 
 export interface TrackerState {
   taskId: ID | null;
@@ -58,7 +59,16 @@ export function trackerElapsed(s: TrackerState, now = Date.now()): number {
   return s.accumulatedMs + (s.runningSince ? now - s.runningSince : 0);
 }
 
+/**
+ * Only one clock runs at a time, so the same minutes are never logged twice: starting the
+ * stopwatch pauses a running focus session, and starting a focus session stops (and logs) the
+ * stopwatch.
+ */
 export function startTracking(taskId: ID | null): void {
+  if (pomodoroStore.get().running) {
+    pausePomodoro();
+    toast('Focus session paused', { description: 'The stopwatch is running instead, so time is not counted twice.' });
+  }
   const s = trackerStore.get();
   if (s.runningSince || s.accumulatedMs > 0) void stopTracking();
   trackerStore.set({ taskId, runningSince: Date.now(), accumulatedMs: 0, sessionStart: new Date().toISOString() });
@@ -123,6 +133,11 @@ export function pomodoroRemaining(s: PomodoroState, now = Date.now()): number {
 }
 
 export function startPomodoro(taskId?: ID | null): void {
+  const t = trackerStore.get();
+  if (t.runningSince || t.accumulatedMs > 0) {
+    void stopTracking();
+    toast('Stopwatch stopped and logged', { description: 'The focus session counts the time now, so it is not counted twice.' });
+  }
   const s = pomodoroStore.get();
   pomodoroStore.set({
     running: true,

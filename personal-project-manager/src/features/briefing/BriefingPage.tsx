@@ -112,9 +112,10 @@ export function BriefingPage() {
         </div>
       </Card>
 
-      <div className="grid gap-4 xl:grid-cols-[1.5fr_1fr] xl:items-start">
+      {/* minmax(0,1fr) + min-w-0: long titles wrap or truncate instead of widening the page on phones. */}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] xl:items-start [&>*]:min-w-0">
         <Card>
-          <CardHeader>
+          <CardHeader className="flex-wrap">
             <div>
               <CardTitle>Suggested plan for today</CardTitle>
               <CardDescription>

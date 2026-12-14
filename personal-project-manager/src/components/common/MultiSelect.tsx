@@ -27,7 +27,7 @@ export function MultiSelect<V extends string>({
   const active = selected.length > 0;
   const summary = active
     ? selected.length === 1
-      ? options.find((o) => o.value === selected[0])?.label ?? selected[0]
+      ? options.find((o) => o.value === selected[0])?.label ?? 'Removed item'
       : `${selected.length} selected`
     : null;
   return (

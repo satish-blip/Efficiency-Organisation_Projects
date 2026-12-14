@@ -192,7 +192,7 @@ export function SettingsPage() {
           </button>
         </Row>
         <Row label="Collapsed sidebar" hint="Shortcut: [">
-          <Switch checked={s.sidebarCollapsed} onCheckedChange={(sidebarCollapsed) => updateSettings({ sidebarCollapsed })} />
+          <Switch checked={s.sidebarCollapsed} onCheckedChange={(sidebarCollapsed) => updateSettings({ sidebarCollapsed })} aria-label="Collapsed sidebar" />
         </Row>
         <Row label="Week starts on">
           <NativeSelect
@@ -241,6 +241,7 @@ export function SettingsPage() {
       <Section icon={<Bell />} title="Notifications" description="Notifications on this computer for task and project reminders, the morning briefing and focus sessions. They show while Orbit is open in a tab or installed as an app (it can sit minimised). Nothing leaves your device.">
         <Row label="Enable notifications" hint={notificationsSupported() ? `Browser permission: ${Notification.permission}` : 'Not supported in this browser'}>
           <Switch
+            aria-label="Enable notifications"
             checked={s.notifications}
             disabled={!notificationsSupported()}
             onCheckedChange={async (on) => {
@@ -302,7 +303,7 @@ export function SettingsPage() {
         </Row>
         </div>
         <Row label="Automatic backup" hint={`Snapshots to LocalStorage after every change${lastBackupTime() ? ` · last ${timeAgo(lastBackupTime()!)}` : ''}`}>
-          <Switch checked={s.autoBackup || usingMemoryFallback} disabled={usingMemoryFallback} onCheckedChange={(autoBackup) => updateSettings({ autoBackup })} />
+          <Switch checked={s.autoBackup || usingMemoryFallback} disabled={usingMemoryFallback} onCheckedChange={(autoBackup) => updateSettings({ autoBackup })} aria-label="Automatic backup" />
           <Button
             variant="outline"
             size="sm"

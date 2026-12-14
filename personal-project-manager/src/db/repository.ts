@@ -6,7 +6,8 @@ import { addDays, addMonths, addWeeks, differenceInCalendarDays } from 'date-fns
 import { db } from './database';
 import type { Goal, ID, Note, Project, SavedView, Task, TimeEntry } from '@/types/models';
 import { effectivePriority } from '@/lib/priority';
-import { nowISO, parseDate, toISODate, uid } from '@/lib/utils';
+import { MAX_ESTIMATE_HOURS, nowISO, parseDate, toISODate, uid } from '@/lib/utils';
+import { upstreamOf } from '@/lib/dependencies';
 import { PROJECT_COLORS } from '@/lib/constants';
 import { cascadeOn, getSettings } from '@/store/settings';
 import { celebrate } from '@/lib/confetti';
@@ -40,7 +41,10 @@ export function newProject(partial: Partial<Project> = {}): Project {
 
 /** A completed project with a hand-set progress figure is 100% (auto progress already reads 100). */
 function normaliseProject<T extends Partial<Project>>(p: T): T {
-  return p.status === 'completed' && p.progressMode === 'manual' ? { ...p, progress: 100 } : p;
+  let next = p.status === 'completed' && p.progressMode === 'manual' ? { ...p, progress: 100 } : p;
+  // An end before the start can't be drawn: the end moves up to the start.
+  if (next.startDate && next.endDate && next.startDate > next.endDate) next = { ...next, endDate: next.startDate };
+  return next;
 }
 
 export async function saveProject(p: Project): Promise<Project> {
@@ -55,22 +59,51 @@ export async function updateProject(id: ID, changes: Partial<Project>): Promise<
   await db.projects.put(normaliseProject({ ...current, ...changes, updatedAt: nowISO() }));
 }
 
-/** Delete a project. Its tasks are kept as unassigned unless `withTasks` is set. */
-export async function deleteProject(id: ID, withTasks = false): Promise<void> {
+/** Everything a project delete changes, so Undo can put it back exactly. */
+export interface ProjectDeletion {
+  project: Project;
+  tasks: Task[];
+  goals: Goal[];
+  notes: Note[];
+  timeEntries: TimeEntry[];
+  dependents: Project[];
+}
+
+/** Delete a project. Its tasks are kept as unassigned unless `withTasks` is set. Returns what Undo needs. */
+export async function deleteProject(id: ID, withTasks = false): Promise<ProjectDeletion | null> {
+  let snapshot: ProjectDeletion | null = null;
   await db.transaction('rw', [db.projects, db.tasks, db.goals, db.notes, db.timeEntries], async () => {
+    const project = await db.projects.get(id);
+    if (!project) return;
     const tasks = await db.tasks.where('projectId').equals(id).toArray();
+    const goals = await db.goals.where('projectIds').equals(id).toArray();
+    const notes = await db.notes.where('projectId').equals(id).toArray();
+    const timeEntries = await db.timeEntries.where('projectId').equals(id).toArray();
+    const dependents = (await db.projects.toArray()).filter((p) => p.dependsOn?.includes(id));
+    snapshot = { project, tasks, goals, notes, timeEntries, dependents };
     if (withTasks) {
       await db.tasks.bulkDelete(tasks.map((t) => t.id));
     } else {
       await db.tasks.bulkPut(tasks.map((t) => ({ ...t, projectId: null })));
     }
-    const goals = await db.goals.where('projectIds').equals(id).toArray();
     await db.goals.bulkPut(goals.map((g) => ({ ...g, projectIds: g.projectIds.filter((x) => x !== id) })));
-    await db.notes.where('projectId').equals(id).modify({ projectId: null });
-    await db.timeEntries.where('projectId').equals(id).modify({ projectId: null });
-    const after = (await db.projects.toArray()).filter((p) => p.dependsOn?.includes(id));
-    await db.projects.bulkPut(after.map((p) => ({ ...p, dependsOn: p.dependsOn!.filter((x) => x !== id) })));
+    // A project note without its project becomes a personal note (a task note stays with its task).
+    await db.notes.bulkPut(notes.map((n) => ({ ...n, projectId: null, type: n.type === 'project' ? 'personal' : n.type })));
+    await db.timeEntries.bulkPut(timeEntries.map((e) => ({ ...e, projectId: null })));
+    await db.projects.bulkPut(dependents.map((p) => ({ ...p, dependsOn: p.dependsOn!.filter((x) => x !== id) })));
     await db.projects.delete(id);
+  });
+  return snapshot;
+}
+
+/** Undo a project delete. */
+export async function restoreProject(s: ProjectDeletion): Promise<void> {
+  await db.transaction('rw', [db.projects, db.tasks, db.goals, db.notes, db.timeEntries], async () => {
+    await db.projects.bulkPut([s.project, ...s.dependents]);
+    await db.tasks.bulkPut(s.tasks);
+    await db.goals.bulkPut(s.goals);
+    await db.notes.bulkPut(s.notes);
+    await db.timeEntries.bulkPut(s.timeEntries);
   });
 }
 
@@ -140,7 +173,9 @@ export function normaliseTask(t: Task, previous?: Task): Task {
     }
     if (next.progress >= 100) next.progress = 90;
   }
-  next.estimatedHours = Math.max(0, Number(next.estimatedHours) || 0);
+  next.estimatedHours = Math.min(MAX_ESTIMATE_HOURS, Math.max(0, Number(next.estimatedHours) || 0));
+  // A start after the due date can't be drawn or planned: the start moves back to the due date.
+  if (next.startDate && next.dueDate && next.startDate > next.dueDate) next.startDate = next.dueDate;
   next.actualHours = Math.max(0, Number(next.actualHours) || 0);
   next.progress = Math.max(0, Math.min(100, Math.round(next.progress)));
   return next;
@@ -308,6 +343,9 @@ export async function chainTasks(ids: ID[]): Promise<Task[]> {
     for (let i = 1; i < ids.length; i++) {
       const t = await db.tasks.get(ids[i]);
       if (!t || t.dependencies.includes(ids[i - 1])) continue;
+      // Skip a link that would close a loop (the earlier task already waits for this one).
+      const all = new Map((await db.tasks.toArray()).map((x) => [x.id, x.dependencies]));
+      if (ids[i - 1] === t.id || upstreamOf(ids[i - 1], (x) => all.get(x)).has(t.id)) continue;
       before.push(t);
       await db.tasks.put({ ...t, dependencies: [...t.dependencies, ids[i - 1]], updatedAt: nowISO() });
     }
