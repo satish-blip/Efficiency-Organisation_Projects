@@ -22,6 +22,8 @@ const NAV_DROPS: Partial<Record<NavItem['name'], (item: DragItem) => void>> = {
 
 /** Minimalistic Mode keeps these views in sight; the rest sit under "More views". */
 const CORE = new Set(['dashboard', 'today', 'tasks', 'projects']);
+/** Shown at the foot of the sidebar, not in the main list. */
+const FOOT = new Set(['settings', 'help']);
 
 function NavButton({ item, active, collapsed, onClick }: { item: NavItem; active: boolean; collapsed: boolean; onClick: () => void }) {
   const Icon = item.icon;
@@ -97,17 +99,17 @@ export function Sidebar({ mobile = false }: { mobile?: boolean }) {
 
       <nav className="flex-1 overflow-y-auto px-2 pb-3">
         <div className="space-y-0.5">
-          {NAV_ITEMS.filter((i) => i.name !== 'settings')
+          {NAV_ITEMS.filter((i) => !FOOT.has(i.name))
             .filter((item) => !minimal || CORE.has(item.name))
             .map((item) => (
               <NavButton key={item.name} item={item} active={route.name === item.name} collapsed={collapsed} onClick={() => go(item.name)} />
             ))}
         </div>
 
-        <AdvancedOptions block label="More views" summary={minimal && !CORE.has(route.name) && route.name !== 'settings' && NAV_ITEMS.some((i) => i.name === route.name) ? `On: ${NAV_ITEMS.find((i) => i.name === route.name)?.label ?? ''}` : undefined}>
+        <AdvancedOptions block label="More views" summary={minimal && !CORE.has(route.name) && !FOOT.has(route.name) && NAV_ITEMS.some((i) => i.name === route.name) ? `On: ${NAV_ITEMS.find((i) => i.name === route.name)?.label ?? ''}` : undefined}>
         {minimal && (
           <div className="space-y-0.5">
-            {NAV_ITEMS.filter((i) => i.name !== 'settings')
+            {NAV_ITEMS.filter((i) => !FOOT.has(i.name))
               .filter((item) => !CORE.has(item.name))
               .map((item) => (
                 <NavButton key={item.name} item={item} active={route.name === item.name} collapsed={false} onClick={() => go(item.name)} />
@@ -133,6 +135,7 @@ export function Sidebar({ mobile = false }: { mobile?: boolean }) {
       </nav>
 
       <div className="border-t p-2">
+        <NavButton item={NAV_ITEMS.find((i) => i.name === 'help')!} active={route.name === 'help'} collapsed={collapsed} onClick={() => go('help')} />
         <NavButton item={NAV_ITEMS.find((i) => i.name === 'settings')!} active={route.name === 'settings'} collapsed={collapsed} onClick={() => go('settings')} />
         {!mobile && collapsed && (
           <button onClick={() => updateSettings({ sidebarCollapsed: false })} className="mt-1 flex h-8 w-full items-center justify-center rounded-md text-muted-foreground hover:bg-accent cursor-pointer" aria-label="Expand sidebar">

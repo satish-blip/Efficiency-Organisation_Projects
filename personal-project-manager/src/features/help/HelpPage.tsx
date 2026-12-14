@@ -1,0 +1,780 @@
+import { useState, type ReactNode } from 'react';
+import {
+  ArrowDown,
+  ArrowRight,
+  Calendar,
+  Check,
+  CheckSquare,
+  ChevronDown,
+  Copy,
+  Crosshair,
+  FileText,
+  FolderKanban,
+  GanttChartSquare,
+  GripVertical,
+  Home,
+  Keyboard,
+  LifeBuoy,
+  LineChart,
+  MousePointerClick,
+  Newspaper,
+  NotebookPen,
+  PartyPopper,
+  Settings,
+  Sun,
+  Target,
+  Trash2,
+} from 'lucide-react';
+import { navigate, type RouteName } from '@/hooks/useRoute';
+import { openGoal, openProject, openQuickAdd } from '@/store/ui';
+import { cn } from '@/lib/utils';
+
+/**
+ * Help!: a plain-language guide to Orbit, drawn with the app's own colours so it fits every
+ * design theme and dark mode. The pictures are made from HTML and SVG (no images to load), and
+ * each "Try it" button opens the real thing.
+ *
+ * Colour language used all through this page:
+ *   Goal = amber · Project = the theme's primary colour · Task = emerald · Note = sky.
+ */
+
+const SECTIONS = [
+  { id: 'big-picture', label: 'The big picture' },
+  { id: 'progress', label: 'How progress adds up' },
+  { id: 'start', label: 'Start in 5 steps' },
+  { id: 'task-life', label: 'Life of a task' },
+  { id: 'quick-add', label: 'Quick add' },
+  { id: 'day', label: 'A good day' },
+  { id: 'drag', label: 'Drag and drop' },
+  { id: 'pages', label: 'Where things are' },
+  { id: 'faq', label: 'Questions' },
+] as const;
+
+const scrollTo = (id: string) => document.getElementById(`help-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+export default function HelpPage() {
+  return (
+    <div className="mx-auto max-w-5xl pb-16">
+      <Hero />
+      <nav aria-label="Help topics" className="sticky top-0 z-10 -mx-1 mb-8 flex gap-1.5 overflow-x-auto bg-background/90 px-1 py-2 backdrop-blur no-print">
+        {SECTIONS.map((s, i) => (
+          <button
+            key={s.id}
+            onClick={() => scrollTo(s.id)}
+            className="shrink-0 rounded-full border bg-card px-3 py-1 text-xs font-medium text-muted-foreground transition hover:border-primary/40 hover:text-foreground cursor-pointer"
+          >
+            <span className="mr-1 text-primary/70 tabular-nums">{i + 1}</span>
+            {s.label}
+          </button>
+        ))}
+      </nav>
+
+      <div className="space-y-14">
+        <BigPicture />
+        <ProgressFlow />
+        <FiveSteps />
+        <TaskLife />
+        <QuickAddGuide />
+        <GoodDay />
+        <DragGuide />
+        <PageMap />
+        <Faq />
+      </div>
+    </div>
+  );
+}
+
+/* ───────────────────────── building blocks ───────────────────────── */
+
+function Section({ id, n, title, intro, children }: { id: string; n: number; title: string; intro: string; children: ReactNode }) {
+  return (
+    <section id={`help-${id}`} className="scroll-mt-16">
+      <div className="mb-4 flex items-start gap-3">
+        <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-[0.8rem] font-semibold text-primary-foreground tabular-nums">{n}</span>
+        <div>
+          <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+          <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">{intro}</p>
+        </div>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Panel({ className, children }: { className?: string; children: ReactNode }) {
+  return <div className={cn('rounded-2xl border bg-card p-4 shadow-[var(--shadow-soft)] sm:p-6', className)}>{children}</div>;
+}
+
+function TryIt({ children, onClick }: { children: ReactNode; onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary transition hover:bg-primary/20 cursor-pointer"
+    >
+      {children}
+      <ArrowRight className="size-3" />
+    </button>
+  );
+}
+
+const KIND = {
+  goal: { label: 'Goal', icon: Target, ring: 'border-amber-500/40', bg: 'bg-amber-500/10', text: 'text-amber-600 dark:text-amber-400', dot: 'bg-amber-500' },
+  project: { label: 'Project', icon: FolderKanban, ring: 'border-primary/40', bg: 'bg-primary/10', text: 'text-primary', dot: 'bg-primary' },
+  task: { label: 'Task', icon: CheckSquare, ring: 'border-emerald-500/40', bg: 'bg-emerald-500/10', text: 'text-emerald-600 dark:text-emerald-400', dot: 'bg-emerald-500' },
+  note: { label: 'Note', icon: NotebookPen, ring: 'border-sky-500/40', bg: 'bg-sky-500/10', text: 'text-sky-600 dark:text-sky-400', dot: 'bg-sky-500' },
+} as const;
+type Kind = keyof typeof KIND;
+
+function KindTag({ kind, className }: { kind: Kind; className?: string }) {
+  const k = KIND[kind];
+  const Icon = k.icon;
+  return (
+    <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.68rem] font-semibold uppercase tracking-wide', k.bg, k.text, className)}>
+      <Icon className="size-3" />
+      {k.label}
+    </span>
+  );
+}
+
+function Bar({ value, tone = 'primary' }: { value: number; tone?: 'primary' | 'emerald' | 'amber' }) {
+  const fill = tone === 'emerald' ? 'bg-emerald-500' : tone === 'amber' ? 'bg-amber-500' : 'bg-primary';
+  return (
+    <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+      <div className={cn('h-full rounded-full', fill)} style={{ width: `${value}%` }} />
+    </div>
+  );
+}
+
+function Ring({ value, size = 72, className }: { value: number; size?: number; className?: string }) {
+  const r = (size - 8) / 2;
+  const c = 2 * Math.PI * r;
+  return (
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className={className} aria-hidden>
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth="6" className="stroke-muted" />
+      <circle
+        cx={size / 2}
+        cy={size / 2}
+        r={r}
+        fill="none"
+        strokeWidth="6"
+        strokeLinecap="round"
+        strokeDasharray={`${(value / 100) * c} ${c}`}
+        transform={`rotate(-90 ${size / 2} ${size / 2})`}
+        className="stroke-amber-500"
+      />
+      <text x="50%" y="50%" dominantBaseline="central" textAnchor="middle" className="fill-foreground text-[15px] font-semibold">
+        {value}%
+      </text>
+    </svg>
+  );
+}
+
+function MiniTask({ title, done, chip }: { title: string; done?: boolean; chip?: string }) {
+  return (
+    <div className="flex items-center gap-2 rounded-lg border bg-background px-2.5 py-1.5 text-[0.8rem]">
+      <span className={cn('flex size-4 shrink-0 items-center justify-center rounded-[5px] border', done ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-muted-foreground/40')}>
+        {done && <Check className="size-3" strokeWidth={3} />}
+      </span>
+      <span className={cn('min-w-0 flex-1 truncate', done && 'text-muted-foreground line-through')}>{title}</span>
+      {chip && <span className="shrink-0 rounded bg-muted px-1.5 py-px text-[0.66rem] text-muted-foreground">{chip}</span>}
+    </div>
+  );
+}
+
+/* ───────────────────────── hero ───────────────────────── */
+
+function Hero() {
+  return (
+    <div className="relative mb-6 overflow-hidden rounded-3xl border bg-card p-6 shadow-[var(--shadow-soft)] sm:p-8">
+      <div aria-hidden className="pointer-events-none absolute -right-16 -top-16 size-64 rounded-full bg-primary/10 blur-2xl" />
+      <div aria-hidden className="pointer-events-none absolute -bottom-20 right-24 size-48 rounded-full bg-amber-500/10 blur-2xl" />
+      <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+        <div className="max-w-xl">
+          <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">
+            <LifeBuoy className="size-3.5" /> Help!
+          </div>
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">How Orbit works, in plain words</h1>
+          <p className="mt-2 text-sm text-muted-foreground sm:text-[0.95rem]">
+            Orbit keeps your plans in three layers. <b className="text-amber-600 dark:text-amber-400">Goals</b> say why. <b className="text-primary">Projects</b> say what.{' '}
+            <b className="text-emerald-600 dark:text-emerald-400">Tasks</b> are the next small step. Everything else in the app is a different way to look at those three.
+          </p>
+        </div>
+        <OrbitMark />
+      </div>
+    </div>
+  );
+}
+
+/** Three rings: goal outside, project in the middle, task at the centre. */
+function OrbitMark() {
+  return (
+    <svg viewBox="0 0 160 160" className="mx-auto h-36 w-36 shrink-0 sm:mx-0" aria-hidden>
+      <circle cx="80" cy="80" r="72" fill="none" strokeWidth="2" strokeDasharray="4 6" className="stroke-amber-500/60" />
+      <circle cx="80" cy="80" r="48" fill="none" strokeWidth="2" strokeDasharray="4 6" className="stroke-primary/60" />
+      <circle cx="80" cy="80" r="22" className="fill-emerald-500/15 stroke-emerald-500" strokeWidth="2" />
+      <circle cx="152" cy="80" r="7" className="fill-amber-500" />
+      <circle cx="46" cy="46" r="6" className="fill-primary" />
+      <path d="M71 80l6 6 12-12" fill="none" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="stroke-emerald-500" />
+    </svg>
+  );
+}
+
+/* ───────────────────────── 1. big picture ───────────────────────── */
+
+function BigPicture() {
+  return (
+    <Section id="big-picture" n={1} title="The big picture" intro="A goal holds projects. A project holds tasks. Notes can stick to any project or task. Here is one real-life example.">
+      <div className="grid gap-4 lg:grid-cols-[1fr_15rem]">
+        <Panel>
+          {/* Goal */}
+          <div className={cn('rounded-2xl border-2 border-dashed p-3 sm:p-4', KIND.goal.ring, 'bg-amber-500/[0.04]')}>
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <KindTag kind="goal" />
+              <span className="font-semibold">Get fit by June</span>
+              <span className="text-xs text-muted-foreground">the reason behind the work</span>
+            </div>
+            <div className="grid gap-3 md:grid-cols-2">
+              {/* Project A */}
+              <div className={cn('rounded-xl border-2 bg-card p-3', KIND.project.ring)}>
+                <div className="mb-2 flex items-center gap-2">
+                  <KindTag kind="project" />
+                  <span className="text-sm font-semibold">Run a 10k</span>
+                </div>
+                <div className="space-y-1.5">
+                  <MiniTask title="Buy running shoes" done chip="Mon" />
+                  <MiniTask title="Run 3 km, three times" done chip="Wed" />
+                  <MiniTask title="Sign up for the race" chip="Fri" />
+                </div>
+                <div className={cn('mt-2.5 flex items-start gap-2 rounded-lg border p-2 text-[0.75rem]', KIND.note.ring, KIND.note.bg)}>
+                  <FileText className={cn('mt-px size-3.5 shrink-0', KIND.note.text)} />
+                  <span>
+                    <b className={KIND.note.text}>Note:</b> training plan from the coach
+                  </span>
+                </div>
+              </div>
+              {/* Project B */}
+              <div className={cn('rounded-xl border-2 bg-card p-3', KIND.project.ring)}>
+                <div className="mb-2 flex items-center gap-2">
+                  <KindTag kind="project" />
+                  <span className="text-sm font-semibold">Eat better</span>
+                </div>
+                <div className="space-y-1.5">
+                  <MiniTask title="Plan meals for the week" done chip="Sun" />
+                  <MiniTask title="Cook at home 4 nights" chip="this week" />
+                </div>
+              </div>
+            </div>
+          </div>
+          {/* Loose task */}
+          <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-dashed p-3">
+            <KindTag kind="task" />
+            <div className="min-w-[12rem] flex-1">
+              <MiniTask title="Call the bank" chip="tomorrow" />
+            </div>
+            <span className="text-xs text-muted-foreground">A task does not need a project. It still shows in Tasks and Today.</span>
+          </div>
+        </Panel>
+
+        {/* Zoom ladder */}
+        <Panel className="flex flex-col">
+          <h3 className="mb-3 text-sm font-semibold">Zoom in from months to minutes</h3>
+          <ol className="flex flex-1 flex-col gap-1">
+            {[
+              { kind: 'goal' as Kind, span: 'months', q: 'Why am I doing this?' },
+              { kind: 'project' as Kind, span: 'weeks', q: 'What will I finish?' },
+              { kind: 'task' as Kind, span: 'hours or days', q: 'What is the next step?' },
+            ].map((row, i) => (
+              <li key={row.kind}>
+                <div className={cn('rounded-xl border p-2.5', KIND[row.kind].ring, KIND[row.kind].bg)} style={{ marginLeft: i * 10 }}>
+                  <div className="flex items-center justify-between">
+                    <KindTag kind={row.kind} className="bg-transparent px-0" />
+                    <span className="text-[0.7rem] text-muted-foreground">{row.span}</span>
+                  </div>
+                  <p className="mt-0.5 text-[0.8rem]">{row.q}</p>
+                </div>
+                {i < 2 && <ArrowDown className="mx-auto my-0.5 size-3.5 text-muted-foreground/60" />}
+              </li>
+            ))}
+            <li>
+              <ArrowDown className="mx-auto my-0.5 size-3.5 text-muted-foreground/60" />
+              <div className="ml-[30px] rounded-xl border border-orange-500/40 bg-orange-500/10 p-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex items-center gap-1 text-[0.68rem] font-semibold uppercase tracking-wide text-orange-600 dark:text-orange-400">
+                    <Sun className="size-3" /> Today
+                  </span>
+                  <span className="text-[0.7rem] text-muted-foreground">now</span>
+                </div>
+                <p className="mt-0.5 text-[0.8rem]">The few tasks you pick for today.</p>
+              </div>
+            </li>
+          </ol>
+        </Panel>
+      </div>
+    </Section>
+  );
+}
+
+/* ───────────────────────── 2. progress ───────────────────────── */
+
+function ProgressFlow() {
+  return (
+    <Section id="progress" n={2} title="How progress adds up" intro="You only ever tick off tasks. Orbit works out the rest for you, all the way up to the goal.">
+      <Panel>
+        <div className="grid items-center gap-4 md:grid-cols-[1fr_auto_1fr_auto_1fr]">
+          <div className="space-y-1.5">
+            <p className="mb-1 text-xs font-medium text-muted-foreground">You tick tasks</p>
+            <MiniTask title="Buy running shoes" done />
+            <MiniTask title="Run 3 km, three times" done />
+            <MiniTask title="Sign up for the race" />
+            <p className="pt-1 text-xs text-muted-foreground">2 of 3 done</p>
+          </div>
+          <Flow />
+          <div className={cn('rounded-xl border-2 p-3', KIND.project.ring)}>
+            <KindTag kind="project" />
+            <p className="mt-1.5 text-sm font-semibold">Run a 10k</p>
+            <div className="mt-2 flex items-center gap-2">
+              <Bar value={67} />
+              <span className="text-xs font-semibold tabular-nums">67%</span>
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">Eat better is at 50%.</p>
+          </div>
+          <Flow />
+          <div className={cn('flex items-center gap-3 rounded-xl border-2 p-3', KIND.goal.ring)}>
+            <Ring value={58} />
+            <div>
+              <KindTag kind="goal" />
+              <p className="mt-1.5 text-sm font-semibold">Get fit by June</p>
+              <p className="text-xs text-muted-foreground">the average of its projects</p>
+            </div>
+          </div>
+        </div>
+        <div className="mt-5 grid gap-2 text-[0.8rem] sm:grid-cols-3">
+          <Fact icon={<Check className="size-3.5" />}>Mark a task done and its progress jumps to 100%.</Fact>
+          <Fact icon={<FolderKanban className="size-3.5" />}>Mark a project completed and it shows 100%, even with tasks left.</Fact>
+          <Fact icon={<Target className="size-3.5" />}>Link projects to a goal in the goal's editor. Cancelled projects do not count.</Fact>
+        </div>
+      </Panel>
+    </Section>
+  );
+}
+
+function Flow() {
+  return (
+    <div className="flex justify-center text-muted-foreground/50" aria-hidden>
+      <ArrowRight className="hidden size-6 md:block" />
+      <ArrowDown className="size-6 md:hidden" />
+    </div>
+  );
+}
+
+function Fact({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+  return (
+    <div className="flex items-start gap-2 rounded-lg bg-muted/60 p-2.5">
+      <span className="mt-px text-primary">{icon}</span>
+      <span>{children}</span>
+    </div>
+  );
+}
+
+/* ───────────────────────── 3. five steps ───────────────────────── */
+
+function FiveSteps() {
+  const steps: { title: string; text: string; art: ReactNode; action?: ReactNode }[] = [
+    {
+      title: 'Write down a goal',
+      text: 'Go to Goals and press New goal. Give it a name and, if you like, a date.',
+      art: (
+        <div className={cn('flex items-center gap-2 rounded-lg border p-2', KIND.goal.ring, KIND.goal.bg)}>
+          <Target className={cn('size-4', KIND.goal.text)} />
+          <span className="text-[0.78rem] font-medium">Get fit by June</span>
+        </div>
+      ),
+      action: <TryIt onClick={() => openGoal(null)}>New goal</TryIt>,
+    },
+    {
+      title: 'Make a project for it',
+      text: 'Go to Projects and press New project. Pick the goal it belongs to. You can start from a template.',
+      art: (
+        <div className={cn('rounded-lg border p-2', KIND.project.ring)}>
+          <div className="flex items-center gap-2 text-[0.78rem] font-medium">
+            <FolderKanban className="size-4 text-primary" /> Run a 10k
+          </div>
+          <div className="mt-1 flex items-center gap-1 text-[0.68rem] text-muted-foreground">
+            <span className="size-1.5 rounded-full bg-amber-500" /> Get fit by June
+          </div>
+        </div>
+      ),
+      action: <TryIt onClick={() => openProject(null)}>New project</TryIt>,
+    },
+    {
+      title: 'Add tasks',
+      text: 'Type into the Add a task bar on Home, or press N anywhere. One line per task is enough.',
+      art: (
+        <div className="flex items-center gap-1.5 rounded-lg border bg-background px-2 py-1.5 text-[0.75rem]">
+          <span className="text-muted-foreground">+</span>
+          <span className="truncate">Shoes</span>
+          <span className="rounded bg-primary/10 px-1 text-primary">@run</span>
+          <span className="rounded bg-orange-500/10 px-1 text-orange-600 dark:text-orange-400">mon</span>
+        </div>
+      ),
+      action: <TryIt onClick={() => openQuickAdd()}>Add a task</TryIt>,
+    },
+    {
+      title: 'Plan today',
+      text: 'Open Today and pick a few tasks for the day. Drag them in, or press Plan today on a task.',
+      art: (
+        <div className="rounded-lg border border-orange-500/40 bg-orange-500/5 p-2">
+          <div className="mb-1 flex items-center gap-1 text-[0.68rem] font-semibold uppercase text-orange-600 dark:text-orange-400">
+            <Sun className="size-3" /> Today
+          </div>
+          <div className="h-1.5 w-3/4 rounded-full bg-muted-foreground/20" />
+          <div className="mt-1 h-1.5 w-1/2 rounded-full bg-muted-foreground/20" />
+        </div>
+      ),
+      action: <TryIt onClick={() => navigate('today')}>Open Today</TryIt>,
+    },
+    {
+      title: 'Tick it off and look back',
+      text: 'Tick a task when it is done (enjoy the confetti). Once a week, open Review to see what you finished.',
+      art: (
+        <div className="flex items-center gap-2 rounded-lg border p-2">
+          <span className="flex size-4 items-center justify-center rounded-[5px] bg-emerald-500 text-white">
+            <Check className="size-3" strokeWidth={3} />
+          </span>
+          <span className="text-[0.78rem] text-muted-foreground line-through">Buy shoes</span>
+          <PartyPopper className="ml-auto size-4 text-amber-500" />
+        </div>
+      ),
+      action: <TryIt onClick={() => navigate('review')}>Open Review</TryIt>,
+    },
+  ];
+  return (
+    <Section id="start" n={3} title="Start in 5 steps" intro="New to Orbit? Do these once, in order. After that, steps 3 to 5 are your everyday loop.">
+      <ol className="relative grid gap-3 md:grid-cols-5">
+        <div aria-hidden className="absolute left-[1.2rem] top-4 bottom-4 w-px bg-border md:left-6 md:right-6 md:top-[1.2rem] md:bottom-auto md:h-px md:w-auto" />
+        {steps.map((s, i) => (
+          <li key={s.title} className="relative flex gap-3 md:flex-col">
+            <span className="z-[1] flex size-10 shrink-0 items-center justify-center rounded-full border-4 border-background bg-primary text-sm font-semibold text-primary-foreground tabular-nums">{i + 1}</span>
+            <div className="flex min-w-0 flex-1 flex-col gap-2 rounded-xl border bg-card p-3 shadow-[var(--shadow-soft)]">
+              {s.art}
+              <h3 className="text-sm font-semibold">{s.title}</h3>
+              <p className="flex-1 text-[0.78rem] text-muted-foreground">{s.text}</p>
+              {s.action && <div>{s.action}</div>}
+            </div>
+          </li>
+        ))}
+      </ol>
+    </Section>
+  );
+}
+
+/* ───────────────────────── 4. life of a task ───────────────────────── */
+
+function TaskLife() {
+  const stages = [
+    { label: 'To do', pct: 0, tone: 'bg-zinc-400', text: 'Not started yet.' },
+    { label: 'In progress', pct: 50, tone: 'bg-sky-500', text: 'You have started. Set the % yourself if you like.' },
+    { label: 'Review', pct: 90, tone: 'bg-violet-500', text: 'Nearly there, waiting on a check.' },
+    { label: 'Done', pct: 100, tone: 'bg-emerald-500', text: 'Finished. Confetti!' },
+  ];
+  return (
+    <Section id="task-life" n={4} title="Life of a task" intro="Every task moves through four stages. The status and the % always agree, so changing one updates the other.">
+      <Panel>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {stages.map((s, i) => (
+            <div key={s.label} className="relative rounded-xl border p-3">
+              <div className="flex items-center gap-2">
+                <span className={cn('size-2.5 rounded-full', s.tone)} />
+                <span className="text-sm font-semibold">{s.label}</span>
+                <span className="ml-auto text-xs font-semibold tabular-nums text-muted-foreground">{s.pct}%</span>
+              </div>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
+                <div className={cn('h-full rounded-full', s.tone)} style={{ width: `${Math.max(s.pct, 3)}%` }} />
+              </div>
+              <p className="mt-2 text-[0.78rem] text-muted-foreground">{s.text}</p>
+              {i < stages.length - 1 && <ArrowRight className="absolute -right-3 top-1/2 hidden size-4 -translate-y-1/2 rounded-full bg-card text-muted-foreground lg:block" />}
+            </div>
+          ))}
+        </div>
+        <div className="mt-4 grid gap-2 text-[0.8rem] sm:grid-cols-2">
+          <Fact icon={<MousePointerClick className="size-3.5" />}>Click a task to open it. The main fields are at the top. Press More details for dates, time, notes and files.</Fact>
+          <Fact icon={<ArrowRight className="size-3.5" />}>Set the % to 100 and the task becomes Done. Move it back from Done and the % drops below 100.</Fact>
+        </div>
+      </Panel>
+    </Section>
+  );
+}
+
+/* ───────────────────────── 5. quick add ───────────────────────── */
+
+const TOKENS: { text: string; cls: string; label: string; meaning: string }[] = [
+  { text: 'Send the report', cls: 'bg-muted text-foreground', label: 'Words', meaning: 'the task name' },
+  { text: '@monthly-report', cls: 'bg-primary/15 text-primary', label: '@project', meaning: 'puts it in a project (start of the name is enough)' },
+  { text: '#work', cls: 'bg-sky-500/15 text-sky-700 dark:text-sky-300', label: '#tag', meaning: 'adds a tag' },
+  { text: '!high', cls: 'bg-red-500/15 text-red-700 dark:text-red-300', label: '!priority', meaning: '!critical, !high, !medium or !low' },
+  { text: 'friday', cls: 'bg-orange-500/15 text-orange-700 dark:text-orange-300', label: 'a date', meaning: 'today, tomorrow, fri, next week, 15 jan…' },
+  { text: '~1h', cls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300', label: '~time', meaning: 'how long it should take' },
+  { text: 'every month', cls: 'bg-violet-500/15 text-violet-700 dark:text-violet-300', label: 'repeat', meaning: 'every day, every week, every monday…' },
+];
+
+function QuickAddGuide() {
+  return (
+    <Section id="quick-add" n={5} title="Quick add: one line does it all" intro="Type a task the way you would say it. Little extras at the end fill in the details for you. All of them are optional.">
+      <Panel>
+        <div className="flex flex-wrap items-center gap-1.5 rounded-xl border-2 border-primary/30 bg-background p-3 font-mono text-[0.82rem]">
+          <span className="text-muted-foreground">+</span>
+          {TOKENS.map((t) => (
+            <span key={t.text} className={cn('rounded-md px-1.5 py-0.5', t.cls)}>
+              {t.text}
+            </span>
+          ))}
+        </div>
+        <div className="mt-4 grid gap-x-6 gap-y-2 sm:grid-cols-2">
+          {TOKENS.map((t) => (
+            <div key={t.label} className="flex items-baseline gap-2 text-[0.8rem]">
+              <span className={cn('w-24 shrink-0 rounded-md px-1.5 py-0.5 text-center font-mono text-[0.72rem]', t.cls)}>{t.label}</span>
+              <span className="text-muted-foreground">{t.meaning}</span>
+            </div>
+          ))}
+        </div>
+        <div className="mt-4 flex flex-wrap items-center gap-2 text-[0.8rem] text-muted-foreground">
+          <Kbd>Enter</Kbd> adds it and closes. <Kbd>Ctrl</Kbd>+<Kbd>Enter</Kbd> adds it and stays open for the next one. Paste a list to add many at once.
+          <span className="ml-auto">
+            <TryIt onClick={() => openQuickAdd()}>Try quick add</TryIt>
+          </span>
+        </div>
+      </Panel>
+    </Section>
+  );
+}
+
+function Kbd({ children }: { children: ReactNode }) {
+  return <kbd className="rounded-md border border-b-2 bg-muted px-1.5 py-px font-mono text-[0.7rem] text-foreground">{children}</kbd>;
+}
+
+/* ───────────────────────── 6. a good day ───────────────────────── */
+
+function GoodDay() {
+  const moments: { time: string; icon: ReactNode; title: string; text: string; go: RouteName; tone: string }[] = [
+    { time: 'Morning', icon: <Newspaper className="size-4" />, title: 'Read the briefing', text: 'What is due, what is late and a suggested plan.', go: 'briefing', tone: 'text-amber-500 bg-amber-500/10' },
+    { time: 'Morning', icon: <Sun className="size-4" />, title: 'Plan today', text: 'Pick 3 to 5 tasks. Fewer is better.', go: 'today', tone: 'text-orange-500 bg-orange-500/10' },
+    { time: 'Daytime', icon: <Crosshair className="size-4" />, title: 'Focus mode', text: 'One task, one timer, nothing else on screen.', go: 'focus', tone: 'text-primary bg-primary/10' },
+    { time: 'Evening', icon: <Check className="size-4" />, title: 'Tick off and tidy', text: 'Mark tasks done. Move the rest to tomorrow.', go: 'tasks', tone: 'text-emerald-500 bg-emerald-500/10' },
+    { time: 'Weekly', icon: <LineChart className="size-4" />, title: 'Review', text: 'See what you finished and what slipped.', go: 'review', tone: 'text-violet-500 bg-violet-500/10' },
+  ];
+  return (
+    <Section id="day" n={6} title="A good day in Orbit" intro="A simple rhythm that works well. Use as much or as little of it as you like.">
+      <Panel>
+        <ol className="relative grid gap-4 md:grid-cols-5">
+          <div aria-hidden className="absolute left-5 top-5 bottom-5 w-0.5 rounded bg-gradient-to-b from-amber-500/40 via-primary/40 to-violet-500/40 md:left-8 md:right-8 md:top-5 md:bottom-auto md:h-0.5 md:w-auto md:bg-gradient-to-r" />
+          {moments.map((m) => (
+            <li key={m.title} className="relative flex gap-3 md:flex-col md:items-center md:text-center">
+              <button
+                onClick={() => navigate(m.go)}
+                className={cn('z-[1] flex size-10 shrink-0 items-center justify-center rounded-full ring-4 ring-card transition hover:scale-105 cursor-pointer', m.tone)}
+                aria-label={`Open ${m.title}`}
+              >
+                {m.icon}
+              </button>
+              <div>
+                <p className="text-[0.66rem] font-semibold uppercase tracking-wider text-muted-foreground">{m.time}</p>
+                <p className="text-sm font-semibold">{m.title}</p>
+                <p className="text-[0.78rem] text-muted-foreground">{m.text}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </Panel>
+    </Section>
+  );
+}
+
+/* ───────────────────────── 7. drag and drop ───────────────────────── */
+
+function DragGuide() {
+  const slots = [
+    { icon: <Check className="size-3.5" />, label: 'Done', tone: 'text-emerald-600 dark:text-emerald-400' },
+    { icon: <Sun className="size-3.5" />, label: 'Plan today', tone: 'text-orange-600 dark:text-orange-400' },
+    { icon: <Crosshair className="size-3.5" />, label: 'Focus now', tone: 'text-primary' },
+    { icon: <Copy className="size-3.5" />, label: 'Copy', tone: 'text-sky-600 dark:text-sky-400' },
+    { icon: <Trash2 className="size-3.5" />, label: 'Delete', tone: 'text-red-600 dark:text-red-400' },
+  ];
+  return (
+    <Section id="drag" n={7} title="Drag and drop" intro="Grab any task or project card and a small menu appears right beside it. Drop the card on what you want to happen.">
+      <Panel>
+        <div className="grid items-center gap-6 md:grid-cols-[1fr_1fr]">
+          <div className="relative mx-auto w-full max-w-sm py-2">
+            <div className="rotate-[-2deg] rounded-xl border-2 border-primary/50 bg-card p-3 shadow-lg">
+              <div className="flex items-center gap-2 text-sm font-medium">
+                <GripVertical className="size-4 text-muted-foreground" /> Sign up for the race
+              </div>
+              <div className="mt-1 pl-6 text-xs text-muted-foreground">Run a 10k · Fri</div>
+            </div>
+            <svg aria-hidden viewBox="0 0 40 40" className="absolute left-[55%] top-[3.2rem] size-6 fill-foreground drop-shadow">
+              <path d="M8 4l24 14-10 3 6 12-4 2-6-12-8 7z" />
+            </svg>
+            <div className="mt-5 flex flex-wrap justify-center gap-1.5 rounded-2xl border bg-popover p-1.5 shadow-xl">
+              {slots.map((s, i) => (
+                <span key={s.label} className={cn('inline-flex items-center gap-1 rounded-xl border border-dashed px-2 py-1.5 text-[0.72rem] font-medium', s.tone, i === 0 && 'border-solid border-emerald-500 bg-emerald-500/10')}>
+                  {s.icon}
+                  {s.label}
+                </span>
+              ))}
+            </div>
+          </div>
+          <ul className="space-y-2.5 text-[0.82rem]">
+            <li className="flex gap-2">
+              <Dot className="bg-emerald-500" />
+              <span>
+                <b>Drop on Done</b> and the task is finished: status Done, progress 100%.
+              </span>
+            </li>
+            <li className="flex gap-2">
+              <Dot className="bg-orange-500" />
+              <span>
+                <b>Drop on Plan today</b> to add it to Today.
+              </span>
+            </li>
+            <li className="flex gap-2">
+              <Dot className="bg-primary" />
+              <span>
+                <b>Drop on a column, a day or a project</b> to move it there. Boards, Calendar and Timeline all work this way.
+              </span>
+            </li>
+            <li className="flex gap-2">
+              <Dot className="bg-sky-500" />
+              <span>
+                <b>Drop on Copy</b> to make a copy. A project copies with all its tasks.
+              </span>
+            </li>
+            <li className="flex gap-2">
+              <Dot className="bg-zinc-400" />
+              <span>Made a mistake? Press <b>Undo</b> on the message at the bottom of the screen.</span>
+            </li>
+          </ul>
+        </div>
+      </Panel>
+    </Section>
+  );
+}
+
+function Dot({ className }: { className: string }) {
+  return <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', className)} />;
+}
+
+/* ───────────────────────── 8. page map ───────────────────────── */
+
+const PAGES: { name: RouteName; label: string; icon: ReactNode; q: string; key: string }[] = [
+  { name: 'dashboard', label: 'Home', icon: <Home />, q: 'Where do things stand?', key: 'G D' },
+  { name: 'today', label: 'Today', icon: <Sun />, q: 'What do I do now?', key: 'G Y' },
+  { name: 'tasks', label: 'Tasks', icon: <CheckSquare />, q: 'Show me all my tasks, as a list or a board.', key: 'G T' },
+  { name: 'projects', label: 'Projects', icon: <FolderKanban />, q: 'How is each project going?', key: 'G P' },
+  { name: 'goals', label: 'Goals', icon: <Target />, q: 'Am I moving towards what matters?', key: 'G O' },
+  { name: 'notes', label: 'Notes', icon: <NotebookPen />, q: 'Where did I write that down?', key: 'G N' },
+  { name: 'calendar', label: 'Calendar', icon: <Calendar />, q: 'What is due on which day?', key: 'G C' },
+  { name: 'timeline', label: 'Timeline', icon: <GanttChartSquare />, q: 'How do my projects line up over weeks?', key: 'G L' },
+  { name: 'review', label: 'Review', icon: <LineChart />, q: 'What did I get done, and what slipped?', key: 'G R' },
+  { name: 'settings', label: 'Settings', icon: <Settings />, q: 'Theme, backups, reminders and more.', key: 'G S' },
+];
+
+function PageMap() {
+  return (
+    <Section id="pages" n={8} title="Where things are" intro="Each page answers one question. Click a card to go there. The keys show the shortcut: press G, then the letter.">
+      <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+        {PAGES.map((p) => (
+          <button
+            key={p.name}
+            onClick={() => navigate(p.name)}
+            className="group flex flex-col gap-2 rounded-xl border bg-card p-3 text-left shadow-[var(--shadow-soft)] transition hover:-translate-y-0.5 hover:border-primary/40 cursor-pointer"
+          >
+            <div className="flex items-center gap-2">
+              <span className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary [&_svg]:size-4">{p.icon}</span>
+              <span className="text-sm font-semibold">{p.label}</span>
+              <span className="ml-auto font-mono text-[0.65rem] text-muted-foreground">{p.key}</span>
+            </div>
+            <p className="text-[0.78rem] text-muted-foreground">{p.q}</p>
+          </button>
+        ))}
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-muted/60 p-3 text-[0.8rem] text-muted-foreground">
+        <span className="inline-flex items-center gap-1.5">
+          <Keyboard className="size-4" /> Handy keys:
+        </span>
+        <span>
+          <Kbd>N</Kbd> new task
+        </span>
+        <span>
+          <Kbd>Ctrl</Kbd>+<Kbd>K</Kbd> search everything
+        </span>
+        <span>
+          <Kbd>F</Kbd> focus mode
+        </span>
+        <span>
+          <Kbd>Alt</Kbd>+<Kbd>M</Kbd> calm mode
+        </span>
+        <span>
+          <Kbd>?</Kbd> all shortcuts
+        </span>
+      </div>
+    </Section>
+  );
+}
+
+/* ───────────────────────── 9. FAQ ───────────────────────── */
+
+const FAQ: { q: string; a: ReactNode }[] = [
+  {
+    q: 'Where is my data kept?',
+    a: 'Only in this browser, on this device. Nothing is sent anywhere. To keep it safe, or to move it to another computer, use Settings → Data & backups → Export backup.',
+  },
+  {
+    q: 'How do I clear the sample data and start with my own?',
+    a: 'On Home, the banner at the top has a Start fresh button. It clears the examples and walks you through your name, a goal and your first projects.',
+  },
+  {
+    q: 'What is the difference between a project and a goal?',
+    a: 'A project ends when its tasks are done, like "Run a 10k". A goal is the bigger reason, like "Get fit by June", and it can hold several projects.',
+  },
+  {
+    q: 'Can a task repeat, like paying a bill every month?',
+    a: 'Yes. Open the task, press More details, and set Repeats. Or type "every month" in quick add. When you finish it, the next one appears.',
+  },
+  {
+    q: 'Why did I not get a reminder?',
+    a: 'Reminders show only while Orbit is open in a tab, or installed as an app (it can sit minimised). Turn them on in Settings → Notifications.',
+  },
+  {
+    q: 'Where did critical path and repeating projects go?',
+    a: 'They are still there, tucked away to keep things calm. Turn on Settings → Advanced planning to show them, along with all design themes.',
+  },
+  {
+    q: 'The screen feels busy. Can I make it calmer?',
+    a: 'Press Alt+M, or turn on Minimalistic mode in Settings. It hides extras and shows only what you need right now.',
+  },
+];
+
+function Faq() {
+  const [open, setOpen] = useState<number | null>(0);
+  return (
+    <Section id="faq" n={9} title="Questions people ask" intro="Short answers to the things that come up most.">
+      <div className="divide-y rounded-2xl border bg-card shadow-[var(--shadow-soft)]">
+        {FAQ.map((f, i) => {
+          const isOpen = open === i;
+          return (
+            <div key={f.q}>
+              <button
+                onClick={() => setOpen(isOpen ? null : i)}
+                aria-expanded={isOpen}
+                className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium hover:bg-accent/50 cursor-pointer"
+              >
+                <span className="flex-1">{f.q}</span>
+                <ChevronDown className={cn('size-4 shrink-0 text-muted-foreground transition-transform', isOpen && 'rotate-180')} />
+              </button>
+              {isOpen && <p className="px-4 pb-4 text-[0.85rem] text-muted-foreground">{f.a}</p>}
+            </div>
+          );
+        })}
+      </div>
+    </Section>
+  );
+}

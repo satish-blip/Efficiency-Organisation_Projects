@@ -27,7 +27,7 @@ import {
   writeSnapshot,
 } from '@/db/backup';
 import { seedSampleData } from '@/db/seed';
-import { notificationsSupported, notify, requestNotificationPermission } from '@/lib/notifications';
+import { notificationsSupported, requestNotificationPermission, testNotification } from '@/lib/notifications';
 import { useInstallPrompt } from '@/hooks/useInstallPrompt';
 import { formatDate, readFileAsText, timeAgo } from '@/lib/utils';
 import { toast } from '@/store/toast';
@@ -102,6 +102,16 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
 
 export function SettingsPage() {
   const s = useSettings((x) => x);
+  /** Test button: always says what happened, since a computer can hide notifications without telling the page. */
+  const runTest = async () => {
+    const result = await testNotification();
+    const osHint = 'If nothing popped up, check that Do Not Disturb or Focus is off, and that your browser may show notifications in your computer\'s settings (Mac: System Settings → Notifications; Windows: Settings → System → Notifications).';
+    if (result === 'shown') toast('Test notification sent', { tone: 'success', description: osHint });
+    else if (result === 'sent') toast('Test notification sent', { description: osHint });
+    else if (result === 'blocked') toast('Notifications are blocked', { tone: 'error', description: 'Allow notifications for this site in your browser settings (the icon left of the address bar), then try again.' });
+    else if (result === 'unsupported') toast('This browser cannot show notifications', { tone: 'error' });
+    else toast('The browser could not show the notification', { tone: 'error', description: osHint });
+  };
   const [minimal, setMinimal] = useMinimalisticMode();
   const { projects, tasks, notes, goals, timeEntries } = useWorkspace();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -239,7 +249,7 @@ export function SettingsPage() {
               updateSettings({ notifications: on });
             }}
           />
-          <Button variant="outline" size="sm" disabled={!s.notifications} onClick={() => void notify('Orbit notifications are on', 'You will be reminded about due work and focus sessions.')}>
+          <Button variant="outline" size="sm" disabled={!s.notifications} onClick={() => void runTest()}>
             Test
           </Button>
         </Row>

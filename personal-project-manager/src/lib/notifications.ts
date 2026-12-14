@@ -44,3 +44,52 @@ export async function notify(title: string, body: string, tag?: string, onClick?
     /* No way to show it here: the in-app message still appears. */
   }
 }
+
+export type TestResult = 'shown' | 'sent' | 'blocked' | 'unsupported' | 'failed';
+
+/**
+ * Settings' Test button. Unlike `notify`, it reports what happened so the person gets feedback:
+ * 'shown' when the browser says it displayed it, 'sent' when it was handed over but the browser
+ * did not confirm (the computer may still hide it: Do Not Disturb, Focus, or the browser's own
+ * notifications switched off in the system settings), 'blocked' when the site permission is not
+ * granted, and 'failed' when neither the page nor the service worker could show it.
+ */
+export async function testNotification(): Promise<TestResult> {
+  if (!notificationsSupported()) return 'unsupported';
+  if (Notification.permission !== 'granted') return 'blocked';
+  const title = 'Orbit notifications are on';
+  const options: NotificationOptions = {
+    body: 'You will be reminded about due work and focus sessions.',
+    tag: `orbit-test-${Date.now()}`,
+    icon: './icon-192.png',
+    badge: './icon-192.png',
+  };
+  try {
+    const n = new Notification(title, options);
+    n.onclick = () => {
+      window.focus();
+      n.close();
+    };
+    return await new Promise<TestResult>((resolve) => {
+      const timer = window.setTimeout(() => resolve('sent'), 1500);
+      n.onshow = () => {
+        window.clearTimeout(timer);
+        resolve('shown');
+      };
+      n.onerror = () => {
+        window.clearTimeout(timer);
+        resolve('failed');
+      };
+    });
+  } catch {
+    /* Page notifications refused (some mobile browsers): try the service worker. */
+  }
+  try {
+    const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : undefined;
+    if (!reg) return 'failed';
+    await reg.showNotification(title, options);
+    return 'sent';
+  } catch {
+    return 'failed';
+  }
+}
