@@ -175,13 +175,14 @@ console.log('\nOrbit');
 await test('quick add creates a task in both modes', async () => {
   for (const m of ['0', '1']) {
     const p = await page(); await p.goto(BASE + `personal-project-manager/app/?minimal=${m}`);
-    await p.click('header button[aria-label="New task"]'); await p.fill('input[aria-label="Task"]', `Test task ${m}`); await p.keyboard.press('Enter');
-    await p.waitForSelector(`text=Task added`); await p.context().close();
+    await p.click('header button[aria-label="New task"]'); await p.fill('[role=dialog] [aria-label="Task"]', `Test task ${m}`); await p.keyboard.press('Enter');
+    // Quick add stays open and lists what it added (or shows a message when it closes).
+    await p.waitForSelector('text=/Task added|Added just now/'); await p.context().close();
   }
 });
 await test('new-task draft survives a reload; advanced fields are tucked away', async () => {
   const p = await page(); await p.goto(BASE + 'personal-project-manager/app/?minimal=1');
-  const open = async () => { await p.click('header button[aria-label="New task"]'); await p.click('[role=dialog] button:text("More options")'); await p.waitForSelector('input[aria-label="Task title"]'); };
+  const open = async () => { await p.click('header button[aria-label="New task"]'); await p.click('[role=dialog] button:text("More details")'); await p.waitForSelector('input[aria-label="Task title"]'); };
   await open(); await p.fill('input[aria-label="Task title"]', 'Draft from test'); await p.waitForSelector('text=Saved');
   ok(!(await p.isVisible('[role=dialog] >> text=Smart priority')), 'smart priority hidden');
   await p.click('[role=dialog] .eo-adv-btn'); await p.waitForSelector('[role=dialog] >> text=Smart priority', { timeout: 3000 });
@@ -194,7 +195,7 @@ await test('new-task draft survives a reload; advanced fields are tucked away', 
 await test('dashboard: one next step in the mode; all stats still reachable', async () => {
   const p = await page(); await p.goto(BASE + 'personal-project-manager/app/?minimal=1');
   await p.waitForSelector('text=Your next step'); ok(!(await p.isVisible('text=Task completion trend')), 'charts tucked away');
-  await p.click('button:text("Stats, charts and all open work")'); await p.waitForSelector('text=Task completion trend');
+  await p.click('button:text("Stats, charts and all open work")'); await p.click('summary:has-text("Insights and charts")'); await p.waitForSelector('text=Task completion trend');
   await p.context().close();
 });
 

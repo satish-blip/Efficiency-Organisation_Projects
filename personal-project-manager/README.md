@@ -22,6 +22,7 @@ Everything you enter stays in your browser (IndexedDB). There is no backend and 
 | **Templates** | AI Learning Project, Certification Study Plan, Software Development Project, Research Project, Business Initiative, Personal Goal: each creates scheduled tasks, milestones and dependencies |
 | **Tasks** | Title, description, status, smart priority, start/due dates, dependencies (comes after / comes before; dependent work moves with it, with Undo), notes, tags, estimated/actual hours, attachments (files or links), related project, owner, milestone, sprint flag, recurrence |
 | **Table view** | Monday.com-style grouped table (by project, status or priority) with sorting, multi-filtering, column visibility, bulk edit, search and inline editing of every cell |
+| **Briefing** | A daily briefing: a ranked plan for today that fits your hours (and says why), what is waiting, what is coming up this week and which projects are at risk; one click puts the plan on My day; a morning notification |
 | **My day** | The day laid out hour by hour with icons and morning/afternoon/evening bands; drag tasks from a tray onto the day, move and resize them as floating blocks, tick them off or start a focus session |
 | **Board** | Kanban page (and project tab): Todo / In Progress / Review / Done with drag and drop (mouse, touch and keyboard), reordering, drag overlay and animated live updates |
 | **Calendar** | Month, week, day and agenda views of tasks, milestones and project deadlines; My day blocks in week and day views; drag to reschedule or resize (changes start, due date or block length, and moves what comes after), click a day or time to add a task |
@@ -35,6 +36,10 @@ Everything you enter stays in your browser (IndexedDB). There is no backend and 
 | **Reports** | Weekly, monthly and quarterly reviews: projects and tasks completed, delayed items, productivity metrics and trends vs the previous period; export to Markdown or print |
 | **Analytics** | Burndown, velocity, priority distribution, time distribution, completion rate and project progress (Chart.js) |
 | **Fast entry** | "Add a task" bar on the dashboard, tasks and project pages; quick add that stays open, understands `@project #tag !high ~2h friday every week // notes`, suggests projects and tags, adds a pasted list as one task per line (optionally chained in order), and sets project/date/priority for a whole batch in one click; Create & add another; Duplicate |
+| **Drag and drop** | Drag tasks, projects and notes between views: a drop dock (today, tomorrow, next week, My day, Focus, copy, done), sidebar projects, table groups, goals, a calendar tray, timeline links, and files onto attachments, notes and import; every drop can be undone |
+| **Copying** | Copy a project with all its tasks to a new start date (dates move, links kept); copy single tasks or many at once |
+| **Reminders** | Reminders on tasks and projects shown as notifications on your computer, with quick presets |
+| **Celebrations** | Confetti when a task is finished (off in Minimalistic Mode or with reduced motion) |
 | **Search & commands** | Global search across projects, tasks, notes and goals; command palette (`Ctrl/⌘ K`), quick add with natural syntax, keyboard shortcuts |
 | **Data** | IndexedDB storage, automatic LocalStorage snapshots, JSON and CSV import/export, restore points |
 | **PWA** | Installable, works offline, app icons, local notifications, mobile-friendly, light and dark mode |

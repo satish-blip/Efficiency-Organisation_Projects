@@ -1,3 +1,6 @@
+import { ReminderPicker } from '@/components/common/ReminderPicker';
+import { copyTasks } from '@/db/repository';
+import { useDropTarget } from '@/lib/drag';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Copy, Diamond, ExternalLink, FileText, Link2, NotebookPen, Paperclip, Play, Plus, Repeat, Timer, Trash2, Zap } from 'lucide-react';
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/ui/dialog';
@@ -73,6 +76,8 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
 
   const entries = useMemo(() => (id ? timeEntries.filter((e) => e.taskId === id).sort((a, b) => b.start.localeCompare(a.start)) : []), [id, timeEntries]);
 
+  // Before the loading return: hooks must run on every render.
+  const fileDrop = useDropTarget({ accept: [], files: (f) => addFiles(f) });
   if (!draft) return <DialogContent className="max-w-4xl h-40" aria-describedby={undefined}><DialogTitle className="sr-only">Loading task</DialogTitle></DialogContent>;
 
   const set = (patch: Partial<Task>) => setDraft((d) => (d ? { ...d, ...patch } : d));
@@ -122,12 +127,16 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
   };
 
   const duplicate = async () => {
-    const copy = await saveTask(newTask({ ...draft, id: uid(), title: `${draft.title} (copy)`, status: 'todo', progress: 0, actualHours: 0, completedAt: null, attachments: draft.attachments, createdAt: new Date().toISOString(), order: Date.now() }));
+    // Save edits first so the copy has them, then copy (links between tasks are kept).
+    if (!isNew) await saveTask(draft);
+    const copy = isNew
+      ? await saveTask(newTask({ ...draft, id: uid(), title: `${draft.title} (copy)`, status: 'todo', progress: 0, actualHours: 0, completedAt: null, createdAt: new Date().toISOString(), order: Date.now() }))
+      : (await copyTasks([draft.id]))[0];
     toast('Task duplicated', { description: copy.title, tone: 'success' });
     openTask(copy.id);
   };
 
-  const addFiles = async (files: FileList | null) => {
+  const addFiles = async (files: FileList | File[] | null) => {
     if (!files) return;
     const next: Attachment[] = [];
     for (const f of Array.from(files)) {
@@ -252,9 +261,9 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
             </div>
           )}
 
-          <div>
+          <div {...fileDrop.props} data-drop-files className={cn('-m-1.5 rounded-lg p-1.5 transition-colors', fileDrop.over && 'bg-primary/5 outline-2 outline-dashed outline-primary')}>
             <div className="mb-1.5 flex items-center justify-between">
-              <p className="text-xs font-medium text-muted-foreground">Attachments</p>
+              <p className="text-xs font-medium text-muted-foreground">Attachments <span className="font-normal opacity-70">· drop files here</span></p>
               <label className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-primary hover:underline">
                 <Paperclip className="size-3.5" /> Add files
                 <input type="file" multiple className="hidden" onChange={(e) => void addFiles(e.target.files)} />
@@ -465,6 +474,10 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
             )}
             </div>
           </details>
+
+          <Field label="Remind me">
+            <ReminderPicker value={draft.reminderAt} due={draft.dueDate} onChange={(v) => set({ reminderAt: v })} />
+          </Field>
 
           <div className="grid grid-cols-2 gap-2">
             <Field label="Start">

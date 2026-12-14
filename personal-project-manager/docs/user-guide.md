@@ -11,7 +11,7 @@
 | `[` | Collapse / expand sidebar |
 | `F` | Focus mode (`Esc` exits, `Space` starts/pauses the Pomodoro) |
 | `Shift D` | Toggle dark mode |
-| `G` then `D` `Y` `P` `T` `B` `C` `L` `O` `N` `R` `A` `S` | Go to Dashboard, My day, Projects, Tasks, Board, Calendar, Timeline, Goals, Notes, Reports, Analytics, Settings |
+| `G` then `D` `I` `Y` `P` `T` `B` `C` `L` `O` `N` `R` `A` `S` | Go to Dashboard, Briefing, My day, Projects, Tasks, Board, Calendar, Timeline, Goals, Notes, Reports, Analytics, Settings |
 | `Ctrl/⌘ Enter` | Save in the task editor |
 | `Ctrl/⌘ B` / `I` | Bold / italic in the notes editor |
 
@@ -191,6 +191,78 @@ as on the Tasks page. The Done column shows the 12 most recent and can show the 
 - Click a day or a time to add a task there.
 
 Charts in Analytics and Reports are read-only summaries, so they have no drag editing.
+
+## Drag and drop
+
+Almost everything can be picked up and dropped somewhere useful. Only the places where you type
+(titles, notes, descriptions) are left alone. Every drop says what it did and offers **Undo**.
+
+**The drop dock.** Start dragging a task anywhere and a dock appears at the top of the screen:
+**Today**, **Tomorrow**, **Next week** (sets the due date, keeping the start the same distance
+before it), **My day** (the next free slot today), **Focus** (adds it to the sprint), **Copy** and
+**Done**. Dragging a project shows **Active**, **On hold**, **Completed** and **Copy**.
+
+| Where | Pick up | Drop it on |
+|---|---|---|
+| Sidebar | Projects | **My day** or **Focus mode** (a task); a project (a task moves into it, a note links to it) |
+| Tasks table | A row, by the grip at its left | Another group: it takes that status, priority or project |
+| Board | Cards | Another column, or a new place in the same one |
+| Dashboard, Focus mode, Briefing | Any task in a list | The dock, the sidebar, or Focus mode's **Today** and **Current sprint** lists |
+| Projects | Project cards or rows | The dock, or a goal; cards also take tasks and notes dropped on them |
+| Goals | Projects (from the strip at the top or from another goal) | A goal to link it, or the strip to unlink it |
+| Notes | Notes in the list | A project in the sidebar; the bar above an open note takes a project or task to link it |
+| My day | Tasks in **To place** and cards on the day | A time, the tray, or the dock |
+| Calendar | Tasks in **To schedule** (no date, or overdue) | A day sets its due date; a time in week or day view also plans it on My day |
+| Timeline | Bars, their edges, and the dot after each bar | Drag the dot onto another bar to make that one come after it |
+| Files | Files from your computer | A task's **Attachments**, a note (images), or **Import** in Settings |
+
+## Confetti
+
+Finishing a task (anywhere: a tick, the Board's Done column, the dock) sets off a short burst of
+confetti, and so does marking a project **Completed** from the dock. It never appears in
+Minimalistic Mode or when your device asks for reduced motion, and **Celebrate finished tasks**
+in Settings turns it off.
+
+## Copying projects and tasks
+
+- **A project with its tasks**: **Copy** on the project page, or drag the project onto **Copy** in
+  the dock. Choose a name and a start date: every task's dates move with it, links between its
+  tasks are kept, and every task starts again as To do (finished ones too, unless you leave them
+  out). Good for work that comes round again, like next quarter's report.
+- **Tasks**: **Duplicate** in the task editor, drag a task onto **Copy** in the dock, or select
+  several in the table and press **Copy** (the copies are then selected, ready to move or edit).
+
+## Reminders on your computer
+
+Give any task or project a reminder under **Remind me** in its editor: one click for **In 1 hour**,
+**Tomorrow 9:00**, **Day before, 9:00** or **On the day, 9:00**, or pick any date and time. Tasks
+with a reminder show a small bell.
+
+When it is time, a notification appears on your computer (click it to open the task or project)
+and a message appears in Orbit. The first reminder you set asks your browser to allow
+notifications. Reminders are checked while Orbit is open, in a tab or as an installed app (it can
+sit minimised); one that came due while Orbit was closed shows when you next open it. Browsers
+cannot wake a closed web page, so install Orbit (the install button in Settings) and leave it
+running for reminders through the day.
+
+## Daily briefing
+
+**Briefing** (`G` `I`, or **Today's briefing** on the dashboard) is a short read of the day:
+
+- **Your plan for today**: open work ranked by what is overdue, due today or soon, already on My
+  day, in progress, in Focus, important, or holding up other tasks. It fills the hours you set in
+  Settings (**Hours to plan each day**, 6 by default) and says why each task is there. **Put on My
+  day** plans them all into free slots; the rest is under "did not fit today". Tasks waiting on
+  unfinished work, in review, or in paused projects are left out of the plan.
+- **Waiting on something**: tasks in review, tasks waiting for another task, and projects that are
+  blocked, waiting or on hold.
+- **Coming up this week**: task deadlines and project end dates in the next seven days.
+- **Projects at risk**: active projects further behind than their dates allow (20 points or more),
+  or past their end date.
+- **Reminders today**.
+
+With notifications on, the briefing also arrives as a notification each morning at the time set
+under **Morning briefing** in Settings (8:30 by default). Clicking it opens the Briefing.
 
 ## Notes on projects and tasks
 

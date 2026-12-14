@@ -1,3 +1,4 @@
+import { draggableProps, useDropTarget } from '@/lib/drag';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CheckSquare, FileText, Folder, ListTodo, NotebookPen, Pin, PinOff, Plus, Search, Trash2 } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -81,7 +82,7 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
               const c = checklistStats(n.content);
               const p = n.projectId ? projectById.get(n.projectId) : undefined;
               return (
-                <button key={n.id} onClick={() => navigate('notes', n.id)} className={cn('mb-0.5 block w-full rounded-lg px-3 py-2.5 text-left transition-colors cursor-pointer', n.id === noteId ? 'bg-accent' : 'hover:bg-accent/50')}>
+                <button key={n.id} {...draggableProps({ kind: 'note', id: n.id, label: n.title || 'Untitled' })} onClick={() => navigate('notes', n.id)} className={cn('mb-0.5 block w-full rounded-lg px-3 py-2.5 text-left transition-colors cursor-pointer', n.id === noteId ? 'bg-accent' : 'hover:bg-accent/50')}>
                   <div className="flex items-center gap-1.5">
                     {n.pinned && <Pin className="size-3 shrink-0 text-primary" />}
                     <span className="flex-1 truncate text-[0.82rem] font-medium">{n.title || 'Untitled'}</span>
@@ -161,9 +162,15 @@ function NoteEditor({ note }: { note: Note }) {
     set({ projectId: pid, taskId, type });
   };
 
+  // Drop a project (from the sidebar) or a task onto the bar to link this note to it.
+  const drop = useDropTarget({
+    accept: ['project', 'task'],
+    onDrop: (item) => (item.kind === 'project' ? link(item.id, null) : link(draft.projectId, item.id)),
+  });
+
   return (
     <Card className="flex min-w-0 flex-col overflow-hidden lg:h-[calc(100dvh-190px)]">
-      <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2.5">
+      <div {...drop.props} data-drop-note-link className={cn('flex flex-wrap items-center gap-2 border-b px-4 py-2.5 transition-colors', drop.active && 'bg-primary/[0.04]', drop.over && 'bg-primary/10 outline-2 -outline-offset-2 outline-dashed outline-primary')}>
         <button onClick={() => navigate('notes')} className="text-xs text-muted-foreground hover:text-foreground lg:hidden cursor-pointer">
           ← Notes
         </button>

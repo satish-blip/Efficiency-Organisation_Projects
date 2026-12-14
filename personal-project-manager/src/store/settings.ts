@@ -23,6 +23,14 @@ export interface Settings {
   sampleData: boolean;
   /** When a task or project moves, move the ones that depend on it by the same number of days. */
   moveDependents: boolean;
+  /** Confetti when a task is completed (never in Minimalistic Mode or with reduced motion). */
+  celebrate: boolean;
+  /** Hours of task work to plan on a normal day (the briefing fills this much). */
+  dailyHours: number;
+  /** Local time "HH:mm" for the morning briefing notification. */
+  briefingTime: string;
+  /** Send the morning briefing as a notification (needs notifications on). */
+  briefingNotify: boolean;
 }
 
 const KEY = 'orbit:settings';
@@ -43,6 +51,10 @@ export const DEFAULT_SETTINGS: Settings = {
   seeded: false,
   sampleData: true,
   moveDependents: true,
+  celebrate: true,
+  dailyHours: 6,
+  briefingTime: '08:30',
+  briefingNotify: true,
 };
 
 export function readDesign(): string {

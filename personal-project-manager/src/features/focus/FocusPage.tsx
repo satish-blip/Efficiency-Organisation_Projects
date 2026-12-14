@@ -1,3 +1,5 @@
+import { draggableProps, useDropTarget, type DragItem } from '@/lib/drag';
+import { addToSprint, setTaskDue } from '@/lib/dropActions';
 import { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { format } from 'date-fns';
@@ -24,7 +26,8 @@ function FocusTask({ task }: { task: Task }) {
   const { projectById } = useWorkspace();
   const p = task.projectId ? projectById.get(task.projectId) : undefined;
   return (
-    <motion.div layout initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: 30 }} className="group flex items-start gap-3 rounded-lg border bg-card/70 p-3 transition-colors hover:bg-card">
+    <motion.div layout initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: 30 }}>
+    <div {...draggableProps({ kind: 'task', id: task.id, label: task.title })} className="group flex cursor-grab items-start gap-3 active:cursor-grabbing rounded-lg border bg-card/70 p-3 transition-colors hover:bg-card">
       <button
         onClick={() => {
           void updateTask(task.id, { status: 'done' });
@@ -57,13 +60,15 @@ function FocusTask({ task }: { task: Task }) {
         </div>
         <PriorityBadge priority={task.priority} compact />
       </div>
+    </div>
     </motion.div>
   );
 }
 
-function Bucket({ title, icon, tasks, tone, empty }: { title: string; icon: React.ReactNode; tasks: Task[]; tone: string; empty: string }) {
+function Bucket({ title, icon, tasks, tone, empty, onDrop }: { title: string; icon: React.ReactNode; tasks: Task[]; tone: string; empty: string; onDrop?: (item: DragItem) => void }) {
+  const drop = useDropTarget({ accept: onDrop ? ['task'] : [], onDrop });
   return (
-    <section className="flex min-h-0 flex-col">
+    <section {...drop.props} data-drop-bucket={title} className={cn('flex min-h-0 flex-col rounded-xl transition-colors', drop.active && 'outline-1 outline-dashed outline-primary/40', drop.over && 'bg-primary/5 outline-primary outline-solid')}>
       <header className="mb-2.5 flex items-center gap-2">
         <span className={cn('flex size-6 items-center justify-center rounded-md [&_svg]:size-3.5', tone)}>{icon}</span>
         <h2 className="text-sm font-semibold">{title}</h2>
@@ -173,10 +178,10 @@ export function FocusPage() {
         </div>
 
         <div className="grid min-h-0 gap-6 md:grid-cols-2 lg:overflow-hidden">
-          <Bucket title="Today" icon={<Sun />} tasks={sort(b.today)} tone="bg-amber-500/15 text-amber-600 dark:text-amber-400" empty="Nothing due today." />
+          <Bucket title="Today" icon={<Sun />} tasks={sort(b.today)} tone="bg-amber-500/15 text-amber-600 dark:text-amber-400" empty="Nothing due today." onDrop={(i) => void setTaskDue(i.id, 'today')} />
           <Bucket title="Overdue" icon={<AlarmClock />} tasks={sort(b.overdue)} tone="bg-red-500/15 text-red-600 dark:text-red-400" empty="No overdue work. 🎉" />
           <Bucket title="Critical work" icon={<Flame />} tasks={sort(b.critical)} tone="bg-orange-500/15 text-orange-600 dark:text-orange-400" empty="No critical tasks." />
-          <Bucket title="Current sprint" icon={<Zap />} tasks={sort(b.sprint)} tone="bg-primary/15 text-primary" empty="Add tasks to the sprint from the task editor or table." />
+          <Bucket title="Current sprint" icon={<Zap />} tasks={sort(b.sprint)} tone="bg-primary/15 text-primary" empty="Drag tasks here, or add them from the task editor or table." onDrop={(i) => void addToSprint(i.id)} />
         </div>
       </div>
     </div>

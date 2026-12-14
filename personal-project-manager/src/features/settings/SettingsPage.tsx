@@ -1,3 +1,4 @@
+import { useDropTarget } from '@/lib/drag';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Bell, Database, Download, HardDrive, History, Laptop, Monitor, Moon, Palette, RotateCcw, Settings, Smartphone, Sparkles, Sun, Timer, Trash2, Upload, User } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -115,6 +116,8 @@ export function SettingsPage() {
     })();
   }, [tasks.length]);
 
+  const importDrop = useDropTarget({ accept: [], files: (f) => onFile(f[0]) });
+
   const onFile = async (file: File | undefined) => {
     if (!file) return;
     try {
@@ -196,9 +199,12 @@ export function SettingsPage() {
         <Row label="Move dependent work together" hint="When a task or project moves, the tasks and projects that come after it move by the same number of days. Undo is offered each time.">
           <Switch checked={s.moveDependents} onCheckedChange={(c) => updateSettings({ moveDependents: c })} aria-label="Move dependent work together" />
         </Row>
+        <Row label="Celebrate finished tasks" hint="A short burst of confetti when you complete a task. Never shown in Minimalistic Mode or when your device asks for reduced motion.">
+          <Switch checked={s.celebrate} onCheckedChange={(c) => updateSettings({ celebrate: c })} aria-label="Celebrate finished tasks" />
+        </Row>
       </Section>
 
-      <Section icon={<Bell />} title="Notifications" description="Local notifications for Pomodoro sessions and a daily digest of due and overdue tasks. Nothing leaves your device.">
+      <Section icon={<Bell />} title="Notifications" description="Notifications on this computer for task and project reminders, the morning briefing and focus sessions. They show while Orbit is open in a tab or installed as an app (it can sit minimised). Nothing leaves your device.">
         <Row label="Enable notifications" hint={notificationsSupported() ? `Browser permission: ${Notification.permission}` : 'Not supported in this browser'}>
           <Switch
             checked={s.notifications}
@@ -217,6 +223,13 @@ export function SettingsPage() {
           <Button variant="outline" size="sm" disabled={!s.notifications} onClick={() => void notify('Orbit notifications are on', 'You will be reminded about due work and focus sessions.')}>
             Test
           </Button>
+        </Row>
+        <Row label="Morning briefing" hint="A notification with today's plan at this time. Click it to open the Briefing.">
+          <Switch checked={s.briefingNotify} onCheckedChange={(c) => updateSettings({ briefingNotify: c })} aria-label="Morning briefing notification" />
+          <Input type="time" value={s.briefingTime} onChange={(e) => e.target.value && updateSettings({ briefingTime: e.target.value })} className="w-28" aria-label="Briefing time" />
+        </Row>
+        <Row label="Hours to plan each day" hint="How much task work the Briefing fits into today's plan.">
+          <Input type="number" min={1} max={16} step={0.5} value={s.dailyHours} onChange={(e) => updateSettings({ dailyHours: Math.min(16, Math.max(1, Number(e.target.value) || 6)) })} className="w-20" aria-label="Hours to plan each day" />
         </Row>
       </Section>
 
@@ -246,12 +259,14 @@ export function SettingsPage() {
             Projects CSV
           </Button>
         </Row>
-        <Row label="Import" hint="Orbit JSON backup, or a CSV with a title column (tasks) or name column (projects).">
+        <div {...importDrop.props} data-drop-files className={cn('rounded-lg transition-colors', importDrop.over && 'bg-primary/5 outline-2 outline-dashed outline-primary')}>
+        <Row label="Import" hint="Orbit JSON backup, or a CSV with a title column (tasks) or name column (projects). You can also drop the file here.">
           <input ref={fileRef} type="file" accept=".json,.csv,application/json,text/csv" className="hidden" onChange={(e) => void onFile(e.target.files?.[0])} />
           <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()}>
             <Upload /> Import file
           </Button>
         </Row>
+        </div>
         <Row label="Automatic backup" hint={`Snapshots to LocalStorage after every change${lastBackupTime() ? ` · last ${timeAgo(lastBackupTime()!)}` : ''}`}>
           <Switch checked={s.autoBackup || usingMemoryFallback} disabled={usingMemoryFallback} onCheckedChange={(autoBackup) => updateSettings({ autoBackup })} />
           <Button

@@ -1,3 +1,6 @@
+import type { ReactNode } from 'react';
+import { draggableProps, useDropTarget } from '@/lib/drag';
+import { linkNoteToProject, moveTaskToProject } from '@/lib/dropActions';
 import { useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowDownUp, CalendarDays, CircleDot, Flag, FolderKanban, LayoutGrid, Layers, List, Plus, Search, Wallet } from 'lucide-react';
@@ -32,6 +35,30 @@ interface ProjectFilter {
 }
 
 const EMPTY: ProjectFilter = { search: '', statuses: [], categories: [], priorities: [], tags: [], owners: [] };
+
+/**
+ * Projects can be picked up (drop one on a goal, or on the dock to change its status), and take
+ * tasks (moved into the project) and notes (linked to it) dropped on them.
+ */
+function ProjectDrop({ project, row, onClick, children }: { project: Project; row?: boolean; onClick?: () => void; children: ReactNode }) {
+  const drop = useDropTarget({
+    accept: ['task', 'note'],
+    onDrop: (item) => void (item.kind === 'task' ? moveTaskToProject(item.id, project.id) : linkNoteToProject(item.id, project.id)),
+  });
+  const props = { ...drop.props, ...draggableProps({ kind: 'project', id: project.id, label: project.name }), 'data-drop-project': project.name };
+  const ring = cn(drop.active && 'outline-1 outline-dashed outline-primary/40', drop.over && 'outline-2 outline-solid outline-primary bg-primary/5');
+  if (row)
+    return (
+      <tr {...props} onClick={onClick} className={cn('cursor-pointer hover:bg-accent/40', ring)}>
+        {children}
+      </tr>
+    );
+  return (
+    <div {...props} className={cn('rounded-xl transition-all [&>button]:h-full', ring, drop.over && 'scale-[1.01]')}>
+      {children}
+    </div>
+  );
+}
 
 export function ProjectsPage() {
   const { projects, tasks, progress, tags, owners } = useWorkspace();
@@ -147,8 +174,8 @@ export function ProjectsPage() {
             const v = progress.get(p.id) ?? 0;
             const d = daysUntil(p.endDate);
             return (
+              <ProjectDrop key={p.id} project={p}>
               <motion.button
-                key={p.id}
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: Math.min(i * 0.025, 0.3) }}
@@ -188,6 +215,7 @@ export function ProjectsPage() {
                   </div>
                 </div>
               </motion.button>
+              </ProjectDrop>
             );
           })}
         </div>
@@ -206,7 +234,7 @@ export function ProjectsPage() {
               </thead>
               <tbody className="divide-y">
                 {visible.map((p) => (
-                  <tr key={p.id} onClick={() => navigate('projects', p.id)} className="cursor-pointer hover:bg-accent/40">
+                  <ProjectDrop key={p.id} project={p} row onClick={() => navigate('projects', p.id)}>
                     <td className="px-3 py-2.5">
                       <span className="flex items-center gap-2 font-medium">
                         <span className="h-4 w-1 rounded-full" style={{ background: p.color }} />
@@ -240,7 +268,7 @@ export function ProjectsPage() {
                         <span className="w-8 text-right tabular-nums text-muted-foreground">{progress.get(p.id) ?? 0}%</span>
                       </div>
                     </td>
-                  </tr>
+                  </ProjectDrop>
                 ))}
               </tbody>
             </table>

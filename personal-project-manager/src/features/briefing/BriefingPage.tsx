@@ -1,0 +1,255 @@
+import { useMemo, useState } from 'react';
+import { format } from 'date-fns';
+import { AlarmClock, Bell, CalendarCheck2, CalendarClock, Check, Hourglass, Newspaper, PauseCircle, Play, TrendingDown } from 'lucide-react';
+import { PageHeader } from '@/components/common/PageHeader';
+import { PriorityBadge, ProjectDot, ProjectStatusBadge } from '@/components/common/badges';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Progress } from '@/components/ui/progress';
+import { useWorkspace } from '@/hooks/useData';
+import { navigate } from '@/hooks/useRoute';
+import { updateTask } from '@/db/repository';
+import { buildBriefing, type PlanItem } from '@/lib/briefing';
+import { draggableProps } from '@/lib/drag';
+import { planManyToday } from '@/lib/dropActions';
+import { cn, formatHours, pluralize } from '@/lib/utils';
+import { useSettings } from '@/store/settings';
+import { startPomodoro } from '@/store/timer';
+import { toast } from '@/store/toast';
+import { openTask } from '@/store/ui';
+
+function greeting(d: Date): string {
+  const h = d.getHours();
+  return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+}
+
+function PlanRow({ item, index }: { item: PlanItem; index: number }) {
+  const { projectById } = useWorkspace();
+  const t = item.task;
+  const p = t.projectId ? projectById.get(t.projectId) : undefined;
+  return (
+    <li {...draggableProps({ kind: 'task', id: t.id, label: t.title })} className="group flex cursor-grab items-center gap-3 px-4 py-2.5 hover:bg-accent/40 active:cursor-grabbing">
+      <span className="w-5 shrink-0 text-center text-xs font-semibold tabular-nums text-muted-foreground">{index + 1}</span>
+      <button
+        onClick={async () => {
+          await updateTask(t.id, { status: 'done' });
+          toast('Done', { description: t.title, tone: 'success', action: { label: 'Undo', onClick: () => void updateTask(t.id, { status: t.status, progress: t.progress }) } });
+        }}
+        className="flex size-4 shrink-0 items-center justify-center rounded-full border-2 border-muted-foreground/40 text-transparent hover:border-emerald-600 hover:text-emerald-600 cursor-pointer"
+        aria-label={`Mark ${t.title} done`}
+      >
+        <Check className="size-2.5" strokeWidth={4} />
+      </button>
+      <button onClick={() => openTask(t.id)} className="min-w-0 flex-1 text-left cursor-pointer">
+        <span className="block truncate text-[0.85rem] font-medium">{t.title}</span>
+        <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[0.68rem] text-muted-foreground">
+          {p && (
+            <span className="inline-flex items-center gap-1">
+              <ProjectDot color={p.color} /> {p.name}
+            </span>
+          )}
+          {item.reasons.map((r) => (
+            <span key={r} className={cn('rounded px-1.5 py-px', r.startsWith('Overdue') ? 'bg-red-500/10 text-red-600 dark:text-red-400' : r === 'Due today' ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300' : 'bg-muted')}>
+              {r}
+            </span>
+          ))}
+        </span>
+      </button>
+      <PriorityBadge priority={t.priority} task={t} compact />
+      <span className="w-10 text-right text-[0.7rem] tabular-nums text-muted-foreground">{formatHours(item.hours)}</span>
+      <button onClick={() => { startPomodoro(t.id); navigate('focus'); }} className="rounded p-1 text-muted-foreground opacity-0 hover:bg-accent hover:text-foreground group-hover:opacity-100 focus:opacity-100 cursor-pointer" aria-label={`Focus on ${t.title}`} title="Start a focus session">
+        <Play className="size-3.5" />
+      </button>
+    </li>
+  );
+}
+
+/**
+ * The daily briefing: a short read of where things stand and a ranked plan for today that fits
+ * the hours you set. Opened from the sidebar, with G then I, or from the morning notification.
+ */
+export function BriefingPage() {
+  const { tasks, projects, progress, projectById } = useWorkspace();
+  const s = useSettings((x) => x);
+  const [now] = useState(() => new Date());
+  const b = useMemo(() => buildBriefing(tasks, projects, progress, s.dailyHours, now), [tasks, projects, progress, s.dailyHours, now]);
+  const [showLater, setShowLater] = useState(false);
+
+  const headline = [
+    b.dueToday ? `${pluralize(b.dueToday, 'task')} due today` : 'nothing due today',
+    b.overdue ? `${b.overdue} overdue` : '',
+    b.atRisk.length ? `${pluralize(b.atRisk.length, 'project')} slipping` : '',
+  ].filter(Boolean);
+
+  return (
+    <div className="space-y-4">
+      <PageHeader icon={<Newspaper />} title="Briefing" description={`${format(now, 'EEEE d MMMM')} · what is going on, what is waiting, and what to do first`} />
+
+      <Card className="overflow-hidden">
+        <div className="flex flex-wrap items-center gap-4 p-5" style={{ background: 'linear-gradient(135deg, color-mix(in oklab, var(--primary) 9%, transparent), transparent 65%)' }}>
+          <div className="min-w-0 flex-1">
+            <p className="text-lg font-semibold tracking-tight">
+              {greeting(now)}, {s.ownerName}.
+            </p>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              Today: {headline.join(', ')}.{b.doneYesterday ? ` You finished ${pluralize(b.doneYesterday, 'task')} yesterday.` : ''}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2 text-center">
+            {[
+              { label: 'Due today', value: b.dueToday, tone: b.dueToday ? 'text-amber-600 dark:text-amber-400' : '' },
+              { label: 'Overdue', value: b.overdue, tone: b.overdue ? 'text-red-600 dark:text-red-400' : '' },
+              { label: 'Planned', value: formatHours(b.planHours), tone: '' },
+              { label: 'Waiting', value: b.waiting.length, tone: '' },
+            ].map((m) => (
+              <div key={m.label} className="min-w-[78px] rounded-lg border bg-card px-3 py-2">
+                <p className={cn('text-lg font-semibold tabular-nums', m.tone)}>{m.value}</p>
+                <p className="text-[0.65rem] text-muted-foreground">{m.label}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </Card>
+
+      <div className="grid gap-4 xl:grid-cols-[1.5fr_1fr] xl:items-start">
+        <Card>
+          <CardHeader>
+            <div>
+              <CardTitle>Your plan for today</CardTitle>
+              <CardDescription>
+                Ranked by what is overdue, due soon, already started, important, or holding up other work. Fits {formatHours(s.dailyHours)} (change it in Settings).
+              </CardDescription>
+            </div>
+            {b.plan.length > 0 && (
+              <Button size="sm" onClick={() => void planManyToday(b.plan.map((i) => i.task.id))}>
+                <CalendarCheck2 /> Put on My day
+              </Button>
+            )}
+          </CardHeader>
+          {b.plan.length === 0 ? (
+            <CardContent>
+              <p className="text-sm text-muted-foreground">Nothing pressing today. Pick something from your projects, or enjoy the space.</p>
+            </CardContent>
+          ) : (
+            <ol className="divide-y border-t" aria-label="Plan for today">
+              {b.plan.map((item, i) => (
+                <PlanRow key={item.task.id} item={item} index={i} />
+              ))}
+            </ol>
+          )}
+          {b.later.length > 0 && (
+            <div className="border-t px-4 py-2">
+              <button onClick={() => setShowLater((v) => !v)} className="text-xs text-muted-foreground hover:text-foreground cursor-pointer">
+                {showLater ? 'Hide' : 'Show'} {pluralize(b.later.length, 'more task')} that did not fit today
+              </button>
+            </div>
+          )}
+          {showLater && (
+            <ol className="divide-y border-t opacity-80" aria-label="Did not fit today">
+              {b.later.map((item, i) => (
+                <PlanRow key={item.task.id} item={item} index={b.plan.length + i} />
+              ))}
+            </ol>
+          )}
+        </Card>
+
+        <div className="space-y-4">
+          {b.reminders.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Bell className="size-4 text-primary" /> Reminders today
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-1">
+                {b.reminders.map((r) => (
+                  <button key={`${r.kind}-${r.id}`} onClick={() => (r.kind === 'task' ? openTask(r.id) : navigate('projects', r.id))} className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-[0.8rem] hover:bg-accent/60 cursor-pointer">
+                    <span className="w-11 shrink-0 tabular-nums text-muted-foreground">{r.at.slice(11, 16)}</span>
+                    <span className="truncate">{r.title}</span>
+                  </button>
+                ))}
+              </CardContent>
+            </Card>
+          )}
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Hourglass className="size-4 text-muted-foreground" /> Waiting on something
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-1">
+              {b.waiting.length === 0 && b.pausedProjects.length === 0 && <p className="text-xs text-muted-foreground">Nothing is stuck.</p>}
+              {b.waiting.map(({ task, why }) => (
+                <button key={task.id} onClick={() => openTask(task.id)} className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-[0.8rem] hover:bg-accent/60 cursor-pointer">
+                  <span className="min-w-0 flex-1 truncate">{task.title}</span>
+                  <span className="shrink-0 truncate text-[0.68rem] text-muted-foreground" style={{ maxWidth: '45%' }}>{why}</span>
+                </button>
+              ))}
+              {b.pausedProjects.map((p) => (
+                <button key={p.id} onClick={() => navigate('projects', p.id)} className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-[0.8rem] hover:bg-accent/60 cursor-pointer">
+                  <PauseCircle className="size-3.5 shrink-0 text-muted-foreground" />
+                  <span className="min-w-0 flex-1 truncate">{p.name}</span>
+                  <ProjectStatusBadge status={p.status} />
+                </button>
+              ))}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <CalendarClock className="size-4 text-muted-foreground" /> Coming up this week
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-1">
+              {b.upcoming.length === 0 && <p className="text-xs text-muted-foreground">No deadlines in the next seven days.</p>}
+              {b.upcoming.map((u) => (
+                <button key={`${u.kind}-${u.id}`} onClick={() => (u.kind === 'task' ? openTask(u.id) : navigate('projects', u.id))} className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-[0.8rem] hover:bg-accent/60 cursor-pointer">
+                  <ProjectDot color={u.color} />
+                  <span className={cn('min-w-0 flex-1 truncate', u.kind === 'project' && 'font-medium')}>{u.title}</span>
+                  <span className="shrink-0 text-[0.7rem] text-muted-foreground">{format(u.date, 'EEE d MMM')}</span>
+                </button>
+              ))}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <TrendingDown className="size-4 text-muted-foreground" /> Projects at risk
+              </CardTitle>
+              <CardDescription>Behind where their dates say they should be</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {b.atRisk.length === 0 && <p className="text-xs text-muted-foreground">Every active project is on track.</p>}
+              {b.atRisk.map((r) => (
+                <button key={r.project.id} onClick={() => navigate('projects', r.project.id)} className="block w-full text-left cursor-pointer">
+                  <div className="mb-1 flex items-center justify-between gap-2 text-[0.8rem]">
+                    <span className="flex min-w-0 items-center gap-1.5 font-medium">
+                      <ProjectDot color={projectById.get(r.project.id)?.color} />
+                      <span className="truncate">{r.project.name}</span>
+                    </span>
+                    <span className="shrink-0 text-[0.68rem] text-muted-foreground">
+                      {r.progress}% done, {r.expected}% expected
+                      {r.daysLeft !== null && (r.daysLeft < 0 ? ` · ${-r.daysLeft}d late` : ` · ${r.daysLeft}d left`)}
+                    </span>
+                  </div>
+                  <Progress value={r.progress} color={r.project.color} size="sm" />
+                </button>
+              ))}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+
+      <p className="flex flex-wrap items-center gap-1.5 text-[0.72rem] text-muted-foreground">
+        <AlarmClock className="size-3.5" />
+        {s.briefingNotify && s.notifications ? `This briefing arrives as a notification at ${s.briefingTime} each day while Orbit is open.` : 'Turn on the morning notification in Settings to get this briefing on your computer each day.'}
+        <button onClick={() => navigate('settings')} className="text-primary hover:underline cursor-pointer">
+          Settings
+        </button>
+      </p>
+    </div>
+  );
+}

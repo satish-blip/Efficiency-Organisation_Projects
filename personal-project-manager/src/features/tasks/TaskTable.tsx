@@ -1,6 +1,6 @@
-import { Fragment, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, CircleDot, Columns3, Flag, Folder, Link2, Maximize2, Plus, Trash2, X, Zap } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, CircleDot, Columns3, Copy, Flag, Folder, GripVertical, Link2, Maximize2, Plus, Trash2, X, Zap } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -9,7 +9,7 @@ import { ProjectDot, TagList, TaskMarkers } from '@/components/common/badges';
 import { DateCell, NumberCell, PriorityCell, ProgressCell, ProjectCell, StatusCell, TitleCell } from './cells';
 import { useWorkspace } from '@/hooks/useData';
 import { usePersistentState } from '@/hooks/usePersistentState';
-import { bulkUpdateTasks, chainTasks, deleteTasks, newTask, saveTask, updateTask } from '@/db/repository';
+import { bulkUpdateTasks, chainTasks, copyTasks, deleteTasks, newTask, saveTask, updateTask } from '@/db/repository';
 import { db } from '@/db/database';
 import { openTask } from '@/store/ui';
 import { toast } from '@/store/toast';
@@ -20,6 +20,22 @@ import { parseQuickAdd, quickTaskFields } from '@/lib/quickParse';
 import { PRIORITIES, TASK_STATUSES, type Task, type TaskSort, type TaskSortKey } from '@/types/models';
 import { cn, formatHours, pluralize, sum } from '@/lib/utils';
 import { ListChecks } from 'lucide-react';
+import { draggableProps, useDropTarget } from '@/lib/drag';
+import { setTaskField } from '@/lib/dropActions';
+import type { ReactNode } from 'react';
+
+/** A table group takes tasks dropped from another group, and gives them its status, priority or project. */
+function GroupDrop({ label, defaults, enabled, children }: { label: string; defaults: Partial<Task>; enabled: boolean; children: ReactNode }) {
+  const drop = useDropTarget({
+    accept: enabled ? ['task'] : [],
+    onDrop: (item) => void setTaskField(item.id, defaults, `Moved to ${label}`),
+  });
+  return (
+    <div {...drop.props} data-drop-group={label} className={cn('transition-colors', drop.active && 'bg-primary/[0.02]', drop.over && 'bg-primary/[0.07] outline-2 -outline-offset-2 outline-dashed outline-primary/60')}>
+      {children}
+    </div>
+  );
+}
 
 type ColumnId = 'project' | 'status' | 'priority' | 'due' | 'progress' | 'estimated' | 'actual' | 'tags' | 'risk' | 'owner';
 
@@ -55,7 +71,7 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
   const [adding, setAdding] = useState<Record<string, string>>({});
   // The group header already names the project, so the column would only repeat it.
   const cols = COLUMNS.filter((c) => visible.includes(c.id) && !(groupBy === 'project' && c.id === 'project'));
-  const template = `36px minmax(260px,1fr) ${cols.map((c) => c.width).join(' ')}`;
+  const template = `52px minmax(260px,1fr) ${cols.map((c) => c.width).join(' ')}`;
 
   const groups = useMemo(() => {
     if (groupBy === 'none') return [{ key: 'all', label: 'All tasks', color: 'var(--primary)', tasks, defaults: {} as Partial<Task> }];
@@ -182,7 +198,7 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
             const act = sum(g.tasks.map((t) => t.actualHours));
             const done = g.tasks.filter((t) => t.status === 'done').length;
             return (
-              <Fragment key={g.key}>
+              <GroupDrop key={g.key} label={g.label} defaults={g.defaults} enabled={groupBy !== 'none'}>
                 {groupBy !== 'none' && (
                   <div className="flex h-10 items-center gap-2 border-b bg-card px-3">
                     <button onClick={() => setCollapsed((s) => { const n = new Set(s); if (n.has(g.key)) n.delete(g.key); else n.add(g.key); return n; })} className="rounded p-0.5 hover:bg-accent cursor-pointer" aria-label={isCollapsed ? 'Expand group' : 'Collapse group'}>
@@ -200,9 +216,12 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
                   {!isCollapsed && (
                     <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.18 }} className="overflow-hidden">
                       {g.tasks.map((t) => (
-                        <div key={t.id} className={cn('group grid h-10 items-stretch border-b text-sm transition-colors hover:bg-accent/30', selected.has(t.id) && 'bg-primary/5')} style={{ gridTemplateColumns: template }}>
-                          <div className="relative flex items-center justify-center">
+                        <div key={t.id} data-drag-preview className={cn('group grid h-10 items-stretch border-b bg-card text-sm transition-colors hover:bg-accent/30', selected.has(t.id) && 'bg-primary/5')} style={{ gridTemplateColumns: template }}>
+                          <div className="relative flex items-center justify-center gap-0.5">
                             <span className="absolute inset-y-0 left-0 w-[3px]" style={{ background: g.color }} />
+                            <span {...draggableProps({ kind: 'task', id: t.id, label: t.title })} className="cursor-grab rounded p-0.5 text-muted-foreground/40 hover:bg-accent hover:text-foreground active:cursor-grabbing" aria-label={`Drag ${t.title}`} title="Drag to another group, a project in the sidebar, or the dock">
+                              <GripVertical className="size-3.5" />
+                            </span>
                             <Checkbox checked={selected.has(t.id)} onCheckedChange={() => toggle(t.id)} aria-label={`Select ${t.title}`} />
                           </div>
                           <div className="flex min-w-0 items-center gap-1.5 border-r pr-2">
@@ -244,7 +263,7 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
                     </motion.div>
                   )}
                 </AnimatePresence>
-              </Fragment>
+              </GroupDrop>
             );
           })}
         </div>
@@ -300,6 +319,19 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
             </DropdownMenu>
             <Button variant="ghost" size="sm" onClick={() => void bulkUpdateTasks(ids, { inSprint: true }).then(() => toast('Added to sprint', { tone: 'success' }))}>
               <Zap /> Sprint
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              title="Make copies of the selected tasks"
+              onClick={async () => {
+                const ordered = tasks.filter((t) => selected.has(t.id)).map((t) => t.id);
+                const copies = await copyTasks(ordered);
+                setSelected(new Set(copies.map((c) => c.id)));
+                toast(`Copied ${pluralize(copies.length, 'task')}`, { tone: 'success', description: 'The copies are selected, ready to move or edit.', action: { label: 'Undo', onClick: () => void db.tasks.bulkDelete(copies.map((c) => c.id)) } });
+              }}
+            >
+              <Copy /> Copy
             </Button>
             {ids.length > 1 && (
               <Button
