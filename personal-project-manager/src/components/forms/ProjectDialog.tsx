@@ -170,8 +170,9 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
   }
 
   return (
-    <DialogContent className="max-w-2xl" aria-describedby={undefined}>
-      <DialogHeader>
+    // Header and footer stay put; only the fields scroll, so Save is always in reach.
+    <DialogContent className="flex max-w-2xl flex-col overflow-hidden" aria-describedby={undefined}>
+      <DialogHeader className="shrink-0">
         <DialogTitle>{id ? 'Edit project' : template ? `New project · ${template.name}` : 'New project'}</DialogTitle>
         {template && !id && (
           <DialogDescription className="flex items-center gap-1">
@@ -179,7 +180,7 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
           </DialogDescription>
         )}
       </DialogHeader>
-      <div className="grid gap-3 px-5 pb-5 sm:grid-cols-2">
+      <div className="grid min-h-0 flex-1 content-start gap-3 overflow-y-auto px-5 pt-1 pb-5 sm:grid-cols-2">
         <Field label="Name" className="sm:col-span-2">
           <Input autoFocus value={draft.name} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. Deep Learning Specialisation" />
         </Field>
@@ -331,7 +332,7 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
           </button>
         )}
       </div>
-      <DialogFooter className="justify-between">
+      <DialogFooter className="shrink-0 justify-between">
         <div>
           {id ? (
             <Button

@@ -17,7 +17,7 @@ import { openStartFresh, openTask } from '@/store/ui';
 import { dashboardStats, goalProgress, isOverdue } from '@/lib/metrics';
 import { sortTasks } from '@/lib/filters';
 import { cn, daysUntil } from '@/lib/utils';
-import { useMinimalisticMode } from '@/lib/minimalMode';
+import { AdvancedOptions, useMinimalisticMode } from '@/lib/minimalMode';
 import { startPomodoro } from '@/store/timer';
 import type { Task } from '@/types/models';
 
@@ -176,8 +176,9 @@ export function DashboardPage() {
         )}
       </div>
 
-      {!minimal && (
-        <>
+      {/* Minimalistic Mode tucks the counts behind one button instead of dropping them. */}
+      <AdvancedOptions block label="Stats and trends">
+        <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatCard index={0} label="Active projects" value={stats.activeProjects} hint="Planning or under way" icon={<FolderKanban />} onClick={() => navigate('projects', null, { status: 'active-set' })} />
             <StatCard index={1} label="Overdue" value={stats.overdue} icon={<AlarmClock />} tone={stats.overdue ? 'danger' : 'success'} onClick={() => navigate('tasks', null, { view: 'smart:overdue' })} />
@@ -187,8 +188,8 @@ export function DashboardPage() {
           <button onClick={() => navigate('review', null, { tab: 'trends' })} className="no-print inline-flex items-center gap-1.5 text-[0.8rem] font-medium text-muted-foreground hover:text-foreground cursor-pointer">
             <LineChart className="size-4" /> Charts, velocity and trends are on Review <ArrowRight className="size-3.5" />
           </button>
-        </>
-      )}
+        </div>
+      </AdvancedOptions>
     </div>
   );
 }

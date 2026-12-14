@@ -207,7 +207,7 @@ before it), **My day** (the next free slot today), **Focus** (adds it to the spr
 | Sidebar | Projects | **My day** or **Focus mode** (a task); a project (a task moves into it, a note links to it) |
 | Tasks table | A row, by the grip at its left | Another group: it takes that status, priority or project |
 | Board | Cards | Another column, or a new place in the same one |
-| Dashboard, Focus mode, Briefing | Any task in a list | The dock, the sidebar, or Focus mode's **Today** and **Current sprint** lists |
+| Dashboard, Focus mode, Briefing | Any task in a list | The dock, the sidebar, or Focus mode's **Up next** list (it plans the task for today) |
 | Projects | Project cards or rows | The dock, or a goal; cards also take tasks and notes dropped on them |
 | Goals | Projects (from the strip at the top or from another goal) | A goal to link it, or the strip to unlink it |
 | Notes | Notes in the list | A project in the sidebar; the bar above an open note takes a project or task to link it |
@@ -257,8 +257,10 @@ running for reminders through the day.
 - **Waiting on something**: tasks in review, tasks waiting for another task, and projects that are
   blocked, waiting or on hold.
 - **Coming up this week**: task deadlines and project end dates in the next seven days.
-- **Projects at risk**: active projects further behind than their dates allow (20 points or more),
-  or past their end date.
+- **Projects at risk**: active projects with overdue Critical or High tasks, further behind than
+  their dates allow (20 points or more), or past their end date. Each says which.
+- The tiles: **Planned** is the hours already placed on Today (the same number Today shows);
+  **Suggested** is the plan below, which goes on Today when you press **Plan on Today**.
 - **Reminders today**.
 
 With notifications on, the briefing also arrives as a notification each morning at the time set

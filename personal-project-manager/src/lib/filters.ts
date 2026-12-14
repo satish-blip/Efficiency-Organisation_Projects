@@ -162,10 +162,10 @@ export const SMART_VIEWS: SmartView[] = [
 ];
 
 /**
- * Focus mode's three lists. Each open task appears in at most one, checked in this order:
- *  - Overdue: due before today.
- *  - Today: due today, planned on today's schedule, or already in progress.
- *  - Next up: the highest-priority remaining work (Critical and High), at most `nextLimit`.
+ * Focus mode's lists, each task in one list only:
+ *  overdue: open and past due;
+ *  today: due today or planned (scheduled) today, nothing else;
+ *  next: work already in progress, then the top Critical and High tasks, up to `nextLimit`.
  */
 export function focusBuckets(tasks: Task[], nextLimit = 5) {
   const today = startOfDay(new Date());
@@ -181,10 +181,10 @@ export function focusBuckets(tasks: Task[], nextLimit = 5) {
     const d = parseDate(t.dueDate);
     return !!d && d < today;
   }));
-  const todays = take(open.filter((t) => t.dueDate === todayISO || t.scheduledAt?.startsWith(todayISO) || t.status === 'in_progress'));
-  const ranked = [...open]
-    .filter((t) => !taken.has(t.id) && (t.priority === 'critical' || t.priority === 'high'))
-    .sort((a, b) => PRIORITY_RANK[b.priority] - PRIORITY_RANK[a.priority] || (a.dueDate ?? '9').localeCompare(b.dueDate ?? '9'));
-  const next = take(ranked.slice(0, nextLimit));
+  const todays = take(open.filter((t) => t.dueDate === todayISO || !!t.scheduledAt?.startsWith(todayISO)));
+  const byRank = (a: Task, b: Task) => PRIORITY_RANK[b.priority] - PRIORITY_RANK[a.priority] || (a.dueDate ?? '9').localeCompare(b.dueDate ?? '9');
+  const doing = open.filter((t) => !taken.has(t.id) && t.status === 'in_progress').sort(byRank);
+  const ranked = open.filter((t) => !taken.has(t.id) && t.status !== 'in_progress' && (t.priority === 'critical' || t.priority === 'high')).sort(byRank);
+  const next = take([...doing, ...ranked].slice(0, nextLimit));
   return { overdue, today: todays, next };
 }

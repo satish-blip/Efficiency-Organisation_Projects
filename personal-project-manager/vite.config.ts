@@ -23,7 +23,8 @@ export default defineConfig(({ mode }) => {
   } else {
     plugins.push(
       VitePWA({
-        registerType: 'autoUpdate',
+        // 'prompt': a new version waits until the person presses Reload on the in-app message (main.tsx).
+        registerType: 'prompt',
         injectRegister: false,
         includeAssets: ['icon.svg', 'apple-touch-icon.png'],
         manifest: {

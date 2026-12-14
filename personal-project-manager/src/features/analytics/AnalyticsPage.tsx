@@ -216,8 +216,8 @@ export function Trends() {
         <Card>
           <CardHeader>
             <div>
-              <CardTitle>Time distribution</CardTitle>
-              <CardDescription>Tracked hours by category (all time)</CardDescription>
+              <CardTitle>Time distribution · all time</CardTitle>
+              <CardDescription>Every hour ever tracked, by category. Period review shows a date range.</CardDescription>
             </div>
           </CardHeader>
           <CardContent className="flex h-64 items-center gap-6">

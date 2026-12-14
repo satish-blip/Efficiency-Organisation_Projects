@@ -99,7 +99,8 @@ export function BriefingPage() {
             {[
               { label: 'Due today', value: b.dueToday, tone: b.dueToday ? 'text-amber-600 dark:text-amber-400' : '' },
               { label: 'Overdue', value: b.overdue, tone: b.overdue ? 'text-red-600 dark:text-red-400' : '' },
-              { label: 'Planned', value: formatHours(b.planHours), tone: '' },
+              { label: 'Planned', value: formatHours(b.scheduledHours), tone: '' },
+              { label: 'Suggested', value: formatHours(b.planHours), tone: 'text-muted-foreground' },
               { label: 'Waiting', value: b.waiting.length, tone: '' },
             ].map((m) => (
               <div key={m.label} className="min-w-[78px] rounded-lg border bg-card px-3 py-2">
@@ -115,9 +116,9 @@ export function BriefingPage() {
         <Card>
           <CardHeader>
             <div>
-              <CardTitle>Your plan for today</CardTitle>
+              <CardTitle>Suggested plan for today</CardTitle>
               <CardDescription>
-                Ranked by what is overdue, due soon, already started, important, or holding up other work. Fits {formatHours(s.dailyHours)} (change it in Settings).
+                Not on Today until you press Plan on Today. Ranked by what is overdue, due soon, already started, important, or holding up other work. Fits {formatHours(s.dailyHours)} (change it in Settings).
               </CardDescription>
             </div>
             {b.plan.length > 0 && (
@@ -216,10 +217,12 @@ export function BriefingPage() {
 
           <Card>
             <CardHeader>
+              <div>
               <CardTitle className="flex items-center gap-2">
                 <TrendingDown className="size-4 text-muted-foreground" /> Projects at risk
               </CardTitle>
-              <CardDescription>Behind where their dates say they should be</CardDescription>
+              <CardDescription>Overdue Critical or High tasks, or behind where their dates say they should be</CardDescription>
+              </div>
             </CardHeader>
             <CardContent className="space-y-3">
               {b.atRisk.length === 0 && <p className="text-xs text-muted-foreground">Every active project is on track.</p>}
@@ -231,8 +234,7 @@ export function BriefingPage() {
                       <span className="truncate">{r.project.name}</span>
                     </span>
                     <span className="shrink-0 text-[0.68rem] text-muted-foreground">
-                      {r.progress}% done, {r.expected}% expected
-                      {r.daysLeft !== null && (r.daysLeft < 0 ? ` · ${-r.daysLeft}d late` : ` · ${r.daysLeft}d left`)}
+                      {r.reason}
                     </span>
                   </div>
                   <Progress value={r.progress} color={r.project.color} size="sm" />

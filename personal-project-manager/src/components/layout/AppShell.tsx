@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
@@ -28,6 +28,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   useGlobalShortcuts();
   useReminders();
 
+  // A new page starts at the top: <main> scrolls, not the window, so the browser won't reset it.
+  const mainRef = useRef<HTMLElement>(null);
+  const pageKey = `${route.name}/${route.param ?? ''}`;
+  useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0 });
+  }, [pageKey]);
+
   useEffect(() => {
     const id = setInterval(() => void tickPomodoro(), 1000);
     return () => clearInterval(id);
@@ -55,7 +62,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </AnimatePresence>
         <div className="flex min-w-0 flex-1 flex-col">
           {!focus && <Topbar />}
-          <main className="flex-1 overflow-y-auto">
+          <main ref={mainRef} className="flex-1 overflow-y-auto">
             <motion.div
               key={`${route.name}/${route.param ?? ''}`}
               data-route={route.name}

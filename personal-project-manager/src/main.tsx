@@ -69,7 +69,26 @@ async function bootstrap() {
 
   if (!__STANDALONE__ && 'serviceWorker' in navigator && location.protocol.startsWith('http') && import.meta.env.PROD) {
     const { registerSW } = await import('virtual:pwa-register');
-    registerSW({ immediate: true });
+    // A new deploy waits (it never reloads under someone mid-edit); Orbit says so and offers Reload.
+    // It also checks for one every hour and whenever the tab comes back into view.
+    const updateSW = registerSW({
+      immediate: true,
+      onNeedRefresh() {
+        toast('New version of Orbit available', {
+          description: 'Reload to start using it. Your data stays as it is.',
+          duration: 0,
+          action: { label: 'Reload', onClick: () => void updateSW(true) },
+        });
+      },
+      onRegisteredSW(_url, reg) {
+        if (!reg) return;
+        const check = () => void reg.update().catch(() => undefined);
+        setInterval(check, 60 * 60 * 1000);
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') check();
+        });
+      },
+    });
   }
 }
 

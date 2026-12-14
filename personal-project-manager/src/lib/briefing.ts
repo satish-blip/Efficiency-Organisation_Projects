@@ -1,5 +1,7 @@
 import { addDays, differenceInCalendarDays, startOfDay } from 'date-fns';
 import { PRIORITY_RANK } from '@/lib/priority';
+import { lengthOf } from '@/lib/dayPlan';
+import { isActiveProject } from '@/lib/metrics';
 import { parseDate } from '@/lib/utils';
 import type { Project, Task } from '@/types/models';
 
@@ -22,7 +24,10 @@ export interface Briefing {
   plan: PlanItem[];
   /** Ranked open work that did not fit in today's hours. */
   later: PlanItem[];
+  /** Hours of the suggested plan below (not yet placed on Today). */
   planHours: number;
+  /** Hours of open tasks actually placed on today's schedule (the same number Today shows). */
+  scheduledHours: number;
   overdue: number;
   dueToday: number;
   /** Tasks in Review, and tasks waiting for unfinished work they depend on. */
@@ -31,8 +36,11 @@ export interface Briefing {
   pausedProjects: Project[];
   /** Deadlines in the next seven days (after today). */
   upcoming: { kind: 'task' | 'project'; id: string; title: string; date: Date; color?: string }[];
-  /** Active projects behind where their dates say they should be. */
-  atRisk: { project: Project; progress: number; expected: number; daysLeft: number | null }[];
+  /**
+   * Active projects at risk: overdue Critical or High tasks, past their end date, or 20+ points
+   * behind where their dates say they should be. `reason` says which, in words.
+   */
+  atRisk: { project: Project; progress: number; expected: number | null; daysLeft: number | null; overdueUrgent: number; reason: string }[];
   doneYesterday: number;
   reminders: { kind: 'task' | 'project'; id: string; title: string; at: string }[];
 }
@@ -121,18 +129,33 @@ export function buildBriefing(tasks: Task[], projects: Project[], progress: Map<
 
   const atRisk: Briefing['atRisk'] = [];
   for (const p of projects) {
-    if (p.status !== 'active' && p.status !== 'planning') continue;
+    if (!isActiveProject(p)) continue;
+    const actual = progress.get(p.id) ?? 0;
+    const overdueUrgent = open.filter((t) => {
+      const d = parseDate(t.dueDate);
+      return t.projectId === p.id && (t.priority === 'critical' || t.priority === 'high') && !!d && d < today;
+    }).length;
     const s = parseDate(p.startDate);
     const e = parseDate(p.endDate);
-    if (!s || !e || e <= s) continue;
-    const total = differenceInCalendarDays(e, s);
-    const elapsed = Math.min(total, Math.max(0, differenceInCalendarDays(today, s)));
-    const expected = Math.round((elapsed / total) * 100);
-    const actual = progress.get(p.id) ?? 0;
-    const daysLeft = differenceInCalendarDays(e, today);
-    if ((expected - actual >= 20 && elapsed > 0) || (daysLeft < 0 && actual < 100)) atRisk.push({ project: p, progress: actual, expected, daysLeft });
+    let expected: number | null = null;
+    let daysLeft: number | null = null;
+    let behind = false;
+    if (s && e && e > s) {
+      const total = differenceInCalendarDays(e, s);
+      const elapsed = Math.min(total, Math.max(0, differenceInCalendarDays(today, s)));
+      expected = Math.round((elapsed / total) * 100);
+      daysLeft = differenceInCalendarDays(e, today);
+      behind = (expected - actual >= 20 && elapsed > 0) || (daysLeft < 0 && actual < 100);
+    }
+    if (!overdueUrgent && !behind) continue;
+    const reasons = [
+      overdueUrgent ? `${overdueUrgent} overdue Critical/High ${overdueUrgent === 1 ? 'task' : 'tasks'}` : '',
+      daysLeft !== null && daysLeft < 0 && actual < 100 ? `${-daysLeft}d past its end date` : behind && expected !== null ? `${actual}% done, ${expected}% expected` : '',
+    ].filter(Boolean);
+    atRisk.push({ project: p, progress: actual, expected, daysLeft, overdueUrgent, reason: reasons.join(' · ') });
   }
-  atRisk.sort((a, b) => b.expected - b.progress - (a.expected - a.progress));
+  const gap = (r: Briefing['atRisk'][number]) => r.overdueUrgent * 100 + (r.expected ?? 0) - r.progress;
+  atRisk.sort((a, b) => gap(b) - gap(a));
 
   const yesterday = toDay(addDays(today, -1));
   const todayKey = toDay(today);
@@ -145,6 +168,7 @@ export function buildBriefing(tasks: Task[], projects: Project[], progress: Map<
     plan,
     later: later.slice(0, 6),
     planHours: Math.round(used * 10) / 10,
+    scheduledHours: Math.round((open.filter((t) => t.scheduledAt?.startsWith(todayKey)).reduce((sum, t) => sum + lengthOf(t), 0) / 60) * 10) / 10,
     overdue: open.filter((t) => {
       const d = parseDate(t.dueDate);
       return d && d < today;

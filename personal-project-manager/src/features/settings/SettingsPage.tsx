@@ -90,12 +90,13 @@ function DesignPicker({ value, onChange, all }: { value: string; onChange: (id: 
 
 function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div>
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+      <div className="min-w-0 flex-1 basis-64">
         <p className="text-[0.82rem] font-medium">{label}</p>
         {hint && <p className="text-[0.72rem] text-muted-foreground">{hint}</p>}
       </div>
-      <div className="flex items-center gap-2">{children}</div>
+      {/* ml-auto keeps every control on the right, also when it wraps under a long hint. */}
+      <div className="ml-auto flex shrink-0 items-center gap-2">{children}</div>
     </div>
   );
 }
@@ -184,7 +185,11 @@ export function SettingsPage() {
           />
         </Row>
         <Row label="Minimalistic Mode" hint="Even fewer distractions: the few next steps only, calm colours, no motion, extra options tucked away, and drafts kept while you type. Shared with the other tools. Shortcut: Alt+M">
-          <Switch checked={minimal} onCheckedChange={setMinimal} aria-label="Minimalistic Mode" />
+          {/* The shared tools' toggle (same markup and On/Off label as Team OS and Learn SAS). */}
+          <button type="button" className="eo-mm-toggle" data-eo-minimal-toggle aria-pressed={minimal} aria-label="Minimalistic Mode" onClick={() => setMinimal(!minimal)}>
+            <span className="eo-mm-l">Minimalistic Mode</span>
+            <span className="eo-mm-s">{minimal ? 'On' : 'Off'}</span>
+          </button>
         </Row>
         <Row label="Collapsed sidebar" hint="Shortcut: [">
           <Switch checked={s.sidebarCollapsed} onCheckedChange={(sidebarCollapsed) => updateSettings({ sidebarCollapsed })} />

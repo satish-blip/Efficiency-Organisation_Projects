@@ -34,7 +34,11 @@ function markFired(keys: string[]) {
   keys.forEach((k) => (fired[k] = true));
   // Keep the list short: only the latest few hundred matter.
   const entries = Object.keys(fired).slice(-400);
-  localStorage.setItem(FIRED_KEY, JSON.stringify(Object.fromEntries(entries.map((k) => [k, true]))));
+  try {
+    localStorage.setItem(FIRED_KEY, JSON.stringify(Object.fromEntries(entries.map((k) => [k, true]))));
+  } catch {
+    /* Storage blocked: a reminder may show again after a reload, which is harmless. */
+  }
 }
 
 /** Ready-made reminder times for a task or project, from its due or end date. */
@@ -95,8 +99,14 @@ export function useReminders() {
       // The morning briefing, once a day at the chosen time.
       const s = getSettings();
       const today = format(now, 'yyyy-MM-dd');
-      if (s.briefingNotify && format(now, 'HH:mm') >= s.briefingTime && localStorage.getItem(BRIEFING_KEY) !== today) {
-        localStorage.setItem(BRIEFING_KEY, today);
+      let shownToday = false;
+      try {
+        shownToday = localStorage.getItem(BRIEFING_KEY) === today;
+        if (s.briefingNotify && !shownToday && format(now, 'HH:mm') >= s.briefingTime) localStorage.setItem(BRIEFING_KEY, today);
+      } catch {
+        shownToday = true; // storage blocked: skip rather than repeat it every minute
+      }
+      if (s.briefingNotify && format(now, 'HH:mm') >= s.briefingTime && !shownToday) {
         const b = buildBriefing(tasks, projects, progress, s.dailyHours, now);
         void notify('Your day in Orbit', briefingSummary(b), 'orbit-briefing', () => navigate('briefing'));
       }
