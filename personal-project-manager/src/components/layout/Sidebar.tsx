@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils';
 import { AdvancedOptions, useMinimalisticMode } from '@/lib/minimalMode';
 
 /** Minimalistic Mode keeps these views in sight; the rest sit under "More views". */
-const CORE = new Set(['dashboard', 'tasks', 'projects']);
+const CORE = new Set(['dashboard', 'day', 'tasks', 'projects']);
 
 function NavButton({ item, active, collapsed, onClick }: { item: NavItem; active: boolean; collapsed: boolean; onClick: () => void }) {
   const Icon = item.icon;
@@ -83,7 +83,7 @@ export function Sidebar({ mobile = false }: { mobile?: boolean }) {
 
       <nav className="flex-1 overflow-y-auto px-2 pb-3">
         <div className="space-y-0.5">
-          {NAV_ITEMS.slice(0, 9)
+          {NAV_ITEMS.filter((i) => i.name !== 'settings')
             .filter((item) => !minimal || CORE.has(item.name))
             .map((item) => (
               <NavButton key={item.name} item={item} active={route.name === item.name} collapsed={collapsed} onClick={() => go(item.name)} />
@@ -96,7 +96,7 @@ export function Sidebar({ mobile = false }: { mobile?: boolean }) {
         <AdvancedOptions block label="More views" summary={minimal && !CORE.has(route.name) && route.name !== 'focus' && route.name !== 'settings' ? `On: ${NAV_ITEMS.find((i) => i.name === route.name)?.label ?? ''}` : undefined}>
         {minimal && (
           <div className="space-y-0.5">
-            {NAV_ITEMS.slice(0, 9)
+            {NAV_ITEMS.filter((i) => i.name !== 'settings')
               .filter((item) => !CORE.has(item.name))
               .map((item) => (
                 <NavButton key={item.name} item={item} active={route.name === item.name} collapsed={false} onClick={() => go(item.name)} />
@@ -133,7 +133,7 @@ export function Sidebar({ mobile = false }: { mobile?: boolean }) {
       </nav>
 
       <div className="border-t p-2">
-        <NavButton item={NAV_ITEMS[9]} active={route.name === 'settings'} collapsed={collapsed} onClick={() => go('settings')} />
+        <NavButton item={NAV_ITEMS.find((i) => i.name === 'settings')!} active={route.name === 'settings'} collapsed={collapsed} onClick={() => go('settings')} />
         {!mobile && collapsed && (
           <button onClick={() => updateSettings({ sidebarCollapsed: false })} className="mt-1 flex h-8 w-full items-center justify-center rounded-md text-muted-foreground hover:bg-accent cursor-pointer" aria-label="Expand sidebar">
             <ChevronsRight className="size-4" />

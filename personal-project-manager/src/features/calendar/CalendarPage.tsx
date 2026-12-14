@@ -5,7 +5,9 @@ import timeGridPlugin from '@fullcalendar/timegrid';
 import listPlugin from '@fullcalendar/list';
 import interactionPlugin from '@fullcalendar/interaction';
 import type { EventClickArg, EventDropArg, EventInput } from '@fullcalendar/core';
-import { addDays } from 'date-fns';
+import { addDays, format } from 'date-fns';
+import type { EventResizeDoneArg } from '@fullcalendar/interaction';
+import type { Task } from '@/types/models';
 import { Calendar as CalendarIcon, Folder } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { MultiSelect } from '@/components/common/MultiSelect';
@@ -15,11 +17,11 @@ import { Switch } from '@/components/ui/checkbox';
 import { useWorkspace } from '@/hooks/useData';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { navigate } from '@/hooks/useRoute';
-import { updateProject, updateTask } from '@/db/repository';
+import { announceMove, moveProject, updateProject, updateTask } from '@/db/repository';
 import { openQuickAdd, openTask } from '@/store/ui';
 import { useSettings } from '@/store/settings';
 import { PRIORITY_META } from '@/lib/constants';
-import { parseDate, toISODate } from '@/lib/utils';
+import { parseDate, slotMinutes, toISODate } from '@/lib/utils';
 
 /** Calendar with month, week, day and agenda views of tasks, deadlines and milestones. */
 export default function CalendarPage() {
@@ -50,6 +52,24 @@ export default function CalendarPage() {
         classNames: t.status === 'done' ? ['opacity-70'] : [],
       });
     });
+    // Time slots planned on My day show at their time in the week and day views.
+    tasks.forEach((t) => {
+      if (!t.scheduledAt || !inScope(t.projectId) || (!showDone && t.status === 'done')) return;
+      const color = (t.projectId && projectById.get(t.projectId)?.color) || '#6e56cf';
+      const start = new Date(`${t.scheduledAt}:00`);
+      out.push({
+        id: `slot:${t.id}`,
+        title: `${t.status === 'done' ? '✓ ' : ''}${t.title}`,
+        start,
+        end: new Date(start.getTime() + slotMinutes(t) * 60000),
+        allDay: false,
+        display: 'auto',
+        backgroundColor: t.status === 'done' ? `${color}55` : `${color}cc`,
+        borderColor: color,
+        textColor: '#fff',
+        extendedProps: { kind: 'slot', id: t.id },
+      });
+    });
     projects.forEach((p) => {
       if (!p.endDate || !inScope(p.id) || p.status === 'cancelled') return;
       out.push({
@@ -60,6 +80,7 @@ export default function CalendarPage() {
         backgroundColor: 'transparent',
         borderColor: p.color,
         textColor: p.color,
+        durationEditable: false,
         extendedProps: { kind: 'project', id: p.id },
         classNames: ['!border', '!font-semibold'],
       });
@@ -69,13 +90,37 @@ export default function CalendarPage() {
 
   const onClick = (arg: EventClickArg) => {
     const { kind, id } = arg.event.extendedProps as { kind: string; id: string };
-    if (kind === 'task') openTask(id);
+    if (kind === 'task' || kind === 'slot') openTask(id);
     else navigate('projects', id);
+  };
+
+  /** A time slot moved or resized: write its time and length back to the task. */
+  const saveSlot = async (id: string, start: Date | null, end: Date | null) => {
+    if (!start) return;
+    const changes: Partial<Task> = { scheduledAt: format(start, "yyyy-MM-dd'T'HH:mm") };
+    if (end) changes.scheduledMinutes = Math.max(15, Math.round((end.getTime() - start.getTime()) / 60000));
+    await updateTask(id, changes);
+  };
+
+  /** Resizing an all-day task bar changes its start or due date. */
+  const onResize = async (arg: EventResizeDoneArg) => {
+    const { kind, id } = arg.event.extendedProps as { kind: string; id: string };
+    if (kind === 'slot') return void saveSlot(id, arg.event.start, arg.event.end);
+    if (kind !== 'task' || !arg.event.start) return;
+    const start = toISODate(arg.event.start);
+    const due = toISODate(addDays(arg.event.end ?? arg.event.start, arg.event.end ? -1 : 0));
+    await updateTask(id, { startDate: start < due ? start : null, dueDate: due });
   };
 
   const onDrop = async (arg: EventDropArg) => {
     const { kind, id } = arg.event.extendedProps as { kind: string; id: string };
     const days = arg.delta.days + arg.delta.months * 30 + arg.delta.years * 365;
+    if (kind === 'slot') return void saveSlot(id, arg.event.start, arg.event.end);
+    // An all-day task dropped on a time in week or day view is planned for that time on My day.
+    if (kind === 'task' && !arg.event.allDay) {
+      arg.revert();
+      return void saveSlot(id, arg.event.start, null);
+    }
     if (kind === 'task') {
       const t = tasks.find((x) => x.id === id);
       if (!t?.dueDate) return;
@@ -85,13 +130,16 @@ export default function CalendarPage() {
       });
     } else {
       const p = projectById.get(id);
-      if (p?.endDate) await updateProject(id, { endDate: toISODate(addDays(parseDate(p.endDate)!, days)) });
+      if (p?.endDate) {
+        await updateProject(id, { endDate: toISODate(addDays(parseDate(p.endDate)!, days)) });
+        announceMove(await moveProject(id, { self: 0, ownTasks: 0, after: days }), p.name);
+      }
     }
   };
 
   return (
     <div>
-      <PageHeader icon={<CalendarIcon />} title="Calendar" description="Tasks, deadlines and milestones · drag to reschedule, click a day to add a task" />
+      <PageHeader icon={<CalendarIcon />} title="Calendar" description="Tasks, deadlines, milestones and My day slots · drag to move, drag an edge to change dates or length, click a day or time to add" />
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <MultiSelect
           label="Projects"
@@ -124,10 +172,11 @@ export default function CalendarPage() {
           dayMaxEvents={4}
           events={events}
           editable
-          eventDurationEditable={false}
+          eventResizableFromStart
           eventClick={onClick}
           eventDrop={(a) => void onDrop(a)}
-          dateClick={(a) => openQuickAdd({ dueDate: a.dateStr.slice(0, 10) })}
+          eventResize={(a) => void onResize(a)}
+          dateClick={(a) => openQuickAdd(a.allDay ? { dueDate: a.dateStr.slice(0, 10) } : { dueDate: a.dateStr.slice(0, 10), scheduledAt: format(a.date, "yyyy-MM-dd'T'HH:mm") })}
           nowIndicator
           weekNumbers={false}
           eventDisplay="block"

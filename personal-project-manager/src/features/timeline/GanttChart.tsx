@@ -8,7 +8,7 @@ import { Tooltip } from '@/components/ui/tooltip';
 import { EmptyState } from '@/components/ui/empty';
 import { useWorkspace } from '@/hooks/useData';
 import { usePersistentState } from '@/hooks/usePersistentState';
-import { updateTask } from '@/db/repository';
+import { announceMove, moveProject, updateProject, updateTask } from '@/db/repository';
 import { openTask } from '@/store/ui';
 import { navigate } from '@/hooks/useRoute';
 import { criticalPath } from '@/lib/criticalPath';
@@ -56,7 +56,7 @@ export function GanttChart({
   const [showDeps, setShowDeps] = usePersistentState('gantt-deps', true);
   const [showCritical, setShowCritical] = usePersistentState('gantt-critical', true);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
-  const [drag, setDrag] = useState<{ id: string; mode: 'move' | 'resize'; originX: number; delta: number } | null>(null);
+  const [drag, setDrag] = useState<{ id: string; mode: 'move' | 'resize' | 'start'; originX: number; delta: number; project?: boolean } | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const px = PX_PER_DAY[zoom];
 
@@ -133,10 +133,10 @@ export function GanttChart({
 
   const rowIndex = new Map(rows.map((r, i) => [r.id, i]));
 
-  const onPointerDown = (e: React.PointerEvent, id: string, mode: 'move' | 'resize') => {
+  const onPointerDown = (e: React.PointerEvent, id: string, mode: 'move' | 'resize' | 'start', project = false) => {
     e.stopPropagation();
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
-    setDrag({ id, mode, originX: e.clientX, delta: 0 });
+    setDrag({ id, mode, originX: e.clientX, delta: 0, project });
   };
   const onPointerMove = (e: React.PointerEvent) => {
     if (!drag) return;
@@ -146,6 +146,29 @@ export function GanttChart({
     if (!drag) return;
     const d = drag;
     setDrag(null);
+    if (d.project) {
+      const row = rows.find((r) => r.kind === 'project' && r.id === d.id);
+      const name = projectById.get(d.id)?.name ?? 'the project';
+      if (d.delta === 0) {
+        if (d.mode === 'move') navigate('projects', d.id);
+        return;
+      }
+      if (d.mode === 'move') {
+        // Moving a project bar moves the project, its open tasks and the projects that start after it.
+        announceMove(await moveProject(d.id, { self: d.delta, ownTasks: d.delta, after: d.delta }), name);
+      } else if (row?.start && row.end) {
+        // Dragging an edge changes the project's start or end date; a later end pushes what follows.
+        if (d.mode === 'start') {
+          const start = minDate([addDays(row.start, d.delta), row.end]);
+          await updateProject(d.id, { startDate: toISODate(start), endDate: toISODate(row.end) });
+        } else {
+          const end = maxDate([addDays(row.end, d.delta), row.start]);
+          await updateProject(d.id, { startDate: toISODate(row.start), endDate: toISODate(end) });
+          announceMove(await moveProject(d.id, { self: 0, ownTasks: 0, after: d.delta }), name);
+        }
+      }
+      return;
+    }
     if (d.delta === 0) {
       openTask(d.id);
       return;
@@ -154,7 +177,10 @@ export function GanttChart({
     if (!t) return;
     const [s, e] = span(t);
     if (d.mode === 'move') await updateTask(t.id, { startDate: toISODate(addDays(s, d.delta)), dueDate: toISODate(addDays(e, d.delta)) });
-    else {
+    else if (d.mode === 'start') {
+      const newStart = addDays(s, d.delta);
+      await updateTask(t.id, { startDate: toISODate(newStart > e ? e : newStart), dueDate: toISODate(e) });
+    } else {
       const newEnd = addDays(e, d.delta);
       await updateTask(t.id, { startDate: toISODate(s), dueDate: toISODate(newEnd < s ? s : newEnd) });
     }
@@ -163,11 +189,12 @@ export function GanttChart({
   const barGeom = (r: Row) => {
     let s = r.start!;
     let e = r.end!;
-    if (drag && drag.id === r.id) {
+    if (drag && (drag.id === r.id || (drag.project && drag.mode === 'move' && r.task?.projectId === drag.id && r.task.status !== 'done'))) {
       if (drag.mode === 'move') {
         s = addDays(s, drag.delta);
         e = addDays(e, drag.delta);
-      } else e = maxDate([s, addDays(e, drag.delta)]);
+      } else if (drag.mode === 'start') s = minDate([e, addDays(s, drag.delta)]);
+      else e = maxDate([s, addDays(e, drag.delta)]);
     }
     return { left: x(s), width: Math.max(px, (differenceInCalendarDays(e, s) + 1) * px), s, e };
   };
@@ -249,7 +276,7 @@ export function GanttChart({
                   </marker>
                 </defs>
                 {rows.flatMap((r) =>
-                  (r.task?.dependencies ?? []).map((dep) => {
+                  (r.task?.dependencies ?? (r.kind === 'project' ? r.project?.dependsOn ?? [] : [])).map((dep) => {
                     const fromIdx = rowIndex.get(dep);
                     const toIdx = rowIndex.get(r.id);
                     if (fromIdx === undefined || toIdx === undefined) return null;
@@ -301,15 +328,17 @@ export function GanttChart({
                   <div className="relative border-b border-border/50" style={{ width }}>
                     {g && r.kind === 'project' && (
                       <Tooltip content={`${r.label} · ${format(g.s, 'd MMM yyyy')} → ${format(g.e, 'd MMM yyyy')} · ${progress.get(r.id) ?? 0}%`}>
-                        <button
-                          onClick={() => r.project && navigate('projects', r.project.id)}
-                          className={cn('absolute top-1/2 z-10 -translate-y-1/2 overflow-hidden rounded-full cursor-pointer', projectsOnly ? 'h-[18px]' : 'h-3')}
+                        <div
+                          role="button"
+                          onPointerDown={(e) => r.project && onPointerDown(e, r.project.id, 'move', true)}
+                          className={cn('absolute top-1/2 z-10 -translate-y-1/2 cursor-grab overflow-hidden rounded-full active:cursor-grabbing', projectsOnly ? 'h-[18px]' : 'h-3', drag?.id === r.id && 'opacity-80 shadow-lg')}
                           style={{ left: g.left, width: g.width, background: `${r.color}40` }}
                           aria-label={`Project bar ${r.label}`}
                         >
                           <span className="absolute inset-y-0 left-0" style={{ width: `${progress.get(r.id) ?? 0}%`, background: r.color }} />
-                          {projectsOnly && g.width > 70 && <span className="relative z-10 block truncate px-2 text-left text-[0.66rem] font-medium text-white [text-shadow:0_1px_1px_rgba(0,0,0,0.35)]">{r.label}</span>}
-                        </button>
+                          <span onPointerDown={(e) => r.project && onPointerDown(e, r.project.id, 'start', true)} className="absolute inset-y-0 left-0 z-20 w-2 cursor-ew-resize hover:bg-white/40" aria-label={`Change ${r.label} start`} />
+                          <span onPointerDown={(e) => r.project && onPointerDown(e, r.project.id, 'resize', true)} className="absolute inset-y-0 right-0 z-20 w-2 cursor-ew-resize hover:bg-white/40" aria-label={`Change ${r.label} end`} />
+                        </div>
                       </Tooltip>
                     )}
                     {g && t && t.milestone && (
@@ -338,6 +367,7 @@ export function GanttChart({
                         >
                           <div className="absolute inset-y-0 left-0" style={{ width: `${t.progress}%`, background: r.color }} />
                           {g.width > 60 && <span className="relative z-10 truncate px-1.5 text-[0.66rem] font-medium text-white mix-blend-normal [text-shadow:0_1px_1px_rgba(0,0,0,0.35)]">{t.title}</span>}
+                          <span onPointerDown={(e) => onPointerDown(e, t.id, 'start')} className="absolute inset-y-0 left-0 z-20 w-2 cursor-ew-resize hover:bg-white/30" aria-hidden />
                           <span onPointerDown={(e) => onPointerDown(e, t.id, 'resize')} className="absolute inset-y-0 right-0 z-20 w-2 cursor-ew-resize hover:bg-white/30" aria-hidden />
                         </div>
                       </Tooltip>
@@ -350,7 +380,7 @@ export function GanttChart({
         </div>
       </div>
       <p className="text-[0.7rem] text-muted-foreground">
-        Drag a bar to reschedule, drag its right edge to change the due date, click to open. {tasks.length - scheduled.length > 0 && `${pluralize(tasks.length - scheduled.length, 'unscheduled task')} hidden.`}
+        Drag a bar to move it (what comes after moves too), drag either edge to change its start or end, click to open. {tasks.length - scheduled.length > 0 && `${pluralize(tasks.length - scheduled.length, 'unscheduled task')} hidden.`}
       </p>
     </div>
   );

@@ -21,6 +21,8 @@ export interface Settings {
   seeded: boolean;
   /** True while the built-in sample workspace is loaded (cleared by Start fresh). */
   sampleData: boolean;
+  /** When a task or project moves, move the ones that depend on it by the same number of days. */
+  moveDependents: boolean;
 }
 
 const KEY = 'orbit:settings';
@@ -40,6 +42,7 @@ export const DEFAULT_SETTINGS: Settings = {
   density: 'comfortable',
   seeded: false,
   sampleData: true,
+  moveDependents: true,
 };
 
 export function readDesign(): string {

@@ -12,13 +12,14 @@ import { PriorityBadge } from '@/components/common/badges';
 import { useWorkspace } from '@/hooks/useData';
 import { openTask, uiStore, useUI } from '@/store/ui';
 import { db } from '@/db/database';
-import { deleteTasks, deleteTimeEntry, logTime, newNote, newTask, saveNote, saveTask } from '@/db/repository';
+import { dayShift, deleteTasks, deleteTimeEntry, logTime, newNote, newTask, saveNote, saveTask } from '@/db/repository';
 import { navigate } from '@/hooks/useRoute';
 import { excerpt } from '@/lib/markdown';
 import { priorityFromScore, priorityScore, suggestUrgency } from '@/lib/priority';
 import { PRIORITY_META, TASK_STATUS_META } from '@/lib/constants';
 import { PRIORITIES, TASK_STATUSES, type Attachment, type Priority, type RecurrenceFrequency, type Task, type TaskStatus } from '@/types/models';
-import { formatDate, formatHours, modKey, readFileAsDataURL, round, uid } from '@/lib/utils';
+import { formatDate, formatHours, modKey, parseDate, readFileAsDataURL, round, toISODate, uid } from '@/lib/utils';
+import { addDays } from 'date-fns';
 import { startTracking } from '@/store/timer';
 import { toast } from '@/store/toast';
 import { MarkdownEditor } from '@/features/notes/MarkdownEditor';
@@ -57,6 +58,7 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
   const [usedDraft, setUsedDraft] = useState(false);
   const titleRef = useRef<HTMLInputElement>(null);
   const [showExtras, setShowExtras] = useState(false);
+  const [blocks, setBlocks] = useState<string[]>(() => (id ? tasks.filter((t) => t.dependencies.includes(id)).map((t) => t.id) : []));
 
   useEffect(() => {
     void (async () => {
@@ -77,6 +79,19 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
   const score = priorityScore(draft);
   const computed = priorityFromScore(score);
   const isNew = !id;
+  const blockOptions = tasks
+    .filter((t) => t.id !== draft.id && !draft.dependencies.includes(t.id) && (!draft.projectId || t.projectId === draft.projectId || blocks.includes(t.id)))
+    .map((t) => ({ value: t.id, label: t.title }));
+  const lastPredecessor = tasks
+    .filter((t) => draft.dependencies.includes(t.id) && t.dueDate && t.status !== 'done')
+    .sort((a, b) => (b.dueDate ?? '').localeCompare(a.dueDate ?? ''))
+    .find((t) => (draft.startDate ?? draft.dueDate) !== null && t.dueDate! >= (draft.startDate ?? draft.dueDate)!);
+  const scheduleAfter = () => {
+    if (!lastPredecessor?.dueDate) return;
+    const start = addDays(parseDate(lastPredecessor.dueDate)!, 1);
+    const length = draft.startDate && draft.dueDate ? dayShift(draft.startDate, draft.dueDate) : 0;
+    set({ startDate: toISODate(start), dueDate: toISODate(addDays(start, Math.max(0, length))) });
+  };
   const depOptions = tasks
     .filter((t) => t.id !== draft.id && (!draft.projectId || t.projectId === draft.projectId || draft.dependencies.includes(t.id)))
     .map((t) => ({ value: t.id, label: t.title }));
@@ -87,11 +102,19 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
       return;
     }
     await saveTask({ ...draft, title: draft.title.trim() });
+    // "Comes before": add or remove this task in the other tasks' dependencies.
+    const before = new Set(tasks.filter((t) => t.dependencies.includes(draft.id)).map((t) => t.id));
+    const now = new Set(blocks);
+    for (const t of tasks) {
+      if (now.has(t.id) && !before.has(t.id)) await db.tasks.update(t.id, { dependencies: [...t.dependencies, draft.id] });
+      if (!now.has(t.id) && before.has(t.id)) await db.tasks.update(t.id, { dependencies: t.dependencies.filter((d) => d !== draft.id) });
+    }
     if (isNew) autosave.clear();
     toast(isNew ? 'Task created' : 'Task saved', { description: draft.title, tone: 'success' });
     if (another) {
       // Start the next task with the same project, status, dates and tags.
       setDraft(newTask({ title: '', projectId: draft.projectId, status: draft.status, dueDate: draft.dueDate, startDate: draft.startDate, tags: draft.tags, inSprint: draft.inSprint, urgency: draft.urgency }));
+      setBlocks([]);
       requestAnimationFrame(() => titleRef.current?.focus());
       return;
     }
@@ -478,8 +501,17 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
           </Field>
           )}
 
-          <Field label="Depends on">
-            <MultiSelect label="Dependencies" options={depOptions} selected={draft.dependencies} onChange={(dependencies) => set({ dependencies })} />
+          <Field label="Comes after (depends on)">
+            <MultiSelect label="Pick tasks" options={depOptions} selected={draft.dependencies} onChange={(dependencies) => set({ dependencies })} />
+            {lastPredecessor && (
+              <button type="button" onClick={scheduleAfter} className="mt-1 text-left text-[0.7rem] font-medium text-primary hover:underline cursor-pointer">
+                Starts before “{lastPredecessor.title}” is due. Schedule it right after
+              </button>
+            )}
+          </Field>
+
+          <Field label="Comes before (blocks)">
+            <MultiSelect label="Pick tasks" options={blockOptions} selected={blocks} onChange={setBlocks} />
           </Field>
 
           <Field label="Tags">

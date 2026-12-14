@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, Check, Clock, CornerDownLeft, Diamond, ExternalLink, FileText, Folder, Hash, HelpCircle, ListPlus, Repeat, Undo2, Zap } from 'lucide-react';
+import { CalendarDays, Check, Clock, CornerDownLeft, Diamond, ExternalLink, FileText, Folder, Hash, HelpCircle, Link2, ListPlus, Repeat, Undo2, Zap } from 'lucide-react';
 import { addDays, nextDay } from 'date-fns';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -11,7 +11,7 @@ import { useWorkspace } from '@/hooks/useData';
 import { useRoute } from '@/hooks/useRoute';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { openTask, uiStore, useUI } from '@/store/ui';
-import { deleteTasks, newTask, saveTask } from '@/db/repository';
+import { chainTasks, deleteTasks, newTask, saveTask } from '@/db/repository';
 import { parseQuickAdd, quickTaskFields, splitLines, type QuickParse, type QuickPicks } from '@/lib/quickParse';
 import { suggestUrgency } from '@/lib/priority';
 import { PRIORITY_META, TASK_STATUS_META } from '@/lib/constants';
@@ -46,6 +46,7 @@ export function QuickAddDialog() {
   const [added, setAdded] = useState<Task[]>([]);
   const [keepOpen, setKeepOpen] = usePersistentState('quickadd-keep-open', true);
   const [help, setHelp] = useState(false);
+  const [chain, setChain] = usePersistentState('quickadd-chain', false);
   const [minimal] = useMinimalisticMode();
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
@@ -79,6 +80,7 @@ export function QuickAddDialog() {
     const created: Task[] = [];
     const base = Date.now();
     for (const [i, l] of lines.entries()) created.push(await saveTask(newTask({ ...fieldsFor(l.parsed, l.done), order: base + i })));
+    if (chain && created.length > 1) await chainTasks(created.map((t) => t.id));
     setText('');
     setAdded((a) => [...created.reverse(), ...a]);
     if (closeAfter || !keepOpen) {
@@ -122,7 +124,7 @@ export function QuickAddDialog() {
             </p>
             <label className="flex items-center gap-2 text-xs text-muted-foreground">
               Keep open after adding
-              <Switch checked={keepOpen} onCheckedChange={setKeepOpen} aria-label="Keep open after adding" />
+              <Switch checked={keepOpen} onCheckedChange={(c) => { setKeepOpen(c); requestAnimationFrame(() => inputRef.current?.focus()); }} aria-label="Keep open after adding" />
             </label>
           </div>
 
@@ -142,7 +144,13 @@ export function QuickAddDialog() {
           {single && <ParsedChips parsed={single} projectName={single.projectId ? projectById.get(single.projectId)?.name : undefined} projectColor={single.projectId ? projectById.get(single.projectId)?.color : undefined} />}
           {lines.length > 1 && (
             <div className="rounded-lg border bg-muted/30 p-2">
-              <p className="mb-1 px-1 text-[0.7rem] font-medium text-muted-foreground">{pluralize(lines.length, 'task')} will be added</p>
+              <div className="mb-1 flex items-center justify-between gap-2 px-1">
+                <p className="text-[0.7rem] font-medium text-muted-foreground">{pluralize(lines.length, 'task')} will be added</p>
+                <label className="flex items-center gap-1.5 text-[0.7rem] text-muted-foreground" title="Each task depends on the one above it, so moving one moves the rest">
+                  <Switch checked={chain} onCheckedChange={(c) => { setChain(c); requestAnimationFrame(() => inputRef.current?.focus()); }} aria-label="Do these in order" />
+                  <Link2 className="size-3" /> Do these in order
+                </label>
+              </div>
               <ul className="max-h-40 space-y-0.5 overflow-y-auto">
                 {lines.map((l, i) => {
                   const f = fieldsFor(l.parsed, l.done);

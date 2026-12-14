@@ -193,6 +193,9 @@ export function SettingsPage() {
         <Row label="Weekly focus target (hours)">
           <Input type="number" min={1} max={80} value={s.weeklyFocusTargetHours} onChange={(e) => updateSettings({ weeklyFocusTargetHours: Math.max(1, Number(e.target.value)) })} className="w-24" />
         </Row>
+        <Row label="Move dependent work together" hint="When a task or project moves, the tasks and projects that come after it move by the same number of days. Undo is offered each time.">
+          <Switch checked={s.moveDependents} onCheckedChange={(c) => updateSettings({ moveDependents: c })} aria-label="Move dependent work together" />
+        </Row>
       </Section>
 
       <Section icon={<Bell />} title="Notifications" description="Local notifications for Pomodoro sessions and a daily digest of due and overdue tasks. Nothing leaves your device.">
