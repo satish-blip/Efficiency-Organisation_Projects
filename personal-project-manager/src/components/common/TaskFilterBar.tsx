@@ -66,6 +66,18 @@ export function TaskFilterBar({
 }) {
   const { projects, tags, savedViews } = useWorkspace();
   const [viewName, setViewName] = useState('');
+  // Saved views live in the database (and in backups), so they are there after a reload.
+  const saveCurrentView = async () => {
+    const name = viewName.trim();
+    if (!name) return;
+    try {
+      await saveView({ id: uid(), name, filter, sort, createdAt: nowISO() });
+      toast('View saved', { description: name, tone: 'success' });
+      setViewName('');
+    } catch {
+      toast('Could not save the view', { tone: 'error', description: 'This browser is not letting Orbit store data.' });
+    }
+  };
   const set = (patch: Partial<TaskFilter>) => onFilter({ ...filter, ...patch });
   const count = activeFilterCount(filter);
   // Rarely used filters stay out of the way until asked for (or already in use).
@@ -255,17 +267,20 @@ export function TaskFilterBar({
             ))}
             <DropdownMenuSeparator />
             <div className="flex gap-1.5 p-1.5" onKeyDown={(e) => e.stopPropagation()}>
-              <Input value={viewName} onChange={(e) => setViewName(e.target.value)} placeholder="Name current view" className="h-7 text-xs" />
-              <Button
-                size="sm"
-                className="h-7"
-                disabled={!viewName.trim()}
-                onClick={() => {
-                  void saveView({ id: uid(), name: viewName.trim(), filter, sort, createdAt: nowISO() });
-                  toast('View saved', { description: viewName.trim(), tone: 'success' });
-                  setViewName('');
+              <Input
+                value={viewName}
+                onChange={(e) => setViewName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    void saveCurrentView();
+                  }
                 }}
-              >
+                placeholder="Name current view"
+                className="h-7 text-xs"
+                aria-label="Name for the current view"
+              />
+              <Button size="sm" className="h-7" disabled={!viewName.trim()} onClick={() => void saveCurrentView()} aria-label="Save current view" title="Save current view">
                 <BookmarkPlus />
               </Button>
             </div>

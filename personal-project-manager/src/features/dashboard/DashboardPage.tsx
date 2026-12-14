@@ -220,7 +220,7 @@ function UpNextRow({ task: t, projectName, projectColor }: { task: Task; project
         </span>
         <span className="flex shrink-0 items-center gap-2">
           <PriorityBadge priority={t.priority} compact />
-          <DueLabel task={t} className="whitespace-nowrap text-xs sm:w-24 sm:text-right" />
+          <DueLabel task={t} className="whitespace-nowrap text-xs sm:w-28 sm:justify-end sm:text-right" />
         </span>
       </button>
     </div>

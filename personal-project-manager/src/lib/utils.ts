@@ -71,6 +71,9 @@ export function timeAgo(value: string): string {
   return d ? `${formatDistanceToNowStrict(d)} ago` : '';
 }
 
+/** Upper bound for one task's estimate: larger figures are typos (~99999h) that flatten every chart. */
+export const MAX_ESTIMATE_HOURS = 1000;
+
 export function clamp(n: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, n));
 }

@@ -63,12 +63,12 @@ export function Label({ className, ...props }: React.LabelHTMLAttributes<HTMLLab
   return <label className={cn('text-xs font-medium text-muted-foreground', className)} {...props} />;
 }
 
-export function Field({ label, children, className, hint }: { label: string; children: React.ReactNode; className?: string; hint?: string }) {
+export function Field({ label, children, className, hint, error }: { label: string; children: React.ReactNode; className?: string; hint?: string; error?: string | null }) {
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
       <Label>{label}</Label>
       {children}
-      {hint && <p className="text-[0.7rem] text-muted-foreground">{hint}</p>}
+      {error ? <p role="alert" className="text-[0.7rem] font-medium text-destructive">{error}</p> : hint && <p className="text-[0.7rem] text-muted-foreground">{hint}</p>}
     </div>
   );
 }

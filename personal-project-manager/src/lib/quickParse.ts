@@ -9,11 +9,11 @@
  *   eow (Friday)  eom (end of month)  15 jan  jan 15  15/1  15/01/2027  2027-01-15   due date
  *   every day | every week | every 2 weeks | every monday | every month   repeat
  *   *sprint  *milestone  *doing  *review  *done   flags and status
- *   // text           everything after // becomes the description
+ *   // text           everything after a spaced // becomes the description (URLs such as https:// are kept)
  */
 import { addDays, addMonths, addWeeks, endOfMonth, isBefore, nextDay, setYear, startOfDay, type Day } from 'date-fns';
 import type { Priority, Project, Recurrence, Task, TaskStatus } from '@/types/models';
-import { toISODate } from './utils';
+import { MAX_ESTIMATE_HOURS, toISODate } from './utils';
 
 export interface QuickParse {
   title: string;
@@ -64,7 +64,9 @@ export function parseQuickAdd(input: string, projects: Project[], now: Date = ne
     recurrence: null,
   };
   const today = startOfDay(now);
-  const desc = input.indexOf('//');
+  // Only a "//" that starts a word splits off the description, so links (https://…) stay whole.
+  const sep = /(^|\s)\/\/(?=\s|$)/.exec(input);
+  const desc = sep ? sep.index + sep[1].length : -1;
   let text = ` ${desc >= 0 ? input.slice(0, desc) : input} `;
   if (desc >= 0) out.description = input.slice(desc + 2).trim();
   const take = (re: RegExp, fn: (...m: string[]) => boolean | void) => {
@@ -84,7 +86,7 @@ export function parseQuickAdd(input: string, projects: Project[], now: Date = ne
   });
   take(/\s~(?:(\d+(?:\.\d+)?)h)?(?:(\d+)m)?(?=\s)/gi, (_m, h, mins) => {
     if (!h && !mins) return false;
-    out.estimatedHours = Math.round(((h ? Number(h) : 0) + (mins ? Number(mins) / 60 : 0)) * 100) / 100;
+    out.estimatedHours = Math.min(MAX_ESTIMATE_HOURS, Math.round(((h ? Number(h) : 0) + (mins ? Number(mins) / 60 : 0)) * 100) / 100);
   });
   take(/\s\*(sprint|milestone|ms|doing|progress|review|done|todo)\b/gi, (_m, f) => {
     const k = f.toLowerCase();

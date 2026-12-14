@@ -15,7 +15,7 @@ interface Suggestion {
 
 /**
  * Text box for typing tasks in the quick-add syntax. Typing `@` or `#` offers matching projects or
- * tags (arrow keys and Tab or Enter to pick). Enter submits, Ctrl/⌘+Enter submits and closes,
+ * tags (Tab, or arrow keys then Enter, to pick; a plain Enter submits what was typed). Enter submits, Ctrl/⌘+Enter submits and closes,
  * Shift+Enter starts a new line (one task per line), and a pasted list keeps its lines.
  */
 export function SmartTaskInput({
@@ -41,7 +41,8 @@ export function SmartTaskInput({
 }) {
   const { projects, tags } = useWorkspace();
   const [caret, setCaret] = useState(0);
-  const [active, setActive] = useState(0);
+  // -1 until the arrow keys pick a suggestion: Enter only takes a suggestion that was picked.
+  const [active, setActive] = useState(-1);
   const [dismissed, setDismissed] = useState<string | null>(null);
 
   const token = useMemo(() => {
@@ -74,7 +75,7 @@ export function SmartTaskInput({
     const pos = before.length + s.insert.length + 1;
     onChange(next);
     setCaret(pos);
-    setActive(0);
+    setActive(-1);
     requestAnimationFrame(() => el?.setSelectionRange(pos, pos));
   };
 
@@ -94,7 +95,7 @@ export function SmartTaskInput({
         onChange={(e) => {
           onChange(e.target.value);
           setCaret(e.target.selectionStart ?? e.target.value.length);
-          setActive(0);
+          setActive(-1);
           setDismissed(null);
         }}
         onSelect={(e) => setCaret(e.currentTarget.selectionStart ?? 0)}
@@ -102,12 +103,12 @@ export function SmartTaskInput({
           if (suggestions.length) {
             if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
               e.preventDefault();
-              setActive((i) => (i + (e.key === 'ArrowDown' ? 1 : suggestions.length - 1)) % suggestions.length);
+              setActive((i) => (i < 0 ? (e.key === 'ArrowDown' ? 0 : suggestions.length - 1) : (i + (e.key === 'ArrowDown' ? 1 : suggestions.length - 1)) % suggestions.length));
               return;
             }
-            if ((e.key === 'Tab' || e.key === 'Enter') && !e.shiftKey && !e.metaKey && !e.ctrlKey) {
+            if ((e.key === 'Tab' || (e.key === 'Enter' && active >= 0)) && !e.shiftKey && !e.metaKey && !e.ctrlKey) {
               e.preventDefault();
-              accept(suggestions[Math.min(active, suggestions.length - 1)], e.currentTarget);
+              accept(suggestions[Math.min(Math.max(active, 0), suggestions.length - 1)], e.currentTarget);
               return;
             }
             if (e.key === 'Escape') {

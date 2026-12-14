@@ -5,7 +5,7 @@ import { dismissToast, useToasts } from '@/store/toast';
 export function Toaster() {
   const toasts = useToasts();
   return (
-    <div className="pointer-events-none fixed bottom-4 right-4 z-[100] flex w-[340px] max-w-[calc(100vw-2rem)] flex-col gap-2">
+    <div className="orbit-toasts pointer-events-none fixed bottom-4 right-4 z-[100] flex w-[340px] max-w-[calc(100vw-2rem)] flex-col gap-2">
       <AnimatePresence initial={false}>
         {toasts.map((t) => (
           <motion.div

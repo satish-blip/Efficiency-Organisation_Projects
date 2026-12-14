@@ -15,7 +15,6 @@ import {
 } from '@dnd-kit/core';
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { motion } from 'framer-motion';
 import { CheckSquare, Clock, Link2, Paperclip, Plus } from 'lucide-react';
 import { DueLabel, PriorityBadge, ProjectDot, TagList, TaskMarkers } from '@/components/common/badges';
 import { Progress } from '@/components/ui/progress';
@@ -47,7 +46,9 @@ function TaskCard({ task, overlay }: { task: Task; overlay?: boolean }) {
   return (
     <div
       className={cn(
-        'group rounded-lg border bg-card p-3 text-left shadow-[var(--shadow-soft)] transition-shadow',
+        // min-w-0 + overflow-wrap:anywhere: a long URL or unbroken word wraps inside the card instead of
+        // stretching the column across the board.
+        'group min-w-0 rounded-lg border bg-card p-3 text-left shadow-[var(--shadow-soft)] transition-shadow [overflow-wrap:anywhere]',
         overlay ? 'rotate-[1.5deg] shadow-[var(--shadow-float)] ring-1 ring-primary/30' : 'hover:shadow-[var(--shadow-float)] hover:border-primary/25',
       )}
     >
@@ -58,7 +59,7 @@ function TaskCard({ task, overlay }: { task: Task; overlay?: boolean }) {
           <DueLabel task={task} className="text-[0.7rem]" />
         </span>
       </div>
-      <p className={cn('text-[0.82rem] font-medium leading-snug', task.status === 'done' && 'text-muted-foreground line-through decoration-muted-foreground/40')}>{task.title}</p>
+      <p className={cn('break-words text-[0.82rem] font-medium leading-snug [overflow-wrap:anywhere]', task.status === 'done' && 'text-muted-foreground line-through decoration-muted-foreground/40')}>{task.title}</p>
       {p && (
         <p className="mt-1 flex items-center gap-1.5 text-[0.7rem] text-muted-foreground">
           <ProjectDot color={p.color} /> <span className="truncate">{p.name}</span>
@@ -150,9 +151,11 @@ function Column({ status, ids, byId }: { status: TaskStatus; ids: string[]; byId
       <SortableContext id={status} items={shownIds} strategy={verticalListSortingStrategy}>
         <div ref={setNodeRef} className={cn('flex min-h-[120px] flex-1 flex-col gap-2 rounded-b-xl p-2 transition-colors', isOver && 'bg-primary/5')}>
           {tasks.map((t) => (
-            <motion.div key={t.id} layout="position" transition={{ duration: 0.18 }}>
+            // No layout animation here: when a filter changes, cards would fly in from stale
+            // positions and leave a floating card behind. dnd-kit already animates reordering.
+            <div key={t.id} className="min-w-0">
               <SortableCard task={t} />
-            </motion.div>
+            </div>
           ))}
           {tasks.length < all.length && (
             <button onClick={() => setExpanded(true)} className="rounded-md py-1.5 text-xs text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer">

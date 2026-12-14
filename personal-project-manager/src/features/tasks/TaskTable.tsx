@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, CircleDot, Columns3, Copy, Flag, Folder, GripVertical, Link2, Maximize2, Trash2, X } from 'lucide-react';
+import { addDays, nextMonday } from 'date-fns';
+import { ArrowDown, ArrowUp, CalendarDays, ChevronDown, ChevronRight, CircleDot, Columns3, Copy, Flag, Folder, GripVertical, Link2, Maximize2, Trash2, X } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -17,7 +18,7 @@ import { PRIORITY_META, TASK_STATUS_META } from '@/lib/constants';
 import { openDependencyCount } from '@/lib/filters';
 import { riskLabel, riskScore } from '@/lib/priority';
 import { PRIORITIES, TASK_STATUSES, type Task, type TaskSort, type TaskSortKey } from '@/types/models';
-import { cn, formatHours, pluralize, sum } from '@/lib/utils';
+import { cn, formatHours, parseDate, pluralize, sum, toISODate } from '@/lib/utils';
 import { ListChecks } from 'lucide-react';
 import { draggableProps, useDropTarget } from '@/lib/drag';
 import { setTaskField } from '@/lib/dropActions';
@@ -61,6 +62,13 @@ const DEFAULT_VISIBLE: ColumnId[] = ['project', 'status', 'priority', 'due', 'pr
 
 export type GroupBy = 'project' | 'status' | 'priority' | 'none';
 
+/** Set or move the due date of several tasks at once, with Undo. */
+async function reschedule(ids: string[], due: (t: Task) => string | null, label: string) {
+  const before = (await db.tasks.bulkGet(ids)).filter((x): x is Task => !!x);
+  for (const t of before) await updateTask(t.id, { dueDate: due(t) });
+  toast(`Rescheduled ${pluralize(before.length, 'task')}`, { tone: 'success', description: label, action: { label: 'Undo', onClick: () => void db.tasks.bulkPut(before) } });
+}
+
 export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sort: TaskSort; onSort: (s: TaskSort) => void; groupBy: GroupBy }) {
   const { projects, projectById, taskById } = useWorkspace();
   const [visible, setVisible] = usePersistentState<ColumnId[]>('table-columns', DEFAULT_VISIBLE);
@@ -68,7 +76,9 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   // The group header already names the project, so the column would only repeat it.
   const cols = COLUMNS.filter((c) => visible.includes(c.id) && !(groupBy === 'project' && c.id === 'project'));
-  const template = `52px minmax(260px,1fr) ${cols.map((c) => c.width).join(' ')}`;
+  // One template for the header and every row. The last 36px track holds the column picker in the
+  // header and is empty in rows, so header labels sit exactly over their cells.
+  const template = `52px minmax(240px,1fr) ${cols.map((c) => c.width).join(' ')} 36px`;
 
   const groups = useMemo(() => {
     if (groupBy === 'none') return [{ key: 'all', label: 'All tasks', color: 'var(--primary)', tasks, defaults: {} as Partial<Task> }];
@@ -101,7 +111,7 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
         key={c.id}
         disabled={!c.sortKey}
         onClick={() => c.sortKey && onSort({ key: c.sortKey, direction: active && sort.direction === 'desc' ? 'asc' : 'desc' })}
-        className={cn('flex items-center gap-1 px-2 text-left text-[0.7rem] font-medium text-muted-foreground', c.sortKey && 'hover:text-foreground cursor-pointer', active && 'text-foreground')}
+        className={cn('flex min-w-0 items-center gap-1 whitespace-nowrap px-2 text-left', (c.id === 'estimated' || c.id === 'actual') && 'justify-end pr-5', ' text-[0.7rem] font-medium text-muted-foreground', c.sortKey && 'hover:text-foreground cursor-pointer', active && 'text-foreground')}
       >
         {c.label}
         {active && (sort.direction === 'asc' ? <ArrowUp className="size-3" /> : <ArrowDown className="size-3" />)}
@@ -157,28 +167,9 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
 
   return (
     <div className="relative">
-      {/* Column picker sits at the right end of the table's own header row, not on a row of its own. */}
-      <div className="absolute right-1.5 top-1 z-20">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-sm" aria-label="Choose columns" title="Choose columns">
-              <Columns3 />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuLabel>Visible columns</DropdownMenuLabel>
-            {COLUMNS.map((c) => (
-              <DropdownMenuCheckboxItem key={c.id} checked={visible.includes(c.id)} onCheckedChange={(on) => setVisible(on ? COLUMNS.filter((x) => x.id === c.id || visible.includes(x.id)).map((x) => x.id) : visible.filter((x) => x !== c.id))}>
-                {c.label}
-              </DropdownMenuCheckboxItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-
       <div className="overflow-x-auto rounded-xl border bg-card shadow-[var(--shadow-soft)]">
         <div className="min-w-fit">
-          <div className="sticky top-0 z-10 grid h-9 items-center border-b bg-muted/40 pr-9" style={{ gridTemplateColumns: template }}>
+          <div className="sticky top-0 z-10 grid h-9 items-center border-b bg-muted/40" style={{ gridTemplateColumns: template }}>
             <div className="flex justify-center">
               <Checkbox checked={allSelected ? true : selected.size ? 'indeterminate' : false} onCheckedChange={(c) => setSelected(c ? new Set(tasks.map((t) => t.id)) : new Set())} aria-label="Select all" />
             </div>
@@ -186,6 +177,23 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
               Task {sort.key === 'title' && (sort.direction === 'asc' ? <ArrowUp className="size-3" /> : <ArrowDown className="size-3" />)}
             </button>
             {cols.map(header)}
+            <div className="flex justify-center">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon-sm" aria-label="Choose columns" title="Choose columns">
+                    <Columns3 />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuLabel>Visible columns</DropdownMenuLabel>
+                  {COLUMNS.map((c) => (
+                    <DropdownMenuCheckboxItem key={c.id} checked={visible.includes(c.id)} onCheckedChange={(on) => setVisible(on ? COLUMNS.filter((x) => x.id === c.id || visible.includes(x.id)).map((x) => x.id) : visible.filter((x) => x !== c.id))}>
+                      {c.label}
+                    </DropdownMenuCheckboxItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           </div>
 
           {groups.map((g) => {
@@ -229,10 +237,11 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
                             </button>
                           </div>
                           {cols.map((c) => (
-                            <div key={c.id} className="min-w-0 border-r last:border-r-0">
+                            <div key={c.id} className="min-w-0 border-r">
                               {cell(c, t)}
                             </div>
                           ))}
+                          <div aria-hidden />
                         </div>
                       ))}
                     </motion.div>
@@ -289,6 +298,41 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
                     <ProjectDot color={p.color} /> <span className="truncate">{p.name}</span>
                   </DropdownMenuItem>
                 ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="sm">
+                  <CalendarDays /> Due
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent className="w-56">
+                <DropdownMenuLabel>Set the due date</DropdownMenuLabel>
+                {[
+                  { label: 'Today', date: () => new Date() },
+                  { label: 'Tomorrow', date: () => addDays(new Date(), 1) },
+                  { label: 'Next Monday', date: () => nextMonday(new Date()) },
+                  { label: 'In a week', date: () => addDays(new Date(), 7) },
+                ].map((o) => (
+                  <DropdownMenuItem key={o.label} onSelect={() => void reschedule(ids, () => toISODate(o.date()), o.label)}>
+                    {o.label}
+                  </DropdownMenuItem>
+                ))}
+                <DropdownMenuLabel>Move by</DropdownMenuLabel>
+                {[1, 7, -1].map((n) => (
+                  <DropdownMenuItem key={n} onSelect={() => void reschedule(ids, (t) => (t.dueDate ? toISODate(addDays(parseDate(t.dueDate)!, n)) : t.dueDate), `${n > 0 ? '+' : ''}${n} day${Math.abs(n) > 1 ? 's' : ''}`)}>
+                    {n > 0 ? `${n} day${n > 1 ? 's' : ''} later` : `${-n} day earlier`}
+                  </DropdownMenuItem>
+                ))}
+                <div className="p-1.5" onKeyDown={(e) => e.stopPropagation()}>
+                  <input
+                    type="date"
+                    aria-label="Pick a due date"
+                    className="h-7 w-full rounded-md border bg-transparent px-2 text-xs"
+                    onChange={(e) => e.target.value && void reschedule(ids, () => e.target.value, e.target.value)}
+                  />
+                </div>
+                <DropdownMenuItem onSelect={() => void reschedule(ids, () => null, 'No due date')}>Clear due date</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
             <Button

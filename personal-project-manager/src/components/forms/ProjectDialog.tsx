@@ -9,7 +9,7 @@ import { TagInput } from './TagInput';
 import { useWorkspace } from '@/hooks/useData';
 import { uiStore, useUI } from '@/store/ui';
 import { db } from '@/db/database';
-import { announceMove, dayShift, deleteProject, moveProject, newProject, saveProject } from '@/db/repository';
+import { announceMove, dayShift, deleteProject, moveProject, newProject, restoreProject, saveProject } from '@/db/repository';
 import { MultiSelect } from '@/components/common/MultiSelect';
 import { ProjectDot } from '@/components/common/badges';
 import { addDays } from 'date-fns';
@@ -38,6 +38,7 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
   const { tags, progress, projects, tasks } = useWorkspace();
   const [original, setOriginal] = useState<Project | null>(null);
   const [moveTasks, setMoveTasks] = useState(true);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [draft, setDraft] = useState<Project | null>(null);
   const [template, setTemplate] = useState<ProjectTemplate | null>(PROJECT_TEMPLATES.find((t) => t.id === initialTemplate) ?? null);
   // The blank form opens straight away; templates are one click away, never in the way.
@@ -64,9 +65,15 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
   if (!draft) return <DialogContent aria-describedby={undefined}><DialogTitle className="sr-only">Loading</DialogTitle></DialogContent>;
   const set = (patch: Partial<Project>) => setDraft((d) => (d ? { ...d, ...patch } : d));
 
+  const endError = draft.startDate && draft.endDate && draft.endDate < draft.startDate ? 'End is before the start date.' : null;
+
   const save = async () => {
     if (!draft.name.trim()) {
       toast('A project needs a name', { tone: 'error' });
+      return;
+    }
+    if (endError) {
+      toast('Check the dates', { tone: 'error', description: 'The end date must be on or after the start date.' });
       return;
     }
     const final = withRecurrence(draft);
@@ -193,8 +200,8 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
         <Field label="Start date">
           <Input type="date" value={draft.startDate ?? ''} onChange={(e) => set({ startDate: e.target.value || null })} />
         </Field>
-        <Field label="End date">
-          <Input type="date" value={draft.endDate ?? ''} onChange={(e) => set({ endDate: e.target.value || null })} />
+        <Field label="End date" error={endError}>
+          <Input type="date" value={draft.endDate ?? ''} min={draft.startDate ?? undefined} aria-invalid={!!endError} onChange={(e) => set({ endDate: e.target.value || null })} />
         </Field>
         <Field label="Remind me" className="sm:col-span-2" hint="A notification on this computer at that time.">
           <ReminderPicker value={draft.reminderAt} due={draft.endDate} onChange={(v) => set({ reminderAt: v })} />
@@ -335,18 +342,33 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
       <DialogFooter className="shrink-0 justify-between">
         <div>
           {id ? (
-            <Button
-              variant="ghost"
-              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-              onClick={async () => {
-                await deleteProject(id, false);
-                onClose();
-                navigate('projects');
-                toast('Project deleted', { description: 'Its tasks were kept as unassigned.' });
-              }}
-            >
-              <Trash2 /> Delete
-            </Button>
+            confirmDelete ? (
+              <span className="flex items-center gap-1.5">
+                <Button
+                  variant="destructive"
+                  autoFocus
+                  onClick={async () => {
+                    const removed = await deleteProject(id, false);
+                    onClose();
+                    navigate('projects');
+                    toast(`Deleted ${draft.name}`, {
+                      description: 'Its tasks and notes were kept, without a project.',
+                      action: removed ? { label: 'Undo', onClick: () => void restoreProject(removed).then(() => navigate('projects', removed.project.id)) } : undefined,
+                      duration: 10000,
+                    });
+                  }}
+                >
+                  <Trash2 /> Delete project
+                </Button>
+                <Button variant="ghost" onClick={() => setConfirmDelete(false)}>
+                  Keep
+                </Button>
+              </span>
+            ) : (
+              <Button variant="ghost" className="text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => setConfirmDelete(true)}>
+                <Trash2 /> Delete
+              </Button>
+            )
           ) : (
             <Button variant="ghost" onClick={() => setStep('template')}>
               <LayoutTemplate /> Start from a template

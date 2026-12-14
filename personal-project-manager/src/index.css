@@ -196,3 +196,8 @@
  */
 select { -webkit-appearance: none; -moz-appearance: none; appearance: none; }
 select::-ms-expand { display: none; }
+
+/* While a dialog is open, toasts sit above its footer so they never cover Save. */
+body:has([role='dialog'][data-state='open']) .orbit-toasts {
+  bottom: 5rem;
+}

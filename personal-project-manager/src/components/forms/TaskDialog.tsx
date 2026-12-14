@@ -17,7 +17,8 @@ import { navigate } from '@/hooks/useRoute';
 import { excerpt } from '@/lib/markdown';
 import { PRIORITY_META, TASK_STATUS_META } from '@/lib/constants';
 import { PRIORITIES, TASK_STATUSES, type Attachment, type Priority, type RecurrenceFrequency, type Task, type TaskStatus } from '@/types/models';
-import { formatDate, formatHours, modKey, parseDate, readFileAsDataURL, round, toISODate, uid } from '@/lib/utils';
+import { findLoop, upstreamOf } from '@/lib/dependencies';
+import { MAX_ESTIMATE_HOURS, formatDate, formatHours, modKey, parseDate, readFileAsDataURL, round, toISODate, uid } from '@/lib/utils';
 import { addDays } from 'date-fns';
 import { startTracking } from '@/store/timer';
 import { toast } from '@/store/toast';
@@ -79,9 +80,16 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
 
   const set = (patch: Partial<Task>) => setDraft((d) => (d ? { ...d, ...patch } : d));
   const isNew = !id;
+  // Offer only links that can't make a loop; tasks already linked are always listed, so they show by title.
+  const depsOf = (x: string) => (x === draft.id ? draft.dependencies : tasks.find((t) => t.id === x)?.dependencies);
+  const waitsFor = upstreamOf(draft.id, depsOf);
+  const waitingOnThis = new Set(tasks.filter((t) => t.id !== draft.id && (blocks.includes(t.id) || upstreamOf(t.id, depsOf).has(draft.id))).map((t) => t.id));
   const blockOptions = tasks
-    .filter((t) => t.id !== draft.id && !draft.dependencies.includes(t.id) && (!draft.projectId || t.projectId === draft.projectId || blocks.includes(t.id)))
+    .filter((t) => t.id !== draft.id && (blocks.includes(t.id) || (!waitsFor.has(t.id) && (!draft.projectId || t.projectId === draft.projectId))))
     .map((t) => ({ value: t.id, label: t.title }));
+  const loop = findLoop(tasks, draft.id, draft.dependencies, blocks);
+  const loopText = loop ? loop.map((x) => (x === draft.id ? draft.title || 'This task' : tasks.find((t) => t.id === x)?.title ?? 'a removed task')).join(' → ') : null;
+  const dateError = draft.startDate && draft.dueDate && draft.startDate > draft.dueDate ? 'Start is after the due date.' : null;
   const lastPredecessor = tasks
     .filter((t) => draft.dependencies.includes(t.id) && t.dueDate && t.status !== 'done')
     .sort((a, b) => (b.dueDate ?? '').localeCompare(a.dueDate ?? ''))
@@ -93,12 +101,22 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
     set({ startDate: toISODate(start), dueDate: toISODate(addDays(start, Math.max(0, length))) });
   };
   const depOptions = tasks
-    .filter((t) => t.id !== draft.id && (!draft.projectId || t.projectId === draft.projectId || draft.dependencies.includes(t.id)))
+    .filter((t) => t.id !== draft.id && (draft.dependencies.includes(t.id) || (!waitingOnThis.has(t.id) && (!draft.projectId || t.projectId === draft.projectId))))
     .map((t) => ({ value: t.id, label: t.title }));
 
   const save = async (another = false) => {
     if (!draft.title.trim()) {
       toast('A task needs a title', { tone: 'error' });
+      return;
+    }
+    if (dateError) {
+      setShowDetails(true);
+      toast('Check the dates', { tone: 'error', description: 'The start date must be on or before the due date.' });
+      return;
+    }
+    if (loopText) {
+      setShowDetails(true);
+      toast('These links make a loop', { tone: 'error', description: `${loopText}. Remove one link so the order can be worked out.` });
       return;
     }
     await saveTask({ ...draft, title: draft.title.trim() });
@@ -155,7 +173,10 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
         }
       }}
     >
-      <DialogTitle className="sr-only">{isNew ? 'New task' : 'Edit task'}</DialogTitle>
+      {/* A fixed header row holds the close button, so scrolled fields never slide underneath it. */}
+      <div className="flex h-11 shrink-0 items-center border-b px-5 pr-12">
+        <DialogTitle className="text-xs font-semibold text-muted-foreground">{isNew ? 'New task' : 'Edit task'}</DialogTitle>
+      </div>
       {/* Only the body scrolls: the Cancel and Save buttons below always stay in view. */}
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
         <input
@@ -164,7 +185,7 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
           value={draft.title}
           onChange={(e) => set({ title: e.target.value })}
           placeholder="Task title"
-          className={cn('w-full bg-transparent pr-8 text-lg font-semibold tracking-tight outline-none placeholder:text-muted-foreground/50', minimal && 'rounded-md border bg-card px-3 py-2')}
+          className={cn('w-full bg-transparent text-lg font-semibold tracking-tight outline-none placeholder:text-muted-foreground/50', minimal && 'rounded-md border bg-card px-3 py-2')}
           aria-label="Task title"
         />
         <Textarea value={draft.description} onChange={(e) => set({ description: e.target.value })} placeholder="Add a description…" rows={2} aria-label="Description" />
@@ -198,11 +219,11 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
         {showDetails && (
           <div className="space-y-5">
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <Field label="Start">
-                <Input type="date" value={draft.startDate ?? ''} onChange={(e) => set({ startDate: e.target.value || null })} />
+              <Field label="Start" error={dateError}>
+                <Input type="date" value={draft.startDate ?? ''} max={draft.dueDate ?? undefined} aria-invalid={!!dateError} onChange={(e) => set({ startDate: e.target.value || null })} />
               </Field>
               <Field label="Estimate (hours)">
-                <Input type="number" min={0} step={0.25} value={draft.estimatedHours} onChange={(e) => set({ estimatedHours: Number(e.target.value) })} />
+                <Input type="number" min={0} max={MAX_ESTIMATE_HOURS} step={0.25} value={draft.estimatedHours} onChange={(e) => set({ estimatedHours: Math.min(MAX_ESTIMATE_HOURS, Math.max(0, Number(e.target.value) || 0)) })} />
               </Field>
               {!isNew && (
                 <Field label="Actual (hours)">
@@ -223,6 +244,7 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
+              {loopText && <p role="alert" className="text-[0.72rem] font-medium text-destructive sm:col-span-2">Loop: {loopText}. Remove one of these links.</p>}
               <Field label="Comes after (depends on)">
                 <MultiSelect label="Pick tasks" options={depOptions} selected={draft.dependencies} onChange={(dependencies) => set({ dependencies })} />
                 {lastPredecessor && (
