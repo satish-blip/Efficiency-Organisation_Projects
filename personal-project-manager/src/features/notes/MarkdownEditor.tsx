@@ -129,6 +129,14 @@ export function MarkdownEditor({ value, onChange, minHeight = 260, defaultMode =
                 void addImage(file);
               }
             }}
+            onDrop={(e) => {
+              // Drop an image from the computer to insert it where the cursor is.
+              const file = Array.from(e.dataTransfer.files).find((f) => f.type.startsWith('image/'));
+              if (file) {
+                e.preventDefault();
+                void addImage(file);
+              }
+            }}
             onKeyDown={(e) => {
               if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'b') {
                 e.preventDefault();

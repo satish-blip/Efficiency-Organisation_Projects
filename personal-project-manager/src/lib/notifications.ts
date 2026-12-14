@@ -14,14 +14,33 @@ export async function requestNotificationPermission(): Promise<NotificationPermi
   return Notification.requestPermission();
 }
 
-export async function notify(title: string, body: string, tag?: string): Promise<void> {
-  if (!notificationsSupported() || !getSettings().notifications || Notification.permission !== 'granted') return;
+export function notificationsReady(): boolean {
+  return notificationsSupported() && getSettings().notifications && Notification.permission === 'granted';
+}
+
+/**
+ * Show a notification on the computer. `onClick` runs when it is clicked (the Orbit window is
+ * brought to the front first). Desktop browsers show page notifications directly; where they are
+ * refused (some mobile browsers), the service worker shows it instead.
+ */
+export async function notify(title: string, body: string, tag?: string, onClick?: () => void): Promise<void> {
+  if (!notificationsReady()) return;
   const options: NotificationOptions = { body, tag, icon: './icon-192.png', badge: './icon-192.png' };
+  try {
+    const n = new Notification(title, options);
+    n.onclick = () => {
+      window.focus();
+      onClick?.();
+      n.close();
+    };
+    return;
+  } catch {
+    /* Page notifications refused: fall back to the service worker below. */
+  }
   try {
     const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : undefined;
     if (reg) await reg.showNotification(title, options);
-    else new Notification(title, options);
   } catch {
-    /* Some browsers refuse page notifications without a service worker: ignore. */
+    /* No way to show it here: the in-app message still appears. */
   }
 }

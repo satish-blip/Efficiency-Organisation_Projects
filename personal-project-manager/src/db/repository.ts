@@ -9,6 +9,7 @@ import { effectivePriority } from '@/lib/priority';
 import { nowISO, parseDate, toISODate, uid } from '@/lib/utils';
 import { PROJECT_COLORS } from '@/lib/constants';
 import { getSettings } from '@/store/settings';
+import { celebrate } from '@/lib/confetti';
 import { toast } from '@/store/toast';
 
 /* ----------------------------------------------------------------------------- Projects */
@@ -151,9 +152,11 @@ export async function saveTask(t: Task): Promise<Task> {
   const previous = await db.tasks.get(t.id);
   const next = normaliseTask({ ...t, updatedAt: nowISO() }, previous);
   const moved: Moved = { tasks: [], projects: [] };
+  let finished = false;
   await db.transaction('rw', [db.tasks, db.projects], async () => {
     await db.tasks.put(next);
     if (next.status === 'done' && previous && previous.status !== 'done') {
+      finished = true;
       const follow = nextOccurrence(next);
       if (follow) await db.tasks.put(follow);
     }
@@ -162,6 +165,7 @@ export async function saveTask(t: Task): Promise<Task> {
     if (days && getSettings().moveDependents) await shiftDependentTasks([next.id], days, new Set([next.id]), moved);
   });
   announceMove(moved, next.title);
+  if (finished) celebrate();
   return next;
 }
 
@@ -421,4 +425,86 @@ export async function saveView(v: SavedView): Promise<void> {
 
 export async function deleteView(id: ID): Promise<void> {
   await db.savedViews.delete(id);
+}
+
+/* ------------------------------------------------------------------------------- Copying */
+
+/** A fresh, unfinished copy of a task (new id, no time logged, not on My day). */
+function freshCopy(t: Task, changes: Partial<Task>): Task {
+  const now = nowISO();
+  return normaliseTask({
+    ...t,
+    id: uid(),
+    status: 'todo',
+    progress: 0,
+    actualHours: 0,
+    completedAt: null,
+    scheduledAt: null,
+    scheduledMinutes: null,
+    order: Date.now(),
+    createdAt: now,
+    updatedAt: now,
+    ...changes,
+  });
+}
+
+/**
+ * Copy tasks. Links between the copied tasks are kept between the copies; links to other tasks
+ * stay as they are. `suffix` marks the copies (" (copy)") when they land next to the originals.
+ */
+export async function copyTasks(ids: ID[], opts: { suffix?: string } = {}): Promise<Task[]> {
+  const originals = (await db.tasks.bulkGet(ids)).filter((t): t is Task => !!t);
+  const map = new Map(originals.map((t) => [t.id, uid()]));
+  const copies = originals.map((t, i) =>
+    freshCopy(t, {
+      id: map.get(t.id)!,
+      title: `${t.title}${opts.suffix ?? ' (copy)'}`,
+      dependencies: t.dependencies.map((d) => map.get(d) ?? d),
+      order: Date.now() + i,
+    }),
+  );
+  await db.tasks.bulkPut(copies);
+  return copies;
+}
+
+/**
+ * Copy a project with its tasks. Dates move by `shiftDays` (so the copy can start on a new date),
+ * every task starts again as To do, and links between its tasks are kept between the copies.
+ */
+export async function copyProject(id: ID, opts: { name: string; shiftDays: number; includeDone: boolean }): Promise<Project | null> {
+  const project = await db.projects.get(id);
+  if (!project) return null;
+  const shift = (d: string | null) => (d && opts.shiftDays ? toISODate(addDays(parseDate(d)!, opts.shiftDays)) : d);
+  const now = nowISO();
+  const copy: Project = {
+    ...project,
+    id: uid(),
+    name: opts.name.trim() || `${project.name} (copy)`,
+    status: 'planning',
+    progress: project.progressMode === 'manual' ? 0 : project.progress,
+    startDate: shift(project.startDate),
+    endDate: shift(project.endDate),
+    recurrence: null,
+    seriesId: null,
+    dependsOn: [],
+    createdAt: now,
+    updatedAt: now,
+  };
+  const tasks = (await db.tasks.where('projectId').equals(id).toArray()).filter((t) => opts.includeDone || t.status !== 'done');
+  const map = new Map(tasks.map((t) => [t.id, uid()]));
+  const copies = tasks.map((t, i) =>
+    freshCopy(t, {
+      id: map.get(t.id)!,
+      projectId: copy.id,
+      startDate: shift(t.startDate),
+      dueDate: shift(t.dueDate),
+      dependencies: t.dependencies.filter((d) => map.has(d)).map((d) => map.get(d)!),
+      order: t.order ?? Date.now() + i,
+    }),
+  );
+  await db.transaction('rw', [db.projects, db.tasks], async () => {
+    await db.projects.put(copy);
+    await db.tasks.bulkPut(copies);
+  });
+  return copy;
 }

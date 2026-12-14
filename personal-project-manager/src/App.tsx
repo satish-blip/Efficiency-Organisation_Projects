@@ -1,3 +1,4 @@
+import { BriefingPage } from '@/features/briefing/BriefingPage';
 import { lazy, Suspense } from 'react';
 import { AppShell } from '@/components/layout/AppShell';
 import { useRoute } from '@/hooks/useRoute';
@@ -40,6 +41,8 @@ export default function App() {
     switch (route.name) {
       case 'projects':
         return route.param ? <ProjectDetailPage id={route.param} /> : <ProjectsPage />;
+      case 'briefing':
+        return <BriefingPage />;
       case 'day':
         return <MyDayPage />;
       case 'tasks':

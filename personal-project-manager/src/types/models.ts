@@ -88,6 +88,8 @@ export interface Project {
   seriesId?: ID | null;
   /** Projects this one starts after (finish-to-start). Moving one of them moves this one too. */
   dependsOn?: ID[];
+  /** When to show a reminder notification, local "yyyy-MM-ddTHH:mm" (absent on older data). */
+  reminderAt?: string | null;
   createdAt: ISODateTime;
   updatedAt: ISODateTime;
 }
@@ -140,6 +142,8 @@ export interface Task {
   scheduledAt?: string | null;
   /** Length of that slot in minutes. Kept apart from the effort estimate, so planning a long task in a short block leaves its estimate alone. */
   scheduledMinutes?: number | null;
+  /** When to show a reminder notification, local "yyyy-MM-ddTHH:mm" (absent on older data). */
+  reminderAt?: string | null;
   /** Sort order inside a Kanban column. */
   order: number;
   completedAt: ISODateTime | null;

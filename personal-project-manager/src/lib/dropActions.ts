@@ -1,0 +1,221 @@
+import { addDays, nextMonday } from 'date-fns';
+import { db } from '@/db/database';
+import { saveGoal, saveNote, updateProject, updateTask } from '@/db/repository';
+import { celebrate } from '@/lib/confetti';
+import { atOf, clock, findFreeSlot, lengthOf } from '@/lib/dayPlan';
+import { parseDate, toISODate } from '@/lib/utils';
+import { toast } from '@/store/toast';
+import type { ID, ProjectStatus, Task, TaskStatus } from '@/types/models';
+import { PROJECT_STATUS_META, TASK_STATUS_META } from '@/lib/constants';
+
+/**
+ * What happens when something is dropped somewhere. Every action says what it did and offers Undo,
+ * so a drop in the wrong place costs one click.
+ */
+
+async function changeTask(id: ID, changes: Partial<Task>, title: (t: Task) => string, description?: string) {
+  const before = await db.tasks.get(id);
+  if (!before) return;
+  await updateTask(id, changes);
+  const restore: Partial<Task> = {};
+  for (const k of Object.keys(changes) as (keyof Task)[]) (restore as Record<string, unknown>)[k] = before[k];
+  toast(title(before), {
+    description: description ?? before.title,
+    action: { label: 'Undo', onClick: () => void updateTask(id, restore) },
+  });
+}
+
+export async function moveTaskToProject(taskId: ID, projectId: ID | null) {
+  const project = projectId ? await db.projects.get(projectId) : null;
+  const task = await db.tasks.get(taskId);
+  if (!task || task.projectId === projectId) return;
+  await changeTask(taskId, { projectId }, () => (project ? `Moved to ${project.name}` : 'Taken out of its project'));
+}
+
+export type DueWhen = 'today' | 'tomorrow' | 'next-week' | 'none';
+
+/** Give a task a new due date (its start moves with it, keeping the same length). */
+export async function setTaskDue(taskId: ID, when: DueWhen) {
+  const task = await db.tasks.get(taskId);
+  if (!task) return;
+  const today = new Date();
+  const target = when === 'today' ? today : when === 'tomorrow' ? addDays(today, 1) : when === 'next-week' ? nextMonday(today) : null;
+  const due = target ? toISODate(target) : null;
+  const changes: Partial<Task> = { dueDate: due };
+  const oldDue = parseDate(task.dueDate);
+  const oldStart = parseDate(task.startDate);
+  if (due && oldStart) {
+    const span = oldDue ? Math.max(0, Math.round((oldDue.getTime() - oldStart.getTime()) / 86_400_000)) : 0;
+    changes.startDate = toISODate(addDays(target!, -span));
+  }
+  const label = { today: 'Due today', tomorrow: 'Due tomorrow', 'next-week': 'Due next Monday', none: 'Date cleared' }[when];
+  await changeTask(taskId, changes, () => label);
+}
+
+export async function setTaskDueOn(taskId: ID, date: string) {
+  const task = await db.tasks.get(taskId);
+  if (!task || task.dueDate === date) return;
+  const oldDue = parseDate(task.dueDate);
+  const oldStart = parseDate(task.startDate);
+  const changes: Partial<Task> = { dueDate: date };
+  if (oldStart) {
+    const span = oldDue ? Math.max(0, Math.round((oldDue.getTime() - oldStart.getTime()) / 86_400_000)) : 0;
+    changes.startDate = toISODate(addDays(parseDate(date)!, -span));
+  }
+  await changeTask(taskId, changes, () => `Due ${parseDate(date)!.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}`);
+}
+
+export async function setTaskStatus(taskId: ID, status: TaskStatus) {
+  const task = await db.tasks.get(taskId);
+  if (!task || task.status === status) return;
+  await changeTask(taskId, { status, ...(status === 'done' ? { progress: 100 } : {}) }, () => (status === 'done' ? 'Done' : `Moved to ${TASK_STATUS_META[status].label}`));
+}
+
+export async function setTaskField(taskId: ID, changes: Partial<Task>, title: string) {
+  await changeTask(taskId, changes, () => title);
+}
+
+export async function addToSprint(taskId: ID) {
+  const task = await db.tasks.get(taskId);
+  if (!task) return;
+  if (task.inSprint) return void toast('Already in Focus', { description: task.title });
+  await changeTask(taskId, { inSprint: true }, () => 'Added to Focus', `${task.title} is now in the current sprint.`);
+}
+
+/** Put a task on My day for today, in the next free slot. */
+export async function planToday(taskId: ID) {
+  const task = await db.tasks.get(taskId);
+  if (!task) return;
+  const day = toISODate(new Date());
+  const all = await db.tasks.toArray();
+  const slot = findFreeSlot(all, day, task, new Date());
+  if (!slot) return void toast('No free time left today', { description: 'Open My day to fit it in by hand.' });
+  await changeTask(
+    taskId,
+    { scheduledAt: atOf(day, slot.start), ...(slot.length < lengthOf(task) ? { scheduledMinutes: slot.length } : {}) },
+    () => `On My day at ${clock(slot.start)}`,
+  );
+}
+
+export async function linkNoteToProject(noteId: ID, projectId: ID) {
+  const note = await db.notes.get(noteId);
+  const project = await db.projects.get(projectId);
+  if (!note || !project || note.projectId === projectId) return;
+  const before = { ...note };
+  await saveNote({ ...note, projectId, type: note.type === 'personal' ? 'project' : note.type, taskId: note.taskId && (await db.tasks.get(note.taskId))?.projectId === projectId ? note.taskId : null });
+  toast(`Note linked to ${project.name}`, { description: note.title, action: { label: 'Undo', onClick: () => void saveNote(before) } });
+}
+
+export async function linkNoteToTask(noteId: ID, taskId: ID) {
+  const note = await db.notes.get(noteId);
+  const task = await db.tasks.get(taskId);
+  if (!note || !task || note.taskId === taskId) return;
+  const before = { ...note };
+  await saveNote({ ...note, taskId, projectId: task.projectId ?? note.projectId, type: note.type === 'personal' ? 'task' : note.type });
+  toast('Note linked to task', { description: task.title, action: { label: 'Undo', onClick: () => void saveNote(before) } });
+}
+
+/** Link a project to a goal; with `fromGoalId`, move it from that goal. */
+export async function linkProjectToGoal(projectId: ID, goalId: ID, fromGoalId?: ID | null) {
+  const goal = await db.goals.get(goalId);
+  const project = await db.projects.get(projectId);
+  if (!goal || !project || fromGoalId === goalId) return;
+  const from = fromGoalId ? await db.goals.get(fromGoalId) : undefined;
+  if (goal.projectIds.includes(projectId) && !from) return void toast(`Already part of ${goal.title}`);
+  await saveGoal({ ...goal, projectIds: [...new Set([...goal.projectIds, projectId])] });
+  if (from) await saveGoal({ ...from, projectIds: from.projectIds.filter((x) => x !== projectId) });
+  toast(from ? `Moved to ${goal.title}` : `Linked to ${goal.title}`, {
+    description: project.name,
+    action: {
+      label: 'Undo',
+      onClick: () => {
+        void saveGoal(goal);
+        if (from) void saveGoal(from);
+      },
+    },
+  });
+}
+
+export async function unlinkProjectFromGoal(projectId: ID, goalId: ID) {
+  const goal = await db.goals.get(goalId);
+  if (!goal || !goal.projectIds.includes(projectId)) return;
+  await saveGoal({ ...goal, projectIds: goal.projectIds.filter((x) => x !== projectId) });
+  toast(`Removed from ${goal.title}`, { action: { label: 'Undo', onClick: () => void saveGoal(goal) } });
+}
+
+/** One task comes after another (drawn as an arrow on the timeline). */
+export async function addTaskDependency(taskId: ID, dependsOnId: ID) {
+  if (taskId === dependsOnId) return;
+  const task = await db.tasks.get(taskId);
+  const before = await db.tasks.get(dependsOnId);
+  if (!task || !before) return;
+  if (task.dependencies.includes(dependsOnId)) return void toast('Already linked', { description: `${task.title} comes after ${before.title}.` });
+  // Refuse a loop: the earlier task must not already (indirectly) wait for this one.
+  const all = new Map((await db.tasks.toArray()).map((t) => [t.id, t]));
+  const stack = [...before.dependencies];
+  const seen = new Set<ID>();
+  while (stack.length) {
+    const id = stack.pop()!;
+    if (id === taskId) return void toast('That would make a loop', { tone: 'error', description: `${before.title} already comes after ${task.title}.` });
+    if (seen.has(id)) continue;
+    seen.add(id);
+    stack.push(...(all.get(id)?.dependencies ?? []));
+  }
+  await changeTask(taskId, { dependencies: [...task.dependencies, dependsOnId] }, () => 'Linked', `${task.title} now comes after ${before.title}.`);
+}
+
+export async function setProjectStatus(projectId: ID, status: ProjectStatus) {
+  const project = await db.projects.get(projectId);
+  if (!project || project.status === status) return;
+  await updateProject(projectId, { status });
+  if (status === 'completed') celebrate();
+  toast(`${PROJECT_STATUS_META[status].label}`, { description: project.name, action: { label: 'Undo', onClick: () => void updateProject(projectId, { status: project.status }) } });
+}
+
+/** One project starts after another (moving the earlier one moves this one). */
+export async function addProjectDependency(projectId: ID, afterId: ID) {
+  if (projectId === afterId) return;
+  const project = await db.projects.get(projectId);
+  const before = await db.projects.get(afterId);
+  if (!project || !before) return;
+  const deps = project.dependsOn ?? [];
+  if (deps.includes(afterId)) return void toast('Already linked', { description: `${project.name} starts after ${before.name}.` });
+  const all = new Map((await db.projects.toArray()).map((p) => [p.id, p]));
+  const stack = [...(before.dependsOn ?? [])];
+  const seen = new Set<ID>();
+  while (stack.length) {
+    const id = stack.pop()!;
+    if (id === projectId) return void toast('That would make a loop', { tone: 'error', description: `${before.name} already starts after ${project.name}.` });
+    if (seen.has(id)) continue;
+    seen.add(id);
+    stack.push(...(all.get(id)?.dependsOn ?? []));
+  }
+  await updateProject(projectId, { dependsOn: [...deps, afterId] });
+  toast('Linked', { description: `${project.name} now starts after ${before.name}.`, action: { label: 'Undo', onClick: () => void updateProject(projectId, { dependsOn: deps }) } });
+}
+
+/** Plan several tasks on today's My day, in order, each in the next free slot. */
+export async function planManyToday(ids: ID[]) {
+  const day = toISODate(new Date());
+  const all = await db.tasks.toArray();
+  const working = new Map(all.map((t) => [t.id, t]));
+  const before: Task[] = [];
+  let placed = 0;
+  for (const id of ids) {
+    const t = working.get(id);
+    if (!t || t.scheduledAt?.startsWith(day)) continue;
+    const slot = findFreeSlot([...working.values()], day, t, new Date());
+    if (!slot) break;
+    before.push(t);
+    const next = { ...t, scheduledAt: atOf(day, slot.start), ...(slot.length < lengthOf(t) ? { scheduledMinutes: slot.length } : {}) };
+    working.set(id, next);
+    await updateTask(id, { scheduledAt: next.scheduledAt, scheduledMinutes: next.scheduledMinutes ?? t.scheduledMinutes ?? null });
+    placed++;
+  }
+  if (!placed) return void toast('Nothing new to plan', { description: 'They are already on My day, or today is full.' });
+  toast(`Planned ${placed} task${placed > 1 ? 's' : ''} on My day`, {
+    tone: 'success',
+    description: placed < ids.length ? 'The rest did not fit in today.' : undefined,
+    action: { label: 'Undo', onClick: () => void db.tasks.bulkPut(before) },
+  });
+}

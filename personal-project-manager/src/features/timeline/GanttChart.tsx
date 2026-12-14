@@ -14,6 +14,7 @@ import { navigate } from '@/hooks/useRoute';
 import { criticalPath } from '@/lib/criticalPath';
 import { TASK_STATUS_META } from '@/lib/constants';
 import { cn, parseDate, pluralize, toISODate } from '@/lib/utils';
+import { addProjectDependency, addTaskDependency } from '@/lib/dropActions';
 import type { Project, Task } from '@/types/models';
 
 export type Zoom = 'day' | 'week' | 'month' | 'quarter';
@@ -57,6 +58,28 @@ export function GanttChart({
   const [showCritical, setShowCritical] = usePersistentState('gantt-critical', true);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [drag, setDrag] = useState<{ id: string; mode: 'move' | 'resize' | 'start'; originX: number; delta: number; project?: boolean } | null>(null);
+  /** Dragging from a bar's link dot to another bar makes the second come after the first. */
+  const [link, setLink] = useState<{ id: string; project: boolean; x0: number; y0: number; x1: number; y1: number } | null>(null);
+  const startLink = (e: React.PointerEvent, id: string, project: boolean) => {
+    e.stopPropagation();
+    e.preventDefault(); // no text selection while drawing the link
+    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    setLink({ id, project, x0: r.left + r.width / 2, y0: r.top + r.height / 2, x1: e.clientX, y1: e.clientY });
+  };
+  const moveLink = (e: React.PointerEvent) => link && setLink({ ...link, x1: e.clientX, y1: e.clientY });
+  const endLink = async (e: React.PointerEvent) => {
+    if (!link) return;
+    const l = link;
+    setLink(null);
+    const el = document.elementsFromPoint(e.clientX, e.clientY).find((n) => (n as HTMLElement).dataset?.ganttId) as HTMLElement | undefined;
+    if (!el) return;
+    const target = el.dataset.ganttId!;
+    const targetIsProject = el.dataset.ganttKind === 'project';
+    if (targetIsProject !== l.project || target === l.id) return;
+    if (l.project) await addProjectDependency(target, l.id);
+    else await addTaskDependency(target, l.id);
+  };
   const scrollRef = useRef<HTMLDivElement>(null);
   const px = PX_PER_DAY[zoom];
 
@@ -334,6 +357,8 @@ export function GanttChart({
                           className={cn('absolute top-1/2 z-10 -translate-y-1/2 cursor-grab overflow-hidden rounded-full active:cursor-grabbing', projectsOnly ? 'h-[18px]' : 'h-3', drag?.id === r.id && 'opacity-80 shadow-lg')}
                           style={{ left: g.left, width: g.width, background: `${r.color}40` }}
                           aria-label={`Project bar ${r.label}`}
+                          data-gantt-id={r.project?.id}
+                          data-gantt-kind="project"
                         >
                           <span className="absolute inset-y-0 left-0" style={{ width: `${progress.get(r.id) ?? 0}%`, background: r.color }} />
                           <span onPointerDown={(e) => r.project && onPointerDown(e, r.project.id, 'start', true)} className="absolute inset-y-0 left-0 z-20 w-2 cursor-ew-resize hover:bg-white/40" aria-label={`Change ${r.label} start`} />
@@ -364,6 +389,8 @@ export function GanttChart({
                           style={{ left: g.left, width: g.width, background: `${r.color}40` }}
                           role="button"
                           aria-label={`Task bar ${t.title}`}
+                          data-gantt-id={t.id}
+                          data-gantt-kind="task"
                         >
                           <div className="absolute inset-y-0 left-0" style={{ width: `${t.progress}%`, background: r.color }} />
                           {g.width > 60 && <span className="relative z-10 truncate px-1.5 text-[0.66rem] font-medium text-white mix-blend-normal [text-shadow:0_1px_1px_rgba(0,0,0,0.35)]">{t.title}</span>}
@@ -372,6 +399,18 @@ export function GanttChart({
                         </div>
                       </Tooltip>
                     )}
+                    {g && ((t && !t.milestone && t.status !== 'done') || (r.kind === 'project' && r.project)) && (
+                      <span
+                        onPointerDown={(e) => startLink(e, t ? t.id : r.project!.id, !t)}
+                        onPointerMove={moveLink}
+                        onPointerUp={(e) => void endLink(e)}
+                        className={cn('absolute top-1/2 z-20 size-3 -translate-y-1/2 cursor-crosshair rounded-full border-2 bg-card opacity-0 transition-opacity group-hover:opacity-100 hover:scale-125', link?.id === (t ? t.id : r.id) && 'opacity-100')}
+                        style={{ left: g.left + g.width + 3, borderColor: r.color }}
+                        role="button"
+                        aria-label={`Link from ${r.label}: drag onto what comes after it`}
+                        title="Drag onto another bar to make it come after this one"
+                      />
+                    )}
                   </div>
                 </div>
               );
@@ -379,8 +418,14 @@ export function GanttChart({
           </div>
         </div>
       </div>
+      {link && (
+        <svg className="pointer-events-none fixed inset-0 z-[80] h-screen w-screen" aria-hidden>
+          <line x1={link.x0} y1={link.y0} x2={link.x1} y2={link.y1} stroke="var(--primary)" strokeWidth={2} strokeDasharray="5 4" />
+          <circle cx={link.x1} cy={link.y1} r={4} fill="var(--primary)" />
+        </svg>
+      )}
       <p className="text-[0.7rem] text-muted-foreground">
-        Drag a bar to move it (what comes after moves too), drag either edge to change its start or end, click to open. {tasks.length - scheduled.length > 0 && `${pluralize(tasks.length - scheduled.length, 'unscheduled task')} hidden.`}
+        Drag a bar to move it (what comes after moves too), drag either edge to change its start or end, drag the dot after a bar onto another bar to make that one come after it, click to open. {tasks.length - scheduled.length > 0 && `${pluralize(tasks.length - scheduled.length, 'unscheduled task')} hidden.`}
       </p>
     </div>
   );

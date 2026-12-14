@@ -1,5 +1,6 @@
+import { openCopyProject } from '@/components/forms/CopyProjectDialog';
 import { useMemo } from 'react';
-import { ArrowLeft, CalendarDays, CalendarPlus, ListTodo, Repeat, Clock, GanttChartSquare, KanbanSquare, NotebookPen, Pencil, Plus, Table2, Target, User, Wallet } from 'lucide-react';
+import { ArrowLeft, CalendarDays, CalendarPlus, Copy, ListTodo, Repeat, Clock, GanttChartSquare, KanbanSquare, NotebookPen, Pencil, Plus, Table2, Target, User, Wallet } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Ring } from '@/components/ui/progress';
@@ -78,6 +79,9 @@ export function ProjectDetailPage({ id }: { id: string }) {
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => openProject(id)}>
               <Pencil /> Edit
+            </Button>
+            <Button variant="outline" onClick={() => openCopyProject(id)} title="Copy this project and its tasks">
+              <Copy /> Copy
             </Button>
             <Button onClick={() => openQuickAdd({ projectId: id })}>
               <Plus /> Add task

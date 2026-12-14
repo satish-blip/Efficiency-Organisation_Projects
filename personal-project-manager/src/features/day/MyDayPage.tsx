@@ -38,18 +38,16 @@ import { usePersistentState } from '@/hooks/usePersistentState';
 import { updateTask } from '@/db/repository';
 import { isOverdue } from '@/lib/metrics';
 import { PRIORITY_RANK } from '@/lib/priority';
-import { cn, formatHours, parseDate, pluralize, slotMinutes, toISODate } from '@/lib/utils';
+import { cn, formatHours, parseDate, pluralize, toISODate } from '@/lib/utils';
+import { draggableProps, endDrag, TASK_MIME } from '@/lib/drag';
+import { atOf, clampStart, clock, END_HOUR, findFreeSlot, lengthOf, MIN_MINUTES, minutesOf, snap, SNAP, START_HOUR } from '@/lib/dayPlan';
 import { openQuickAdd, openTask } from '@/store/ui';
 import { startPomodoro } from '@/store/timer';
 import { toast } from '@/store/toast';
 import { useMinimalisticMode } from '@/lib/minimalMode';
 import type { ProjectCategory, Task } from '@/types/models';
 
-const START_HOUR = 6;
-const END_HOUR = 23;
 const HOUR_PX = 64;
-const SNAP = 15;
-const MIN_MINUTES = 30;
 const PX_PER_MIN = HOUR_PX / 60;
 
 const CATEGORY_ICON: Record<ProjectCategory, LucideIcon> = {
@@ -68,16 +66,6 @@ const BANDS = [
   { from: 12, to: 17, label: 'Afternoon', icon: Sun, tint: 'bg-sky-500/[0.035]' },
   { from: 17, to: END_HOUR, label: 'Evening', icon: Moon, tint: 'bg-indigo-500/[0.05]' },
 ];
-
-const minutesOf = (at: string) => {
-  const [h, m] = at.slice(11, 16).split(':').map(Number);
-  return h * 60 + m;
-};
-const atOf = (day: string, minutes: number) => `${day}T${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
-const clock = (minutes: number) => format(new Date(2000, 0, 1, Math.floor(minutes / 60), minutes % 60), 'H:mm');
-const snap = (m: number) => Math.round(m / SNAP) * SNAP;
-const clampStart = (m: number, len: number) => Math.max(START_HOUR * 60, Math.min(END_HOUR * 60 - len, m));
-const lengthOf = (t: Task) => Math.max(MIN_MINUTES, slotMinutes(t));
 
 interface Placed {
   task: Task;
@@ -174,29 +162,7 @@ export function MyDayPage() {
       });
   };
 
-  /**
-   * First free gap for the task, from now (today) or 9:00 (other days), never overlapping other cards.
-   * If no gap fits its full length, the first gap of at least 30 minutes is used and the block shortened.
-   */
-  const nextFree = (task: Task): { start: number; length: number } | null => {
-    const len = lengthOf(task);
-    const from = snap(today ? Math.max(START_HOUR * 60, now.getHours() * 60 + now.getMinutes() + 5) : 9 * 60);
-    const busy = placed
-      .filter((p) => p.task.status !== 'done' && p.task.id !== task.id)
-      .map((p) => [p.start, p.start + p.length] as const)
-      .sort((a, b) => a[0] - b[0]);
-    const gaps: { start: number; length: number }[] = [];
-    let t = from;
-    for (const [s, e] of busy) {
-      if (s > t) gaps.push({ start: t, length: s - t });
-      if (e > t) t = Math.ceil(e / SNAP) * SNAP;
-    }
-    if (END_HOUR * 60 > t) gaps.push({ start: t, length: END_HOUR * 60 - t });
-    const full = gaps.find((g) => g.length >= len);
-    if (full) return { start: full.start, length: len };
-    const part = gaps.find((g) => g.length >= MIN_MINUTES);
-    return part ? { start: part.start, length: Math.floor(part.length / SNAP) * SNAP } : null;
-  };
+  const nextFree = (task: Task) => findFreeSlot(tasks, day, task, today ? now : null);
 
   const placeNext = (task: Task) => {
     const slot = nextFree(task);
@@ -236,12 +202,12 @@ export function MyDayPage() {
 
   /* Native drag from the tray onto the day. */
   const onDragOver = (e: React.DragEvent) => {
-    if (!e.dataTransfer.types.includes('text/orbit-task')) return;
+    if (!e.dataTransfer.types.includes(TASK_MIME)) return;
     e.preventDefault();
     setHover(clampStart(snap(minutesAtY(e.clientY)), MIN_MINUTES));
   };
   const onDrop = (e: React.DragEvent) => {
-    const id = e.dataTransfer.getData('text/orbit-task');
+    const id = e.dataTransfer.getData(TASK_MIME);
     setHover(null);
     const task = tasks.find((t) => t.id === id);
     if (task) void schedule(task, minutesAtY(e.clientY));
@@ -303,12 +269,11 @@ export function MyDayPage() {
               return (
                 <div
                   key={t.id}
-                  draggable
-                  onDragStart={(e) => {
-                    e.dataTransfer.setData('text/orbit-task', t.id);
-                    e.dataTransfer.effectAllowed = 'move';
+                  {...draggableProps({ kind: 'task', id: t.id, label: t.title })}
+                  onDragEnd={() => {
+                    setHover(null);
+                    endDrag();
                   }}
-                  onDragEnd={() => setHover(null)}
                   className="group flex cursor-grab items-center gap-2 rounded-lg border bg-card p-2 shadow-[var(--shadow-soft)] transition-all hover:-translate-y-px hover:shadow-[var(--shadow-float)] active:cursor-grabbing"
                 >
                   <GripVertical className="size-3.5 shrink-0 text-muted-foreground/50" />

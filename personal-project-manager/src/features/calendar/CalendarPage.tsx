@@ -1,14 +1,17 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import FullCalendar from '@fullcalendar/react';
 import dayGridPlugin from '@fullcalendar/daygrid';
 import timeGridPlugin from '@fullcalendar/timegrid';
 import listPlugin from '@fullcalendar/list';
-import interactionPlugin from '@fullcalendar/interaction';
+import interactionPlugin, { Draggable, type DropArg } from '@fullcalendar/interaction';
 import type { EventClickArg, EventDropArg, EventInput } from '@fullcalendar/core';
 import { addDays, format } from 'date-fns';
 import type { EventResizeDoneArg } from '@fullcalendar/interaction';
 import type { Task } from '@/types/models';
-import { Calendar as CalendarIcon, Folder } from 'lucide-react';
+import { Calendar as CalendarIcon, Folder, GripVertical } from 'lucide-react';
+import { Segmented } from '@/components/ui/tabs';
+import { isOverdue } from '@/lib/metrics';
+import { setTaskDueOn } from '@/lib/dropActions';
 import { PageHeader } from '@/components/common/PageHeader';
 import { MultiSelect } from '@/components/common/MultiSelect';
 import { ProjectDot } from '@/components/common/badges';
@@ -31,6 +34,34 @@ export default function CalendarPage() {
   const [showSpans, setShowSpans] = usePersistentState('calendar-spans', false);
   const [showDone, setShowDone] = usePersistentState('calendar-done', true);
   const ref = useRef<FullCalendar>(null);
+  const trayRef = useRef<HTMLDivElement>(null);
+  const [trayTab, setTrayTab] = usePersistentState<'none' | 'overdue'>('calendar-tray', 'none');
+
+  // Tasks waiting for a date, to drag onto a day (or a time in week and day views).
+  const tray = useMemo(
+    () =>
+      tasks
+        .filter((t) => t.status !== 'done' && (trayTab === 'none' ? !t.dueDate : isOverdue(t)))
+        .sort((a, b) => a.title.localeCompare(b.title))
+        .slice(0, 60),
+    [tasks, trayTab],
+  );
+  useEffect(() => {
+    if (!trayRef.current) return;
+    const d = new Draggable(trayRef.current, {
+      itemSelector: '[data-fc-task]',
+      eventData: (el) => ({ title: el.getAttribute('data-title') ?? '', duration: '00:30', create: false }),
+    });
+    return () => d.destroy();
+  }, []);
+  /** A tray task dropped on a day gets that due date; on a time, it is also planned on My day. */
+  const onExternalDrop = async (arg: DropArg) => {
+    const id = arg.draggedEl.getAttribute('data-fc-task');
+    if (!id) return;
+    const day = format(arg.date, 'yyyy-MM-dd');
+    await setTaskDueOn(id, day);
+    if (!arg.allDay) await updateTask(id, { scheduledAt: format(arg.date, "yyyy-MM-dd'T'HH:mm") });
+  };
 
   const events = useMemo<EventInput[]>(() => {
     const inScope = (pid: string | null) => !projectIds.length || projectIds.includes(pid ?? 'none');
@@ -160,7 +191,8 @@ export default function CalendarPage() {
           <span>✓ Done</span>
         </span>
       </div>
-      <Card className="p-3 sm:p-4">
+      <div className="grid gap-3 xl:grid-cols-[1fr_250px]">
+      <Card className="min-w-0 p-3 sm:p-4">
         <FullCalendar
           ref={ref}
           plugins={[dayGridPlugin, timeGridPlugin, listPlugin, interactionPlugin]}
@@ -180,8 +212,36 @@ export default function CalendarPage() {
           nowIndicator
           weekNumbers={false}
           eventDisplay="block"
+          droppable
+          drop={(a) => void onExternalDrop(a)}
         />
       </Card>
+      <Card className="flex flex-col p-3 xl:max-h-[calc(100dvh-220px)]" data-calendar-tray>
+        <p className="mb-2 text-[0.8rem] font-semibold">To schedule</p>
+        <Segmented size="sm" value={trayTab} onChange={setTrayTab} options={[{ value: 'none', label: 'No date' }, { value: 'overdue', label: 'Overdue' }]} />
+        <p className="my-2 text-[0.68rem] text-muted-foreground">Drag onto a day to set its due date, or onto a time (week and day views) to plan it then.</p>
+        <div ref={trayRef} className="flex-1 space-y-1.5 overflow-y-auto">
+          {tray.length === 0 && <p className="py-6 text-center text-xs text-muted-foreground">{trayTab === 'none' ? 'Every open task has a date.' : 'Nothing overdue.'}</p>}
+          {tray.map((t) => {
+            const p = t.projectId ? projectById.get(t.projectId) : undefined;
+            return (
+              <div
+                key={t.id}
+                data-fc-task={t.id}
+                data-title={t.title}
+                onDoubleClick={() => openTask(t.id)}
+                className="flex cursor-grab items-center gap-1.5 rounded-lg border bg-card px-2 py-1.5 text-[0.78rem] shadow-[var(--shadow-soft)] hover:border-primary/40 active:cursor-grabbing"
+                title="Drag onto the calendar · double-click to open"
+              >
+                <GripVertical className="size-3.5 shrink-0 text-muted-foreground/50" />
+                {p && <ProjectDot color={p.color} />}
+                <span className="min-w-0 flex-1 truncate">{t.title}</span>
+              </div>
+            );
+          })}
+        </div>
+      </Card>
+      </div>
     </div>
   );
 }

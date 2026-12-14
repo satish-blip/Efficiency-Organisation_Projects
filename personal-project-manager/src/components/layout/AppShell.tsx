@@ -11,33 +11,14 @@ import { ProjectDialog } from '@/components/forms/ProjectDialog';
 import { GoalDialog } from '@/components/forms/GoalDialog';
 import { StartFreshDialog } from '@/components/forms/StartFreshDialog';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { DropDock } from '@/components/common/DropDock';
+import { CopyProjectDialog } from '@/components/forms/CopyProjectDialog';
 import { useGlobalShortcuts } from '@/hooks/useShortcuts';
 import { useRoute } from '@/hooks/useRoute';
 import { uiStore, useUI } from '@/store/ui';
 import { tickPomodoro } from '@/store/timer';
-import { useWorkspace } from '@/hooks/useData';
-import { notify } from '@/lib/notifications';
-import { isOverdue } from '@/lib/metrics';
-import { getSettings } from '@/store/settings';
-import { todayISO } from '@/lib/utils';
+import { useReminders } from '@/lib/reminders';
 import { useMinimalisticMode } from '@/lib/minimalMode';
-
-/** Remind once a day about tasks due today and overdue work (local notifications). */
-function useDueReminders() {
-  const { tasks, loaded } = useWorkspace();
-  useEffect(() => {
-    if (!loaded || !getSettings().notifications) return;
-    const key = 'orbit:reminded';
-    const today = todayISO();
-    if (localStorage.getItem(key) === today) return;
-    const dueToday = tasks.filter((t) => t.status !== 'done' && t.dueDate === today).length;
-    const overdue = tasks.filter((t) => isOverdue(t)).length;
-    if (dueToday + overdue > 0) {
-      void notify('Today in Orbit', `${dueToday} due today · ${overdue} overdue`, 'daily-digest');
-      localStorage.setItem(key, today);
-    }
-  }, [tasks, loaded]);
-}
 
 export function AppShell({ children }: { children: ReactNode }) {
   const route = useRoute();
@@ -45,7 +26,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const focus = route.name === 'focus';
   const [minimal] = useMinimalisticMode();
   useGlobalShortcuts();
-  useDueReminders();
+  useReminders();
 
   useEffect(() => {
     const id = setInterval(() => void tickPomodoro(), 1000);
@@ -96,6 +77,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       <GoalDialog />
       <StartFreshDialog />
       <Toaster />
+      <DropDock />
+      <CopyProjectDialog />
     </TooltipProvider>
     </MotionConfig>
   );

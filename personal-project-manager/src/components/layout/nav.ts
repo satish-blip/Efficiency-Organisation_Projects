@@ -12,6 +12,7 @@ import {
   Sun,
   Target,
   Crosshair,
+  Newspaper,
   type LucideIcon,
 } from 'lucide-react';
 import type { RouteName } from '@/hooks/useRoute';
@@ -25,6 +26,7 @@ export interface NavItem {
 
 export const NAV_ITEMS: NavItem[] = [
   { name: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, shortcut: 'G D' },
+  { name: 'briefing', label: 'Briefing', icon: Newspaper, shortcut: 'G I' },
   { name: 'day', label: 'My day', icon: Sun, shortcut: 'G Y' },
   { name: 'projects', label: 'Projects', icon: FolderKanban, shortcut: 'G P' },
   { name: 'tasks', label: 'Tasks', icon: CheckSquare, shortcut: 'G T' },

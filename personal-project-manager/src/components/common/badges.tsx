@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowDown, ArrowUp, ChevronsUp, Diamond, Equal, Repeat } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowUp, Bell, ChevronsUp, Diamond, Equal, Repeat } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Tooltip } from '@/components/ui/tooltip';
 import { PRIORITY_META, PROJECT_STATUS_META, TASK_STATUS_META } from '@/lib/constants';
@@ -79,6 +79,11 @@ export function TaskMarkers({ task }: { task: Task }) {
       {task.milestone && (
         <Tooltip content="Milestone">
           <Diamond className="size-3 shrink-0 fill-amber-500 text-amber-500" />
+        </Tooltip>
+      )}
+      {task.reminderAt && task.status !== 'done' && (
+        <Tooltip content={`Reminder ${task.reminderAt.slice(0, 10)} ${task.reminderAt.slice(11, 16)}`}>
+          <Bell className="size-3 shrink-0 text-primary" />
         </Tooltip>
       )}
       {task.recurrence && (

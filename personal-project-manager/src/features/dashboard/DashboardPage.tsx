@@ -1,7 +1,8 @@
+import { draggableProps } from '@/lib/drag';
 import { useMemo } from 'react';
 import { Bar, Doughnut, Line } from 'react-chartjs-2';
 import { format } from 'date-fns';
-import { AlarmClock, CalendarClock, Check, CheckCircle2, ChevronRight, Flame, FolderKanban, ListTodo, Sparkles, Target, TrendingUp, X } from 'lucide-react';
+import { AlarmClock, CalendarClock, Check, CheckCircle2, ChevronRight, Flame, FolderKanban, ListTodo, Newspaper, Sparkles, Target, TrendingUp, X } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Progress, Ring } from '@/components/ui/progress';
@@ -74,6 +75,9 @@ export function DashboardPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2 no-print">
+          <Button variant="outline" onClick={() => navigate('briefing')}>
+            <Newspaper /> Today's briefing
+          </Button>
           <AdvancedOptions label="More actions" className="eo-adv-inline">
             <Button variant="outline" onClick={() => openProject(null)}>
               <FolderKanban /> New project
@@ -98,7 +102,7 @@ export function DashboardPage() {
               {today.map((t, i) => {
                 const p = t.projectId ? projectById.get(t.projectId) : undefined;
                 return (
-                  <li key={t.id}>
+                  <li key={t.id} {...draggableProps({ kind: 'task', id: t.id, label: t.title })} className="cursor-grab active:cursor-grabbing">
                     <button onClick={() => openTask(t.id)} className="flex min-h-12 w-full items-center gap-3 px-4 py-3 text-left hover:bg-accent/50 cursor-pointer">
                       <span className="w-5 text-sm font-semibold text-muted-foreground">{i + 1}</span>
                       <span className="min-w-0 flex-1">
@@ -151,7 +155,7 @@ export function DashboardPage() {
             {upNext.map((t) => {
               const p = t.projectId ? projectById.get(t.projectId) : undefined;
               return (
-                <div key={t.id} className="group flex w-full items-center gap-3 px-5 py-2.5 transition-colors hover:bg-accent/50">
+                <div key={t.id} {...draggableProps({ kind: 'task', id: t.id, label: t.title })} className="group flex w-full cursor-grab items-center gap-3 px-5 py-2.5 transition-colors hover:bg-accent/50 active:cursor-grabbing">
                   <button
                     onClick={async () => {
                       await updateTask(t.id, { status: 'done' });
@@ -218,7 +222,7 @@ export function DashboardPage() {
             <CardContent className="space-y-1 px-3">
               {deadlines.length === 0 && <p className="px-2 py-4 text-xs text-muted-foreground">Nothing due in the next two weeks.</p>}
               {deadlines.map((t) => (
-                <button key={t.id} onClick={() => openTask(t.id)} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[0.8rem] hover:bg-accent/60 cursor-pointer">
+                <button key={t.id} {...draggableProps({ kind: 'task', id: t.id, label: t.title })} onClick={() => openTask(t.id)} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[0.8rem] hover:bg-accent/60 cursor-pointer">
                   <ProjectDot color={t.projectId ? projectById.get(t.projectId)?.color : undefined} />
                   <span className={cn('flex-1 truncate', t.milestone && 'font-medium')}>{t.title}</span>
                   <DueLabel task={t} className="text-xs" />

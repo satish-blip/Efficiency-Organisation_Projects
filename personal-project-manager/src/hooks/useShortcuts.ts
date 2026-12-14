@@ -13,6 +13,7 @@ import { applyTheme, getSettings, updateSettings } from '@/store/settings';
 
 export const GOTO_KEYS: Record<string, RouteName> = {
   d: 'dashboard',
+  i: 'briefing',
   y: 'day',
   p: 'projects',
   t: 'tasks',

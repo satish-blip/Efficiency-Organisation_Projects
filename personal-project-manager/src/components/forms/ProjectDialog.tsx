@@ -1,3 +1,4 @@
+import { ReminderPicker } from '@/components/common/ReminderPicker';
 import { useEffect, useState } from 'react';
 import { Award, Brain, Briefcase, Code2, FlaskConical, LayoutTemplate, Link2, Plus, Repeat, Target, Trash2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -190,6 +191,9 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
         </Field>
         <Field label="End date">
           <Input type="date" value={draft.endDate ?? ''} onChange={(e) => set({ endDate: e.target.value || null })} />
+        </Field>
+        <Field label="Remind me" className="sm:col-span-2" hint="A notification on this computer at that time.">
+          <ReminderPicker value={draft.reminderAt} due={draft.endDate} onChange={(v) => set({ reminderAt: v })} />
         </Field>
         {startDays !== 0 && openDated > 0 && (
           <label className="flex items-center gap-2 text-xs sm:col-span-2">
