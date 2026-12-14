@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   closestCorners,
   DndContext,
@@ -36,9 +36,13 @@ function buildColumns(tasks: Task[]): Columns {
   return cols;
 }
 
+/** On a project's own board every card is in that project, so the cards leave its name out. */
+const HideProject = createContext(false);
+
 function TaskCard({ task, overlay }: { task: Task; overlay?: boolean }) {
   const { projectById } = useWorkspace();
-  const p = task.projectId ? projectById.get(task.projectId) : undefined;
+  const hideProject = useContext(HideProject);
+  const p = task.projectId && !hideProject ? projectById.get(task.projectId) : undefined;
   const checks = checklistStats(task.notes);
   return (
     <div
@@ -163,7 +167,7 @@ function Column({ status, ids, byId }: { status: TaskStatus; ids: string[]; byId
 }
 
 /** Kanban board: drag between columns to change status, within a column to reorder. */
-export function KanbanBoard({ tasks }: { tasks: Task[] }) {
+export function KanbanBoard({ tasks, hideProject = false }: { tasks: Task[]; hideProject?: boolean }) {
   const byId = useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
   const [columns, setColumns] = useState<Columns>(() => buildColumns(tasks));
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -232,6 +236,7 @@ export function KanbanBoard({ tasks }: { tasks: Task[] }) {
   const active = activeId ? byId.get(activeId) : undefined;
 
   return (
+    <HideProject.Provider value={hideProject}>
     <DndContext sensors={sensors} collisionDetection={closestCorners} onDragStart={onDragStart} onDragOver={onDragOver} onDragEnd={(e) => void onDragEnd(e)} onDragCancel={() => setActiveId(null)}>
       <div className="flex gap-3 overflow-x-auto pb-2">
         {TASK_STATUSES.map((s) => (
@@ -240,5 +245,6 @@ export function KanbanBoard({ tasks }: { tasks: Task[] }) {
       </div>
       <DragOverlay dropAnimation={{ duration: 180, easing: 'cubic-bezier(0.2, 0, 0, 1)' }}>{active ? <TaskCard task={active} overlay /> : null}</DragOverlay>
     </DndContext>
+    </HideProject.Provider>
   );
 }

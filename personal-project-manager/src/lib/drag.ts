@@ -24,11 +24,19 @@ const KIND_PREFIX = 'application/x-orbit-kind-';
 /** My day reads this type for tasks dropped onto its grid. */
 export const TASK_MIME = 'text/orbit-task';
 
-const dragStore = createStore<{ item: DragItem | null }>({ item: null });
+/** Where the dragged card sat on screen when it was picked up, so the dock can open beside it. */
+export interface DragOrigin {
+  x: number;
+  top: number;
+  bottom: number;
+}
+
+const dragStore = createStore<{ item: DragItem | null; origin: DragOrigin | null }>({ item: null, origin: null });
 
 export const useDragging = (): DragItem | null => useStore(dragStore, (s) => s.item);
+export const useDragOrigin = (): DragOrigin | null => useStore(dragStore, (s) => s.origin);
 export const getDragging = (): DragItem | null => dragStore.get().item;
-export const endDrag = () => dragStore.set({ item: null });
+export const endDrag = () => dragStore.set({ item: null, origin: null });
 
 /** Props for an element that can be picked up. Spread onto any element (or a drag handle). */
 export function draggableProps(item: DragItem) {
@@ -45,8 +53,10 @@ export function draggableProps(item: DragItem) {
       // A small drag handle shows the whole row or card it belongs to under the pointer.
       const preview = (e.currentTarget as HTMLElement).closest('[data-drag-preview]');
       if (preview && preview !== e.currentTarget) e.dataTransfer.setDragImage(preview, 24, 18);
+      const card = ((preview as HTMLElement | null) ?? (e.currentTarget as HTMLElement)).getBoundingClientRect();
+      const origin: DragOrigin = { x: e.clientX || card.left + card.width / 2, top: card.top, bottom: card.bottom };
       // Defer so the browser takes its drag image before the page re-renders with drop targets.
-      requestAnimationFrame(() => dragStore.set({ item }));
+      requestAnimationFrame(() => dragStore.set({ item, origin }));
     },
     onDragEnd: () => endDrag(),
     'data-drag-kind': item.kind,

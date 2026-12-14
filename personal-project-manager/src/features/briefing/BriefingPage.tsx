@@ -122,7 +122,7 @@ export function BriefingPage() {
             </div>
             {b.plan.length > 0 && (
               <Button size="sm" onClick={() => void planManyToday(b.plan.map((i) => i.task.id))}>
-                <CalendarCheck2 /> Put on My day
+                <CalendarCheck2 /> Plan on Today
               </Button>
             )}
           </CardHeader>

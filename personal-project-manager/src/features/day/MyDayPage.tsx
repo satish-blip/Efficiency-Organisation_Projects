@@ -11,6 +11,8 @@ import {
   Clock,
   Code2,
   Coffee,
+  Crosshair,
+  Newspaper,
   FlaskConical,
   GripVertical,
   Heart,
@@ -27,7 +29,7 @@ import {
 } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { QuickCaptureBar } from '@/components/common/QuickCaptureBar';
-import { PriorityBadge } from '@/components/common/badges';
+import { PRIORITY_META } from '@/lib/constants';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -42,7 +44,7 @@ import { cn, formatHours, parseDate, pluralize, toISODate } from '@/lib/utils';
 import { draggableProps, endDrag, TASK_MIME } from '@/lib/drag';
 import { atOf, clampStart, clock, END_HOUR, findFreeSlot, lengthOf, MIN_MINUTES, minutesOf, snap, SNAP, START_HOUR } from '@/lib/dayPlan';
 import { openQuickAdd, openTask } from '@/store/ui';
-import { startPomodoro } from '@/store/timer';
+import { pomodoroStore, startPomodoro } from '@/store/timer';
 import { toast } from '@/store/toast';
 import { useMinimalisticMode } from '@/lib/minimalMode';
 import type { ProjectCategory, Task } from '@/types/models';
@@ -102,7 +104,7 @@ function layout(items: { task: Task; start: number; length: number }[]): Placed[
 }
 
 /**
- * My day: the day laid out by time. Tasks are floating cards: drag one to another time, drag its
+ * Today: the day laid out by time, with Focus mode one click away (and the morning briefing). Tasks are floating cards: drag one to another time, drag its
  * bottom edge to change how long it takes, drag it back to the tray to unschedule. Tray tasks are
  * dragged onto the day, or placed in the next free slot with one click.
  */
@@ -140,7 +142,7 @@ export function MyDayPage() {
     const q = query.trim().toLowerCase();
     const list =
       trayTab === 'day'
-        ? open.filter((t) => t.dueDate === day || (today && (isOverdue(t) || t.inSprint || t.status === 'in_progress')))
+        ? open.filter((t) => t.dueDate === day || (today && (isOverdue(t) || t.status === 'in_progress')))
         : open.filter((t) => !q || t.title.toLowerCase().includes(q));
     return list.sort((a, b) => PRIORITY_RANK[b.priority] - PRIORITY_RANK[a.priority] || (a.dueDate ?? '9').localeCompare(b.dueDate ?? '9')).slice(0, trayTab === 'all' ? 40 : 100);
   }, [tasks, day, today, trayTab, query]);
@@ -221,10 +223,24 @@ export function MyDayPage() {
     <div onPointerMove={onPointerMove} onPointerUp={() => void onPointerUp()}>
       <PageHeader
         icon={<Sun />}
-        title="My day"
+        title={today ? 'Today' : format(date, 'EEEE')}
         description={`${format(date, 'EEEE d MMMM')} · ${pluralize(scheduled.length - doneCount, 'thing')} planned · ${formatHours(plannedMinutes / 60)}${doneCount ? ` · ${doneCount} done` : ''}`}
         actions={
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button
+              onClick={() => {
+                const first = placed.filter((x) => x.task.status !== 'done').sort((a, b) => a.start - b.start)[0]?.task;
+                if (first && !pomodoroStore.get().taskId) pomodoroStore.set({ taskId: first.id });
+                navigate('focus');
+              }}
+              title="Full-screen focus with a Pomodoro timer (F)"
+            >
+              <Crosshair /> Focus mode
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => navigate('briefing')} title="Morning briefing (G I)">
+              <Newspaper /> Briefing
+            </Button>
+            <span className="mx-0.5 hidden h-5 w-px bg-border sm:block" />
             <Button variant="outline" size="icon-sm" onClick={() => go(-1)} aria-label="Previous day">
               <ChevronLeft />
             </Button>
@@ -234,14 +250,14 @@ export function MyDayPage() {
             <Button variant="outline" size="icon-sm" onClick={() => go(1)} aria-label="Next day">
               <ChevronRight />
             </Button>
-            <Input type="date" value={day} onChange={(e) => e.target.value && setDay(e.target.value)} className="h-8 w-[9.5rem] text-xs" aria-label="Pick a day" />
+            <Input type="date" value={day} onChange={(e) => e.target.value && setDay(e.target.value)} className="hidden h-8 w-[9.5rem] text-xs sm:block" aria-label="Pick a day" />
           </div>
         }
       />
 
-      <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
-        {/* Tray */}
-        <Card data-tray="true" className={cn('flex flex-col overflow-hidden lg:h-[calc(100dvh-170px)]', drag?.overTray && 'ring-2 ring-primary/50')}>
+      <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
+        {/* Tray: beside the day on wide screens, below it on phones so the schedule comes first. */}
+        <Card data-tray="true" className={cn('order-2 flex max-h-[70dvh] flex-col overflow-hidden lg:order-1 lg:h-[calc(100dvh-170px)] lg:max-h-none', drag?.overTray && 'ring-2 ring-primary/50')}>
           <div className="space-y-2 border-b p-3" data-tray="true">
             <p className="text-xs font-semibold">To place</p>
             <Segmented
@@ -280,14 +296,14 @@ export function MyDayPage() {
                   <span className="flex size-7 shrink-0 items-center justify-center rounded-md" style={{ background: `${p?.color ?? '#8b8d98'}1f`, color: p?.color ?? '#8b8d98' }}>
                     <Icon className="size-3.5" />
                   </span>
-                  <button onClick={() => openTask(t.id)} className="min-w-0 flex-1 text-left cursor-pointer">
-                    <span className="block truncate text-[0.8rem] font-medium">{t.title}</span>
+                  <button onClick={() => openTask(t.id)} className="min-w-0 flex-1 text-left cursor-pointer" title={t.title}>
+                    <span className="line-clamp-2 text-[0.8rem] font-medium leading-snug">{t.title}</span>
                     <span className="flex items-center gap-1.5 text-[0.68rem] text-muted-foreground">
                       <Clock className="size-3" /> {formatHours(lengthOf(t) / 60)}
                       {isOverdue(t) && <span className="text-red-600 dark:text-red-400">overdue</span>}
                     </span>
                   </button>
-                  <PriorityBadge priority={t.priority} compact />
+                  <span className="size-2 shrink-0 rounded-full" style={{ background: PRIORITY_META[t.priority].color }} title={`${PRIORITY_META[t.priority].label} priority`} />
                   <button onClick={() => placeNext(t)} className="rounded-md p-1 text-primary hover:bg-primary/10 cursor-pointer" aria-label={`Place ${t.title} in the next free slot`} title="Next free slot">
                     <Plus className="size-4" />
                   </button>
@@ -301,8 +317,16 @@ export function MyDayPage() {
         </Card>
 
         {/* The day */}
-        <Card className="overflow-hidden">
-          <div ref={scrollRef} className="relative overflow-y-auto lg:h-[calc(100dvh-170px)] max-h-[75dvh] lg:max-h-none">
+        <Card className="order-1 overflow-hidden lg:order-2">
+          {scheduled.length === 0 && (
+            <div className="flex items-center gap-3 border-b bg-muted/30 px-4 py-2.5">
+              <Coffee className="size-4 shrink-0 text-muted-foreground" />
+              <p className="text-xs text-muted-foreground">
+                <span className="font-medium text-foreground">Nothing planned yet.</span> Drag tasks onto a time, press + on one, or double-click a time to add something new.
+              </p>
+            </div>
+          )}
+          <div ref={scrollRef} className="relative overflow-y-auto lg:h-[calc(100dvh-170px)] max-h-[65dvh] lg:max-h-none">
             <div className="relative flex" style={{ height }}>
               {/* Hour gutter with morning / afternoon / evening bands */}
               <div className="relative w-16 shrink-0 border-r">
@@ -346,14 +370,6 @@ export function MyDayPage() {
                 {hover !== null && (
                   <div className="pointer-events-none absolute inset-x-2 z-10 rounded-lg border-2 border-dashed border-primary/60 bg-primary/10" style={{ top: (hover - START_HOUR * 60) * PX_PER_MIN, height: MIN_MINUTES * PX_PER_MIN }}>
                     <span className="m-1 inline-block rounded bg-primary px-1 text-[0.65rem] font-semibold text-primary-foreground">{clock(hover)}</span>
-                  </div>
-                )}
-
-                {scheduled.length === 0 && hover === null && (
-                  <div className="pointer-events-none absolute inset-x-6 top-[22%] flex flex-col items-center gap-2 rounded-xl border border-dashed bg-card/70 p-6 text-center">
-                    <Coffee className="size-6 text-muted-foreground" />
-                    <p className="text-sm font-medium">Nothing planned yet</p>
-                    <p className="text-xs text-muted-foreground">Drag tasks here from the left, press + on one, or double-click a time to add something new.</p>
                   </div>
                 )}
 
@@ -441,7 +457,7 @@ export function MyDayPage() {
         </Card>
       </div>
       <p className="mt-2 text-[0.7rem] text-muted-foreground">
-        Drag a card to another time, drag its bottom edge to change how long it takes, or drag it back to the list to take it off the day. Double-click a time to add something new there.
+        Drag a card to another time, drag its bottom edge to change how long it takes, or drag it back to the list to take it off the day.
       </p>
     </div>
   );

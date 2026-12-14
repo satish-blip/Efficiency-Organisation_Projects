@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, CircleDot, Columns3, Copy, Flag, Folder, GripVertical, Link2, Maximize2, Plus, Trash2, X, Zap } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, CircleDot, Columns3, Copy, Flag, Folder, GripVertical, Link2, Maximize2, Trash2, X } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -9,14 +9,13 @@ import { ProjectDot, TagList, TaskMarkers } from '@/components/common/badges';
 import { DateCell, NumberCell, PriorityCell, ProgressCell, ProjectCell, StatusCell, TitleCell } from './cells';
 import { useWorkspace } from '@/hooks/useData';
 import { usePersistentState } from '@/hooks/usePersistentState';
-import { bulkUpdateTasks, chainTasks, copyTasks, deleteTasks, newTask, saveTask, updateTask } from '@/db/repository';
+import { bulkUpdateTasks, chainTasks, copyTasks, deleteTasks, updateTask } from '@/db/repository';
 import { db } from '@/db/database';
 import { openTask } from '@/store/ui';
 import { toast } from '@/store/toast';
 import { PRIORITY_META, TASK_STATUS_META } from '@/lib/constants';
 import { openDependencyCount } from '@/lib/filters';
-import { riskLabel, riskScore, suggestUrgency } from '@/lib/priority';
-import { parseQuickAdd, quickTaskFields } from '@/lib/quickParse';
+import { riskLabel, riskScore } from '@/lib/priority';
 import { PRIORITIES, TASK_STATUSES, type Task, type TaskSort, type TaskSortKey } from '@/types/models';
 import { cn, formatHours, pluralize, sum } from '@/lib/utils';
 import { ListChecks } from 'lucide-react';
@@ -37,7 +36,7 @@ function GroupDrop({ label, defaults, enabled, children }: { label: string; defa
   );
 }
 
-type ColumnId = 'project' | 'status' | 'priority' | 'due' | 'progress' | 'estimated' | 'actual' | 'tags' | 'risk' | 'owner';
+type ColumnId = 'project' | 'status' | 'priority' | 'due' | 'progress' | 'estimated' | 'actual' | 'tags' | 'risk';
 
 interface ColumnDef {
   id: ColumnId;
@@ -56,7 +55,6 @@ const COLUMNS: ColumnDef[] = [
   { id: 'actual', label: 'Actual', width: '88px', sortKey: 'actual' },
   { id: 'risk', label: 'Risk', width: '84px', sortKey: 'risk' },
   { id: 'tags', label: 'Tags', width: '160px' },
-  { id: 'owner', label: 'Owner', width: '100px' },
 ];
 
 const DEFAULT_VISIBLE: ColumnId[] = ['project', 'status', 'priority', 'due', 'progress', 'estimated', 'actual'];
@@ -68,7 +66,6 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
   const [visible, setVisible] = usePersistentState<ColumnId[]>('table-columns', DEFAULT_VISIBLE);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
-  const [adding, setAdding] = useState<Record<string, string>>({});
   // The group header already names the project, so the column would only repeat it.
   const cols = COLUMNS.filter((c) => visible.includes(c.id) && !(groupBy === 'project' && c.id === 'project'));
   const template = `52px minmax(260px,1fr) ${cols.map((c) => c.width).join(' ')}`;
@@ -147,8 +144,6 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
             <TagList tags={t.tags} max={2} />
           </span>
         );
-      case 'owner':
-        return <span className="flex h-full items-center truncate px-2 text-[0.78rem] text-muted-foreground">{t.owner}</span>;
     }
   };
 
@@ -162,11 +157,12 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
 
   return (
     <div className="relative">
-      <div className="mb-2 flex items-center justify-end">
+      {/* Column picker sits at the right end of the table's own header row, not on a row of its own. */}
+      <div className="absolute right-1.5 top-1 z-20">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="sm">
-              <Columns3 /> Columns
+            <Button variant="ghost" size="icon-sm" aria-label="Choose columns" title="Choose columns">
+              <Columns3 />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
@@ -182,7 +178,7 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
 
       <div className="overflow-x-auto rounded-xl border bg-card shadow-[var(--shadow-soft)]">
         <div className="min-w-fit">
-          <div className="sticky top-0 z-10 grid h-9 items-center border-b bg-muted/40" style={{ gridTemplateColumns: template }}>
+          <div className="sticky top-0 z-10 grid h-9 items-center border-b bg-muted/40 pr-9" style={{ gridTemplateColumns: template }}>
             <div className="flex justify-center">
               <Checkbox checked={allSelected ? true : selected.size ? 'indeterminate' : false} onCheckedChange={(c) => setSelected(c ? new Set(tasks.map((t) => t.id)) : new Set())} aria-label="Select all" />
             </div>
@@ -239,27 +235,6 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
                           ))}
                         </div>
                       ))}
-                      <div className="grid h-9 items-center border-b" style={{ gridTemplateColumns: template }}>
-                        <div className="flex justify-center">
-                          <Plus className="size-3.5 text-muted-foreground" />
-                        </div>
-                        <input
-                          value={adding[g.key] ?? ''}
-                          onChange={(e) => setAdding((a) => ({ ...a, [g.key]: e.target.value }))}
-                          onKeyDown={async (e) => {
-                            const title = (adding[g.key] ?? '').trim();
-                            if (e.key === 'Enter' && title) {
-                              const f = quickTaskFields(parseQuickAdd(title, projects), {}, g.defaults);
-                              if (!f.title) return;
-                              await saveTask(newTask({ ...f, urgency: suggestUrgency(f.dueDate ?? null) }));
-                              setAdding((a) => ({ ...a, [g.key]: '' }));
-                            }
-                          }}
-                          placeholder="+ Add task (try: Call bank fri !high)"
-                          className="bg-transparent px-1 text-[0.8rem] outline-none placeholder:text-muted-foreground/60"
-                          aria-label={`Add task to ${g.label}`}
-                        />
-                      </div>
                     </motion.div>
                   )}
                 </AnimatePresence>
@@ -294,7 +269,6 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent>
-                <DropdownMenuItem onSelect={() => void bulkUpdateTasks(ids, { priorityOverride: false })}>Smart (from score)</DropdownMenuItem>
                 {PRIORITIES.map((p) => (
                   <DropdownMenuItem key={p} onSelect={() => void bulkUpdateTasks(ids, { priority: p, priorityOverride: true })}>
                     <span className="size-2.5 rounded-sm" style={{ background: PRIORITY_META[p].color }} /> {PRIORITY_META[p].label}
@@ -317,9 +291,6 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
-            <Button variant="ghost" size="sm" onClick={() => void bulkUpdateTasks(ids, { inSprint: true }).then(() => toast('Added to sprint', { tone: 'success' }))}>
-              <Zap /> Sprint
-            </Button>
             <Button
               variant="ghost"
               size="sm"

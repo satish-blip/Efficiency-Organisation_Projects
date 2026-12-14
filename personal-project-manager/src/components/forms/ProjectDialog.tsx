@@ -20,6 +20,7 @@ import { PROJECT_TEMPLATES, instantiateTemplate, type ProjectTemplate } from '@/
 import { cn, formatDate, parseDate, pluralize, toISODate } from '@/lib/utils';
 import { navigate } from '@/hooks/useRoute';
 import { toast } from '@/store/toast';
+import { useSettings } from '@/store/settings';
 
 const TEMPLATE_ICONS = { brain: Brain, award: Award, code: Code2, flask: FlaskConical, briefcase: Briefcase, target: Target };
 
@@ -39,7 +40,9 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
   const [moveTasks, setMoveTasks] = useState(true);
   const [draft, setDraft] = useState<Project | null>(null);
   const [template, setTemplate] = useState<ProjectTemplate | null>(PROJECT_TEMPLATES.find((t) => t.id === initialTemplate) ?? null);
-  const [step, setStep] = useState<'template' | 'details'>(id || initialTemplate ? 'details' : 'template');
+  // The blank form opens straight away; templates are one click away, never in the way.
+  const [step, setStep] = useState<'template' | 'details'>('details');
+  const advanced = useSettings((x) => x.advanced);
   // New projects start with just the essentials; everything else is one click away.
   const [showAll, setShowAll] = useState(!!id);
 
@@ -118,8 +121,8 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
     return (
       <DialogContent className="max-w-2xl" aria-describedby={undefined}>
         <DialogHeader>
-          <DialogTitle>New project</DialogTitle>
-          <DialogDescription>Start blank or from a template with scheduled tasks, milestones and dependencies.</DialogDescription>
+          <DialogTitle>Start from a template</DialogTitle>
+          <DialogDescription>Each template adds scheduled tasks and milestones. You can change everything afterwards.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-2 px-5 pb-5 sm:grid-cols-2">
           <button
@@ -134,7 +137,7 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
             </span>
             <span>
               <span className="block text-sm font-medium">Blank project</span>
-              <span className="text-xs text-muted-foreground">Start from scratch</span>
+              <span className="text-xs text-muted-foreground">Back to the empty form</span>
             </span>
           </button>
           {PROJECT_TEMPLATES.map((t) => {
@@ -155,7 +158,7 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
                   <span className="block text-sm font-medium">{t.name}</span>
                   <span className="line-clamp-2 text-xs text-muted-foreground">{t.description}</span>
                   <span className="mt-1 block text-[0.68rem] text-muted-foreground">
-                    {pluralize(t.tasks.length, 'task')} · {t.tasks.filter((x) => x.milestone).length} milestones
+                    {pluralize(t.tasks.length, 'task')} · {pluralize(t.tasks.filter((x) => x.milestone).length, 'milestone')}
                   </span>
                 </span>
               </button>
@@ -201,6 +204,9 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
             Move its {pluralize(openDated, 'open task')} {Math.abs(startDays)} day{Math.abs(startDays) === 1 ? '' : 's'} {startDays > 0 ? 'later' : 'earlier'} too
           </label>
         )}
+        {/* Advanced planning: shown when it is switched on in Settings, or when this project already uses it. */}
+        {(advanced || !!draft.dependsOn?.length || !!draft.recurrence) && (
+          <>
         <Field label="Starts after (optional)" className="sm:col-span-2" hint="When one of these moves, this project moves with it.">
           <MultiSelect
             label="Projects"
@@ -280,6 +286,8 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
             </div>
           )}
         </div>
+          </>
+        )}
         {showAll ? (
           <>
         <Field label="Status">
@@ -287,12 +295,6 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
         </Field>
         <Field label="Priority">
           <NativeSelect value={draft.priority} onChange={(v: Priority) => set({ priority: v })} options={PRIORITIES.map((p) => ({ value: p, label: PRIORITY_META[p].label }))} />
-        </Field>
-        <Field label="Owner">
-          <Input value={draft.owner} onChange={(e) => set({ owner: e.target.value })} />
-        </Field>
-        <Field label="Budget (optional)">
-          <Input type="number" min={0} value={draft.budget ?? ''} onChange={(e) => set({ budget: e.target.value === '' ? null : Number(e.target.value) })} placeholder="0" />
         </Field>
         <Field label={draft.progressMode === 'auto' ? `Progress · auto (${id ? progress.get(id) ?? 0 : 0}%)` : `Progress · ${draft.progress}%`}>
           <div className="flex h-8 items-center gap-2">
@@ -325,7 +327,7 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
           </>
         ) : (
           <button type="button" onClick={() => setShowAll(true)} className="justify-self-start text-xs font-medium text-primary hover:underline sm:col-span-2 cursor-pointer">
-            + Status, priority, owner, tags, notes, budget and colour
+            + Status, priority, progress, tags, notes and colour
           </button>
         )}
       </div>
@@ -346,7 +348,7 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
             </Button>
           ) : (
             <Button variant="ghost" onClick={() => setStep('template')}>
-              ← Templates
+              <LayoutTemplate /> Start from a template
             </Button>
           )}
         </div>

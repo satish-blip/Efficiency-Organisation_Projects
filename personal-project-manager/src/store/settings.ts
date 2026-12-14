@@ -21,8 +21,13 @@ export interface Settings {
   seeded: boolean;
   /** True while the built-in sample workspace is loaded (cleared by Start fresh). */
   sampleData: boolean;
-  /** When a task or project moves, move the ones that depend on it by the same number of days. */
+  /** When a task or project moves, move the ones that depend on it by the same number of days (Advanced planning only). */
   moveDependents: boolean;
+  /**
+   * Advanced planning: critical path on the Timeline, dependent work moving together, repeating
+   * projects and the full set of design themes. Off by default so Orbit starts calm.
+   */
+  advanced: boolean;
   /** Confetti when a task is completed (never in Minimalistic Mode or with reduced motion). */
   celebrate: boolean;
   /** Hours of task work to plan on a normal day (the briefing fills this much). */
@@ -51,6 +56,7 @@ export const DEFAULT_SETTINGS: Settings = {
   seeded: false,
   sampleData: true,
   moveDependents: true,
+  advanced: false,
   celebrate: true,
   dailyHours: 6,
   briefingTime: '08:30',
@@ -85,6 +91,8 @@ export const settingsStore = createStore<Settings>(load(), (s) => {
 });
 
 export const getSettings = (): Settings => settingsStore.get();
+/** Dependent tasks and projects move together only when Advanced planning is on. */
+export const cascadeOn = (): boolean => getSettings().advanced && getSettings().moveDependents;
 export const updateSettings = (patch: Partial<Settings>): void => settingsStore.set(patch);
 export function useSettings<S>(selector: (s: Settings) => S): S {
   return useStore(settingsStore, selector);

@@ -12,10 +12,25 @@ type Mode = 'write' | 'preview' | 'split';
  * Markdown editor with a formatting toolbar (rich-text style), live preview, clickable
  * checklists, code blocks, links and embedded images (stored as data URLs, max 2 MB).
  */
-export function MarkdownEditor({ value, onChange, minHeight = 260, defaultMode = 'write', className }: { value: string; onChange: (v: string) => void; minHeight?: number; defaultMode?: Mode; className?: string }) {
+export function MarkdownEditor({
+  value,
+  onChange,
+  minHeight = 260,
+  defaultMode = 'write',
+  className,
+  title,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  minHeight?: number;
+  defaultMode?: Mode;
+  className?: string;
+  /** The page already shows this title: a first-line "# heading" repeating it is left out of the preview. */
+  title?: string;
+}) {
   const [mode, setMode] = useState<Mode>(defaultMode);
   const ref = useRef<HTMLTextAreaElement>(null);
-  const html = useMemo(() => (mode === 'write' ? '' : renderMarkdown(value || '*Nothing to preview yet.*')), [value, mode]);
+  const html = useMemo(() => (mode === 'write' ? '' : renderMarkdown(withoutRepeatedTitle(value, title) || '*Nothing to preview yet.*')), [value, mode, title]);
 
   const wrap = (before: string, after = before, placeholder = 'text') => {
     const ta = ref.current;
@@ -90,19 +105,22 @@ export function MarkdownEditor({ value, onChange, minHeight = 260, defaultMode =
   return (
     <div className={cn('overflow-hidden rounded-lg border bg-card', className)}>
       <div className="flex flex-wrap items-center gap-0.5 border-b bg-muted/40 px-1.5 py-1">
-        {tools.map((t) => (
+        {/* Formatting only applies while writing, so the buttons are not shown in Preview. */}
+        {mode !== 'preview' && tools.map((t) => (
           <Tooltip key={t.label} content={t.label}>
-            <button type="button" onClick={t.run} disabled={mode === 'preview'} className="rounded p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-40 cursor-pointer" aria-label={t.label}>
+            <button type="button" onClick={t.run} className="rounded p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-40 cursor-pointer" aria-label={t.label}>
               <t.icon className="size-3.5" />
             </button>
           </Tooltip>
         ))}
+        {mode !== 'preview' && (
         <Tooltip content="Insert image">
-          <label className={cn('rounded p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer', mode === 'preview' && 'pointer-events-none opacity-40')} aria-label="Insert image">
+          <label className={'rounded p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer'} aria-label="Insert image">
             <Image className="size-3.5" />
             <input type="file" accept="image/*" className="hidden" onChange={(e) => void addImage(e.target.files?.[0])} />
           </label>
         </Tooltip>
+        )}
         <div className="ml-auto">
           <Segmented
             size="sm"
@@ -156,4 +174,13 @@ export function MarkdownEditor({ value, onChange, minHeight = 260, defaultMode =
       </div>
     </div>
   );
+}
+
+const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+/** Drop a leading "# Title" line when it only repeats the note's title (shown above the editor). */
+export function withoutRepeatedTitle(md: string, title?: string): string {
+  if (!title?.trim()) return md;
+  const m = /^\s*#\s+(.+?)\s*#*\s*(\r?\n|$)/.exec(md);
+  return m && norm(m[1]) === norm(title) ? md.slice(m[0].length) : md;
 }

@@ -1,8 +1,7 @@
 import { useEffect, useMemo } from 'react';
-import { CheckSquare, Columns3, KanbanSquare, Plus, Table2 } from 'lucide-react';
+import { CheckSquare, KanbanSquare, Table2 } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { TaskFilterBar } from '@/components/common/TaskFilterBar';
-import { Button } from '@/components/ui/button';
 import { NativeSelect } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/tabs';
 import { TaskTable, type GroupBy } from './TaskTable';
@@ -11,17 +10,25 @@ import { useWorkspace } from '@/hooks/useData';
 import { navigate, useRoute } from '@/hooks/useRoute';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { applyTaskFilter, DEFAULT_SORT, EMPTY_FILTER, SMART_VIEWS, sortTasks } from '@/lib/filters';
-import { openQuickAdd } from '@/store/ui';
 import { QuickCaptureBar } from '@/components/common/QuickCaptureBar';
 import type { TaskFilter, TaskSort } from '@/types/models';
 import { formatHours, pluralize, sum } from '@/lib/utils';
 
-/** Tasks as a table or a Kanban board. `board` is the Board page: always the Kanban view. */
-export function TasksPage({ board = false }: { board?: boolean }) {
+/**
+ * All tasks, as a table or a board (one page; the old Board page link, #/board, opens it as a board).
+ * New tasks come from the capture bar here or the top bar's New task button.
+ */
+export function TasksPage() {
   const { tasks, projects } = useWorkspace();
   const route = useRoute();
-  const [savedView, setView] = usePersistentState<'table' | 'kanban'>('tasks-view', 'table');
-  const view = board ? 'kanban' : savedView;
+  const [view, setView] = usePersistentState<'table' | 'kanban'>('tasks-view', 'table');
+  const layoutParam = route.query.get('layout');
+  useEffect(() => {
+    if (layoutParam === 'board') {
+      setView('kanban');
+      navigate('tasks');
+    }
+  }, [layoutParam, setView]);
   const [groupBy, setGroupBy] = usePersistentState<GroupBy>('tasks-group', 'project');
   const [filter, setFilter] = usePersistentState<TaskFilter>('tasks-filter', EMPTY_FILTER);
   const [sort, setSort] = usePersistentState<TaskSort>('tasks-sort', DEFAULT_SORT);
@@ -46,25 +53,21 @@ export function TasksPage({ board = false }: { board?: boolean }) {
   return (
     <div>
       <PageHeader
-        icon={board ? <KanbanSquare /> : <CheckSquare />}
-        title={board ? 'Board' : 'Tasks'}
+        icon={<CheckSquare />}
+        title="Tasks"
         description={`${pluralize(visible.length, 'task')} · ${open.length} open · ${formatHours(sum(open.map((t) => t.estimatedHours)))} remaining estimate`}
         actions={
           <>
             <Segmented
               value={view}
-              onChange={(v) => {
-                setView(v);
-                if (board && v === 'table') navigate('tasks');
-              }}
+              onChange={setView}
               options={[
                 { value: 'table', label: 'Table', icon: <Table2 /> },
-                { value: 'kanban', label: 'Kanban', icon: <KanbanSquare /> },
+                { value: 'kanban', label: 'Board', icon: <KanbanSquare /> },
               ]}
             />
             {view === 'table' && (
               <div className="flex items-center gap-1.5">
-                <Columns3 className="size-3.5 text-muted-foreground" />
                 <NativeSelect
                   aria-label="Group by"
                   className="w-36"
@@ -79,9 +82,6 @@ export function TasksPage({ board = false }: { board?: boolean }) {
                 />
               </div>
             )}
-            <Button onClick={() => openQuickAdd()}>
-              <Plus /> New task
-            </Button>
           </>
         }
       />

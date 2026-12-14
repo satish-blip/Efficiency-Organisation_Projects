@@ -209,7 +209,7 @@ function NoteEditor({ note }: { note: Note }) {
           {NOTE_TYPE_LABEL[draft.type]} · created {formatDate(note.createdAt)} · edited {timeAgo(draft.updatedAt)}
         </p>
         <TagInput value={draft.tags} onChange={(t) => set({ tags: t })} suggestions={tags} className="max-w-md" />
-        <MarkdownEditor value={draft.content} onChange={(content) => set({ content })} minHeight={380} defaultMode={draft.content ? 'preview' : 'write'} />
+        <MarkdownEditor value={draft.content} onChange={(content) => set({ content })} minHeight={380} defaultMode={draft.content ? 'preview' : 'write'} title={draft.title} />
       </div>
     </Card>
   );

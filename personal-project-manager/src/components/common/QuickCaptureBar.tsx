@@ -5,7 +5,6 @@ import { PriorityBadge, ProjectDot } from './badges';
 import { useWorkspace } from '@/hooks/useData';
 import { deleteTasks, newTask, saveTask } from '@/db/repository';
 import { parseQuickAdd, quickTaskFields, splitLines } from '@/lib/quickParse';
-import { suggestUrgency } from '@/lib/priority';
 import { cn, pluralize, shortDate } from '@/lib/utils';
 import { openQuickAdd, openTask } from '@/store/ui';
 import { toast } from '@/store/toast';
@@ -28,7 +27,7 @@ export function QuickCaptureBar({ defaults, className, placeholder }: { defaults
     const base = Date.now();
     for (const [i, l] of lines.entries()) {
       const f = quickTaskFields(l.parsed, {}, defaults ?? {});
-      created.push(await saveTask(newTask({ ...f, urgency: suggestUrgency(f.dueDate ?? null), order: base + i, ...(l.done ? { status: 'done' as const } : {}) })));
+      created.push(await saveTask(newTask({ ...f, order: base + i, ...(l.done ? { status: 'done' as const } : {}) })));
     }
     setText('');
     toast(created.length === 1 ? 'Task added' : `${created.length} tasks added`, {
@@ -43,7 +42,7 @@ export function QuickCaptureBar({ defaults, className, placeholder }: { defaults
       <div className="flex items-start gap-2">
         <Plus className="mt-[3px] size-4 shrink-0 text-primary" />
         <div className="min-w-0 flex-1">
-          <SmartTaskInput value={text} onChange={setText} onSubmit={() => void add()} placeholder={placeholder ?? 'Add a task and press Enter, e.g. Call bank tomorrow !high'} className="text-sm" maxRows={6} ariaLabel="Add a task" />
+          <SmartTaskInput value={text} onChange={setText} onSubmit={() => void add()} placeholder={placeholder ?? 'Add a task, e.g. Call bank tomorrow !high'} className="text-sm" maxRows={6} ariaLabel="Add a task" />
         </div>
         <button
           type="button"

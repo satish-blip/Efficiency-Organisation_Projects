@@ -5,6 +5,8 @@ import { celebrate } from '@/lib/confetti';
 import { atOf, clock, findFreeSlot, lengthOf } from '@/lib/dayPlan';
 import { parseDate, toISODate } from '@/lib/utils';
 import { toast } from '@/store/toast';
+import { startPomodoro } from '@/store/timer';
+import { navigate } from '@/hooks/useRoute';
 import type { ID, ProjectStatus, Task, TaskStatus } from '@/types/models';
 import { PROJECT_STATUS_META, TASK_STATUS_META } from '@/lib/constants';
 
@@ -75,25 +77,24 @@ export async function setTaskField(taskId: ID, changes: Partial<Task>, title: st
   await changeTask(taskId, changes, () => title);
 }
 
-export async function addToSprint(taskId: ID) {
-  const task = await db.tasks.get(taskId);
-  if (!task) return;
-  if (task.inSprint) return void toast('Already in Focus', { description: task.title });
-  await changeTask(taskId, { inSprint: true }, () => 'Added to Focus', `${task.title} is now in the current sprint.`);
+/** Start a focus session on a task and open Focus mode. */
+export function focusOn(taskId: ID) {
+  startPomodoro(taskId);
+  navigate('focus');
 }
 
-/** Put a task on My day for today, in the next free slot. */
+/** Put a task on Today's schedule, in the next free slot. */
 export async function planToday(taskId: ID) {
   const task = await db.tasks.get(taskId);
   if (!task) return;
   const day = toISODate(new Date());
   const all = await db.tasks.toArray();
   const slot = findFreeSlot(all, day, task, new Date());
-  if (!slot) return void toast('No free time left today', { description: 'Open My day to fit it in by hand.' });
+  if (!slot) return void toast('No free time left today', { description: 'Open Today to fit it in by hand.' });
   await changeTask(
     taskId,
     { scheduledAt: atOf(day, slot.start), ...(slot.length < lengthOf(task) ? { scheduledMinutes: slot.length } : {}) },
-    () => `On My day at ${clock(slot.start)}`,
+    () => `Planned today at ${clock(slot.start)}`,
   );
 }
 
@@ -169,7 +170,11 @@ export async function setProjectStatus(projectId: ID, status: ProjectStatus) {
   if (!project || project.status === status) return;
   await updateProject(projectId, { status });
   if (status === 'completed') celebrate();
-  toast(`${PROJECT_STATUS_META[status].label}`, { description: project.name, action: { label: 'Undo', onClick: () => void updateProject(projectId, { status: project.status }) } });
+  const open = status === 'completed' ? (await db.tasks.where('projectId').equals(projectId).toArray()).filter((t) => t.status !== 'done').length : 0;
+  toast(`${PROJECT_STATUS_META[status].label}`, {
+    description: open ? `${project.name} · ${open} open task${open > 1 ? 's' : ''} left as they are` : project.name,
+    action: { label: 'Undo', onClick: () => void updateProject(projectId, { status: project.status, progress: project.progress }) },
+  });
 }
 
 /** One project starts after another (moving the earlier one moves this one). */
@@ -212,8 +217,8 @@ export async function planManyToday(ids: ID[]) {
     await updateTask(id, { scheduledAt: next.scheduledAt, scheduledMinutes: next.scheduledMinutes ?? t.scheduledMinutes ?? null });
     placed++;
   }
-  if (!placed) return void toast('Nothing new to plan', { description: 'They are already on My day, or today is full.' });
-  toast(`Planned ${placed} task${placed > 1 ? 's' : ''} on My day`, {
+  if (!placed) return void toast('Nothing new to plan', { description: 'They are already planned today, or today is full.' });
+  toast(`Planned ${placed} task${placed > 1 ? 's' : ''} today`, {
     tone: 'success',
     description: placed < ids.length ? 'The rest did not fit in today.' : undefined,
     action: { label: 'Undo', onClick: () => void db.tasks.bulkPut(before) },

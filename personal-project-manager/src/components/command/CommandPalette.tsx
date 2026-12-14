@@ -18,7 +18,7 @@ import {
   Target,
   Upload,
 } from 'lucide-react';
-import { FOCUS_ITEM, NAV_ITEMS } from '@/components/layout/nav';
+import { EXTRA_ITEMS, NAV_ITEMS } from '@/components/layout/nav';
 import { ProjectDot, TaskStatusBadge } from '@/components/common/badges';
 import { useWorkspace } from '@/hooks/useData';
 import { navigate } from '@/hooks/useRoute';
@@ -131,7 +131,7 @@ export function CommandPalette() {
                   { id: 'new-note', label: 'New note', icon: NotebookPen, fn: () => { const n = newNote(); void saveNote(n).then(() => navigate('notes', n.id)); } },
                   ...PROJECT_TEMPLATES.map((t) => ({ id: `tpl-${t.id}`, label: `New project from template: ${t.name}`, icon: LayoutTemplate, fn: () => openProject(null, t.id) })),
                 ] },
-                { heading: 'Navigate', items: [...NAV_ITEMS, FOCUS_ITEM].map((n) => ({ id: `go-${n.name}`, label: `Go to ${n.label}`, icon: n.icon, hint: n.shortcut, fn: () => navigate(n.name) })) },
+                { heading: 'Navigate', items: [...NAV_ITEMS, ...EXTRA_ITEMS].map((n) => ({ id: `go-${n.name}`, label: `Go to ${n.label}`, icon: n.icon, hint: n.shortcut, fn: () => navigate(n.name) })) },
                 { heading: 'Actions', items: [
                   { id: 'timer', label: 'Start timer (unassigned)', icon: Play, fn: () => startTracking(null) },
                   { id: 'theme', label: 'Toggle dark mode', icon: Moon, hint: '⇧D', fn: toggleTheme },

@@ -1,6 +1,6 @@
 import { useDropTarget } from '@/lib/drag';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Bell, Database, Download, HardDrive, History, Laptop, Monitor, Moon, Palette, RotateCcw, Settings, Smartphone, Sparkles, Sun, Timer, Trash2, Upload, User } from 'lucide-react';
+import { Bell, Database, SlidersHorizontal, Download, HardDrive, History, Laptop, Monitor, Moon, Palette, RotateCcw, Settings, Smartphone, Sparkles, Sun, Timer, Trash2, Upload, User } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -53,10 +53,14 @@ function Section({ icon, title, description, children }: { icon: ReactNode; titl
   );
 }
 
-function DesignPicker({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+/** Calm, readable themes shown to everyone; the rest appear with Advanced planning (or while in use). */
+const CORE_THEMES = new Set(['classic', 'moss', 'travertine']);
+
+function DesignPicker({ value, onChange, all }: { value: string; onChange: (id: string) => void; all: boolean }) {
+  const themes = DESIGN_THEMES.filter((t) => all || CORE_THEMES.has(t.id) || t.id === value);
   return (
     <div role="radiogroup" aria-label="Design theme" className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-      {DESIGN_THEMES.map((t) => {
+      {themes.map((t) => {
         const on = t.id === value;
         return (
           <button
@@ -143,7 +147,7 @@ export function SettingsPage() {
     <div className="space-y-4">
       <PageHeader icon={<Settings />} title="Settings" description="Preferences, data, backups and app installation" />
 
-      <Section icon={<User />} title="Profile" description="Used as the default owner of new projects and tasks.">
+      <Section icon={<User />} title="Profile" description="Used in the greeting on Home and the morning briefing.">
         <Row label="Your name">
           <Input value={s.ownerName} onChange={(e) => updateSettings({ ownerName: e.target.value })} className="w-56" />
         </Row>
@@ -152,8 +156,11 @@ export function SettingsPage() {
       <Section icon={<Palette />} title="Appearance" description="Design theme, light or dark, and layout. Saved in this browser.">
         <div>
           <p className="text-[0.82rem] font-medium">Design theme</p>
-          <p className="mb-2 text-[0.72rem] text-muted-foreground">Classic is Orbit's original look. Your choice is shared with the other tools on this site in this browser.</p>
-          <DesignPicker value={s.design} onChange={(design) => updateSettings({ design })} />
+          <p className="mb-2 text-[0.72rem] text-muted-foreground">
+            Classic is Orbit's original look. Your choice is shared with the other tools on this site in this browser.
+            {!s.advanced && ' Turn on Advanced planning below to see every theme.'}
+          </p>
+          <DesignPicker value={s.design} onChange={(design) => updateSettings({ design })} all={s.advanced} />
         </div>
         <Row label="Light or dark">
           <Segmented<ThemePreference>
@@ -166,7 +173,7 @@ export function SettingsPage() {
             ]}
           />
         </Row>
-        <Row label="Minimalistic Mode" hint="Fewer distractions: one clear next step, calm colours, no motion, extra options tucked away, and drafts kept while you type. Shared with the other tools. Shortcut: Alt+M">
+        <Row label="Minimalistic Mode" hint="Even fewer distractions: the few next steps only, calm colours, no motion, extra options tucked away, and drafts kept while you type. Shared with the other tools. Shortcut: Alt+M">
           <Switch checked={minimal} onCheckedChange={setMinimal} aria-label="Minimalistic Mode" />
         </Row>
         <Row label="Collapsed sidebar" hint="Shortcut: [">
@@ -196,12 +203,24 @@ export function SettingsPage() {
         <Row label="Weekly focus target (hours)">
           <Input type="number" min={1} max={80} value={s.weeklyFocusTargetHours} onChange={(e) => updateSettings({ weeklyFocusTargetHours: Math.max(1, Number(e.target.value)) })} className="w-24" />
         </Row>
-        <Row label="Move dependent work together" hint="When a task or project moves, the tasks and projects that come after it move by the same number of days. Undo is offered each time.">
-          <Switch checked={s.moveDependents} onCheckedChange={(c) => updateSettings({ moveDependents: c })} aria-label="Move dependent work together" />
-        </Row>
         <Row label="Celebrate finished tasks" hint="A short burst of confetti when you complete a task. Never shown in Minimalistic Mode or when your device asks for reduced motion.">
           <Switch checked={s.celebrate} onCheckedChange={(c) => updateSettings({ celebrate: c })} aria-label="Celebrate finished tasks" />
         </Row>
+      </Section>
+
+      <Section
+        icon={<SlidersHorizontal />}
+        title="Advanced planning"
+        description="Tools for bigger, scheduled projects. Off by default to keep Orbit calm; anything you set up with them keeps working either way."
+      >
+        <Row label="Use advanced planning" hint="Shows the critical path on the Timeline, lets dependent work move together, adds repeating projects and “starts after” links to the project form, and lists every design theme.">
+          <Switch checked={s.advanced} onCheckedChange={(advanced) => updateSettings({ advanced })} aria-label="Use advanced planning" />
+        </Row>
+        {s.advanced && (
+          <Row label="Move dependent work together" hint="When a task or project moves, the tasks and projects that come after it move by the same number of days. Undo is offered each time.">
+            <Switch checked={s.moveDependents} onCheckedChange={(c) => updateSettings({ moveDependents: c })} aria-label="Move dependent work together" />
+          </Row>
+        )}
       </Section>
 
       <Section icon={<Bell />} title="Notifications" description="Notifications on this computer for task and project reminders, the morning briefing and focus sessions. They show while Orbit is open in a tab or installed as an app (it can sit minimised). Nothing leaves your device.">

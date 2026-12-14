@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { motion } from 'framer-motion';
-import { CalendarDays, Flag, Pencil, Plus, Target } from 'lucide-react';
+import { CalendarDays, Flag, Plus, Target } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ProjectStatusBadge } from '@/components/common/badges';
 import { Card } from '@/components/ui/card';
@@ -114,9 +114,7 @@ export function GoalsPage({ highlight }: { highlight: string | null }) {
                     </div>
                     <div className="flex shrink-0 gap-0.5">
                       <GoalQuickEdit goal={g} linked={linked} progress={progress} />
-                      <Button variant="ghost" size="icon-sm" onClick={() => openGoal(g.id)} aria-label="Edit goal" title="Edit goal">
-                        <Pencil />
-                      </Button>
+
                     </div>
                   </div>
                   <div className="divide-y border-t">

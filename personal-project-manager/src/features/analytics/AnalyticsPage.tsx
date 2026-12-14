@@ -1,35 +1,34 @@
 import { useMemo, useState } from 'react';
 import { Bar, Doughnut, Line, Chart } from 'react-chartjs-2';
 import { addDays, startOfDay } from 'date-fns';
-import { BarChart3 } from 'lucide-react';
 import type { ChartData } from 'chart.js';
-import { PageHeader } from '@/components/common/PageHeader';
 import { baseOptions, ChartLegend, SERIES, useChartTheme } from '@/components/common/charts';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { NativeSelect } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/tabs';
+import { Progress, Ring } from '@/components/ui/progress';
 import { useWorkspace } from '@/hooks/useData';
 import { useSettings } from '@/store/settings';
-import { burndown, completedPerWeek, inInterval, lastWeeks, priorityDistribution, timeByCategory, velocityPerWeek } from '@/lib/metrics';
+import { burndown, completedPerWeek, dashboardStats, inInterval, lastWeeks, priorityDistribution, timeByCategory, velocityPerWeek } from '@/lib/metrics';
 import { PRIORITY_META } from '@/lib/constants';
 import { PRIORITIES } from '@/types/models';
-import { PRIORITY_RANK } from '@/lib/priority';
 import { formatHours, parseDate, round, sum } from '@/lib/utils';
 
-/** Analytics dashboards (Chart.js): burndown, velocity, distributions, completion rate, progress. */
-export default function AnalyticsPage() {
+/** Trends (the Review page's second tab): this week's scores, burndown, velocity, distributions, completion rate, progress. */
+export function Trends() {
   const { tasks, projects, timeEntries, progress } = useWorkspace();
   const weekStartsOn = useSettings((s) => s.weekStartsOn);
+  const focusTarget = useSettings((s) => s.weeklyFocusTargetHours);
+  const stats = useMemo(() => dashboardStats(projects, tasks, timeEntries, weekStartsOn, focusTarget), [projects, tasks, timeEntries, weekStartsOn, focusTarget]);
+  const scoreColor = stats.productivityScore >= 70 ? '#2b9a66' : stats.productivityScore >= 40 ? '#d4a017' : '#e5484d';
   const theme = useChartTheme();
   const [projectId, setProjectId] = useState<string>('');
   const [weeksBack, setWeeksBack] = useState<'8' | '12' | '26'>('12');
 
   const scope = useMemo(() => (projectId ? tasks.filter((t) => t.projectId === projectId) : tasks), [tasks, projectId]);
-  // Burndown is per project: the selected one, else the highest-priority active project.
-  const project =
-    projects.find((p) => p.id === projectId) ??
-    [...projects].filter((p) => p.status === 'active').sort((a, b) => PRIORITY_RANK[b.priority] - PRIORITY_RANK[a.priority] || (a.endDate ?? '9').localeCompare(b.endDate ?? '9'))[0];
-  const bdScope = useMemo(() => (project ? tasks.filter((t) => t.projectId === project.id) : tasks), [tasks, project]);
+  // Burndown follows the scope picker: one project over its own dates, or all work over ±30 days.
+  const project = projects.find((p) => p.id === projectId);
+  const bdScope = scope;
   const weeks = useMemo(() => lastWeeks(Number(weeksBack), weekStartsOn), [weeksBack, weekStartsOn]);
 
   // Burndown window: the project's span (if selected), otherwise the last 30 days → next 30 days.
@@ -43,7 +42,9 @@ export default function AnalyticsPage() {
 
   const velocity = velocityPerWeek(scope, weeks);
   const completed = completedPerWeek(scope, weeks);
-  const avgVelocity = round(sum(velocity) / velocity.length, 1);
+  // The current week is still running, so the average uses only the finished weeks before it.
+  const finished = velocity.slice(0, -1);
+  const avgVelocity = round(sum(finished) / Math.max(1, finished.length), 1);
   const dist = priorityDistribution(scope);
   const scopedEntries = projectId ? timeEntries.filter((e) => e.projectId === projectId) : timeEntries;
   const byCategory = timeByCategory(scopedEntries, projects);
@@ -66,12 +67,12 @@ export default function AnalyticsPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        icon={<BarChart3 />}
-        title="Analytics"
-        description="Delivery, throughput and time insights"
-        actions={
-          <>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-base font-semibold tracking-tight">Trends</h2>
+          <p className="text-[0.8rem] text-muted-foreground">Delivery, throughput and time over the last {weeksBack} weeks</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 no-print">
             <NativeSelect aria-label="Project scope" className="w-60" value={projectId} onChange={setProjectId} placeholder="All projects" options={projects.map((p) => ({ value: p.id, label: p.name }))} />
             <Segmented
               value={weeksBack}
@@ -82,16 +83,42 @@ export default function AnalyticsPage() {
                 { value: '26', label: '26w' },
               ]}
             />
-          </>
-        }
-      />
+        </div>
+      </div>
+
+      <Card>
+        <div className="grid divide-y md:grid-cols-[1.1fr_repeat(4,1fr)] md:divide-x md:divide-y-0">
+          <div className="flex items-center gap-4 p-5">
+            <Ring value={stats.productivityScore} size={68} stroke={6} color={scoreColor}>
+              <span className="text-base">{stats.productivityScore}</span>
+            </Ring>
+            <div>
+              <p className="text-sm font-semibold">This week's score</p>
+              <p className="text-[0.72rem] leading-snug text-muted-foreground">On-time delivery, weekly progress and tracked focus vs. your {focusTarget}h target.</p>
+            </div>
+          </div>
+          {[
+            { label: 'Completion rate', value: `${stats.completionRate}%`, bar: stats.completionRate, hint: 'All tasks done' },
+            { label: 'Weekly progress', value: `${stats.weeklyProgress}%`, bar: stats.weeklyProgress, hint: `${stats.completedThisWeek} of ${stats.plannedThisWeek} planned` },
+            { label: 'Focus hours', value: formatHours(stats.focusHours), bar: (stats.focusHours / Math.max(1, focusTarget)) * 100, hint: 'Pomodoro + deep work' },
+            { label: 'Time tracked', value: formatHours(stats.trackedHours), bar: (stats.trackedHours / Math.max(1, focusTarget)) * 100, hint: 'This week' },
+          ].map((m) => (
+            <div key={m.label} className="space-y-2 p-5">
+              <p className="text-[0.72rem] font-medium text-muted-foreground">{m.label}</p>
+              <p className="text-xl font-semibold tabular-nums tracking-tight">{m.value}</p>
+              <Progress value={m.bar} size="sm" />
+              <p className="text-[0.68rem] text-muted-foreground">{m.hint}</p>
+            </div>
+          ))}
+        </div>
+      </Card>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>
             <div>
               <CardTitle>Burndown</CardTitle>
-              <CardDescription>Remaining estimated hours · {project ? project.name : 'all work, ±30 days'}{!projectId && project ? ' (pick a project above to change)' : ''}</CardDescription>
+              <CardDescription>Remaining estimated hours · {project ? project.name : 'all projects, last 30 days to next 30'}</CardDescription>
             </div>
             <ChartLegend items={[{ label: 'Remaining', color: SERIES[0] }, { label: 'Ideal', color: theme.text }]} />
           </CardHeader>
@@ -115,7 +142,7 @@ export default function AnalyticsPage() {
               <CardDescription>Estimated hours and tasks delivered per week</CardDescription>
             </div>
             <span className="text-xs text-muted-foreground">
-              Avg <b className="text-foreground">{formatHours(avgVelocity)}</b>/wk
+              Avg <b className="text-foreground">{formatHours(avgVelocity)}</b>/wk <span className="hidden sm:inline">over {finished.length} finished weeks</span>
             </span>
           </CardHeader>
           <CardContent className="h-64">
@@ -160,7 +187,7 @@ export default function AnalyticsPage() {
           <CardHeader>
             <div>
               <CardTitle>Priority distribution</CardTitle>
-              <CardDescription>Open tasks by smart priority</CardDescription>
+              <CardDescription>Open tasks by priority</CardDescription>
             </div>
           </CardHeader>
           <CardContent className="flex h-64 items-center gap-6">

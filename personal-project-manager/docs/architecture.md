@@ -30,7 +30,7 @@ personal-project-manager/
 ├── docs/                      guides and screenshots
 └── src/
     ├── main.tsx               bootstrap: theme, open DB (with fallback), restore/seed, auto-backup, SW
-    ├── App.tsx                hash router → pages (Calendar, Reports, Analytics lazy-loaded)
+    ├── App.tsx                hash router → pages (Calendar, Review lazy-loaded); old routes day/board/reports/analytics are aliases
     ├── index.css              Tailwind 4, design tokens (light/dark), Markdown + FullCalendar theming
     ├── types/models.ts        domain types: Project, Task, Goal, Note, TimeEntry, SavedView, BackupFile
     ├── db/
@@ -72,8 +72,9 @@ personal-project-manager/
         ├── timeline/          TimelinePage, GanttChart
         ├── goals/             GoalsPage
         ├── notes/             NotesPage, MarkdownEditor
-        ├── reports/           ReportsPage (+ time reports)
-        ├── analytics/         AnalyticsPage
+        ├── review/            ReviewPage (tabs: PeriodReview from reports/, Trends from analytics/)
+        ├── reports/           PeriodReview (+ time reports)
+        ├── analytics/         Trends
         ├── focus/             FocusPage (Pomodoro)
         └── settings/          SettingsPage
 ```
@@ -98,7 +99,7 @@ personal-project-manager/
          │   ├─ NotesPage               list + NoteEditor → MarkdownEditor
          │   ├─ ReportsPage             KPIs + deltas, trend, completed, delayed, variance, TimeReports
          │   ├─ AnalyticsPage           burndown, velocity, completion rate, distributions, progress
-         │   ├─ FocusPage               Pomodoro ring, Today / Overdue / Critical / Sprint buckets
+         │   ├─ FocusPage               Pomodoro ring, Overdue / Today / Next up (each task in one list)
          │   └─ SettingsPage            profile, appearance, focus, notifications, data, install
          ├─ <CommandPalette>            Ctrl/⌘ K
          ├─ <QuickAddDialog>            N
@@ -134,7 +135,7 @@ Database name: `orbit`. Indexes are listed after the primary key; `*` marks mult
 | startDate, endDate | `yyyy-MM-dd` \| null | |
 | progressMode | `auto` \| `manual` | auto = mean task progress |
 | progress | 0–100 | used when manual |
-| budget | number \| null | optional |
+| budget | number \| null | legacy (no longer shown) |
 | tags | string[] | |
 | color | hex | |
 | createdAt, updatedAt | ISO timestamp | |
@@ -146,7 +147,7 @@ Database name: `orbit`. Indexes are listed after the primary key; `*` marks mult
 | id, title, description, notes | string | notes are Markdown |
 | status | `todo` \| `in_progress` \| `review` \| `done` | |
 | projectId | string \| null | related project |
-| importance, impact, urgency | 1–5 | smart priority inputs |
+| importance, impact, urgency | 1–5 | legacy (no longer used; kept so old backups load) |
 | priorityOverride | boolean | true = keep manual `priority` |
 | priority | priority band | derived unless overridden |
 | startDate, dueDate | `yyyy-MM-dd` \| null | |
@@ -157,7 +158,7 @@ Database name: `orbit`. Indexes are listed after the primary key; `*` marks mult
 | progress | 0–100 | forced to 100 when done |
 | owner | string | |
 | milestone | boolean | diamond on the timeline |
-| inSprint | boolean | shown in Focus mode |
+| inSprint | boolean | legacy (no longer used) |
 | recurrence | `{ frequency: daily\|weekly\|monthly, interval, until }` \| null | completing creates the next occurrence |
 | order | number | Kanban order within a column |
 | completedAt, createdAt, updatedAt | ISO timestamp | |

@@ -1,12 +1,12 @@
-import { useEffect, type ReactNode } from 'react';
+import { useLayoutEffect, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { CalendarCheck2, CalendarClock, CalendarPlus, CheckCircle2, Copy, Crosshair, PauseCircle, PlayCircle, Sun } from 'lucide-react';
 import { openCopyProject } from '@/components/forms/CopyProjectDialog';
 import { copyTasks } from '@/db/repository';
 import { openTask } from '@/store/ui';
 import { toast } from '@/store/toast';
-import { endDrag, useDragging, useDropTarget, type DragItem } from '@/lib/drag';
-import { addToSprint, planToday, setProjectStatus, setTaskDue, setTaskStatus } from '@/lib/dropActions';
+import { endDrag, useDragging, useDragOrigin, useDropTarget, type DragItem } from '@/lib/drag';
+import { focusOn, planToday, setProjectStatus, setTaskDue, setTaskStatus } from '@/lib/dropActions';
 import { cn } from '@/lib/utils';
 
 function Slot({ icon, label, onDrop, tone, kind = 'task' }: { icon: ReactNode; label: string; onDrop: (item: DragItem) => void; tone?: 'done'; kind?: DragItem['kind'] }) {
@@ -16,7 +16,7 @@ function Slot({ icon, label, onDrop, tone, kind = 'task' }: { icon: ReactNode; l
       {...drop.props}
       data-drop-slot={label}
       className={cn(
-        'flex min-w-[84px] flex-col items-center gap-1 rounded-xl border border-dashed px-3 py-2 text-[0.72rem] font-medium transition-all',
+        'flex min-w-[70px] flex-col items-center gap-0.5 rounded-xl border border-dashed px-2 py-1.5 text-[0.7rem] font-medium transition-all',
         drop.over
           ? tone === 'done'
             ? 'scale-105 border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
@@ -36,8 +36,10 @@ async function copyTask(id: string) {
 }
 
 /**
- * While a task is being dragged anywhere in the app, a dock drops in at the top of the screen (over the search bar, away from the lists and grids being dragged over) with
- * the most common things to do with it: give it a date, plan it on My day, add it to Focus, or
+ * While a task or project is being dragged anywhere in the app, a dock opens right next to it:
+ * just below the card it was picked up from (above it when the card sits near the bottom of the
+ * screen), centred on the pointer, so the options are a short move away. It offers
+ * the most common things to do with it: give it a date, plan it on Today, start a focus session on it, or
  * finish it. Every drop can be undone from the message that follows.
  */
 export function DropDock() {
@@ -52,20 +54,37 @@ export function DropDock() {
       window.removeEventListener('drop', clear);
     };
   }, []);
+  const origin = useDragOrigin();
   const show = dragging?.kind === 'task' || dragging?.kind === 'project';
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ left: number; top: number; below: boolean } | null>(null);
+  useLayoutEffect(() => {
+    if (!show || !ref.current) return setPos(null);
+    const { width, height } = ref.current.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const gap = 10;
+    const o = origin ?? { x: vw / 2, top: vh - height - 24, bottom: vh - height - 24 };
+    const left = Math.max(8, Math.min(vw - width - 8, o.x - width / 2));
+    const below = o.bottom + gap + height <= vh - 8;
+    const top = below ? o.bottom + gap : Math.max(8, o.top - gap - height);
+    setPos({ left, top, below });
+  }, [show, origin, dragging?.kind]);
   return (
     <AnimatePresence>
       {show && (
         <motion.div
-          initial={{ y: -30, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          exit={{ y: -30, opacity: 0 }}
-          transition={{ type: 'spring', bounce: 0.2, duration: 0.3 }}
-          className="pointer-events-none fixed inset-x-0 top-2 z-[70] flex justify-center px-3 no-print"
+          ref={ref}
+          initial={{ opacity: 0, scale: 0.96 }}
+          animate={{ opacity: pos ? 1 : 0, scale: 1 }}
+          exit={{ opacity: 0, scale: 0.96 }}
+          transition={{ duration: 0.15 }}
+          style={pos ? { left: pos.left, top: pos.top } : { left: 0, top: 0, visibility: 'hidden' }}
+          className="pointer-events-none fixed z-[70] max-w-[calc(100vw-1rem)] no-print"
           role="region"
           aria-label={dragging?.kind === 'project' ? 'Drop the project here' : 'Drop the task here'}
         >
-          <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2 rounded-2xl border bg-background/95 p-2 shadow-[var(--shadow-float)] backdrop-blur">
+          <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 rounded-2xl border bg-background/95 p-1.5 shadow-[var(--shadow-float)] backdrop-blur">
             <span className="hidden px-2 text-[0.7rem] text-muted-foreground sm:block">Drop to</span>
             {dragging?.kind === 'project' ? (
               <>
@@ -79,8 +98,8 @@ export function DropDock() {
                 <Slot icon={<Sun />} label="Today" onDrop={(i) => void setTaskDue(i.id, 'today')} />
                 <Slot icon={<CalendarClock />} label="Tomorrow" onDrop={(i) => void setTaskDue(i.id, 'tomorrow')} />
                 <Slot icon={<CalendarPlus />} label="Next week" onDrop={(i) => void setTaskDue(i.id, 'next-week')} />
-                <Slot icon={<CalendarCheck2 />} label="My day" onDrop={(i) => void planToday(i.id)} />
-                <Slot icon={<Crosshair />} label="Focus" onDrop={(i) => void addToSprint(i.id)} />
+                <Slot icon={<CalendarCheck2 />} label="Plan today" onDrop={(i) => void planToday(i.id)} />
+                <Slot icon={<Crosshair />} label="Focus now" onDrop={(i) => focusOn(i.id)} />
                 <Slot icon={<Copy />} label="Copy" onDrop={(i) => void copyTask(i.id)} />
                 <Slot icon={<CheckCircle2 />} label="Done" tone="done" onDrop={(i) => void setTaskStatus(i.id, 'done')} />
               </>

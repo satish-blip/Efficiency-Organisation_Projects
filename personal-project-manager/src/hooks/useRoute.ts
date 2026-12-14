@@ -3,17 +3,15 @@ import { useSyncExternalStore } from 'react';
 
 export type RouteName =
   | 'dashboard'
+  | 'today'
   | 'briefing'
-  | 'day'
   | 'projects'
   | 'tasks'
-  | 'board'
   | 'calendar'
   | 'timeline'
   | 'goals'
   | 'notes'
-  | 'reports'
-  | 'analytics'
+  | 'review'
   | 'focus'
   | 'settings';
 
@@ -23,15 +21,30 @@ export interface Route {
   query: URLSearchParams;
 }
 
-const NAMES: RouteName[] = ['dashboard', 'briefing', 'day', 'projects', 'tasks', 'board', 'calendar', 'timeline', 'goals', 'notes', 'reports', 'analytics', 'focus', 'settings'];
+const NAMES: RouteName[] = ['dashboard', 'today', 'briefing', 'projects', 'tasks', 'calendar', 'timeline', 'goals', 'notes', 'review', 'focus', 'settings'];
+
+/**
+ * Pages that were merged keep working from old links and bookmarks:
+ * My day → Today, Board → Tasks as a board, Reports and Analytics → the two tabs of Review.
+ */
+const ALIASES: Record<string, { name: RouteName; query?: Record<string, string> }> = {
+  day: { name: 'today' },
+  board: { name: 'tasks', query: { layout: 'board' } },
+  reports: { name: 'review', query: { tab: 'period' } },
+  analytics: { name: 'review', query: { tab: 'trends' } },
+};
 
 export function parseHash(hash: string): Route {
   const [path, qs = ''] = hash.replace(/^#\/?/, '').split('?');
-  const [name, param] = path.split('/');
+  const [rawName, param] = path.split('/');
+  const query = new URLSearchParams(qs);
+  const alias = ALIASES[rawName];
+  if (alias) for (const [k, v] of Object.entries(alias.query ?? {})) if (!query.has(k)) query.set(k, v);
+  const name = alias?.name ?? rawName;
   return {
     name: (NAMES as string[]).includes(name) ? (name as RouteName) : 'dashboard',
     param: param ? decodeURIComponent(param) : null,
-    query: new URLSearchParams(qs),
+    query,
   };
 }
 

@@ -3,7 +3,7 @@ import { draggableProps, useDropTarget } from '@/lib/drag';
 import { linkNoteToProject, moveTaskToProject } from '@/lib/dropActions';
 import { useMemo } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowDownUp, CalendarDays, CircleDot, Flag, FolderKanban, LayoutGrid, Layers, List, Plus, Search, Wallet } from 'lucide-react';
+import { ArrowDownUp, CalendarDays, CircleDot, Flag, FolderKanban, LayoutGrid, Layers, List, Plus, Search } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { MultiSelect } from '@/components/common/MultiSelect';
 import { PriorityBadge, ProjectStatusBadge, RepeatBadge, TagList } from '@/components/common/badges';
@@ -21,7 +21,7 @@ import { PRIORITY_META, PROJECT_STATUS_META } from '@/lib/constants';
 import { PRIORITY_RANK } from '@/lib/priority';
 import { PRIORITIES, PROJECT_CATEGORIES, PROJECT_STATUSES, type Priority, type Project, type ProjectCategory, type ProjectStatus } from '@/types/models';
 import { cn, daysUntil, pluralize, shortDate } from '@/lib/utils';
-import { isOverdue } from '@/lib/metrics';
+import { ACTIVE_PROJECT_STATUSES, isActiveProject, isOverdue } from '@/lib/metrics';
 
 type ProjectSort = 'priority' | 'deadline' | 'progress' | 'name' | 'created' | 'risk';
 
@@ -61,13 +61,16 @@ function ProjectDrop({ project, row, onClick, children }: { project: Project; ro
 }
 
 export function ProjectsPage() {
-  const { projects, tasks, progress, tags, owners } = useWorkspace();
+  const { projects, tasks, progress, tags } = useWorkspace();
   const route = useRoute();
   const [layout, setLayout] = usePersistentState<'grid' | 'list'>('projects-layout', 'grid');
   const [sort, setSort] = usePersistentState<ProjectSort>('projects-sort', 'priority');
   const [filter, setFilter] = usePersistentState<ProjectFilter>('projects-filter', EMPTY);
-  const statusParam = route.query.get('status') as ProjectStatus | null;
-  const effective = statusParam ? { ...filter, statuses: [statusParam] } : filter;
+  // ?status=active-set is the one "active" definition used everywhere (see ACTIVE_PROJECT_STATUSES).
+  const statusParam = route.query.get('status');
+  const effective = statusParam
+    ? { ...filter, statuses: statusParam === 'active-set' ? [...ACTIVE_PROJECT_STATUSES] : [statusParam as ProjectStatus] }
+    : filter;
   const set = (patch: Partial<ProjectFilter>) => {
     if (statusParam) navigate('projects');
     setFilter({ ...effective, ...patch });
@@ -117,7 +120,7 @@ export function ProjectsPage() {
       <PageHeader
         icon={<FolderKanban />}
         title="Projects"
-        description={`${pluralize(projects.length, 'project')} · ${projects.filter((p) => p.status === 'active').length} active`}
+        description={`${pluralize(projects.length, 'project')} · ${projects.filter(isActiveProject).length} active (planning or under way)`}
         actions={
           <>
             <Segmented
@@ -143,7 +146,6 @@ export function ProjectsPage() {
         <MultiSelect label="Category" icon={<Layers />} options={PROJECT_CATEGORIES.map((c) => ({ value: c, label: c }))} selected={effective.categories} onChange={(categories) => set({ categories })} />
         <MultiSelect label="Priority" icon={<Flag />} options={PRIORITIES.map((p) => ({ value: p, label: PRIORITY_META[p].label }))} selected={effective.priorities} onChange={(priorities) => set({ priorities })} />
         <MultiSelect label="Tags" options={tags.map((t) => ({ value: t, label: `#${t}` }))} selected={effective.tags} onChange={(t) => set({ tags: t })} />
-        {owners.length > 1 && <MultiSelect label="Owner" options={owners.map((o) => ({ value: o, label: o }))} selected={effective.owners} onChange={(o) => set({ owners: o })} />}
         <div className="ml-auto flex items-center gap-1">
           <ArrowDownUp className="size-3.5 text-muted-foreground" />
           <NativeSelect
@@ -222,10 +224,10 @@ export function ProjectsPage() {
       ) : (
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[900px] text-[0.8rem]">
+            <table className="w-full min-w-[720px] text-[0.8rem]">
               <thead className="border-b bg-muted/40 text-left text-[0.7rem] text-muted-foreground">
                 <tr>
-                  {['Project', 'Category', 'Status', 'Priority', 'Owner', 'Timeline', 'Budget', 'Progress'].map((h) => (
+                  {['Project', 'Category', 'Status', 'Priority', 'Timeline', 'Progress'].map((h) => (
                     <th key={h} className="px-3 py-2 font-medium">
                       {h}
                     </th>
@@ -245,22 +247,11 @@ export function ProjectsPage() {
                     <td className="px-3 text-muted-foreground">{p.category}</td>
                     <td className="px-3"><ProjectStatusBadge status={p.status} /></td>
                     <td className="px-3"><PriorityBadge priority={p.priority} /></td>
-                    <td className="px-3 text-muted-foreground">{p.owner}</td>
                     <td className="px-3 text-muted-foreground">
                       <span className="inline-flex items-center gap-1">
                         <CalendarDays className="size-3" />
                         {shortDate(p.startDate)} → {shortDate(p.endDate)}
                       </span>
-                    </td>
-                    <td className="px-3 text-muted-foreground tabular-nums">
-                      {p.budget !== null ? (
-                        <span className="inline-flex items-center gap-1">
-                          <Wallet className="size-3" />
-                          {p.budget.toLocaleString()}
-                        </span>
-                      ) : (
-                        '—'
-                      )}
                     </td>
                     <td className="w-44 px-3">
                       <div className="flex items-center gap-2">

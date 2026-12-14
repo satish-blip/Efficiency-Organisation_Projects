@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { SlidersHorizontal } from 'lucide-react';
+import { Pencil } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Button } from '@/components/ui/button';
 import { Input, NativeSelect } from '@/components/ui/input';
@@ -26,8 +26,8 @@ export function GoalQuickEdit({ goal, linked, progress }: { goal: Goal; linked: 
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon-sm" aria-label="Quick edit goal" title="Quick edit">
-          <SlidersHorizontal />
+        <Button variant="ghost" size="icon-sm" aria-label="Edit goal" title="Edit goal">
+          <Pencil />
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[min(92vw,380px)] space-y-3 p-3">

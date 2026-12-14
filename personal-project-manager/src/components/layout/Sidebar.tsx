@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion';
 import { ChevronsLeft, ChevronsRight, Plus } from 'lucide-react';
-import { FOCUS_ITEM, NAV_ITEMS, type NavItem } from './nav';
+import { NAV_ITEMS, type NavItem } from './nav';
 import { Logo } from './Logo';
 import { navigate, useRoute } from '@/hooks/useRoute';
 import { useWorkspace } from '@/hooks/useData';
@@ -11,17 +11,17 @@ import { ProjectDot } from '@/components/common/badges';
 import { cn } from '@/lib/utils';
 import { AdvancedOptions, useMinimalisticMode } from '@/lib/minimalMode';
 import { draggableProps, useDropTarget, type DragItem } from '@/lib/drag';
-import { addToSprint, linkNoteToProject, moveTaskToProject, planToday } from '@/lib/dropActions';
+import { linkNoteToProject, moveTaskToProject, planToday } from '@/lib/dropActions';
+import { isActiveProject } from '@/lib/metrics';
 import type { Project } from '@/types/models';
 
-/** Sidebar entries that take a dropped task: My day plans it now, Focus adds it to the sprint. */
+/** Sidebar entries that take a dropped task: Today plans it in the next free slot. */
 const NAV_DROPS: Partial<Record<NavItem['name'], (item: DragItem) => void>> = {
-  day: (i) => void planToday(i.id),
-  focus: (i) => void addToSprint(i.id),
+  today: (i) => void planToday(i.id),
 };
 
 /** Minimalistic Mode keeps these views in sight; the rest sit under "More views". */
-const CORE = new Set(['dashboard', 'day', 'tasks', 'projects']);
+const CORE = new Set(['dashboard', 'today', 'tasks', 'projects']);
 
 function NavButton({ item, active, collapsed, onClick }: { item: NavItem; active: boolean; collapsed: boolean; onClick: () => void }) {
   const Icon = item.icon;
@@ -67,7 +67,7 @@ export function Sidebar({ mobile = false }: { mobile?: boolean }) {
   const [minimal] = useMinimalisticMode();
   const collapsed = mobile || minimal ? false : collapsedSetting;
   const { projects, progress } = useWorkspace();
-  const active = projects.filter((p) => ['active', 'planning', 'blocked', 'waiting'].includes(p.status)).slice(0, 8);
+  const active = projects.filter(isActiveProject).slice(0, 8);
   const go = (n: NavItem['name'], param?: string) => {
     navigate(n, param);
     uiStore.set({ mobileNavOpen: false });
@@ -104,10 +104,7 @@ export function Sidebar({ mobile = false }: { mobile?: boolean }) {
             ))}
         </div>
 
-        <div className="my-3 h-px bg-border/70" />
-        <NavButton item={FOCUS_ITEM} active={route.name === 'focus'} collapsed={collapsed} onClick={() => go('focus')} />
-
-        <AdvancedOptions block label="More views" summary={minimal && !CORE.has(route.name) && route.name !== 'focus' && route.name !== 'settings' ? `On: ${NAV_ITEMS.find((i) => i.name === route.name)?.label ?? ''}` : undefined}>
+        <AdvancedOptions block label="More views" summary={minimal && !CORE.has(route.name) && route.name !== 'settings' && NAV_ITEMS.some((i) => i.name === route.name) ? `On: ${NAV_ITEMS.find((i) => i.name === route.name)?.label ?? ''}` : undefined}>
         {minimal && (
           <div className="space-y-0.5">
             {NAV_ITEMS.filter((i) => i.name !== 'settings')
