@@ -36,7 +36,7 @@ Everything you enter stays in your browser (IndexedDB). There is no backend and 
 | **Copying** | Copy a project with all its tasks to a new start date (dates move, links kept); copy single tasks or many at once |
 | **Reminders** | Reminders on tasks and projects shown as notifications on your computer, with quick presets |
 | **Advanced planning** | Off by default (Settings → Advanced planning): critical path on the Timeline, dependent work moving together, repeating projects and "starts after" links, and the full set of design themes. Anything already set up keeps working |
-| **Help!** | A picture guide at the foot of the sidebar (`G H`): how goals, projects, tasks and notes fit together, how progress adds up, five steps to start, the life of a task, quick-add syntax, a daily rhythm, drag and drop, a page map and short answers to common questions. Buttons open the real thing |
+| **Help!** | A picture guide at the foot of the sidebar (`G H`): how goals, projects, tasks and notes fit together, how progress adds up, five steps to start, the life of a task, quick-add syntax, a daily rhythm, drag and drop, a page map and short answers to common questions. A Personal / Professional switch swaps every example (e.g. a fitness goal or a Q4 reserving goal). Buttons open the real thing |
 | **Celebrations** | Confetti when a task is finished (off in Minimalistic Mode or with reduced motion) |
 | **Search & commands** | Global search across projects, tasks, notes and goals; command palette (`Ctrl/⌘ K`), quick add with natural syntax, keyboard shortcuts |
 | **Data** | IndexedDB storage, automatic LocalStorage snapshots, JSON and CSV import/export, restore points |
