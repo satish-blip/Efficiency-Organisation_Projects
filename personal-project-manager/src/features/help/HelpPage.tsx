@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import {
   ArrowDown,
   ArrowRight,
@@ -28,6 +28,8 @@ import {
 import { navigate, type RouteName } from '@/hooks/useRoute';
 import { openGoal, openProject, openQuickAdd } from '@/store/ui';
 import { cn } from '@/lib/utils';
+import { usePersistentState } from '@/hooks/usePersistentState';
+import { Segmented } from '@/components/ui/tabs';
 
 /**
  * Help!: a plain-language guide to Orbit, drawn with the app's own colours so it fits every
@@ -37,6 +39,55 @@ import { cn } from '@/lib/utils';
  * Colour language used all through this page:
  *   Goal = amber · Project = the theme's primary colour · Task = emerald · Note = sky.
  */
+
+type Flavour = 'personal' | 'work';
+
+/** The worked example used all through the page, in a personal and a professional version. */
+interface Examples {
+  goal: string;
+  projA: string;
+  projATasks: [string, string][];
+  note: string;
+  projB: string;
+  projBTasks: [string, string][];
+  loose: [string, string];
+  stepTask: string;
+  stepTag: string;
+  tokens: [string, string, string, string, string, string, string];
+  repeatQ: string;
+}
+
+const EXAMPLES: Record<Flavour, Examples> = {
+  personal: {
+    goal: 'Get fit by June',
+    projA: 'Run a 10k',
+    projATasks: [['Buy running shoes', 'Mon'], ['Run 3 km, three times', 'Wed'], ['Sign up for the race', 'Fri']],
+    note: 'training plan from the coach',
+    projB: 'Eat better',
+    projBTasks: [['Plan meals for the week', 'Sun'], ['Cook at home 4 nights', 'this week']],
+    loose: ['Call the bank', 'tomorrow'],
+    stepTask: 'Buy shoes',
+    stepTag: '@run',
+    tokens: ['Pay the rent', '@home', '#bills', '!high', 'friday', '~15m', 'every month'],
+    repeatQ: 'Can a task repeat, like paying a bill every month?',
+  },
+  work: {
+    goal: 'Close Q4 reserving on time',
+    projA: 'Q4 IBNR review',
+    projATasks: [['Pull the claims data', 'Mon'], ['Run the chain-ladder model', 'Wed'], ['Write the findings memo', 'Fri']],
+    note: 'assumptions agreed with Finance',
+    projB: 'Automate MI reporting',
+    projBTasks: [['Map the data sources', 'Tue'], ['Build the Python pipeline', 'next week']],
+    loose: ['Reply to the auditor', 'tomorrow'],
+    stepTask: 'Pull data',
+    stepTag: '@q4',
+    tokens: ['Send the reserving pack', '@q4-ibnr', '#finance', '!high', 'friday', '~2h', 'every month'],
+    repeatQ: 'Can a task repeat, like the month-end report?',
+  },
+};
+
+const ExamplesContext = createContext<Examples>(EXAMPLES.personal);
+const useEx = () => useContext(ExamplesContext);
 
 const SECTIONS = [
   { id: 'big-picture', label: 'The big picture' },
@@ -53,9 +104,12 @@ const SECTIONS = [
 const scrollTo = (id: string) => document.getElementById(`help-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
 export default function HelpPage() {
+  const [flavour, setFlavour] = usePersistentState<Flavour>('help-examples', 'personal');
+  const ex = EXAMPLES[flavour] ?? EXAMPLES.personal;
   return (
+    <ExamplesContext.Provider value={ex}>
     <div className="mx-auto max-w-5xl pb-16">
-      <Hero />
+      <Hero flavour={flavour} onFlavour={setFlavour} />
       <nav aria-label="Help topics" className="sticky top-0 z-10 -mx-1 mb-8 flex gap-1.5 overflow-x-auto bg-background/90 px-1 py-2 backdrop-blur no-print">
         {SECTIONS.map((s, i) => (
           <button
@@ -81,6 +135,7 @@ export default function HelpPage() {
         <Faq />
       </div>
     </div>
+    </ExamplesContext.Provider>
   );
 }
 
@@ -183,7 +238,7 @@ function MiniTask({ title, done, chip }: { title: string; done?: boolean; chip?:
 
 /* ───────────────────────── hero ───────────────────────── */
 
-function Hero() {
+function Hero({ flavour, onFlavour }: { flavour: Flavour; onFlavour: (f: Flavour) => void }) {
   return (
     <div className="relative mb-6 overflow-hidden rounded-3xl border bg-card p-6 shadow-[var(--shadow-soft)] sm:p-8">
       <div aria-hidden className="pointer-events-none absolute -right-16 -top-16 size-64 rounded-full bg-primary/10 blur-2xl" />
@@ -198,6 +253,17 @@ function Hero() {
             Orbit keeps your plans in three layers. <b className="text-amber-600 dark:text-amber-400">Goals</b> say why. <b className="text-primary">Projects</b> say what.{' '}
             <b className="text-emerald-600 dark:text-emerald-400">Tasks</b> are the next small step. Everything else in the app is a different way to look at those three.
           </p>
+          <div className="mt-4 flex flex-wrap items-center gap-2 no-print">
+            <span className="text-xs text-muted-foreground">Show examples from</span>
+            <Segmented<Flavour>
+              value={flavour}
+              onChange={onFlavour}
+              options={[
+                { value: 'personal', label: 'Personal' },
+                { value: 'work', label: 'Professional' },
+              ]}
+            />
+          </div>
         </div>
         <OrbitMark />
       </div>
@@ -222,15 +288,16 @@ function OrbitMark() {
 /* ───────────────────────── 1. big picture ───────────────────────── */
 
 function BigPicture() {
+  const ex = useEx();
   return (
-    <Section id="big-picture" n={1} title="The big picture" intro="A goal holds projects. A project holds tasks. Notes can stick to any project or task. Here is one real-life example.">
+    <Section id="big-picture" n={1} title="The big picture" intro="A goal holds projects. A project holds tasks. Notes can stick to any project or task. Here is one example.">
       <div className="grid gap-4 lg:grid-cols-[1fr_15rem]">
         <Panel>
           {/* Goal */}
           <div className={cn('rounded-2xl border-2 border-dashed p-3 sm:p-4', KIND.goal.ring, 'bg-amber-500/[0.04]')}>
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <KindTag kind="goal" />
-              <span className="font-semibold">Get fit by June</span>
+              <span className="font-semibold">{ex.goal}</span>
               <span className="text-xs text-muted-foreground">the reason behind the work</span>
             </div>
             <div className="grid gap-3 md:grid-cols-2">
@@ -238,17 +305,17 @@ function BigPicture() {
               <div className={cn('rounded-xl border-2 bg-card p-3', KIND.project.ring)}>
                 <div className="mb-2 flex items-center gap-2">
                   <KindTag kind="project" />
-                  <span className="text-sm font-semibold">Run a 10k</span>
+                  <span className="text-sm font-semibold">{ex.projA}</span>
                 </div>
                 <div className="space-y-1.5">
-                  <MiniTask title="Buy running shoes" done chip="Mon" />
-                  <MiniTask title="Run 3 km, three times" done chip="Wed" />
-                  <MiniTask title="Sign up for the race" chip="Fri" />
+                  {ex.projATasks.map(([t, c], i) => (
+                    <MiniTask key={t} title={t} chip={c} done={i < 2} />
+                  ))}
                 </div>
                 <div className={cn('mt-2.5 flex items-start gap-2 rounded-lg border p-2 text-[0.75rem]', KIND.note.ring, KIND.note.bg)}>
                   <FileText className={cn('mt-px size-3.5 shrink-0', KIND.note.text)} />
                   <span>
-                    <b className={KIND.note.text}>Note:</b> training plan from the coach
+                    <b className={KIND.note.text}>Note:</b> {ex.note}
                   </span>
                 </div>
               </div>
@@ -256,11 +323,12 @@ function BigPicture() {
               <div className={cn('rounded-xl border-2 bg-card p-3', KIND.project.ring)}>
                 <div className="mb-2 flex items-center gap-2">
                   <KindTag kind="project" />
-                  <span className="text-sm font-semibold">Eat better</span>
+                  <span className="text-sm font-semibold">{ex.projB}</span>
                 </div>
                 <div className="space-y-1.5">
-                  <MiniTask title="Plan meals for the week" done chip="Sun" />
-                  <MiniTask title="Cook at home 4 nights" chip="this week" />
+                  {ex.projBTasks.map(([t, c], i) => (
+                    <MiniTask key={t} title={t} chip={c} done={i < 1} />
+                  ))}
                 </div>
               </div>
             </div>
@@ -269,7 +337,7 @@ function BigPicture() {
           <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-dashed p-3">
             <KindTag kind="task" />
             <div className="min-w-[12rem] flex-1">
-              <MiniTask title="Call the bank" chip="tomorrow" />
+              <MiniTask title={ex.loose[0]} chip={ex.loose[1]} />
             </div>
             <span className="text-xs text-muted-foreground">A task does not need a project. It still shows in Tasks and Today.</span>
           </div>
@@ -317,33 +385,34 @@ function BigPicture() {
 /* ───────────────────────── 2. progress ───────────────────────── */
 
 function ProgressFlow() {
+  const ex = useEx();
   return (
     <Section id="progress" n={2} title="How progress adds up" intro="You only ever tick off tasks. Orbit works out the rest for you, all the way up to the goal.">
       <Panel>
         <div className="grid items-center gap-4 md:grid-cols-[1fr_auto_1fr_auto_1fr]">
           <div className="space-y-1.5">
             <p className="mb-1 text-xs font-medium text-muted-foreground">You tick tasks</p>
-            <MiniTask title="Buy running shoes" done />
-            <MiniTask title="Run 3 km, three times" done />
-            <MiniTask title="Sign up for the race" />
+            {ex.projATasks.map(([t], i) => (
+              <MiniTask key={t} title={t} done={i < 2} />
+            ))}
             <p className="pt-1 text-xs text-muted-foreground">2 of 3 done</p>
           </div>
           <Flow />
           <div className={cn('rounded-xl border-2 p-3', KIND.project.ring)}>
             <KindTag kind="project" />
-            <p className="mt-1.5 text-sm font-semibold">Run a 10k</p>
+            <p className="mt-1.5 text-sm font-semibold">{ex.projA}</p>
             <div className="mt-2 flex items-center gap-2">
               <Bar value={67} />
               <span className="text-xs font-semibold tabular-nums">67%</span>
             </div>
-            <p className="mt-2 text-xs text-muted-foreground">Eat better is at 50%.</p>
+            <p className="mt-2 text-xs text-muted-foreground">{ex.projB} is at 50%.</p>
           </div>
           <Flow />
           <div className={cn('flex items-center gap-3 rounded-xl border-2 p-3', KIND.goal.ring)}>
             <Ring value={58} />
             <div>
               <KindTag kind="goal" />
-              <p className="mt-1.5 text-sm font-semibold">Get fit by June</p>
+              <p className="mt-1.5 text-sm font-semibold">{ex.goal}</p>
               <p className="text-xs text-muted-foreground">the average of its projects</p>
             </div>
           </div>
@@ -379,6 +448,7 @@ function Fact({ icon, children }: { icon: ReactNode; children: ReactNode }) {
 /* ───────────────────────── 3. five steps ───────────────────────── */
 
 function FiveSteps() {
+  const ex = useEx();
   const steps: { title: string; text: string; art: ReactNode; action?: ReactNode }[] = [
     {
       title: 'Write down a goal',
@@ -386,7 +456,7 @@ function FiveSteps() {
       art: (
         <div className={cn('flex items-center gap-2 rounded-lg border p-2', KIND.goal.ring, KIND.goal.bg)}>
           <Target className={cn('size-4', KIND.goal.text)} />
-          <span className="text-[0.78rem] font-medium">Get fit by June</span>
+          <span className="text-[0.78rem] font-medium">{ex.goal}</span>
         </div>
       ),
       action: <TryIt onClick={() => openGoal(null)}>New goal</TryIt>,
@@ -397,10 +467,10 @@ function FiveSteps() {
       art: (
         <div className={cn('rounded-lg border p-2', KIND.project.ring)}>
           <div className="flex items-center gap-2 text-[0.78rem] font-medium">
-            <FolderKanban className="size-4 text-primary" /> Run a 10k
+            <FolderKanban className="size-4 text-primary" /> {ex.projA}
           </div>
           <div className="mt-1 flex items-center gap-1 text-[0.68rem] text-muted-foreground">
-            <span className="size-1.5 rounded-full bg-amber-500" /> Get fit by June
+            <span className="size-1.5 rounded-full bg-amber-500" /> {ex.goal}
           </div>
         </div>
       ),
@@ -412,8 +482,8 @@ function FiveSteps() {
       art: (
         <div className="flex items-center gap-1.5 rounded-lg border bg-background px-2 py-1.5 text-[0.75rem]">
           <span className="text-muted-foreground">+</span>
-          <span className="truncate">Shoes</span>
-          <span className="rounded bg-primary/10 px-1 text-primary">@run</span>
+          <span className="truncate">{ex.stepTask}</span>
+          <span className="shrink-0 whitespace-nowrap rounded bg-primary/10 px-1 text-primary">{ex.stepTag}</span>
           <span className="rounded bg-orange-500/10 px-1 text-orange-600 dark:text-orange-400">mon</span>
         </div>
       ),
@@ -441,7 +511,7 @@ function FiveSteps() {
           <span className="flex size-4 items-center justify-center rounded-[5px] bg-emerald-500 text-white">
             <Check className="size-3" strokeWidth={3} />
           </span>
-          <span className="text-[0.78rem] text-muted-foreground line-through">Buy shoes</span>
+          <span className="text-[0.78rem] text-muted-foreground line-through">{ex.stepTask}</span>
           <PartyPopper className="ml-auto size-4 text-amber-500" />
         </div>
       ),
@@ -507,25 +577,26 @@ function TaskLife() {
 
 /* ───────────────────────── 5. quick add ───────────────────────── */
 
-const TOKENS: { text: string; cls: string; label: string; meaning: string }[] = [
-  { text: 'Send the report', cls: 'bg-muted text-foreground', label: 'Words', meaning: 'the task name' },
-  { text: '@monthly-report', cls: 'bg-primary/15 text-primary', label: '@project', meaning: 'puts it in a project (start of the name is enough)' },
-  { text: '#work', cls: 'bg-sky-500/15 text-sky-700 dark:text-sky-300', label: '#tag', meaning: 'adds a tag' },
-  { text: '!high', cls: 'bg-red-500/15 text-red-700 dark:text-red-300', label: '!priority', meaning: '!critical, !high, !medium or !low' },
-  { text: 'friday', cls: 'bg-orange-500/15 text-orange-700 dark:text-orange-300', label: 'a date', meaning: 'today, tomorrow, fri, next week, 15 jan…' },
-  { text: '~1h', cls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300', label: '~time', meaning: 'how long it should take' },
-  { text: 'every month', cls: 'bg-violet-500/15 text-violet-700 dark:text-violet-300', label: 'repeat', meaning: 'every day, every week, every monday…' },
+const TOKENS: { cls: string; label: string; meaning: string }[] = [
+  { cls: 'bg-muted text-foreground', label: 'Words', meaning: 'the task name' },
+  { cls: 'bg-primary/15 text-primary', label: '@project', meaning: 'puts it in a project (start of the name is enough)' },
+  { cls: 'bg-sky-500/15 text-sky-700 dark:text-sky-300', label: '#tag', meaning: 'adds a tag' },
+  { cls: 'bg-red-500/15 text-red-700 dark:text-red-300', label: '!priority', meaning: '!critical, !high, !medium or !low' },
+  { cls: 'bg-orange-500/15 text-orange-700 dark:text-orange-300', label: 'a date', meaning: 'today, tomorrow, fri, next week, 15 jan…' },
+  { cls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300', label: '~time', meaning: 'how long it should take' },
+  { cls: 'bg-violet-500/15 text-violet-700 dark:text-violet-300', label: 'repeat', meaning: 'every day, every week, every monday…' },
 ];
 
 function QuickAddGuide() {
+  const ex = useEx();
   return (
     <Section id="quick-add" n={5} title="Quick add: one line does it all" intro="Type a task the way you would say it. Little extras at the end fill in the details for you. All of them are optional.">
       <Panel>
         <div className="flex flex-wrap items-center gap-1.5 rounded-xl border-2 border-primary/30 bg-background p-3 font-mono text-[0.82rem]">
           <span className="text-muted-foreground">+</span>
-          {TOKENS.map((t) => (
-            <span key={t.text} className={cn('rounded-md px-1.5 py-0.5', t.cls)}>
-              {t.text}
+          {TOKENS.map((t, i) => (
+            <span key={t.label} className={cn('rounded-md px-1.5 py-0.5', t.cls)}>
+              {ex.tokens[i]}
             </span>
           ))}
         </div>
@@ -592,6 +663,7 @@ function GoodDay() {
 /* ───────────────────────── 7. drag and drop ───────────────────────── */
 
 function DragGuide() {
+  const ex = useEx();
   const slots = [
     { icon: <Check className="size-3.5" />, label: 'Done', tone: 'text-emerald-600 dark:text-emerald-400' },
     { icon: <Sun className="size-3.5" />, label: 'Plan today', tone: 'text-orange-600 dark:text-orange-400' },
@@ -606,9 +678,9 @@ function DragGuide() {
           <div className="relative mx-auto w-full max-w-sm py-2">
             <div className="rotate-[-2deg] rounded-xl border-2 border-primary/50 bg-card p-3 shadow-lg">
               <div className="flex items-center gap-2 text-sm font-medium">
-                <GripVertical className="size-4 text-muted-foreground" /> Sign up for the race
+                <GripVertical className="size-4 text-muted-foreground" /> {ex.projATasks[2][0]}
               </div>
-              <div className="mt-1 pl-6 text-xs text-muted-foreground">Run a 10k · Fri</div>
+              <div className="mt-1 pl-6 text-xs text-muted-foreground">{ex.projA} · {ex.projATasks[2][1]}</div>
             </div>
             <svg aria-hidden viewBox="0 0 40 40" className="absolute left-[55%] top-[3.2rem] size-6 fill-foreground drop-shadow">
               <path d="M8 4l24 14-10 3 6 12-4 2-6-12-8 7z" />
@@ -722,7 +794,7 @@ function PageMap() {
 
 /* ───────────────────────── 9. FAQ ───────────────────────── */
 
-const FAQ: { q: string; a: ReactNode }[] = [
+const faqFor = (ex: Examples): { q: string; a: ReactNode }[] => [
   {
     q: 'Where is my data kept?',
     a: 'Only in this browser, on this device. Nothing is sent anywhere. To keep it safe, or to move it to another computer, use Settings → Data & backups → Export backup.',
@@ -733,10 +805,10 @@ const FAQ: { q: string; a: ReactNode }[] = [
   },
   {
     q: 'What is the difference between a project and a goal?',
-    a: 'A project ends when its tasks are done, like "Run a 10k". A goal is the bigger reason, like "Get fit by June", and it can hold several projects.',
+    a: `A project ends when its tasks are done, like "${ex.projA}". A goal is the bigger reason, like "${ex.goal}", and it can hold several projects.`,
   },
   {
-    q: 'Can a task repeat, like paying a bill every month?',
+    q: ex.repeatQ,
     a: 'Yes. Open the task, press More details, and set Repeats. Or type "every month" in quick add. When you finish it, the next one appears.',
   },
   {
@@ -754,6 +826,7 @@ const FAQ: { q: string; a: ReactNode }[] = [
 ];
 
 function Faq() {
+  const FAQ = faqFor(useEx());
   const [open, setOpen] = useState<number | null>(0);
   return (
     <Section id="faq" n={9} title="Questions people ask" intro="Short answers to the things that come up most.">
