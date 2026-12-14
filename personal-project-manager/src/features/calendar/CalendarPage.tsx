@@ -8,7 +8,8 @@ import type { EventClickArg, EventDropArg, EventInput } from '@fullcalendar/core
 import { addDays, format } from 'date-fns';
 import type { EventResizeDoneArg } from '@fullcalendar/interaction';
 import type { Task } from '@/types/models';
-import { Calendar as CalendarIcon, Folder, GripVertical } from 'lucide-react';
+import { Calendar as CalendarIcon, Folder, GripVertical, PanelRight } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { Segmented } from '@/components/ui/tabs';
 import { isOverdue } from '@/lib/metrics';
 import { setTaskDueOn } from '@/lib/dropActions';
@@ -24,7 +25,7 @@ import { announceMove, moveProject, updateProject, updateTask } from '@/db/repos
 import { openQuickAdd, openTask } from '@/store/ui';
 import { useSettings } from '@/store/settings';
 import { PRIORITY_META } from '@/lib/constants';
-import { parseDate, slotMinutes, toISODate } from '@/lib/utils';
+import { cn, parseDate, slotMinutes, toISODate } from '@/lib/utils';
 
 /** Calendar with month, week, day and agenda views of tasks, deadlines and milestones. */
 export default function CalendarPage() {
@@ -38,22 +39,32 @@ export default function CalendarPage() {
   const [trayTab, setTrayTab] = usePersistentState<'none' | 'overdue'>('calendar-tray', 'none');
 
   // Tasks waiting for a date, to drag onto a day (or a time in week and day views).
+  const [trayPref, setTrayPref] = usePersistentState('calendar-tray-open', true);
+  const counts = useMemo(() => {
+    const open = tasks.filter((t) => t.status !== 'done');
+    return { none: open.filter((t) => !t.dueDate).length, overdue: open.filter((t) => isOverdue(t)).length };
+  }, [tasks]);
+  const toSchedule = counts.none + counts.overdue;
+  // The drawer only takes room when there is something to schedule (and the person wants it).
+  const showTray = trayPref && toSchedule > 0;
+  // An empty tab gives way to the other one.
+  const tab: 'none' | 'overdue' = counts[trayTab] === 0 && toSchedule > 0 ? (trayTab === 'none' ? 'overdue' : 'none') : trayTab;
   const tray = useMemo(
     () =>
       tasks
-        .filter((t) => t.status !== 'done' && (trayTab === 'none' ? !t.dueDate : isOverdue(t)))
+        .filter((t) => t.status !== 'done' && (tab === 'none' ? !t.dueDate : isOverdue(t)))
         .sort((a, b) => a.title.localeCompare(b.title))
         .slice(0, 60),
-    [tasks, trayTab],
+    [tasks, tab],
   );
   useEffect(() => {
-    if (!trayRef.current) return;
+    if (!showTray || !trayRef.current) return;
     const d = new Draggable(trayRef.current, {
       itemSelector: '[data-fc-task]',
       eventData: (el) => ({ title: el.getAttribute('data-title') ?? '', duration: '00:30', create: false }),
     });
     return () => d.destroy();
-  }, []);
+  }, [showTray]);
   /** A tray task dropped on a day gets that due date; on a time, it is also planned on My day. */
   const onExternalDrop = async (arg: DropArg) => {
     const id = arg.draggedEl.getAttribute('data-fc-task');
@@ -181,19 +192,24 @@ export default function CalendarPage() {
           selected={projectIds}
           onChange={setProjectIds}
         />
-        <label className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Switch checked={showSpans} onCheckedChange={setShowSpans} /> Show start → due spans
+        <label htmlFor="cal-spans" className="flex items-center gap-2 text-xs text-muted-foreground">
+          <Switch id="cal-spans" checked={showSpans} onCheckedChange={setShowSpans} /> Show start → due spans
         </label>
-        <label className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Switch checked={showDone} onCheckedChange={setShowDone} /> Show completed
+        <label htmlFor="cal-done" className="flex items-center gap-2 text-xs text-muted-foreground">
+          <Switch id="cal-done" checked={showDone} onCheckedChange={setShowDone} /> Show completed
         </label>
+        {toSchedule > 0 && (
+          <Button variant={showTray ? 'secondary' : 'outline'} size="sm" onClick={() => setTrayPref(!trayPref)} aria-expanded={showTray}>
+            <PanelRight /> To schedule <span className="tabular-nums text-muted-foreground">{toSchedule}</span>
+          </Button>
+        )}
         <span className="ml-auto flex items-center gap-3 text-[0.7rem] text-muted-foreground">
           <span>◆ Milestone</span>
           <span>⚑ Project deadline</span>
           <span>✓ Done</span>
         </span>
       </div>
-      <div className="grid gap-3 xl:grid-cols-[1fr_250px]">
+      <div className={cn('grid gap-3', showTray && 'xl:grid-cols-[1fr_250px]')}>
       <Card className="min-w-0 p-3 sm:p-4">
         <FullCalendar
           ref={ref}
@@ -218,12 +234,13 @@ export default function CalendarPage() {
           drop={(a) => void onExternalDrop(a)}
         />
       </Card>
+      {showTray && (
       <Card className="flex flex-col p-3 xl:max-h-[calc(100dvh-220px)]" data-calendar-tray>
         <p className="mb-2 text-[0.8rem] font-semibold">To schedule</p>
-        <Segmented size="sm" value={trayTab} onChange={setTrayTab} options={[{ value: 'none', label: 'No date' }, { value: 'overdue', label: 'Overdue' }]} />
+        <Segmented size="sm" value={tab} onChange={setTrayTab} options={[{ value: 'none', label: `No date ${counts.none}` }, { value: 'overdue', label: `Overdue ${counts.overdue}` }]} />
         <p className="my-2 text-[0.68rem] text-muted-foreground">Drag onto a day to set its due date, or onto a time (week and day views) to plan it then.</p>
         <div ref={trayRef} className="flex-1 space-y-1.5 overflow-y-auto">
-          {tray.length === 0 && <p className="py-6 text-center text-xs text-muted-foreground">{trayTab === 'none' ? 'Every open task has a date.' : 'Nothing overdue.'}</p>}
+          {tray.length === 0 && <p className="py-6 text-center text-xs text-muted-foreground">{tab === 'none' ? 'Every open task has a date.' : 'Nothing overdue.'}</p>}
           {tray.map((t) => {
             const p = t.projectId ? projectById.get(t.projectId) : undefined;
             return (
@@ -243,6 +260,7 @@ export default function CalendarPage() {
           })}
         </div>
       </Card>
+      )}
       </div>
     </div>
   );

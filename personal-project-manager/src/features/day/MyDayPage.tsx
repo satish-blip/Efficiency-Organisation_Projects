@@ -114,6 +114,8 @@ export function MyDayPage() {
   const [day, setDay] = useState(() => toISODate(new Date()));
   const [trayTab, setTrayTab] = usePersistentState<'day' | 'all'>('myday-tray', 'day');
   const [query, setQuery] = useState('');
+  /** Phones show one panel at a time: the schedule, or the tasks still to place. */
+  const [phonePanel, setPhonePanel] = useState<'schedule' | 'tray'>('schedule');
   const [drag, setDrag] = useState<{ id: string; mode: 'move' | 'resize'; originY: number; delta: number; overTray: boolean } | null>(null);
   const [hover, setHover] = useState<number | null>(null);
   const [now, setNow] = useState(() => new Date());
@@ -255,9 +257,19 @@ export function MyDayPage() {
         }
       />
 
+      <div className="mb-3 lg:hidden">
+        <Segmented<'schedule' | 'tray'>
+          value={phonePanel}
+          onChange={setPhonePanel}
+          options={[
+            { value: 'schedule', label: 'Schedule' },
+            { value: 'tray', label: `To place ${tray.length}` },
+          ]}
+        />
+      </div>
       <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
-        {/* Tray: beside the day on wide screens, below it on phones so the schedule comes first. */}
-        <Card data-tray="true" className={cn('order-2 flex max-h-[70dvh] flex-col overflow-hidden lg:order-1 lg:h-[calc(100dvh-170px)] lg:max-h-none', drag?.overTray && 'ring-2 ring-primary/50')}>
+        {/* Tray: beside the day on wide screens; on phones it is the "To place" tab. */}
+        <Card data-tray="true" className={cn('flex max-h-[75dvh] flex-col overflow-hidden lg:order-1 lg:flex lg:h-[calc(100dvh-170px)] lg:max-h-none', phonePanel !== 'tray' && 'hidden', drag?.overTray && 'ring-2 ring-primary/50')}>
           <div className="space-y-2 border-b p-3" data-tray="true">
             <p className="text-xs font-semibold">To place</p>
             <Segmented
@@ -317,7 +329,7 @@ export function MyDayPage() {
         </Card>
 
         {/* The day */}
-        <Card className="order-1 overflow-hidden lg:order-2">
+        <Card className={cn('overflow-hidden lg:order-2 lg:block', phonePanel !== 'schedule' && 'hidden')}>
           {scheduled.length === 0 && (
             <div className="flex items-center gap-3 border-b bg-muted/30 px-4 py-2.5">
               <Coffee className="size-4 shrink-0 text-muted-foreground" />

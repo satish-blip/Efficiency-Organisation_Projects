@@ -230,7 +230,12 @@ export async function writeSnapshot(force = false): Promise<SnapshotInfo | null>
 }
 
 export function lastBackupTime(): string | null {
-  return localStorage.getItem('orbit:backup:savedAt');
+  // Storage can be blocked (private mode, strict settings): then there is simply no record.
+  try {
+    return localStorage.getItem('orbit:backup:savedAt');
+  } catch {
+    return null;
+  }
 }
 
 /** Watch every table and write a debounced snapshot after changes. Returns an unsubscribe. */

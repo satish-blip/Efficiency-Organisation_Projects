@@ -351,7 +351,7 @@ function TimeReports() {
         <div>
           <CardTitle>Time tracking report</CardTitle>
           <CardDescription>
-            Total {formatHours(sum(totals))} · average {formatHours(sum(totals) / buckets.length)} per {mode === 'daily' ? 'day' : mode === 'weekly' ? 'week' : 'month'}
+            {format(buckets[0].start, 'd MMM yyyy')} – {format(buckets[buckets.length - 1].end, 'd MMM yyyy')} ({mode === 'daily' ? 'last 15 days' : mode === 'weekly' ? 'last 12 weeks' : 'last 12 months'}) · Total {formatHours(sum(totals))} · average {formatHours(sum(totals) / buckets.length)} per {mode === 'daily' ? 'day' : mode === 'weekly' ? 'week' : 'month'}
           </CardDescription>
         </div>
         <Segmented

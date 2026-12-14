@@ -33,8 +33,9 @@ const TOOLS = [
   { name: 'Landing page', path: '' },
   { name: 'Team OS', path: 'team-management-system/web/#people' },
   { name: 'Learn SAS', path: 'learn-sas-in-3-hours/#playground' },
-  { name: 'Orbit', path: 'personal-project-manager/app/' },
-  { name: 'Orbit offline file', path: 'personal-project-manager/download/orbit-standalone.html' },
+  // Orbit keeps the toggle in Settings (and Alt+M), not in the top bar.
+  { name: 'Orbit', path: 'personal-project-manager/app/#/settings' },
+  { name: 'Orbit offline file', path: 'personal-project-manager/download/orbit-standalone.html#/settings' },
 ];
 
 let passed = 0, failed = 0;
@@ -113,7 +114,7 @@ console.log('\nShared');
 await test('one switch covers every tool (shared eo-minimal key)', async () => {
   const p = await page(); await p.goto(BASE); await toggle(p).click();
   await p.goto(BASE + 'learn-sas-in-3-hours/'); await toggle(p).waitFor(); eq(await attr(p), 'true', 'SAS');
-  await p.goto(BASE + 'personal-project-manager/app/'); await toggle(p).waitFor(); eq(await attr(p), 'true', 'Orbit');
+  await p.goto(BASE + 'personal-project-manager/app/#/settings'); await toggle(p).waitFor(); eq(await attr(p), 'true', 'Orbit');
   await p.context().close();
 });
 await test('autosave never stores password, file, hidden or secret-named fields', async () => {
@@ -184,8 +185,8 @@ await test('new-task draft survives a reload; advanced fields are tucked away', 
   const p = await page(); await p.goto(BASE + 'personal-project-manager/app/?minimal=1');
   const open = async () => { await p.click('header button[aria-label="New task"]'); await p.click('[role=dialog] button:text("More details")'); await p.waitForSelector('input[aria-label="Task title"]'); };
   await open(); await p.fill('input[aria-label="Task title"]', 'Draft from test'); await p.waitForSelector('text=Saved');
-  ok(!(await p.isVisible('[role=dialog] >> text=Smart priority')), 'smart priority hidden');
-  await p.click('[role=dialog] .eo-adv-btn'); await p.waitForSelector('[role=dialog] >> text=Smart priority', { timeout: 3000 });
+  ok(!(await p.isVisible('[role=dialog] >> text=Estimate (hours)')), 'details tucked away');
+  await p.click('[role=dialog] button:has-text("More details")'); await p.waitForSelector('[role=dialog] >> text=Estimate (hours)', { timeout: 3000 });
   await p.reload(); await open();
   eq(await p.inputValue('input[aria-label="Task title"]'), 'Draft from test', 'restored');
   await p.click('[role=dialog] button:text("Create task")'); await p.waitForSelector('text=Task created');
@@ -194,8 +195,8 @@ await test('new-task draft survives a reload; advanced fields are tucked away', 
 });
 await test('dashboard: one next step in the mode; all stats still reachable', async () => {
   const p = await page(); await p.goto(BASE + 'personal-project-manager/app/?minimal=1');
-  await p.waitForSelector('text=Your next step'); ok(!(await p.isVisible('text=Task completion trend')), 'charts tucked away');
-  await p.click('button:text("Stats, charts and all open work")'); await p.click('summary:has-text("Insights and charts")'); await p.waitForSelector('text=Task completion trend');
+  await p.waitForSelector('text=Your next step'); ok(!(await p.isVisible('text=Due in 14 days')), 'stats tucked away');
+  await p.click('button:has-text("Stats and trends")'); await p.waitForSelector('text=Due in 14 days');
   await p.context().close();
 });
 

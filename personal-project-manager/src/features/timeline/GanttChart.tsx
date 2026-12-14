@@ -247,12 +247,12 @@ export function GanttChart({
             { value: 'quarter', label: 'Quarter' },
           ]}
         />
-        <label className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Switch checked={showDeps} onCheckedChange={setShowDeps} /> <GitBranch className="size-3.5" /> Dependencies
+        <label htmlFor="gantt-deps" className="flex items-center gap-2 text-xs text-muted-foreground">
+          <Switch id="gantt-deps" checked={showDeps} onCheckedChange={setShowDeps} /> <GitBranch className="size-3.5" /> Dependencies
         </label>
         {advanced && (
-        <label className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Switch checked={showCritical} onCheckedChange={setShowCritical} /> <Route className="size-3.5" /> Critical path
+        <label htmlFor="gantt-critical" className="flex items-center gap-2 text-xs text-muted-foreground">
+          <Switch id="gantt-critical" checked={showCritical} onCheckedChange={setShowCritical} /> <Route className="size-3.5" /> Critical path
           {showCritical && critical.size > 0 && <span className="rounded bg-red-500/10 px-1.5 text-[0.68rem] font-medium text-red-600 dark:text-red-400">{pluralize(critical.size, 'task')}</span>}
         </label>
         )}

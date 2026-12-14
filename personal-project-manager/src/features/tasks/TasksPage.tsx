@@ -70,7 +70,7 @@ export function TasksPage() {
               <div className="flex items-center gap-1.5">
                 <NativeSelect
                   aria-label="Group by"
-                  className="w-36"
+                  className="w-40 whitespace-nowrap"
                   value={groupBy}
                   onChange={setGroupBy}
                   options={[
