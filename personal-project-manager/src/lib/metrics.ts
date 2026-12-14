@@ -15,7 +15,7 @@ import {
   startOfWeek,
   subWeeks,
 } from 'date-fns';
-import type { Goal, Priority, Project, Task, TimeEntry } from '@/types/models';
+import type { Goal, Priority, Project, ProjectStatus, Task, TimeEntry } from '@/types/models';
 import { parseDate, round, sum } from './utils';
 
 export interface Interval {
@@ -24,6 +24,14 @@ export interface Interval {
 }
 
 export type Period = 'week' | 'month' | 'quarter';
+
+/**
+ * One definition of an active project, used everywhere a count or list says "active": work that is
+ * planned or under way (Planning, Active, Blocked, Waiting). Not started, On hold, Completed and
+ * Cancelled projects are not active.
+ */
+export const ACTIVE_PROJECT_STATUSES: readonly ProjectStatus[] = ['planning', 'active', 'blocked', 'waiting'];
+export const isActiveProject = (p: Pick<Project, 'status'>): boolean => ACTIVE_PROJECT_STATUSES.includes(p.status);
 
 export function periodInterval(period: Period, anchor: Date, weekStartsOn: 0 | 1 = 1): Interval {
   if (period === 'week') return { start: startOfWeek(anchor, { weekStartsOn }), end: endOfWeek(anchor, { weekStartsOn }) };
@@ -38,9 +46,11 @@ export function inInterval(value: string | null | undefined, iv: Interval): bool
 
 /** Auto progress = mean task progress; manual projects use their own figure. */
 export function projectProgress(project: Project, tasks: Task[]): number {
+  // A completed project is 100% done, whatever its tasks or manual figure say.
+  if (project.status === 'completed') return 100;
   if (project.progressMode === 'manual') return project.progress;
   const own = tasks.filter((t) => t.projectId === project.id);
-  if (own.length === 0) return project.status === 'completed' ? 100 : project.progress;
+  if (own.length === 0) return project.progress;
   return Math.round(sum(own.map((t) => (t.status === 'done' ? 100 : t.progress))) / own.length);
 }
 
@@ -123,7 +133,7 @@ export function dashboardStats(
   const productivityScore = Math.round(onTimeRate * 40 + (weeklyProgress / 100) * 30 + focusRatio * 30);
 
   return {
-    activeProjects: projects.filter((p) => ['active', 'planning', 'blocked', 'waiting'].includes(p.status)).length,
+    activeProjects: projects.filter(isActiveProject).length,
     completedProjects: projects.filter((p) => p.status === 'completed').length,
     tasksThisWeek: dueThisWeek.length,
     overdue: tasks.filter((t) => isOverdue(t, today)).length,
@@ -217,25 +227,30 @@ export function dailyHours(entries: TimeEntry[], iv: Interval): { label: string;
 
 /**
  * Burndown of remaining work (estimated hours) across an interval, with the ideal line.
- * A task counts as scope from its creation and burns down at completion.
+ *
+ * Scope is fixed at the start of the window: every task in `tasks` that was not already finished
+ * before the window began. Each one burns down on the day it is completed, so the line only falls
+ * (or rises back if a task is reopened). Work added during the window does not push it upward.
  */
-export function burndown(tasks: Task[], iv: Interval): { labels: string[]; actual: (number | null)[]; ideal: number[] } {
+export function burndown(tasks: Task[], iv: Interval): { labels: string[]; actual: (number | null)[]; ideal: number[]; scope: number } {
   const days = eachDayOfInterval(iv);
   const today = startOfDay(new Date());
-  const scopeAt = (d: Date) =>
-    sum(
-      tasks
-        .filter((t) => (parseDate(t.createdAt) ?? d) <= addDays(d, 1))
-        .filter((t) => {
-          const done = parseDate(t.completedAt);
-          return !(t.status === 'done' && done && done <= addDays(d, 1));
-        })
-        .map((t) => t.estimatedHours),
-    );
-  const startScope = scopeAt(days[0]);
-  const actual = days.map((d) => (d <= today ? round(scopeAt(d), 1) : null));
-  const ideal = days.map((_, i) => round(startScope - (startScope * i) / Math.max(1, days.length - 1), 1));
-  return { labels: days.map((d) => format(d, 'd MMM')), actual, ideal };
+  const doneOn = (t: Task) => (t.status === 'done' ? parseDate(t.completedAt) : null);
+  const inScope = tasks.filter((t) => {
+    const d = doneOn(t);
+    return !d || startOfDay(d) >= startOfDay(iv.start);
+  });
+  const scope = round(sum(inScope.map((t) => t.estimatedHours)), 1);
+  const remainingAt = (day: Date) => {
+    const end = addDays(startOfDay(day), 1);
+    return sum(inScope.filter((t) => {
+      const d = doneOn(t);
+      return !(d && d < end);
+    }).map((t) => t.estimatedHours));
+  };
+  const actual = days.map((d) => (d <= today ? round(remainingAt(d), 1) : null));
+  const ideal = days.map((_, i) => round(scope - (scope * i) / Math.max(1, days.length - 1), 1));
+  return { labels: days.map((d) => format(d, 'd MMM')), actual, ideal, scope };
 }
 
 export function plannedVsActual(projects: Project[], tasks: Task[]): { project: Project; planned: number; actual: number; variance: number }[] {

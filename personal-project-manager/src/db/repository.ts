@@ -8,7 +8,7 @@ import type { Goal, ID, Note, Project, SavedView, Task, TimeEntry } from '@/type
 import { effectivePriority } from '@/lib/priority';
 import { nowISO, parseDate, toISODate, uid } from '@/lib/utils';
 import { PROJECT_COLORS } from '@/lib/constants';
-import { getSettings } from '@/store/settings';
+import { cascadeOn, getSettings } from '@/store/settings';
 import { celebrate } from '@/lib/confetti';
 import { toast } from '@/store/toast';
 
@@ -38,14 +38,21 @@ export function newProject(partial: Partial<Project> = {}): Project {
   };
 }
 
+/** A completed project with a hand-set progress figure is 100% (auto progress already reads 100). */
+function normaliseProject<T extends Partial<Project>>(p: T): T {
+  return p.status === 'completed' && p.progressMode === 'manual' ? { ...p, progress: 100 } : p;
+}
+
 export async function saveProject(p: Project): Promise<Project> {
-  const next = { ...p, updatedAt: nowISO() };
+  const next = normaliseProject({ ...p, updatedAt: nowISO() });
   await db.projects.put(next);
   return next;
 }
 
 export async function updateProject(id: ID, changes: Partial<Project>): Promise<void> {
-  await db.projects.update(id, { ...changes, updatedAt: nowISO() });
+  const current = await db.projects.get(id);
+  if (!current) return;
+  await db.projects.put(normaliseProject({ ...current, ...changes, updatedAt: nowISO() }));
 }
 
 /** Delete a project. Its tasks are kept as unassigned unless `withTasks` is set. */
@@ -104,16 +111,34 @@ export function newTask(partial: Partial<Task> = {}): Task {
   return normaliseTask(base);
 }
 
-/** Apply derived-field rules to a task. */
+/**
+ * Apply derived-field rules to a task, so status, progress and completion date always agree
+ * however the task was changed (editor, table, board, a drop on the dock):
+ *  - Done: progress 100% and a completion date. Leaving Done clears the date and steps progress back.
+ *  - Moved back to Todo: progress 0%. Review: at least 90%. In progress from 100%: 50%.
+ *  - Progress dragged to 100%: Done. Progress raised above 0 on a Todo task: In progress.
+ */
 export function normaliseTask(t: Task, previous?: Task): Task {
   const next: Task = { ...t };
   next.priority = effectivePriority(next);
+  const statusChanged = !!previous && previous.status !== next.status;
+  const progressChanged = !!previous && previous.progress !== next.progress;
+  if (!statusChanged && progressChanged) {
+    if (next.progress >= 100 && next.status !== 'done') next.status = 'done';
+    else if (next.progress > 0 && next.progress < 100 && next.status === 'todo') next.status = 'in_progress';
+    else if (next.progress < 100 && next.status === 'done') next.status = next.progress > 0 ? 'in_progress' : 'todo';
+  }
   if (next.status === 'done') {
     next.progress = 100;
     next.completedAt = next.completedAt ?? nowISO();
   } else {
     next.completedAt = null;
-    if (previous?.status === 'done' && next.progress === 100) next.progress = 75;
+    if (statusChanged && !progressChanged) {
+      if (next.status === 'todo') next.progress = 0;
+      else if (next.status === 'review') next.progress = Math.max(90, next.progress === 100 ? 90 : next.progress);
+      else if (next.status === 'in_progress' && next.progress >= 100) next.progress = 50;
+    }
+    if (next.progress >= 100) next.progress = 90;
   }
   next.estimatedHours = Math.max(0, Number(next.estimatedHours) || 0);
   next.actualHours = Math.max(0, Number(next.actualHours) || 0);
@@ -155,6 +180,11 @@ export async function saveTask(t: Task): Promise<Task> {
   let finished = false;
   await db.transaction('rw', [db.tasks, db.projects], async () => {
     await db.tasks.put(next);
+    // Work started or finished on a task: a project still marked Not started becomes Active.
+    if (next.projectId && next.status !== 'todo' && (!previous || previous.status !== next.status)) {
+      const project = await db.projects.get(next.projectId);
+      if (project?.status === 'not_started') await db.projects.put({ ...project, status: 'active', updatedAt: nowISO() });
+    }
     if (next.status === 'done' && previous && previous.status !== 'done') {
       finished = true;
       const follow = nextOccurrence(next);
@@ -162,7 +192,7 @@ export async function saveTask(t: Task): Promise<Task> {
     }
     // The task moved: move what comes after it by the same number of days.
     const days = previous ? dayShift(previous.dueDate ?? previous.startDate, next.dueDate ?? next.startDate) : 0;
-    if (days && getSettings().moveDependents) await shiftDependentTasks([next.id], days, new Set([next.id]), moved);
+    if (days && cascadeOn()) await shiftDependentTasks([next.id], days, new Set([next.id]), moved);
   });
   announceMove(moved, next.title);
   if (finished) celebrate();
@@ -232,7 +262,7 @@ async function shiftProjectTasks(projectId: ID, days: number, seen: Set<ID>, mov
  */
 export async function moveProject(id: ID, opts: { self: number; ownTasks: number; after: number }): Promise<Moved> {
   const moved: Moved = { tasks: [], projects: [] };
-  const follow = getSettings().moveDependents;
+  const follow = cascadeOn();
   await db.transaction('rw', [db.projects, db.tasks], async () => {
     const root = await db.projects.get(id);
     if (!root) return;

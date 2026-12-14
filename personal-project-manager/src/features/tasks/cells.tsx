@@ -1,13 +1,12 @@
 /** Inline-editable table cells (Monday.com style). Each cell saves on change/blur. */
 import { useEffect, useState } from 'react';
-import { Check, Sparkles } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Progress } from '@/components/ui/progress';
 import { PriorityBadge, ProjectDot } from '@/components/common/badges';
 import { updateTask } from '@/db/repository';
 import { PRIORITY_META, TASK_STATUS_META } from '@/lib/constants';
-import { priorityFromScore, priorityScore } from '@/lib/priority';
 import { PRIORITIES, TASK_STATUSES, type Project, type Task } from '@/types/models';
 import { cn, daysUntil } from '@/lib/utils';
 
@@ -34,7 +33,6 @@ export function StatusCell({ task }: { task: Task }) {
 }
 
 export function PriorityCell({ task }: { task: Task }) {
-  const computed = priorityFromScore(priorityScore(task));
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -42,19 +40,13 @@ export function PriorityCell({ task }: { task: Task }) {
           <PriorityBadge priority={task.priority} task={task} />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="w-52">
-        <DropdownMenuItem onSelect={() => void updateTask(task.id, { priorityOverride: false })}>
-          <Sparkles />
-          <span className="flex-1">Smart ({PRIORITY_META[computed].label})</span>
-          {!task.priorityOverride && <Check />}
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuLabel>Manual override</DropdownMenuLabel>
+      <DropdownMenuContent className="w-44">
+        <DropdownMenuLabel>Priority</DropdownMenuLabel>
         {PRIORITIES.map((p) => (
           <DropdownMenuItem key={p} onSelect={() => void updateTask(task.id, { priority: p, priorityOverride: true })}>
             <span className="size-2.5 rounded-sm" style={{ background: PRIORITY_META[p].color }} />
             <span className="flex-1">{PRIORITY_META[p].label}</span>
-            {task.priorityOverride && task.priority === p && <Check />}
+            {task.priority === p && <Check />}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

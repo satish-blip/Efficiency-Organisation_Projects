@@ -57,11 +57,11 @@ export async function downloadJSONBackup(): Promise<void> {
 }
 
 export const TASK_CSV_COLUMNS = [
-  'id', 'title', 'project', 'status', 'priority', 'importance', 'impact', 'urgency', 'startDate', 'dueDate',
-  'estimatedHours', 'actualHours', 'progress', 'owner', 'tags', 'milestone', 'description',
+  'id', 'title', 'project', 'status', 'priority', 'startDate', 'dueDate',
+  'estimatedHours', 'actualHours', 'progress', 'tags', 'milestone', 'description',
 ];
 export const PROJECT_CSV_COLUMNS = [
-  'id', 'name', 'category', 'status', 'priority', 'owner', 'startDate', 'endDate', 'progress', 'budget', 'tags', 'description',
+  'id', 'name', 'category', 'status', 'priority', 'startDate', 'endDate', 'progress', 'tags', 'description',
 ];
 
 export async function downloadTasksCSV(): Promise<void> {

@@ -70,15 +70,11 @@ export function buildBriefing(tasks: Task[], projects: Project[], progress: Map<
     } else if (days !== null && days <= 7) score += 8;
     if (t.scheduledAt?.startsWith(toDay(today))) {
       score += 40;
-      reasons.push('On My day');
+      reasons.push('Planned today');
     }
     if (t.status === 'in_progress') {
       score += 12;
       reasons.push('In progress');
-    }
-    if (t.inSprint) {
-      score += 10;
-      reasons.push('In Focus');
     }
     if (t.priority === 'critical' || t.priority === 'high') reasons.push(t.priority === 'critical' ? 'Critical' : 'High priority');
     const unblocks = blocks.get(t.id) ?? 0;

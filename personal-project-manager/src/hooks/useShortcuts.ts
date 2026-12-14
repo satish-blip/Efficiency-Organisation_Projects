@@ -4,26 +4,26 @@
  *  Ctrl/⌘ K   command palette          N / Q   quick add task
  *  /          search (palette)          ?       shortcut help
  *  [          collapse sidebar          F       focus mode
- *  Shift D    toggle dark mode          G then D/P/T/C/L/O/N/R/A/S  go to a page
+ *  Shift D    toggle dark mode          G then D/Y/I/P/T/C/L/O/N/R/S  go to a page
+ *  Alt M      Minimalistic Mode
  */
 import { useEffect } from 'react';
 import { navigate, type RouteName } from './useRoute';
 import { openQuickAdd, uiStore } from '@/store/ui';
 import { applyTheme, getSettings, updateSettings } from '@/store/settings';
+import { readMinimal, setMinimal } from '@/lib/minimalMode';
 
 export const GOTO_KEYS: Record<string, RouteName> = {
   d: 'dashboard',
   i: 'briefing',
-  y: 'day',
+  y: 'today',
   p: 'projects',
   t: 'tasks',
-  b: 'board',
   c: 'calendar',
   l: 'timeline',
   o: 'goals',
   n: 'notes',
-  r: 'reports',
-  a: 'analytics',
+  r: 'review',
   f: 'focus',
   s: 'settings',
 };
@@ -49,6 +49,12 @@ export function useGlobalShortcuts(): void {
       if (mod && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         uiStore.set((s) => ({ paletteOpen: !s.paletteOpen }));
+        return;
+      }
+      // Minimalistic Mode lives in Settings now (no header toggle), but Alt+M still switches it.
+      if (e.altKey && !mod && e.code === 'KeyM' && !isTyping(e.target)) {
+        e.preventDefault();
+        setMinimal(!readMinimal());
         return;
       }
       if (isTyping(e.target) || mod || e.altKey) return;

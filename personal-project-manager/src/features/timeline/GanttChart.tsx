@@ -12,6 +12,7 @@ import { announceMove, moveProject, updateProject, updateTask } from '@/db/repos
 import { openTask } from '@/store/ui';
 import { navigate } from '@/hooks/useRoute';
 import { criticalPath } from '@/lib/criticalPath';
+import { useSettings } from '@/store/settings';
 import { TASK_STATUS_META } from '@/lib/constants';
 import { cn, parseDate, pluralize, toISODate } from '@/lib/utils';
 import { addProjectDependency, addTaskDependency } from '@/lib/dropActions';
@@ -55,7 +56,10 @@ export function GanttChart({
   const { projectById, progress } = useWorkspace();
   const [zoom, setZoom] = usePersistentState<Zoom>('gantt-zoom', 'week');
   const [showDeps, setShowDeps] = usePersistentState('gantt-deps', true);
-  const [showCritical, setShowCritical] = usePersistentState('gantt-critical', true);
+  const advanced = useSettings((x) => x.advanced);
+  const [criticalPref, setShowCritical] = usePersistentState('gantt-critical', true);
+  // Critical path is an Advanced planning tool: off (and its switch hidden) unless that is on.
+  const showCritical = advanced && criticalPref;
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [drag, setDrag] = useState<{ id: string; mode: 'move' | 'resize' | 'start'; originX: number; delta: number; project?: boolean } | null>(null);
   /** Dragging from a bar's link dot to another bar makes the second come after the first. */
@@ -246,10 +250,12 @@ export function GanttChart({
         <label className="flex items-center gap-2 text-xs text-muted-foreground">
           <Switch checked={showDeps} onCheckedChange={setShowDeps} /> <GitBranch className="size-3.5" /> Dependencies
         </label>
+        {advanced && (
         <label className="flex items-center gap-2 text-xs text-muted-foreground">
           <Switch checked={showCritical} onCheckedChange={setShowCritical} /> <Route className="size-3.5" /> Critical path
           {showCritical && critical.size > 0 && <span className="rounded bg-red-500/10 px-1.5 text-[0.68rem] font-medium text-red-600 dark:text-red-400">{pluralize(critical.size, 'task')}</span>}
         </label>
+        )}
         <Button variant="outline" size="sm" onClick={scrollToToday} className="ml-auto">
           <Crosshair /> Today
         </Button>
@@ -393,7 +399,10 @@ export function GanttChart({
                           data-gantt-kind="task"
                         >
                           <div className="absolute inset-y-0 left-0" style={{ width: `${t.progress}%`, background: r.color }} />
-                          {g.width > 60 && <span className="relative z-10 truncate px-1.5 text-[0.66rem] font-medium text-white mix-blend-normal [text-shadow:0_1px_1px_rgba(0,0,0,0.35)]">{t.title}</span>}
+                          {/* Text over the filled part is white; over the pale unfilled part it is the normal text colour, so it stays readable at 0%. */}
+                          {g.width > 60 && (
+                            <span className={cn('relative z-10 truncate px-1.5 text-[0.66rem] font-medium', t.progress >= 50 ? 'text-white [text-shadow:0_1px_1px_rgba(0,0,0,0.35)]' : 'text-foreground')}>{t.title}</span>
+                          )}
                           <span onPointerDown={(e) => onPointerDown(e, t.id, 'start')} className="absolute inset-y-0 left-0 z-20 w-2 cursor-ew-resize hover:bg-white/30" aria-hidden />
                           <span onPointerDown={(e) => onPointerDown(e, t.id, 'resize')} className="absolute inset-y-0 right-0 z-20 w-2 cursor-ew-resize hover:bg-white/30" aria-hidden />
                         </div>

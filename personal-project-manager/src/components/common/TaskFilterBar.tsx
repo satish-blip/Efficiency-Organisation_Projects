@@ -14,7 +14,6 @@ import {
   SlidersHorizontal,
   Sparkles,
   Trash2,
-  User,
   X,
 } from 'lucide-react';
 import { MultiSelect } from './MultiSelect';
@@ -65,7 +64,7 @@ export function TaskFilterBar({
   onSort: (s: TaskSort) => void;
   hideSort?: boolean;
 }) {
-  const { projects, tags, owners, savedViews } = useWorkspace();
+  const { projects, tags, savedViews } = useWorkspace();
   const [viewName, setViewName] = useState('');
   const set = (patch: Partial<TaskFilter>) => onFilter({ ...filter, ...patch });
   const count = activeFilterCount(filter);
@@ -127,7 +126,6 @@ export function TaskFilterBar({
         onChange={(categories) => set({ categories })}
       />
       <MultiSelect label="Tags" icon={<Hash />} options={tags.map((t) => ({ value: t, label: `#${t}` }))} selected={filter.tags} onChange={(t) => set({ tags: t })} />
-      {owners.length > 1 && <MultiSelect label="Owner" icon={<User />} options={owners.map((o) => ({ value: o, label: o }))} selected={filter.owners} onChange={(o) => set({ owners: o })} />}
 
       <Popover>
         <PopoverTrigger asChild>

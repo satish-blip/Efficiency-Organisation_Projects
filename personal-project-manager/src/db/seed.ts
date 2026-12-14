@@ -279,7 +279,7 @@ export async function seedSampleData(): Promise<void> {
       owner: OWNER,
       startDate: day(spec.start),
       endDate: day(spec.end),
-      budget: spec.budget ?? null,
+      budget: null,
       notes: spec.notes,
       tags: spec.tags,
       color: spec.color,
@@ -487,9 +487,21 @@ Mentor feedback: *"Show influence beyond your own deliverables."*
 
   await db.transaction('rw', [db.projects, db.tasks, db.goals, db.notes, db.timeEntries], async () => {
     await db.projects.bulkPut(projects);
-    await db.tasks.bulkPut(tasks);
+    await db.tasks.bulkPut(spreadPriorities(tasks));
     await db.goals.bulkPut(goals);
     await db.notes.bulkPut(notes);
     await db.timeEntries.bulkPut(entries);
   });
+}
+
+/**
+ * Sample priorities: a realistic spread (about 10% Critical, 25% High, 45% Medium, 20% Low) ranked
+ * by how important, impactful and urgent each sample task is, so the sample shows what a priority
+ * list that separates work looks like.
+ */
+function spreadPriorities(tasks: Task[]): Task[] {
+  const ranked = [...tasks].sort((a, b) => b.importance * b.impact * b.urgency - a.importance * a.impact * a.urgency);
+  const n = ranked.length;
+  const band = new Map(ranked.map((t, i) => [t.id, i < n * 0.1 ? 'critical' : i < n * 0.35 ? 'high' : i < n * 0.8 ? 'medium' : 'low'] as const));
+  return tasks.map((t) => (t.priorityOverride ? t : { ...t, priority: band.get(t.id) ?? 'medium', priorityOverride: true }));
 }

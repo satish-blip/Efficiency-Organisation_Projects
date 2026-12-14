@@ -76,14 +76,15 @@ export default function CalendarPage() {
         start: spanStart,
         end: toISODate(addDays(parseDate(t.dueDate)!, 1)),
         allDay: true,
-        backgroundColor: t.status === 'done' ? `${color}55` : color,
-        borderColor: t.priority === 'critical' && t.status !== 'done' ? PRIORITY_META.critical.color : 'transparent',
-        textColor: '#fff',
+        // Done work is a pale tint with normal (dark or light) text, never white on pastel.
+        backgroundColor: t.status === 'done' ? `${color}26` : color,
+        borderColor: t.priority === 'critical' && t.status !== 'done' ? PRIORITY_META.critical.color : t.status === 'done' ? `${color}66` : 'transparent',
+        textColor: t.status === 'done' ? 'var(--foreground)' : '#fff',
         extendedProps: { kind: 'task', id: t.id },
-        classNames: t.status === 'done' ? ['opacity-70'] : [],
+        classNames: t.status === 'done' ? ['orbit-done'] : [],
       });
     });
-    // Time slots planned on My day show at their time in the week and day views.
+    // Time slots planned on Today show at their time in the week and day views.
     tasks.forEach((t) => {
       if (!t.scheduledAt || !inScope(t.projectId) || (!showDone && t.status === 'done')) return;
       const color = (t.projectId && projectById.get(t.projectId)?.color) || '#6e56cf';
@@ -95,10 +96,11 @@ export default function CalendarPage() {
         end: new Date(start.getTime() + slotMinutes(t) * 60000),
         allDay: false,
         display: 'auto',
-        backgroundColor: t.status === 'done' ? `${color}55` : `${color}cc`,
+        backgroundColor: t.status === 'done' ? `${color}26` : color,
         borderColor: color,
-        textColor: '#fff',
+        textColor: t.status === 'done' ? 'var(--foreground)' : '#fff',
         extendedProps: { kind: 'slot', id: t.id },
+        classNames: t.status === 'done' ? ['orbit-done'] : [],
       });
     });
     projects.forEach((p) => {
@@ -170,7 +172,7 @@ export default function CalendarPage() {
 
   return (
     <div>
-      <PageHeader icon={<CalendarIcon />} title="Calendar" description="Tasks, deadlines, milestones and My day slots · drag to move, drag an edge to change dates or length, click a day or time to add" />
+      <PageHeader icon={<CalendarIcon />} title="Calendar" description="Tasks, deadlines, milestones and Today's time slots · drag to move, drag an edge to change dates or length, click a day or time to add" />
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <MultiSelect
           label="Projects"

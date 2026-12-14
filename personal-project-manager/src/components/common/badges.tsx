@@ -2,34 +2,21 @@ import { AlertTriangle, ArrowDown, ArrowUp, Bell, ChevronsUp, Diamond, Equal, Re
 import { Badge } from '@/components/ui/badge';
 import { Tooltip } from '@/components/ui/tooltip';
 import { PRIORITY_META, PROJECT_STATUS_META, TASK_STATUS_META } from '@/lib/constants';
-import { priorityScore } from '@/lib/priority';
 import { cn, daysUntil, relativeDue, shortDate } from '@/lib/utils';
 import type { Priority, Project, ProjectStatus, Task, TaskStatus } from '@/types/models';
 import { FREQUENCY_LABEL } from '@/lib/projectRecurrence';
 
 const PRIORITY_ICON = { critical: ChevronsUp, high: ArrowUp, medium: Equal, low: ArrowDown };
 
-export function PriorityBadge({ priority, task, compact }: { priority: Priority; task?: Task; compact?: boolean }) {
+/** `task` is accepted for older call sites and ignored: priority is a single field now. */
+export function PriorityBadge({ priority, compact }: { priority: Priority; task?: Task; compact?: boolean }) {
   const meta = PRIORITY_META[priority];
   const Icon = PRIORITY_ICON[priority];
-  const badge = (
-    <Badge tone={meta.tone} className="gap-0.5">
+  return (
+    <Badge tone={meta.tone} className="gap-0.5" title={compact ? `${meta.label} priority` : undefined}>
       <Icon className="size-3" />
       {!compact && meta.label}
     </Badge>
-  );
-  if (!task) return badge;
-  return (
-    <Tooltip
-      content={
-        <span>
-          Score {priorityScore(task)} = I{task.importance} × Im{task.impact} × U{task.urgency}
-          {task.priorityOverride ? ' · manual override' : ''}
-        </span>
-      }
-    >
-      {badge}
-    </Tooltip>
   );
 }
 

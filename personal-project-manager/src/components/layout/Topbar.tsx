@@ -1,14 +1,12 @@
-import { Crosshair, Menu, Moon, Plus, Search, Sun } from 'lucide-react';
+import { Menu, Moon, Plus, Search, Sun } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/input';
 import { Tooltip } from '@/components/ui/tooltip';
 import { TimerWidget } from '@/components/timer/TimerWidget';
-import { navigate } from '@/hooks/useRoute';
 import { toggleTheme } from '@/hooks/useShortcuts';
 import { openQuickAdd, uiStore } from '@/store/ui';
 import { modKey } from '@/lib/utils';
 import { usingMemoryFallback } from '@/db/database';
-import { MinimalisticModeToggle } from '@/lib/minimalMode';
 
 export function Topbar() {
   return (
@@ -33,13 +31,7 @@ export function Topbar() {
         </Tooltip>
       )}
       <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
-        <MinimalisticModeToggle />
         <TimerWidget />
-        <Tooltip content="Focus mode (F)">
-          <Button variant="ghost" size="icon" className="hidden sm:inline-flex" onClick={() => navigate('focus')} aria-label="Focus mode">
-            <Crosshair />
-          </Button>
-        </Tooltip>
         <Tooltip content="Toggle theme (Shift D)">
           <Button variant="ghost" size="icon" onClick={toggleTheme} aria-label="Toggle theme">
             <Sun className="hidden dark:block" />

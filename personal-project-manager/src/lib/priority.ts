@@ -1,43 +1,18 @@
 /**
- * Smart prioritisation.
+ * Priority is one field the user sets: Critical, High, Medium or Low (new tasks start Medium).
  *
- *   Priority Score = Importance × Impact × Urgency   (each rated 1–5, score 1–125)
- *
- * Bands: ≥ 64 Critical (e.g. 4×4×4), ≥ 27 High (3×3×3), ≥ 8 Medium (2×2×2), otherwise Low.
- * A task with `priorityOverride` keeps its hand-picked priority.
+ * Older versions of Orbit worked it out from Importance × Impact × Urgency (1–125). That score is
+ * gone: it rated most work High or Critical, so it did not separate anything. Tasks keep the
+ * priority they had, and the old rating fields stay in the data only so old backups still load.
  */
-import type { Priority, Rating, Task } from '@/types/models';
+import type { Priority, Task } from '@/types/models';
 import { daysUntil } from './utils';
-
-export const PRIORITY_THRESHOLDS: Record<Priority, number> = { critical: 64, high: 27, medium: 8, low: 0 };
 
 export const PRIORITY_RANK: Record<Priority, number> = { critical: 4, high: 3, medium: 2, low: 1 };
 
-export function priorityScore(t: Pick<Task, 'importance' | 'impact' | 'urgency'>): number {
-  return t.importance * t.impact * t.urgency;
-}
-
-export function priorityFromScore(score: number): Priority {
-  if (score >= PRIORITY_THRESHOLDS.critical) return 'critical';
-  if (score >= PRIORITY_THRESHOLDS.high) return 'high';
-  if (score >= PRIORITY_THRESHOLDS.medium) return 'medium';
-  return 'low';
-}
-
-/** The effective priority: manual override if set, otherwise derived from the score. */
-export function effectivePriority(t: Pick<Task, 'importance' | 'impact' | 'urgency' | 'priority' | 'priorityOverride'>): Priority {
-  return t.priorityOverride ? t.priority : priorityFromScore(priorityScore(t));
-}
-
-/** Suggest an urgency rating from a due date: overdue/today 5, ≤3d 4, ≤7d 3, ≤21d 2, else 1. */
-export function suggestUrgency(dueDate: string | null): Rating {
-  const d = daysUntil(dueDate);
-  if (d === null) return 2;
-  if (d <= 0) return 5;
-  if (d <= 3) return 4;
-  if (d <= 7) return 3;
-  if (d <= 21) return 2;
-  return 1;
+/** The task's priority (kept as a function so callers have one place to read it). */
+export function effectivePriority(t: Pick<Task, 'priority'>): Priority {
+  return t.priority;
 }
 
 /**
@@ -67,3 +42,4 @@ export function riskLabel(risk: number): 'High' | 'Medium' | 'Low' {
   if (risk >= 25) return 'Medium';
   return 'Low';
 }
+

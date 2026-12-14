@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, Check, Clock, CornerDownLeft, Diamond, ExternalLink, FileText, Folder, Hash, HelpCircle, Link2, ListPlus, Repeat, Undo2, Zap } from 'lucide-react';
+import { CalendarDays, Check, Clock, CornerDownLeft, Diamond, ExternalLink, FileText, Folder, Hash, HelpCircle, Link2, ListPlus, Repeat, Undo2 } from 'lucide-react';
 import { addDays, nextDay } from 'date-fns';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -13,7 +13,6 @@ import { usePersistentState } from '@/hooks/usePersistentState';
 import { openTask, uiStore, useUI } from '@/store/ui';
 import { chainTasks, deleteTasks, newTask, saveTask } from '@/db/repository';
 import { parseQuickAdd, quickTaskFields, splitLines, type QuickParse, type QuickPicks } from '@/lib/quickParse';
-import { suggestUrgency } from '@/lib/priority';
 import { PRIORITY_META, TASK_STATUS_META } from '@/lib/constants';
 import { cn, modKey, pluralize, shortDate, toISODate } from '@/lib/utils';
 import { toast } from '@/store/toast';
@@ -34,7 +33,8 @@ const ESTIMATES = [
 /**
  * Fast task entry. Type one task, or paste or type several (one per line), with optional
  * @project #tag !priority ~estimate date tokens. Buttons set the project, date, priority and
- * estimate for everything added. The box stays open after each add so you can keep going.
+ * estimate for everything added. Enter adds and closes; Ctrl/⌘+Enter adds and keeps the box open
+ * for the next one (or turn on "Keep open" to make that the default).
  */
 export function QuickAddDialog() {
   const open = useUI((s) => s.quickAddOpen);
@@ -44,7 +44,8 @@ export function QuickAddDialog() {
   const [text, setText] = useState('');
   const [picks, setPicks] = useState<QuickPicks>({});
   const [added, setAdded] = useState<Task[]>([]);
-  const [keepOpen, setKeepOpen] = usePersistentState('quickadd-keep-open', true);
+  // New key: the old default (stay open) trapped single-task users in the box.
+  const [keepOpen, setKeepOpen] = usePersistentState('quickadd-keep-open-v2', false);
   const [help, setHelp] = useState(false);
   const [chain, setChain] = usePersistentState('quickadd-chain', false);
   const [minimal] = useMinimalisticMode();
@@ -56,7 +57,7 @@ export function QuickAddDialog() {
     setAdded([]);
     // Smart default: on a project page, new tasks go to that project.
     const routeProject = route.name === 'projects' && route.param && projectById.has(route.param) ? route.param : undefined;
-    setPicks({ projectId: defaults?.projectId ?? routeProject, dueDate: defaults?.dueDate, status: defaults?.status, inSprint: defaults?.inSprint });
+    setPicks({ projectId: defaults?.projectId ?? routeProject, dueDate: defaults?.dueDate, status: defaults?.status });
     // Only when the box opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -72,10 +73,11 @@ export function QuickAddDialog() {
 
   const fieldsFor = (parsed: QuickParse, done = false): Partial<Task> => {
     const f = quickTaskFields(parsed, picks, defaults ?? {});
-    return { ...f, urgency: suggestUrgency(f.dueDate ?? null), ...(done ? { status: 'done' as const } : {}) };
+    return { ...f, ...(done ? { status: 'done' as const } : {}) };
   };
 
-  const create = async (closeAfter: boolean) => {
+  /** `stay`: keep the box open for the next task (Ctrl/⌘+Enter), whatever the Keep open switch says. */
+  const create = async (stay: boolean) => {
     if (!lines.length) return;
     const created: Task[] = [];
     const base = Date.now();
@@ -83,7 +85,7 @@ export function QuickAddDialog() {
     if (chain && created.length > 1) await chainTasks(created.map((t) => t.id));
     setText('');
     setAdded((a) => [...created.reverse(), ...a]);
-    if (closeAfter || !keepOpen) {
+    if (!(stay || keepOpen)) {
       close();
       const first = created[created.length - 1];
       toast(created.length === 1 ? 'Task added' : `${created.length} tasks added`, {
@@ -123,7 +125,7 @@ export function QuickAddDialog() {
               )}
             </p>
             <label className="flex items-center gap-2 text-xs text-muted-foreground">
-              Keep open after adding
+              Keep open
               <Switch checked={keepOpen} onCheckedChange={(c) => { setKeepOpen(c); requestAnimationFrame(() => inputRef.current?.focus()); }} aria-label="Keep open after adding" />
             </label>
           </div>
@@ -135,7 +137,7 @@ export function QuickAddDialog() {
               value={text}
               onChange={setText}
               onSubmit={(c) => void create(c)}
-              placeholder={minimal ? 'What needs doing?' : 'What needs doing?  e.g. Call bank tomorrow #finance !high   (paste a list to add many)'}
+              placeholder={minimal ? 'What needs doing?' : 'What needs doing? e.g. Call bank tomorrow !high'}
               className="text-[0.95rem]"
             />
           </div>
@@ -190,12 +192,9 @@ export function QuickAddDialog() {
               ))}
               <Input type="date" className="h-7 w-[8.5rem] text-xs" value={picks.dueDate ?? ''} onChange={(e) => set({ dueDate: e.target.value || null })} aria-label="Due date for new tasks" />
             </div>
-            <AdvancedOptions label="Priority, estimate and sprint">
+            <AdvancedOptions label="Priority and estimate">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-xs text-muted-foreground">Priority</span>
-                <button type="button" className={chip(!picks.priority)} onClick={() => set({ priority: undefined })}>
-                  Auto
-                </button>
                 {PRIORITIES.map((p: Priority) => (
                   <button type="button" key={p} className={chip(picks.priority === p)} onClick={() => set({ priority: picks.priority === p ? undefined : p })}>
                     <span className="size-2 rounded-full" style={{ background: PRIORITY_META[p].color }} /> {PRIORITY_META[p].label}
@@ -210,9 +209,6 @@ export function QuickAddDialog() {
                   placeholder="Estimate"
                   aria-label="Estimate for new tasks"
                 />
-                <button type="button" className={chip(!!picks.inSprint)} onClick={() => set({ inSprint: !picks.inSprint })}>
-                  <Zap className="size-3" /> Sprint
-                </button>
                 {picks.status && picks.status !== 'todo' && <span className="text-xs text-muted-foreground">Status: {TASK_STATUS_META[picks.status].label}</span>}
               </div>
             </AdvancedOptions>
@@ -253,7 +249,7 @@ export function QuickAddDialog() {
         </div>
         <div className="flex items-center justify-between gap-2 border-t bg-muted/30 px-4 py-2.5 text-[0.7rem] text-muted-foreground">
           <button type="button" onClick={() => setHelp((h) => !h)} className="hidden items-center gap-1 hover:text-foreground sm:inline-flex cursor-pointer">
-            <HelpCircle className="size-3.5" /> <b>@</b>project <b>#</b>tag <b>!</b>high <b>~</b>2h friday · Shift+Enter new line
+            <HelpCircle className="size-3.5" /> <b>@</b>project <b>#</b>tag <b>!</b>high <b>~</b>2h friday · paste a list to add many
           </button>
           <div className="ml-auto flex items-center gap-2">
             {lines.length <= 1 && (
@@ -269,7 +265,7 @@ export function QuickAddDialog() {
                 More details
               </Button>
             )}
-            <Button size="sm" disabled={!lines.length} onClick={() => void create(false)} title={`Enter to add · ${modKey}+Enter to add and close`}>
+            <Button size="sm" disabled={!lines.length} onClick={() => void create(false)} title={keepOpen ? 'Enter to add (the box stays open)' : `Enter to add and close · ${modKey}+Enter to add and add another`}>
               {lines.length > 1 ? `Add ${lines.length} tasks` : 'Add task'} <Kbd className="ml-1 border-white/20 bg-white/15 text-white"><CornerDownLeft className="size-3" /></Kbd>
             </Button>
           </div>
@@ -281,7 +277,7 @@ export function QuickAddDialog() {
 
 function ParsedChips({ parsed, projectName, projectColor }: { parsed: QuickParse; projectName?: string; projectColor?: string }) {
   const pill = 'inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5';
-  const any = projectName || parsed.dueDate || parsed.priority || parsed.estimatedHours !== null || parsed.inSprint || parsed.milestone || parsed.status || parsed.recurrence || parsed.tags.length || parsed.description;
+  const any = projectName || parsed.dueDate || parsed.priority || parsed.estimatedHours !== null || parsed.milestone || parsed.status || parsed.recurrence || parsed.tags.length || parsed.description;
   if (!any) return null;
   return (
     <div className="flex min-h-6 flex-wrap items-center gap-1.5 text-xs">
@@ -310,11 +306,6 @@ function ParsedChips({ parsed, projectName, projectColor }: { parsed: QuickParse
         </span>
       )}
       {parsed.status && <span className={pill}>{TASK_STATUS_META[parsed.status].label}</span>}
-      {parsed.inSprint && (
-        <span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5 text-primary">
-          <Zap className="size-3" /> Sprint
-        </span>
-      )}
       {parsed.milestone && (
         <span className={pill}>
           <Diamond className="size-3" /> Milestone
@@ -344,7 +335,7 @@ function SyntaxHelp() {
     ['today  tomorrow  fri  next week', 'Due date'],
     ['in 3 days  15 jan  15/1  eom', 'More due dates'],
     ['every monday  every 2 weeks', 'Repeat'],
-    ['*sprint  *milestone  *doing', 'Sprint, milestone, status'],
+    ['*milestone  *doing', 'Milestone, status'],
     ['// some text', 'Description'],
     ['Paste a list', 'One task per line; - [x] lines are added as done'],
   ];

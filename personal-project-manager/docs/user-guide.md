@@ -11,13 +11,13 @@
 | `[` | Collapse / expand sidebar |
 | `F` | Focus mode (`Esc` exits, `Space` starts/pauses the Pomodoro) |
 | `Shift D` | Toggle dark mode |
-| `G` then `D` `I` `Y` `P` `T` `B` `C` `L` `O` `N` `R` `A` `S` | Go to Dashboard, Briefing, My day, Projects, Tasks, Board, Calendar, Timeline, Goals, Notes, Reports, Analytics, Settings |
+| `G` then `D` `Y` `I` `P` `T` `C` `L` `O` `N` `R` `S` | Go to Home, Today, Briefing, Projects, Tasks, Calendar, Timeline, Goals, Notes, Review, Settings |
 | `Ctrl/⌘ Enter` | Save in the task editor |
 | `Ctrl/⌘ B` / `I` | Bold / italic in the notes editor |
 
 ## Adding tasks fast
 
-- **Add a task bar**: the Dashboard, Tasks page and every project page have an "Add a task" line.
+- **Add a task bar**: Home, Tasks page and every project page have an "Add a task" line.
   Type and press **Enter**. On a project page the task goes into that project.
 - **Quick add** (`N`, or **New task**): type a task, press **Enter**, and the box stays open for
   the next one (turn off **Keep open after adding** if you prefer). `Ctrl/⌘ Enter` adds and closes.

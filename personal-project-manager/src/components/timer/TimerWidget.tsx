@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pause, Play, Square, Timer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { NativeSelect } from '@/components/ui/input';
+import { TaskPicker } from '@/components/common/TaskPicker';
 import { useWorkspace } from '@/hooks/useData';
 import { useNow } from '@/hooks/useNow';
 import { pauseTracking, resumeTracking, startTracking, stopTracking, trackerElapsed, trackerStore, useTracker, usePomodoro, pomodoroRemaining } from '@/store/timer';
@@ -14,12 +14,11 @@ import { navigate } from '@/hooks/useRoute';
 export function TimerWidget() {
   const tracker = useTracker((s) => s);
   const pomo = usePomodoro((s) => s);
-  const { tasks, taskById } = useWorkspace();
+  const { taskById } = useWorkspace();
   const running = !!tracker.runningSince;
   const active = running || tracker.accumulatedMs > 0;
   const now = useNow(1000, active || pomo.running);
   const [pick, setPick] = useState('');
-  const open = tasks.filter((t) => t.status !== 'done').sort((a, b) => a.title.localeCompare(b.title));
   const task = tracker.taskId ? taskById.get(tracker.taskId) : undefined;
 
   const stop = async () => {
@@ -59,9 +58,9 @@ export function TimerWidget() {
               <Timer />
             </Button>
           </PopoverTrigger>
-          <PopoverContent align="end" className="w-72 space-y-2">
+          <PopoverContent align="end" className="w-80 space-y-2">
             <p className="text-xs font-semibold">Start time tracking</p>
-            <NativeSelect value={pick} onChange={setPick} placeholder="No task (unassigned)" options={open.map((t) => ({ value: t.id, label: t.title }))} aria-label="Task" />
+            <TaskPicker value={pick || null} onChange={(v) => setPick(v ?? '')} placeholder="No task (unassigned)" autoOpen />
             <Button className="w-full" onClick={() => startTracking(pick || null)}>
               <Play /> Start timer
             </Button>

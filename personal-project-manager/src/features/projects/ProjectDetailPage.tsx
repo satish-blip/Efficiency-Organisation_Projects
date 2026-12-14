@@ -1,6 +1,6 @@
 import { openCopyProject } from '@/components/forms/CopyProjectDialog';
 import { useMemo } from 'react';
-import { ArrowLeft, CalendarDays, CalendarPlus, Copy, ListTodo, Repeat, Clock, GanttChartSquare, KanbanSquare, NotebookPen, Pencil, Plus, Table2, Target, User, Wallet } from 'lucide-react';
+import { ArrowLeft, CalendarDays, CalendarPlus, Copy, ListTodo, Repeat, Clock, GanttChartSquare, KanbanSquare, NotebookPen, Pencil, Plus, Table2, Target } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Ring } from '@/components/ui/progress';
@@ -90,8 +90,9 @@ export function ProjectDetailPage({ id }: { id: string }) {
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_320px] lg:items-start">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      {/* Summary cards across the top, details underneath: no tall side card leaving a gap beside them. */}
+      <div className="space-y-4">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Card className="flex items-center gap-3 p-4">
             <Ring value={v} size={52} stroke={5} color={project.color} />
             <div>
@@ -126,18 +127,10 @@ export function ProjectDetailPage({ id }: { id: string }) {
         </div>
         <Card className="p-4 space-y-2.5 text-[0.78rem]">
           <p className="leading-relaxed text-muted-foreground">{project.description || 'No description.'}</p>
-          <div className="grid grid-cols-2 gap-2 pt-1">
-            <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-              <User className="size-3.5" /> {project.owner}
-            </span>
+          <div className="flex flex-wrap gap-x-5 gap-y-2 pt-1">
             <span className="inline-flex items-center gap-1.5 text-muted-foreground">
               <CalendarDays className="size-3.5" /> {formatDate(project.startDate, 'd MMM')} → {formatDate(project.endDate, 'd MMM yy')}
             </span>
-            {project.budget !== null && (
-              <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-                <Wallet className="size-3.5" /> Budget {project.budget.toLocaleString()}
-              </span>
-            )}
             <span className="inline-flex items-center gap-1.5 text-muted-foreground">
               <Clock className="size-3.5" /> Updated {timeAgo(project.updatedAt)}
             </span>
@@ -250,7 +243,7 @@ export function ProjectDetailPage({ id }: { id: string }) {
         ]}
       />
 
-      {tab === 'board' && <KanbanBoard tasks={own} />}
+      {tab === 'board' && <KanbanBoard tasks={own} hideProject />}
       {tab === 'table' && <TaskTable tasks={sorted} sort={sort} onSort={setSort} groupBy="status" />}
       {tab === 'timeline' && <GanttChart tasks={own} groupByProject projects={[project]} />}
       {tab === 'notes' && (

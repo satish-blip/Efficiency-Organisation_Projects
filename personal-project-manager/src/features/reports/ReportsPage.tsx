@@ -1,8 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Bar } from 'react-chartjs-2';
-import { addMonths, addQuarters, addWeeks, differenceInCalendarDays, eachWeekOfInterval, endOfWeek, format, startOfDay } from 'date-fns';
-import { ArrowDownRight, ArrowUpRight, ChevronLeft, ChevronRight, Clock, Download, FileText, Printer } from 'lucide-react';
-import { PageHeader } from '@/components/common/PageHeader';
+import { addDays, addMonths, addQuarters, addWeeks, differenceInCalendarDays, eachWeekOfInterval, endOfWeek, format, startOfDay } from 'date-fns';
+import { ArrowDownRight, ArrowUpRight, ChevronLeft, ChevronRight, Clock, Download, Printer } from 'lucide-react';
 import { DueLabel, ProjectDot } from '@/components/common/badges';
 import { baseOptions, ChartLegend, SERIES, useChartTheme } from '@/components/common/charts';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -41,8 +40,8 @@ function Delta({ now, prev, invert, suffix = '' }: { now: number; prev: number; 
   );
 }
 
-/** Weekly, monthly and quarterly reviews plus daily/weekly/monthly time reports. */
-export default function ReportsPage() {
+/** Weekly, monthly and quarterly reviews plus daily/weekly/monthly time reports (the Review page's first tab). */
+export function PeriodReview() {
   const { tasks, projects, timeEntries, projectById } = useWorkspace();
   const weekStartsOn = useSettings((s) => s.weekStartsOn);
   const theme = useChartTheme();
@@ -60,9 +59,12 @@ export default function ReportsPage() {
         const done = parseDate(t.completedAt);
         return due && done && startOfDay(done) > due;
       });
+      // Still open and past due by the end of the period (or by today, for the current one),
+      // however long ago the due date was. A task due last month that is still open is delayed now.
+      const cutoff = range.end < today ? addDays(startOfDay(range.end), 1) : today;
       const overdueOpen = tasks.filter((t) => {
         const due = parseDate(t.dueDate);
-        return t.status !== 'done' && due && due < today && inInterval(t.dueDate, range);
+        return t.status !== 'done' && !!due && due < cutoff;
       });
       const projectsDone = projects.filter((p) => p.status === 'completed' && inInterval(p.endDate, range));
       const hours = hoursIn(timeEntries, range);
@@ -122,12 +124,12 @@ export default function ReportsPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader
-        icon={<FileText />}
-        title={TITLES[period]}
-        description={label(period, iv)}
-        actions={
-          <>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-base font-semibold tracking-tight">{TITLES[period]}</h2>
+          <p className="text-[0.8rem] text-muted-foreground">{label(period, iv)}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 no-print">
             <Segmented
               value={period}
               onChange={(p) => {
@@ -157,9 +159,8 @@ export default function ReportsPage() {
             <Button variant="outline" onClick={() => window.print()}>
               <Printer /> Print
             </Button>
-          </>
-        }
-      />
+        </div>
+      </div>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         {kpis.map((k) => (
@@ -258,7 +259,7 @@ export default function ReportsPage() {
             </div>
           </CardHeader>
           <div className="max-h-80 divide-y overflow-y-auto border-t">
-            {delayed.length === 0 && <p className="px-5 py-6 text-center text-xs text-muted-foreground">No delays this period. 🎉</p>}
+            {delayed.length === 0 && <p className="px-5 py-6 text-center text-xs text-muted-foreground">Nothing finished late or overdue.</p>}
             {delayed.map((t) => {
               const lateBy = t.status === 'done' ? differenceInCalendarDays(parseDate(t.completedAt)!, parseDate(t.dueDate)!) : null;
               return (

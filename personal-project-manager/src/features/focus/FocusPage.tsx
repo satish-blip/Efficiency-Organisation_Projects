@@ -1,11 +1,11 @@
 import { draggableProps, useDropTarget, type DragItem } from '@/lib/drag';
-import { addToSprint, setTaskDue } from '@/lib/dropActions';
+import { planToday, setTaskDue } from '@/lib/dropActions';
 import { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { format } from 'date-fns';
-import { AlarmClock, Check, Coffee, Flame, Pause, Play, RotateCcw, Sun, Timer, X, Zap } from 'lucide-react';
+import { AlarmClock, ArrowUpRight, Check, Coffee, Flame, Pause, Play, RotateCcw, Sun, Timer, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { NativeSelect } from '@/components/ui/input';
+import { TaskPicker } from '@/components/common/TaskPicker';
 import { Ring } from '@/components/ui/progress';
 import { DueLabel, PriorityBadge, ProjectDot } from '@/components/common/badges';
 import { useWorkspace } from '@/hooks/useData';
@@ -86,7 +86,10 @@ function Bucket({ title, icon, tasks, tone, empty, onDrop }: { title: string; ic
   );
 }
 
-/** Distraction-free focus mode: today's work, critical work, overdue, current sprint + Pomodoro. */
+/**
+ * Focus mode, the full-screen mode of Today: a Pomodoro timer and three short lists. Every task
+ * appears in one list only (overdue first, then today's work, then the top few Critical and High).
+ */
 export function FocusPage() {
   const { tasks, projects, taskById } = useWorkspace();
   const pomo = usePomodoro((s) => s);
@@ -98,11 +101,10 @@ export function FocusPage() {
   const total = (pomo.phase === 'work' ? settings.pomodoroWork : pomo.phase === 'break' ? settings.pomodoroBreak : settings.pomodoroLongBreak) * 60_000;
   const pct = Math.round(((total - remaining) / total) * 100);
   const focusTask = pomo.taskId ? taskById.get(pomo.taskId) : undefined;
-  const open = tasks.filter((t) => t.status !== 'done');
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !document.querySelector('[role="dialog"]')) navigate('dashboard');
+      if (e.key === 'Escape' && !document.querySelector('[role="dialog"]') && !(e.target as HTMLElement).closest?.('input')) navigate('today');
       if (e.key === ' ' && (e.target as HTMLElement).tagName === 'BODY') {
         e.preventDefault();
         if (pomodoroStore.get().running) pausePomodoro();
@@ -128,7 +130,7 @@ export function FocusPage() {
           <p className="text-[0.7rem] font-medium uppercase tracking-[0.18em] text-muted-foreground">Focus mode</p>
           <p className="text-lg font-semibold tabular-nums">{format(now, 'EEEE · HH:mm')}</p>
         </div>
-        <Button variant="outline" onClick={() => navigate('dashboard')}>
+        <Button variant="outline" onClick={() => navigate('today')}>
           <X /> Exit <span className="hidden text-muted-foreground sm:inline">Esc</span>
         </Button>
       </header>
@@ -166,7 +168,7 @@ export function FocusPage() {
           </div>
           <div className="mt-5 w-full space-y-1.5">
             <p className="text-[0.7rem] font-medium text-muted-foreground">Working on</p>
-            <NativeSelect value={pomo.taskId ?? ''} onChange={(v) => pomodoroStore.set({ taskId: v || null })} placeholder="No specific task" options={open.map((t) => ({ value: t.id, label: t.title }))} aria-label="Focus task" />
+            <TaskPicker value={pomo.taskId} onChange={(v) => pomodoroStore.set({ taskId: v })} placeholder="No specific task" />
             {focusTask && <p className="truncate text-xs text-muted-foreground">Sessions are logged to “{focusTask.title}”.</p>}
           </div>
           <div className="mt-4 flex gap-1.5" aria-label="Completed sessions">
@@ -177,11 +179,10 @@ export function FocusPage() {
           <p className="mt-2 text-[0.7rem] text-muted-foreground">{pomo.completedWork} sessions today · Space to start/pause</p>
         </div>
 
-        <div className="grid min-h-0 gap-6 md:grid-cols-2 lg:overflow-hidden">
-          <Bucket title="Today" icon={<Sun />} tasks={sort(b.today)} tone="bg-amber-500/15 text-amber-600 dark:text-amber-400" empty="Nothing due today." onDrop={(i) => void setTaskDue(i.id, 'today')} />
-          <Bucket title="Overdue" icon={<AlarmClock />} tasks={sort(b.overdue)} tone="bg-red-500/15 text-red-600 dark:text-red-400" empty="No overdue work. 🎉" />
-          <Bucket title="Critical work" icon={<Flame />} tasks={sort(b.critical)} tone="bg-orange-500/15 text-orange-600 dark:text-orange-400" empty="No critical tasks." />
-          <Bucket title="Current sprint" icon={<Zap />} tasks={sort(b.sprint)} tone="bg-primary/15 text-primary" empty="Drag tasks here, or add them from the task editor or table." onDrop={(i) => void addToSprint(i.id)} />
+        <div className="grid min-h-0 gap-6 md:grid-cols-3 lg:overflow-hidden">
+          <Bucket title="Overdue" icon={<AlarmClock />} tasks={sort(b.overdue)} tone="bg-red-500/15 text-red-600 dark:text-red-400" empty="Nothing overdue." />
+          <Bucket title="Today" icon={<Sun />} tasks={sort(b.today)} tone="bg-amber-500/15 text-amber-600 dark:text-amber-400" empty="Nothing due or planned today. Drag a task here." onDrop={(i) => void planToday(i.id)} />
+          <Bucket title="Next up" icon={<ArrowUpRight />} tasks={b.next} tone="bg-primary/15 text-primary" empty="No other Critical or High work." onDrop={(i) => void setTaskDue(i.id, 'today')} />
         </div>
       </div>
     </div>

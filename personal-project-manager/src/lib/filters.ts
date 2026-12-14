@@ -1,7 +1,7 @@
 /** Task filtering, sorting and built-in smart views. */
 import { addDays, endOfWeek, startOfDay, startOfWeek } from 'date-fns';
 import type { Project, Task, TaskFilter, TaskSort } from '@/types/models';
-import { PRIORITY_RANK, priorityScore, riskScore } from './priority';
+import { PRIORITY_RANK, riskScore } from './priority';
 import { parseDate, toISODate } from './utils';
 
 export const EMPTY_FILTER: TaskFilter = {
@@ -59,6 +59,11 @@ export function applyTaskFilter(tasks: Task[], f: TaskFilter, projects: Project[
   });
 }
 
+/** A date string that sorts in reverse, so "desc" on priority still puts sooner due dates first. */
+function invertDate(d: string): string {
+  return d.replace(/\d/g, (c) => String(9 - Number(c)));
+}
+
 export function sortTasks(tasks: Task[], sort: TaskSort, projects: Project[]): Task[] {
   const byId = new Map(tasks.map((t) => [t.id, t]));
   const projectName = new Map(projects.map((p) => [p.id, p.name]));
@@ -67,7 +72,8 @@ export function sortTasks(tasks: Task[], sort: TaskSort, projects: Project[]): T
   const value = (t: Task): number | string => {
     switch (sort.key) {
       case 'priority':
-        return PRIORITY_RANK[t.priority] * 1000 + priorityScore(t);
+        // Same priority: the one due sooner first (whichever way the list is sorted).
+        return `${PRIORITY_RANK[t.priority]}|${sort.direction === 'desc' ? invertDate(t.dueDate ?? far) : t.dueDate ?? far}`;
       case 'deadline':
         return t.dueDate ?? far;
       case 'risk':
@@ -155,18 +161,30 @@ export const SMART_VIEWS: SmartView[] = [
   },
 ];
 
-/** Tasks shown in Focus mode buckets. */
-export function focusBuckets(tasks: Task[]) {
+/**
+ * Focus mode's three lists. Each open task appears in at most one, checked in this order:
+ *  - Overdue: due before today.
+ *  - Today: due today, planned on today's schedule, or already in progress.
+ *  - Next up: the highest-priority remaining work (Critical and High), at most `nextLimit`.
+ */
+export function focusBuckets(tasks: Task[], nextLimit = 5) {
   const today = startOfDay(new Date());
+  const todayISO = toISODate(today);
   const open = tasks.filter((t) => t.status !== 'done');
-  const due = (t: Task) => parseDate(t.dueDate);
-  return {
-    overdue: open.filter((t) => {
-      const d = due(t);
-      return d && d < today;
-    }),
-    today: open.filter((t) => due(t)?.toDateString() === today.toDateString()),
-    critical: open.filter((t) => t.priority === 'critical'),
-    sprint: open.filter((t) => t.inSprint),
+  const taken = new Set<string>();
+  const take = (list: Task[]) => {
+    const out = list.filter((t) => !taken.has(t.id));
+    out.forEach((t) => taken.add(t.id));
+    return out;
   };
+  const overdue = take(open.filter((t) => {
+    const d = parseDate(t.dueDate);
+    return !!d && d < today;
+  }));
+  const todays = take(open.filter((t) => t.dueDate === todayISO || t.scheduledAt?.startsWith(todayISO) || t.status === 'in_progress'));
+  const ranked = [...open]
+    .filter((t) => !taken.has(t.id) && (t.priority === 'critical' || t.priority === 'high'))
+    .sort((a, b) => PRIORITY_RANK[b.priority] - PRIORITY_RANK[a.priority] || (a.dueDate ?? '9').localeCompare(b.dueDate ?? '9'));
+  const next = take(ranked.slice(0, nextLimit));
+  return { overdue, today: todays, next };
 }
