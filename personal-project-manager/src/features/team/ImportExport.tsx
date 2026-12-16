@@ -10,6 +10,7 @@ import { clearTeam, syncLinkedTasks } from '@/db/teamRepo';
 import { buildTeamOSExport, employeesCSV, exportFileName, isTeamOSData, planPeopleText, planTeamImport, readTeamOSLocal, sendToTeamOSLocal, type ImportPlan, type Kind } from '@/lib/teamos';
 import { downloadFile, readFileAsText } from '@/lib/utils';
 import { toast } from '@/store/toast';
+import { navigate } from '@/hooks/useRoute';
 
 const KIND_LABEL: Record<Kind, string> = { people: 'People', teams: 'Teams', lines: 'Dotted lines', projects: 'Projects', tasks: 'Tasks', feedback: 'Feedback', meetings: 'Meetings' };
 
@@ -181,7 +182,7 @@ export function ImportExport({ hasPeople }: { hasPeople: boolean }) {
         <div className="space-y-1.5 border-t pt-3">
           <Button
             variant="ghost"
-            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+            className="text-red-700 hover:bg-red-500/10 hover:text-red-700 dark:text-red-300 dark:hover:text-red-300"
             disabled={!hasPeople}
             onClick={async () => {
               const before = await exportBackup();
@@ -194,6 +195,13 @@ export function ImportExport({ hasPeople }: { hasPeople: boolean }) {
           <p className="text-[0.72rem] text-muted-foreground">Clears people, feedback and meetings so you can build a different team. A restore point is kept.</p>
         </div>
       </Card>
+      <p className="text-[0.72rem] text-muted-foreground lg:col-span-2">
+        Backups and restore points for everything (the team, your planner, Wellness and Team OS on this device) are in one place:{' '}
+        <button className="font-medium text-primary hover:underline cursor-pointer" onClick={() => navigate('settings')}>
+          Settings → Data &amp; backups
+        </button>
+        .
+      </p>
     </div>
   );
 }

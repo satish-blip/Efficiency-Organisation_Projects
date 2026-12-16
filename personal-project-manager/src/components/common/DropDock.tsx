@@ -1,6 +1,6 @@
 import { useLayoutEffect, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { CalendarCheck2, CalendarClock, CalendarPlus, CheckCircle2, Copy, Crosshair, PauseCircle, PlayCircle, Sun } from 'lucide-react';
+import { Network, CalendarCheck2, CalendarClock, CalendarPlus, CheckCircle2, Copy, Crosshair, PauseCircle, PlayCircle, Sun } from 'lucide-react';
 import { openCopyProject } from '@/components/forms/CopyProjectDialog';
 import { copyTasks } from '@/db/repository';
 import { openTask } from '@/store/ui';
@@ -8,6 +8,10 @@ import { toast } from '@/store/toast';
 import { endDrag, useDragging, useDragOrigin, useDropTarget, type DragItem } from '@/lib/drag';
 import { focusOn, planToday, setProjectStatus, setTaskDue, setTaskStatus } from '@/lib/dropActions';
 import { cn } from '@/lib/utils';
+import { useSettings } from '@/store/settings';
+import { useTeam } from '@/hooks/useTeam';
+import { Avatar } from '@/features/team/ui';
+import { assignTask, moveUnder } from '@/features/team/assign';
 
 function Slot({ icon, label, onDrop, tone, kind = 'task' }: { icon: ReactNode; label: string; onDrop: (item: DragItem) => void; tone?: 'done'; kind?: DragItem['kind'] }) {
   const drop = useDropTarget({ accept: [kind], onDrop });
@@ -55,7 +59,11 @@ export function DropDock() {
     };
   }, []);
   const origin = useDragOrigin();
-  const show = dragging?.kind === 'task' || dragging?.kind === 'project';
+  const teamMode = useSettings((x) => x.teamMode);
+  const team = useTeam();
+  const show = dragging?.kind === 'task' || dragging?.kind === 'project' || dragging?.kind === 'person';
+  // Team mode: the people you hand work to most (your direct reports, else the top of the chart).
+  const handTo = teamMode && dragging?.kind === 'task' ? (team.people.filter((p) => team.meId && p.manager_id === team.meId).length ? team.people.filter((p) => p.manager_id === team.meId) : team.people.filter((p) => !p.manager_id)).slice(0, 5) : [];
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number; below: boolean } | null>(null);
   useLayoutEffect(() => {
@@ -69,7 +77,7 @@ export function DropDock() {
     const below = o.bottom + gap + height <= vh - 8;
     const top = below ? o.bottom + gap : Math.max(8, o.top - gap - height);
     setPos({ left, top, below });
-  }, [show, origin, dragging?.kind]);
+  }, [show, origin, dragging?.kind, handTo.length]);
   return (
     <AnimatePresence>
       {show && (
@@ -82,11 +90,13 @@ export function DropDock() {
           style={pos ? { left: pos.left, top: pos.top } : { left: 0, top: 0, visibility: 'hidden' }}
           className="pointer-events-none fixed z-[70] max-w-[calc(100vw-1rem)] no-print"
           role="region"
-          aria-label={dragging?.kind === 'project' ? 'Drop the project here' : 'Drop the task here'}
+          aria-label={dragging?.kind === 'project' ? 'Drop the project here' : dragging?.kind === 'person' ? 'Drop the person here' : 'Drop the task here'}
         >
           <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 rounded-2xl border bg-background/95 p-1.5 shadow-[var(--shadow-float)] backdrop-blur">
             <span className="hidden px-2 text-[0.7rem] text-muted-foreground sm:block">Drop to</span>
-            {dragging?.kind === 'project' ? (
+            {dragging?.kind === 'person' ? (
+              <Slot kind="person" icon={<Network />} label="No manager" onDrop={(i) => void moveUnder(team, i.id, null)} />
+            ) : dragging?.kind === 'project' ? (
               <>
                 <Slot kind="project" icon={<PlayCircle />} label="Active" onDrop={(i) => void setProjectStatus(i.id, 'active')} />
                 <Slot kind="project" icon={<PauseCircle />} label="On hold" onDrop={(i) => void setProjectStatus(i.id, 'on_hold')} />
@@ -102,6 +112,14 @@ export function DropDock() {
                 <Slot icon={<Crosshair />} label="Focus now" onDrop={(i) => focusOn(i.id)} />
                 <Slot icon={<Copy />} label="Copy" onDrop={(i) => void copyTask(i.id)} />
                 <Slot icon={<CheckCircle2 />} label="Done" tone="done" onDrop={(i) => void setTaskStatus(i.id, 'done')} />
+                {handTo.length > 0 && (
+                  <div role="group" aria-label="Assign to" className="flex basis-full flex-wrap items-center justify-center gap-1.5 border-t pt-1.5">
+                    <span className="hidden px-2 text-[0.7rem] text-muted-foreground sm:block">Assign to</span>
+                    {handTo.map((p) => (
+                      <Slot key={p.id} icon={<Avatar name={p.name} size="sm" />} label={p.name.split(' ')[0]} onDrop={(i) => void assignTask(team, i.id, p.id)} />
+                    ))}
+                  </div>
+                )}
               </>
             )}
           </div>

@@ -122,6 +122,14 @@ export interface Task {
   description: string;
   status: TaskStatus;
   projectId: ID | null;
+  /** A task that belongs straight to a goal, with no project (a book for a reading goal). */
+  goalId?: ID | null;
+  /**
+   * The dates came from the task's project (start and end) or goal (target date) and still follow
+   * them when those move. Set when the task joins a project or goal without dates of its own;
+   * cleared as soon as its dates are changed by hand.
+   */
+  datesFromParent?: boolean;
   /** Smart prioritisation inputs (Priority Score = importance × impact × urgency). */
   importance: Rating;
   impact: Rating;

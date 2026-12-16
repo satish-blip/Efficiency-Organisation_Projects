@@ -1,8 +1,8 @@
 /** Small pieces shared by the Team pages. */
-import { endOfMonth, endOfQuarter, startOfMonth, startOfQuarter, startOfYear, subDays } from 'date-fns';
+import { addDays, endOfMonth, endOfQuarter, nextDay, startOfMonth, startOfQuarter, startOfYear, subDays } from 'date-fns';
 import { cn, toISODate } from '@/lib/utils';
 import { initials, loadTone } from '@/lib/team';
-import { NativeSelect } from '@/components/ui/input';
+import { Input, NativeSelect } from '@/components/ui/input';
 
 const HUES = [210, 160, 280, 20, 330, 45, 190, 100];
 const hue = (s: string) => HUES[[...s].reduce((a, c) => a + c.charCodeAt(0), 0) % HUES.length];
@@ -90,3 +90,29 @@ const csvCell = (v: unknown) => {
   return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 };
 export const toCsvRows = (rows: unknown[][]) => rows.map((r) => r.map(csvCell).join(',')).join('\n');
+
+/** The planner's quick date picks (Today, Tomorrow, Next week) with a calendar box for any other day. */
+export function DateChips({ value, onChange, label }: { value: string | null; onChange: (iso: string | null) => void; label: string }) {
+  const now = new Date();
+  const picks = [
+    { label: 'Today', value: toISODate(now) },
+    { label: 'Tomorrow', value: toISODate(addDays(now, 1)) },
+    { label: 'Next week', value: toISODate(nextDay(now, 1)) },
+  ];
+  return (
+    <div role="group" aria-label={label} className="flex flex-wrap items-center gap-1">
+      {picks.map((p) => (
+        <button
+          type="button"
+          key={p.label}
+          aria-pressed={value === p.value}
+          onClick={() => onChange(value === p.value ? null : p.value)}
+          className={cn('inline-flex h-7 items-center rounded-md border px-2 text-xs transition-colors cursor-pointer pointer-coarse:h-9', value === p.value ? 'border-primary bg-primary/10 font-medium text-primary' : 'hover:bg-accent')}
+        >
+          {p.label}
+        </button>
+      ))}
+      <Input type="date" className="h-7 w-[8.5rem] text-xs pointer-coarse:h-9" value={value ?? ''} onChange={(e) => onChange(e.target.value || null)} aria-label={`${label}: pick a day`} />
+    </div>
+  );
+}

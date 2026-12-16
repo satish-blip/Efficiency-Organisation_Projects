@@ -36,7 +36,8 @@ import { toast } from '@/store/toast';
 import { useWorkspace } from '@/hooks/useData';
 import type { BackupFile } from '@/types/models';
 import { useMinimalisticMode } from '@/lib/minimalMode';
-import { chooseBackupFolder, resumeFolderBackup, stopFolderBackup, useFolderBackup, writeFolderBackup } from '@/lib/folderBackup';
+import { chooseBackupFolder, listFolderFiles, readFolderFile, resumeFolderBackup, stopFolderBackup, useFolderBackup, writeFolderBackup, type FolderFile } from '@/lib/folderBackup';
+import { restoreTeamOSLocal, undoTeamOSRestore } from '@/lib/teamos';
 
 declare const __APP_VERSION__: string;
 declare const __STANDALONE__: boolean;
@@ -344,7 +345,7 @@ export function SettingsPage() {
         </Row>
       </Section>
 
-      <Section icon={<Database />} title="Data & backups" description="Your data lives only in this browser (IndexedDB). Clearing the browser's site data deletes it, so keep a copy outside: a backup folder, or a JSON backup now and then.">
+      <Section icon={<Database />} title="Data & backups" description="Every backup and restore point is here: planner, Team mode, Wellness and Team OS on this device. Your data lives only in this browser, so keep a copy outside it: a backup folder, or a JSON backup now and then.">
         <FolderBackupRow />
         <div className="grid grid-cols-2 gap-2 rounded-lg border bg-muted/30 p-3 text-xs sm:grid-cols-5">
           {[
@@ -379,7 +380,7 @@ export function SettingsPage() {
           </Button>
         </Row>
         </div>
-        <Row label="Automatic backup" hint={`Snapshots to LocalStorage after every change${lastBackupTime() ? ` · last ${timeAgo(lastBackupTime()!)}` : ''}`}>
+        <Row label="Restore points" hint={`Saved in this browser after every change (one an hour, 5 kept) and before big changes, and copied to the backup folder when there is one${lastBackupTime() ? ` · last ${timeAgo(lastBackupTime()!)}` : ''}`}>
           <Switch checked={s.autoBackup || usingMemoryFallback} disabled={usingMemoryFallback} onCheckedChange={(autoBackup) => updateSettings({ autoBackup })} aria-label="Automatic backup" />
           <Button
             variant="outline"
@@ -393,29 +394,7 @@ export function SettingsPage() {
             <History /> Snapshot now
           </Button>
         </Row>
-        {snapshots.length > 0 && (
-          <div className="divide-y rounded-lg border">
-            {snapshots.map((snap) => (
-              <div key={snap.key} className="flex items-center gap-3 px-3 py-2 text-xs">
-                <History className="size-3.5 text-muted-foreground" />
-                <span className="flex-1">{formatDate(snap.savedAt, 'EEE d MMM yyyy, HH:mm')}</span>
-                <span className="text-muted-foreground">
-                  {snap.projects} projects · {snap.tasks} tasks
-                </span>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    const b = readSnapshot(snap.key);
-                    if (b) setPending(b);
-                  }}
-                >
-                  <RotateCcw /> Restore
-                </Button>
-              </div>
-            ))}
-          </div>
-        )}
+        <RestorePoints snapshots={snapshots} onRestore={setPending} />
         {storage && (
           <Row label="Browser storage" hint={`${mb(storage.usage)} used of ${mb(storage.quota)} available${storage.persisted ? ' · persistent' : ''}`}>
             {!storage.persisted && navigator.storage?.persist && (
@@ -515,6 +494,69 @@ export function SettingsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+/** One list of every copy: restore points in this browser, and the files in the backup folder. */
+function RestorePoints({ snapshots, onRestore }: { snapshots: ReturnType<typeof listSnapshots>; onRestore: (b: BackupFile) => void }) {
+  const folder = useFolderBackup();
+  const [files, setFiles] = useState<FolderFile[]>([]);
+  const [all, setAll] = useState(false);
+  const savedAt = folder.status === 'on' ? folder.savedAt : null;
+  useEffect(() => {
+    if (folder.status === 'on') void listFolderFiles().then(setFiles);
+    else setFiles([]);
+  }, [folder.status, savedAt, snapshots.length]);
+  type Item = { key: string; at: Date; where: string; what: string; restore: () => Promise<void> };
+  const items: Item[] = [
+    ...snapshots.map((snap) => ({
+      key: snap.key,
+      at: new Date(snap.savedAt),
+      where: 'This browser',
+      what: `${snap.projects} projects · ${snap.tasks} tasks`,
+      restore: async () => {
+        const b = readSnapshot(snap.key);
+        if (b) onRestore(b);
+      },
+    })),
+    ...files.map((f) => ({
+      key: f.name,
+      at: f.at,
+      where: 'Backup folder',
+      what: f.kind === 'teamos' ? 'Team OS' : f.kind === 'restore' ? 'Restore point' : 'Daily backup',
+      restore: async () => {
+        const data = (await readFolderFile(f.name).catch(() => null)) as { app?: string; data?: unknown } | null;
+        if (f.kind === 'teamos') {
+          if (!data?.data) return void toast('That file could not be read', { tone: 'error' });
+          const prev = restoreTeamOSLocal(data.data);
+          toast('Team OS restored on this device', { description: 'Its previous data is kept as a Team OS snapshot.', action: { label: 'Undo', onClick: () => undoTeamOSRestore(prev) } });
+        } else if (isBackupFile(data)) onRestore(data);
+        else toast('That file is not an Orbit backup', { tone: 'error' });
+      },
+    })),
+  ].sort((a, b) => b.at.getTime() - a.at.getTime());
+  if (!items.length) return null;
+  const shown = all ? items : items.slice(0, 6);
+  return (
+    <div className="divide-y rounded-lg border">
+      {shown.map((it) => (
+        <div key={it.key} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 px-3 py-2 text-xs">
+          <History className="size-3.5 text-muted-foreground" />
+          <span className="min-w-36 flex-1">{formatDate(it.at.toISOString(), 'EEE d MMM, HH:mm')}</span>
+          <span className="text-muted-foreground">
+            {it.what} · {it.where}
+          </span>
+          <Button variant="ghost" size="sm" onClick={() => void it.restore()}>
+            <RotateCcw /> Restore
+          </Button>
+        </div>
+      ))}
+      {items.length > 6 && (
+        <button className="w-full px-3 py-1.5 text-left text-xs text-primary hover:underline cursor-pointer" onClick={() => setAll((a) => !a)}>
+          {all ? 'Show fewer' : `Show all ${items.length}`}
+        </button>
+      )}
     </div>
   );
 }

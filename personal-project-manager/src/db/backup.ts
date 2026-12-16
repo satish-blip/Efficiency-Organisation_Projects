@@ -16,7 +16,7 @@ import { parseCSV, toCSV } from '@/lib/csv';
 import { downloadFile, nowISO, parseTags, toISODate } from '@/lib/utils';
 import { getSettings } from '@/store/settings';
 import { format } from 'date-fns';
-import { noteBackupDownloaded, writeFolderBackup } from '@/lib/folderBackup';
+import { noteBackupDownloaded, writeFolderBackup, writeFolderRestorePoint } from '@/lib/folderBackup';
 
 const LATEST_KEY = 'orbit:backup:latest';
 const SNAPSHOTS_KEY = 'orbit:backup:snapshots';
@@ -234,6 +234,8 @@ export async function writeSnapshot(force = false): Promise<SnapshotInfo | null>
       const next = [{ key, savedAt: b.exportedAt, projects: b.projects.length, tasks: b.tasks.length }, ...list];
       next.slice(5).forEach((s) => localStorage.removeItem(s.key));
       localStorage.setItem(SNAPSHOTS_KEY, JSON.stringify(next.slice(0, 5)));
+      // The same restore point in the backup folder, when there is one.
+      void writeFolderRestorePoint(b);
     }
     localStorage.setItem('orbit:backup:savedAt', b.exportedAt);
     return { savedAt: b.exportedAt, projects: b.projects.length, tasks: b.tasks.length };

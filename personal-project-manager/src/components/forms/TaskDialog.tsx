@@ -44,7 +44,7 @@ export function TaskDialog() {
 }
 
 function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: Partial<Task>; onClose: () => void }) {
-  const { projects, tasks, tags, timeEntries, notes } = useWorkspace();
+  const { projects, goals, tasks, tags, timeEntries, notes } = useWorkspace();
   const [draft, setDraft] = useState<Task | null>(null);
   const [link, setLink] = useState('');
   const [manualMinutes, setManualMinutes] = useState('');
@@ -200,8 +200,13 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
           <Field label="Status">
             <NativeSelect value={draft.status} onChange={(v: TaskStatus) => set({ status: v })} options={TASK_STATUSES.map((s) => ({ value: s, label: TASK_STATUS_META[s].label }))} />
           </Field>
-          <Field label="Project">
-            <NativeSelect value={draft.projectId ?? ''} onChange={(v) => set({ projectId: v || null })} placeholder="No project" options={projects.map((p) => ({ value: p.id, label: p.name }))} />
+          <Field label="Project or goal">
+            <NativeSelect
+              value={draft.projectId ?? (draft.goalId ? `goal:${draft.goalId}` : '')}
+              onChange={(v) => (v.startsWith('goal:') ? set({ projectId: null, goalId: v.slice(5) }) : set({ projectId: v || null, goalId: null }))}
+              placeholder="None"
+              options={[...projects.map((p) => ({ value: p.id, label: p.name })), ...goals.map((g) => ({ value: `goal:${g.id}`, label: `Goal: ${g.title}` }))]}
+            />
           </Field>
           <Field label="Due">
             <Input type="date" value={draft.dueDate ?? ''} onChange={(e) => set({ dueDate: e.target.value || null })} />

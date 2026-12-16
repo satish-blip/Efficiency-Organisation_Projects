@@ -111,7 +111,7 @@ export function ProjectDetailPage({ id }: { id: string }) {
             <p className="mt-1 text-lg font-semibold tabular-nums">
               {formatHours(actual)} <span className="text-sm font-normal text-muted-foreground">/ {formatHours(planned)}</span>
             </p>
-            <p className={cn('text-[0.7rem] font-medium', variance > 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400')}>
+            <p className={cn('text-[0.7rem] font-medium', variance > 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400')}>
               Variance {variance > 0 ? '+' : '−'}
               {formatHours(Math.abs(variance))}
             </p>
