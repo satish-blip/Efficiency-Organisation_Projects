@@ -48,15 +48,53 @@ function normaliseProject<T extends Partial<Project>>(p: T): T {
 }
 
 export async function saveProject(p: Project): Promise<Project> {
+  const before = await db.projects.get(p.id);
   const next = normaliseProject({ ...p, updatedAt: nowISO() });
   await db.projects.put(next);
+  if (before) await followParentDates({ projectId: p.id }, [before.startDate, before.endDate], [next.startDate, next.endDate]);
   return next;
 }
 
 export async function updateProject(id: ID, changes: Partial<Project>): Promise<void> {
   const current = await db.projects.get(id);
   if (!current) return;
-  await db.projects.put(normaliseProject({ ...current, ...changes, updatedAt: nowISO() }));
+  const next = normaliseProject({ ...current, ...changes, updatedAt: nowISO() });
+  await db.projects.put(next);
+  await followParentDates({ projectId: id }, [current.startDate, current.endDate], [next.startDate, next.endDate]);
+}
+
+/* -------------------------------------------------- Task dates that follow their project or goal */
+
+type DatePair = [string | null | undefined, string | null | undefined];
+
+/** The dates a task takes from where it sits: a project's start and end, or a goal's target date. */
+async function parentDates(t: Pick<Task, 'projectId' | 'goalId'>): Promise<DatePair | null> {
+  if (t.projectId) {
+    const p = await db.projects.get(t.projectId);
+    return p && (p.startDate || p.endDate) ? [p.startDate, p.endDate] : null;
+  }
+  if (t.goalId) {
+    const g = await db.goals.get(t.goalId);
+    return g?.targetDate ? [null, g.targetDate] : null;
+  }
+  return null;
+}
+
+/**
+ * A project or goal's dates changed: its open tasks that still carry the old dates it gave them
+ * move to the new ones. Tasks whose dates were changed by hand keep them.
+ */
+export async function followParentDates(parent: { projectId?: ID; goalId?: ID }, before: DatePair, after: DatePair): Promise<number> {
+  if ((before[0] ?? null) === (after[0] ?? null) && (before[1] ?? null) === (after[1] ?? null)) return 0;
+  const list = parent.projectId ? await db.tasks.where('projectId').equals(parent.projectId).toArray() : (await db.tasks.toArray()).filter((t) => t.goalId === parent.goalId && !t.projectId);
+  let n = 0;
+  for (const t of list) {
+    if (!t.datesFromParent || t.status === 'done') continue;
+    if ((t.startDate ?? null) !== (before[0] ?? null) || (t.dueDate ?? null) !== (before[1] ?? null)) continue;
+    await db.tasks.put(normaliseTask({ ...t, startDate: after[0] ?? null, dueDate: after[1] ?? null, updatedAt: nowISO() }, t));
+    n++;
+  }
+  return n;
 }
 
 /** Everything a project delete changes, so Undo can put it back exactly. */
@@ -211,6 +249,15 @@ function nextOccurrence(task: Task): Task | null {
 export async function saveTask(t: Task): Promise<Task> {
   const previous = await db.tasks.get(t.id);
   const next = normaliseTask({ ...t, updatedAt: nowISO() }, previous);
+  // Joining a project or goal with no dates of its own: start with the project's or goal's dates.
+  const parentChanged = !previous || (previous.projectId ?? null) !== (next.projectId ?? null) || (previous.goalId ?? null) !== (next.goalId ?? null);
+  const datesUntouched = !previous || ((previous.startDate ?? null) === (next.startDate ?? null) && (previous.dueDate ?? null) === (next.dueDate ?? null));
+  if (parentChanged && datesUntouched && ((!next.startDate && !next.dueDate) || previous?.datesFromParent)) {
+    const dates = await parentDates(next);
+    next.startDate = dates?.[0] ?? null;
+    next.dueDate = dates?.[1] ?? null;
+    next.datesFromParent = !!dates;
+  } else if (!datesUntouched) next.datesFromParent = false;
   const moved: Moved = { tasks: [], projects: [] };
   let finished = false;
   await db.transaction('rw', [db.tasks, db.projects], async () => {
@@ -306,6 +353,14 @@ export async function moveProject(id: ID, opts: { self: number; ownTasks: number
     if (opts.self) {
       moved.projects.push(root);
       await db.projects.put({ ...root, startDate: shiftISO(root.startDate, opts.self), endDate: shiftISO(root.endDate, opts.self), updatedAt: now });
+      // Tasks still on the project's own dates go with it, even when its other tasks stay put.
+      if (!opts.ownTasks) {
+        for (const t of await db.tasks.where('projectId').equals(id).toArray()) {
+          if (!t.datesFromParent || t.status === 'done' || (t.startDate ?? null) !== (root.startDate ?? null) || (t.dueDate ?? null) !== (root.endDate ?? null)) continue;
+          moved.tasks.push(t);
+          await db.tasks.put({ ...t, startDate: shiftISO(t.startDate, opts.self), dueDate: shiftISO(t.dueDate, opts.self), updatedAt: now });
+        }
+      }
     }
     if (opts.ownTasks) await shiftProjectTasks(id, opts.ownTasks, movedTasks, moved);
     if (follow && opts.after) {
@@ -415,7 +470,9 @@ export function newGoal(partial: Partial<Goal> = {}): Goal {
 }
 
 export async function saveGoal(g: Goal): Promise<void> {
+  const before = await db.goals.get(g.id);
   await db.goals.put({ ...g, updatedAt: nowISO() });
+  if (before) await followParentDates({ goalId: g.id }, [null, before.targetDate], [null, g.targetDate]);
 }
 
 export async function deleteGoal(id: ID): Promise<void> {

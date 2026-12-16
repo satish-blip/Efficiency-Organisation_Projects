@@ -20,6 +20,8 @@ import { tickPomodoro } from '@/store/timer';
 import { useReminders } from '@/lib/reminders';
 import { useMinimalisticMode } from '@/lib/minimalMode';
 import { useQuickPeopleSync } from '@/hooks/useTeam';
+import { useWorkspace } from '@/hooks/useData';
+import { setQuickGoals } from '@/lib/quickParse';
 
 export function AppShell({ children }: { children: ReactNode }) {
   const route = useRoute();
@@ -29,6 +31,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   useGlobalShortcuts();
   useReminders();
   useQuickPeopleSync();
+  const { goals } = useWorkspace();
+  useEffect(() => setQuickGoals(goals.map((g) => ({ id: g.id, title: g.title }))), [goals]);
 
   // A new page starts at the top: <main> scrolls, not the window, so the browser won't reset it.
   const mainRef = useRef<HTMLElement>(null);

@@ -118,7 +118,7 @@ function PersonEditor({ initial, onClose }: { initial: Person; onClose: () => vo
           {!isNew && (
             <Button
               variant="ghost"
-              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+              className="text-red-700 hover:bg-red-500/10 hover:text-red-700 dark:text-red-300 dark:hover:text-red-300"
               onClick={async () => {
                 const r = await removePerson(draft.id);
                 onClose();

@@ -4,7 +4,9 @@
  * The browser remembers the folder (its handle lives in a small IndexedDB store of its own, so
  * clearing Orbit's data in Settings never forgets it). After every change Orbit writes
  * `orbit-backup-YYYY-MM-DD.json` there (one file per day, overwritten during the day) and keeps
- * the 14 newest. Pick a OneDrive, Google Drive, Dropbox or iCloud Drive folder and the backups
+ * the 14 newest. Restore points (taken before big changes, or with Snapshot now) are saved there too
+ * as `orbit-restore-point-…json` (10 kept), and so is Team OS's data from this browser
+ * (`teamos-backup-YYYY-MM-DD.json`), so every copy lives in one place. Pick a OneDrive, Google Drive, Dropbox or iCloud Drive folder and the backups
  * also land in the cloud.
  *
  * Works in Chrome and Edge on a computer. Safari, Firefox and phones can't write to folders:
@@ -17,7 +19,7 @@ import { useSyncExternalStore } from 'react';
 interface DirHandle {
   kind: 'directory';
   name: string;
-  getFileHandle(name: string, o?: { create?: boolean }): Promise<{ createWritable(): Promise<{ write(d: string): Promise<void>; close(): Promise<void> }> }>;
+  getFileHandle(name: string, o?: { create?: boolean }): Promise<{ createWritable(): Promise<{ write(d: string): Promise<void>; close(): Promise<void> }>; getFile(): Promise<File> }>;
   removeEntry(name: string): Promise<void>;
   values(): AsyncIterable<{ kind: string; name: string }>;
   queryPermission(o: { mode: 'readwrite' }): Promise<PermissionState>;
@@ -137,11 +139,11 @@ export async function writeFolderBackup(backup: () => Promise<unknown>): Promise
       setState({ status: 'paused', folder: handle.name });
       return false;
     }
-    const json = JSON.stringify(await backup(), null, 2);
-    const file = await handle.getFileHandle(`${PREFIX}${format(new Date(), 'yyyy-MM-dd')}.json`, { create: true });
-    const w = await file.createWritable();
-    await w.write(json);
-    await w.close();
+    const day = format(new Date(), 'yyyy-MM-dd');
+    await writeFile(handle, `${PREFIX}${day}.json`, JSON.stringify(await backup(), null, 2));
+    // Team OS keeps its data in this browser too: its copy goes in the same folder.
+    const teamos = readTeamOS();
+    if (teamos) await writeFile(handle, `${TEAMOS_PREFIX}${day}.json`, teamos);
     const now = new Date().toISOString();
     try {
       localStorage.setItem(LAST_KEY, now);
@@ -157,11 +159,78 @@ export async function writeFolderBackup(backup: () => Promise<unknown>): Promise
   }
 }
 
+async function writeFile(dir: DirHandle, name: string, text: string) {
+  const file = await dir.getFileHandle(name, { create: true });
+  const w = await file.createWritable();
+  await w.write(text);
+  await w.close();
+}
+
+const TEAMOS_PREFIX = 'teamos-backup-';
+const RESTORE_PREFIX = 'orbit-restore-point-';
+const PATTERNS: [RegExp, number][] = [
+  [/^orbit-backup-\d{4}-\d{2}-\d{2}\.json$/, KEEP],
+  [/^teamos-backup-\d{4}-\d{2}-\d{2}\.json$/, KEEP],
+  [/^orbit-restore-point-\d{4}-\d{2}-\d{2}-\d{4}\.json$/, 10],
+];
+
+function readTeamOS(): string | null {
+  try {
+    const data = localStorage.getItem('teamos-lite-v1');
+    return data ? JSON.stringify({ app: 'teamos-lite', savedAt: new Date().toISOString(), data: JSON.parse(data) }, null, 2) : null;
+  } catch {
+    return null;
+  }
+}
+
 async function prune(dir: DirHandle) {
   const names: string[] = [];
-  for await (const entry of dir.values()) if (entry.kind === 'file' && /^orbit-backup-\d{4}-\d{2}-\d{2}\.json$/.test(entry.name)) names.push(entry.name);
-  // Dated names sort by date; only Orbit's own daily files are ever removed.
-  for (const name of names.sort().reverse().slice(KEEP)) await dir.removeEntry(name).catch(() => undefined);
+  for await (const entry of dir.values()) if (entry.kind === 'file') names.push(entry.name);
+  // Dated names sort by date; only Orbit's own files are ever removed.
+  for (const [re, keep] of PATTERNS) for (const name of names.filter((n) => re.test(n)).sort().reverse().slice(keep)) await dir.removeEntry(name).catch(() => undefined);
+}
+
+/** A restore point also goes to the folder, so the list in Settings is the same on any computer. */
+export async function writeFolderRestorePoint(backup: unknown): Promise<boolean> {
+  if (!handle || state.status !== 'on') return false;
+  try {
+    await writeFile(handle, `${RESTORE_PREFIX}${format(new Date(), 'yyyy-MM-dd-HHmm')}.json`, JSON.stringify(backup, null, 2));
+    await prune(handle);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export interface FolderFile {
+  name: string;
+  kind: 'daily' | 'restore' | 'teamos';
+  /** Local time the file stands for, from its name. */
+  at: Date;
+}
+
+/** Orbit's and Team OS's files in the backup folder, newest first (empty when there is no folder). */
+export async function listFolderFiles(): Promise<FolderFile[]> {
+  if (!handle || state.status !== 'on') return [];
+  const out: FolderFile[] = [];
+  try {
+    for await (const entry of handle.values()) {
+      if (entry.kind !== 'file') continue;
+      const m = /^(orbit-backup|teamos-backup|orbit-restore-point)-(\d{4})-(\d{2})-(\d{2})(?:-(\d{2})(\d{2}))?\.json$/.exec(entry.name);
+      if (!m) continue;
+      const at = new Date(+m[2], +m[3] - 1, +m[4], m[5] ? +m[5] : 23, m[6] ? +m[6] : 59);
+      out.push({ name: entry.name, kind: m[1] === 'orbit-backup' ? 'daily' : m[1] === 'teamos-backup' ? 'teamos' : 'restore', at });
+    }
+  } catch {
+    return [];
+  }
+  return out.sort((a, b) => b.at.getTime() - a.at.getTime());
+}
+
+export async function readFolderFile(name: string): Promise<unknown> {
+  if (!handle) return null;
+  const file = await (await handle.getFileHandle(name)).getFile();
+  return JSON.parse(await file.text());
 }
 
 /* ------------------------------------------------------------ weekly nudge for other browsers */

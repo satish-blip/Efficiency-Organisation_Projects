@@ -141,7 +141,7 @@ export function DashboardPage() {
               <CardContent className="space-y-3.5">
                 {goals.length === 0 && <p className="text-xs text-muted-foreground">No goals yet.</p>}
                 {[...goals].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.title.localeCompare(b.title)).map((g) => {
-                  const v = goalProgress(g, projects, progress);
+                  const v = goalProgress(g, projects, progress, tasks);
                   return (
                     <button key={g.id} onClick={() => navigate('goals', g.id)} className="group block w-full text-left cursor-pointer">
                       <div className="mb-1.5 flex items-center justify-between gap-2 text-[0.8rem]">

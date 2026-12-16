@@ -78,11 +78,21 @@ function FeedbackEditor({ initial, team, onClose }: { initial: Feedback; team: T
         </Field>
       </div>
       <DialogFooter className="justify-between">
-        <div>
+        <div className="flex flex-wrap gap-1">
+          {!isNew && d.employee_id && (
+            <Button variant="ghost" onClick={() => { onClose(); navigate('team', d.employee_id); }}>
+              Open report
+            </Button>
+          )}
+          {!isNew && d.taskId && (
+            <Button variant="ghost" onClick={() => { onClose(); openTask(d.taskId!); }}>
+              Open task
+            </Button>
+          )}
           {!isNew && (
             <Button
               variant="ghost"
-              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+              className="text-red-700 hover:bg-red-500/10 hover:text-red-700 dark:text-red-300 dark:hover:text-red-300"
               onClick={async () => {
                 await deleteFeedback(d.id);
                 onClose();
@@ -109,15 +119,16 @@ function FeedbackEditor({ initial, team, onClose }: { initial: Feedback; team: T
   );
 }
 
+const PAGE = 10;
+
 export function FeedbackList({ team, onEdit }: { team: TeamData; onEdit: (f: Feedback) => void }) {
   const [who, setWho] = useState('');
-  const list = team.feedback.filter((f) => !who || f.employee_id === who).sort((a, b) => b.date.localeCompare(a.date));
+  const [shown, setShown] = useState(PAGE);
+  const all = team.feedback.filter((f) => !who || f.employee_id === who).sort((a, b) => b.date.localeCompare(a.date));
+  const list = all.slice(0, shown);
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <Button onClick={() => onEdit(newFeedback())}>
-          <MessageSquarePlus /> Add feedback
-        </Button>
         <NativeSelect aria-label="Person" className="w-48" value={who} onChange={setWho} options={[{ value: '', label: 'Everyone' }, ...team.people.map((p) => ({ value: p.id, label: p.name }))]} />
       </div>
       {list.length === 0 ? (
@@ -127,9 +138,9 @@ export function FeedbackList({ team, onEdit }: { team: TeamData; onEdit: (f: Fee
       ) : (
         <Card className="divide-y">
           {list.map((f) => (
-            <div key={f.id} className="flex items-start gap-3 p-3 text-[0.8rem]">
-              <div className="w-16 shrink-0 text-[0.72rem] text-muted-foreground">{shortDate(f.date)}</div>
-              <button className="min-w-0 flex-1 text-left cursor-pointer" onClick={() => onEdit(f)}>
+            <button key={f.id} onClick={() => onEdit(f)} className="flex w-full items-start gap-3 p-3 text-left text-[0.8rem] hover:bg-accent/40 cursor-pointer">
+              <div className="w-14 shrink-0 text-[0.72rem] text-muted-foreground">{shortDate(f.date)}</div>
+              <div className="min-w-0 flex-1">
                 <div className="mb-0.5 flex flex-wrap items-center gap-2">
                   <span className="font-medium">{team.nameOf(f.employee_id)}</span>
                   <Badge tone="gray">{FEEDBACK_TYPES[f.feedback_type]}</Badge>
@@ -137,23 +148,20 @@ export function FeedbackList({ team, onEdit }: { team: TeamData; onEdit: (f: Fee
                 </div>
                 <p className="line-clamp-2">{f.comments}</p>
                 {f.follow_up_actions && (
-                  <p className="mt-0.5 text-[0.72rem] text-muted-foreground">
-                    Follow-up: {f.follow_up_actions} · <span className={f.follow_up_status === 'done' ? '' : 'font-medium text-amber-600 dark:text-amber-400'}>{FOLLOW_UP[f.follow_up_status]}</span>
+                  <p className="mt-0.5 line-clamp-1 text-[0.72rem] text-muted-foreground">
+                    Follow-up: {f.follow_up_actions} · <span className={f.follow_up_status === 'done' ? '' : 'font-medium text-amber-800 dark:text-amber-300'}>{FOLLOW_UP[f.follow_up_status]}</span>
                   </p>
                 )}
-              </button>
-              <div className="flex shrink-0 flex-col items-end gap-1">
-                <Button variant="ghost" size="sm" onClick={() => navigate('team', f.employee_id)}>
-                  Report
-                </Button>
-                {f.taskId && (
-                  <Button variant="ghost" size="sm" onClick={() => openTask(f.taskId!)}>
-                    Task
-                  </Button>
-                )}
               </div>
-            </div>
+            </button>
           ))}
+          {all.length > shown && (
+            <div className="p-2 text-center">
+              <Button variant="ghost" size="sm" onClick={() => setShown((n) => n + PAGE)}>
+                Show {Math.min(PAGE, all.length - shown)} more
+              </Button>
+            </div>
+          )}
         </Card>
       )}
     </div>

@@ -3,12 +3,12 @@
  * team in and out of Team OS. Only reachable when Team mode is on in Settings.
  */
 import { useEffect, useState } from 'react';
-import { MessageSquarePlus, Network, RefreshCw, Settings as SettingsIcon, UserPlus } from 'lucide-react';
+import { CalendarPlus, MessageSquarePlus, Network, RefreshCw, Settings as SettingsIcon, UserPlus } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Segmented } from '@/components/ui/tabs';
-import { Input } from '@/components/ui/input';
+import { Input, NativeSelect } from '@/components/ui/input';
 import { EmptyState } from '@/components/ui/empty';
 import { Badge } from '@/components/ui/badge';
 import { useTeam } from '@/hooks/useTeam';
@@ -24,7 +24,7 @@ import { OrgChart } from './OrgChart';
 import { PersonDialog } from './PersonDialog';
 import { PersonReport } from './PersonReport';
 import { FeedbackDialog, FeedbackList, newFeedback } from './Feedback';
-import { MeetingDialog, MeetingList } from './Meetings';
+import { MeetingDialog, MeetingList, newMeeting } from './Meetings';
 import { Reports } from './Reports';
 import { ImportExport, ImportFromFileButton, useImport } from './ImportExport';
 import { Avatar, LoadBar } from './ui';
@@ -110,13 +110,26 @@ export function TeamPage() {
         description={team.people.length ? `${pluralize(team.people.length, 'person', 'people')} · ${pluralize(team.units.length, 'team')}` : 'Bring in your org chart or start a new team'}
         actions={
           team.people.length > 0 && (
+            // One filled button: the main thing to add on this tab.
             <div className="flex flex-wrap gap-1.5">
-              <Button variant="outline" size="sm" onClick={() => setFeedback(newFeedback())}>
-                <MessageSquarePlus /> Feedback
-              </Button>
-              <Button size="sm" onClick={() => setEditing(newPerson({ manager_id: team.meId }))}>
-                <UserPlus /> Add person
-              </Button>
+              {tab === 'feedback' ? (
+                <Button size="sm" onClick={() => setFeedback(newFeedback())}>
+                  <MessageSquarePlus /> Add feedback
+                </Button>
+              ) : tab === 'meetings' ? (
+                <Button size="sm" onClick={() => setMeeting(newMeeting())}>
+                  <CalendarPlus /> New meeting note
+                </Button>
+              ) : (
+                <>
+                  <Button variant="outline" size="sm" onClick={() => setFeedback(newFeedback())}>
+                    <MessageSquarePlus /> Feedback
+                  </Button>
+                  <Button size="sm" onClick={() => setEditing(newPerson({ manager_id: team.meId }))}>
+                    <UserPlus /> Add person
+                  </Button>
+                </>
+              )}
             </div>
           )
         }
@@ -125,14 +138,10 @@ export function TeamPage() {
         <GetStarted onAdd={() => setEditing(newPerson())} />
       ) : (
         <>
-          <div className="mb-4 overflow-x-auto">
-            <Segmented value={tab} onChange={setTab} options={TABS} />
+          <div className="mb-4">
+            <Segmented value={tab} onChange={setTab} options={TABS} className="max-sm:hidden" />
+            <NativeSelect aria-label="Team section" className="w-full sm:hidden" value={tab} onChange={setTab} options={TABS} />
           </div>
-          {!team.meId && team.people.length > 0 && tab === 'org' && (
-            <p className="mb-3 rounded-lg border border-dashed px-3 py-2 text-[0.78rem] text-muted-foreground">
-              Tip: open your own card and tick <b>This is me</b>, so "My team" and unassigned team tasks know who you are.
-            </p>
-          )}
           {tab === 'org' && <OrgChart team={team} onAdd={(managerId) => setEditing(newPerson({ manager_id: managerId }))} />}
           {tab === 'people' && <PeopleList team={team} onEdit={setEditing} />}
           {tab === 'reports' && <Reports team={team} />}

@@ -3,14 +3,14 @@ import { createStore, useStore } from '@/store/createStore';
 import type { ID } from '@/types/models';
 
 /**
- * Drag and drop shared by every view. Anything that can be picked up (a task, project, note or
- * goal) uses `draggableProps`; anything that can take it uses `useDropTarget`. While something is
+ * Drag and drop shared by every view. Anything that can be picked up (a task, project, note,
+ * goal or, in Team mode, a person) uses `draggableProps`; anything that can take it uses `useDropTarget`. While something is
  * being dragged, `useDragging()` tells drop targets to light up and the drop dock to appear.
  *
  * Built on native HTML drag events so items can be dragged between views and panels (the
  * sidebar, the dock, My day's grid). Cards that are also sortable (Kanban) keep dnd-kit.
  */
-export type DragKind = 'task' | 'project' | 'note' | 'goal';
+export type DragKind = 'task' | 'project' | 'note' | 'goal' | 'person';
 export interface DragItem {
   kind: DragKind;
   id: ID;

@@ -58,11 +58,16 @@ export function projectProgressMap(projects: Project[], tasks: Task[]): Map<stri
   return new Map(projects.map((p) => [p.id, projectProgress(p, tasks)]));
 }
 
-/** Goal completion = mean progress of its linked projects (cancelled projects excluded). */
-export function goalProgress(goal: Goal, projects: Project[], progress: Map<string, number>): number {
-  const linked = projects.filter((p) => goal.projectIds.includes(p.id) && p.status !== 'cancelled');
-  if (linked.length === 0) return 0;
-  return Math.round(sum(linked.map((p) => progress.get(p.id) ?? 0)) / linked.length);
+/**
+ * Goal completion = mean progress of its linked projects (cancelled projects excluded). Tasks added
+ * straight to the goal count as one more part, worth the share of them that is done.
+ */
+export function goalProgress(goal: Goal, projects: Project[], progress: Map<string, number>, tasks: Task[] = []): number {
+  const parts = projects.filter((p) => goal.projectIds.includes(p.id) && p.status !== 'cancelled').map((p) => progress.get(p.id) ?? 0);
+  const own = tasks.filter((t) => t.goalId === goal.id && !t.projectId);
+  if (own.length) parts.push((own.filter((t) => t.status === 'done').length / own.length) * 100);
+  if (parts.length === 0) return 0;
+  return Math.round(sum(parts) / parts.length);
 }
 
 export function isOverdue(t: Task, today = startOfDay(new Date())): boolean {

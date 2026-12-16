@@ -64,7 +64,7 @@ try {
   await page.getByRole('button', { name: 'Pull from Team OS' }).first().click();
   await page.getByText('Check before importing').waitFor();
   await page.getByRole('button', { name: 'Import', exact: true }).click();
-  await page.getByText('Org chart', { exact: true }).waitFor();
+  await page.getByRole('tab', { name: 'Org chart' }).waitFor();
   const people = await idb(page, 'people');
   check(people.length === teamosPeople, `imported ${people.length} of ${teamosPeople} people from Team OS`);
   const projects = (await idb(page, 'projects')).filter((p) => p.team);
@@ -123,6 +123,44 @@ try {
   await page.getByText('40 / 150 min').waitFor({ timeout: 3000 }).then(() => check(true, 'activity counts toward the weekly target'), () => check(false, 'activity counts toward the weekly target'));
   const exported = await page.evaluate(() => localStorage.getItem('teamos-lite-v1'));
   check(!/meals|Brisk walk/.test(exported), 'Wellness never goes into the Team OS export');
+
+  // Tasks straight on a goal, and dates that come from the project or goal.
+  const goal = (await idb(page, 'goals')).find((g) => g.targetDate);
+  await page.goto(`${ORBIT}#/goals`);
+  const goalBar = page.getByPlaceholder(`Add to ${goal.title} (paste a list for many)`);
+  await goalBar.fill('Amusing Ourselves to Death');
+  await goalBar.press('Enter');
+  await page.waitForTimeout(400);
+  let book = (await idb(page, 'tasks')).find((t) => t.title === 'Amusing Ourselves to Death');
+  check(book?.goalId === goal.id && !book.projectId && book.dueDate === goal.targetDate, 'a task added on a goal belongs to it and takes its target date');
+  await seen(page.getByRole('button', { name: 'Amusing Ourselves to Death' }), 'the goal lists its own tasks');
+  const slug = goal.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  await page.goto(`${ORBIT}#/tasks`);
+  await page.getByPlaceholder(/task/i).first().fill(`Deep Work @${slug}`);
+  await page.getByPlaceholder(/task/i).first().press('Enter');
+  await page.waitForTimeout(400);
+  check((await idb(page, 'tasks')).find((t) => t.title === 'Deep Work')?.goalId === goal.id, 'quick add "@goal" puts the task on the goal');
+
+  const proj = (await idb(page, 'projects')).find((x) => x.startDate && x.endDate && x.status !== 'completed');
+  await page.goto(`${ORBIT}#/projects/${proj.id}`);
+  const projBar = page.getByPlaceholder(/Add a task to/);
+  await projBar.fill('Inherits the project dates');
+  await projBar.press('Enter');
+  await projBar.fill('Has its own date fri');
+  await projBar.press('Enter');
+  await page.waitForTimeout(400);
+  let inh = (await idb(page, 'tasks')).find((t) => t.title === 'Inherits the project dates');
+  const own = (await idb(page, 'tasks')).find((t) => t.title === 'Has its own date');
+  check(inh?.startDate === proj.startDate && inh?.dueDate === proj.endDate, 'a new project task starts with the project dates');
+  await page.getByRole('button', { name: 'Edit', exact: true }).first().click();
+  const newEnd = new Date(Date.parse(proj.endDate) + 14 * 86400000).toISOString().slice(0, 10);
+  await page.getByLabel('End date').fill(newEnd);
+  await page.getByRole('button', { name: /^Save/ }).click();
+  await page.waitForTimeout(500);
+  inh = (await idb(page, 'tasks')).find((t) => t.title === 'Inherits the project dates');
+  const own2 = (await idb(page, 'tasks')).find((t) => t.title === 'Has its own date');
+  check(inh?.dueDate === newEnd, 'moving the project end moves tasks still on its dates');
+  check(own2?.dueDate === own?.dueDate, 'tasks with their own dates stay put');
 
   // Switching Team mode off hides it again and keeps the data.
   await page.goto(`${ORBIT}#/settings`);

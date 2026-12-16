@@ -39,7 +39,7 @@ export function SmartTaskInput({
   maxRows?: number;
   ariaLabel?: string;
 }) {
-  const { projects, tags } = useWorkspace();
+  const { projects, goals, tags } = useWorkspace();
   const [caret, setCaret] = useState(0);
   // -1 until the arrow keys pick a suggestion: Enter only takes a suggestion that was picked.
   const [active, setActive] = useState(-1);
@@ -59,13 +59,20 @@ export function SmartTaskInput({
         .filter(({ slug }) => !token.query || slug.includes(token.query))
         .sort((a, b) => Number(b.slug.startsWith(token.query)) - Number(a.slug.startsWith(token.query)) || b.p.updatedAt.localeCompare(a.p.updatedAt))
         .slice(0, 6)
-        .map(({ p, slug }) => ({ key: p.id, insert: `@${slug}`, label: p.name, color: p.color, kind: '@' as const }));
+        .map(({ p, slug }) => ({ key: p.id, insert: `@${slug}`, label: p.name, color: p.color, kind: '@' as const }))
+        .concat(
+          goals
+            .map((g) => ({ g, slug: projectSlug(g.title) }))
+            .filter(({ slug }) => !token.query || slug.includes(token.query))
+            .slice(0, 3)
+            .map(({ g, slug }) => ({ key: g.id, insert: `@${slug}`, label: `Goal: ${g.title}`, color: g.color, kind: '@' as const })),
+        );
     }
     return tags
       .filter((t) => !token.query || t.includes(token.query))
       .slice(0, 6)
       .map((t) => ({ key: t, insert: `#${t}`, label: t, kind: '#' as const }));
-  }, [token, dismissed, projects, tags]);
+  }, [token, dismissed, projects, goals, tags]);
 
   const accept = (s: Suggestion, el: HTMLTextAreaElement | null) => {
     if (!token) return;
@@ -126,7 +133,7 @@ export function SmartTaskInput({
       />
       {suggestions.length > 0 && (
         <div role="listbox" className="absolute left-0 top-full z-50 mt-1 w-72 max-w-full overflow-hidden rounded-lg border bg-popover p-1 shadow-[var(--shadow-float)]">
-          <p className="px-2 py-1 text-[0.65rem] text-muted-foreground">{token?.kind === '@' ? 'Project' : 'Tag'} · Tab to pick</p>
+          <p className="px-2 py-1 text-[0.65rem] text-muted-foreground">{token?.kind === '@' ? 'Project or goal' : 'Tag'} · Tab to pick</p>
           {suggestions.map((s, i) => (
             <button
               type="button"

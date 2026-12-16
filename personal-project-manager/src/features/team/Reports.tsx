@@ -15,6 +15,7 @@ import { downloadFile, shortDate, todayISO } from '@/lib/utils';
 import { cn } from '@/lib/utils';
 import { PeriodPicker, periodRange, toCsvRows, type PeriodKey } from './ui';
 
+const TONE_CLASS = { over: 'bg-red-500/10 text-red-800 dark:text-red-300', busy: 'bg-amber-500/10 text-amber-800 dark:text-amber-300', ok: 'bg-emerald-500/10 text-emerald-800 dark:text-emerald-300' } as const;
 const TONE_TEXT = { ok: 'Calm', busy: 'Busy', over: 'Overloaded' } as const;
 
 export function Reports({ team }: { team: TeamData }) {
@@ -66,7 +67,28 @@ export function Reports({ team }: { team: TeamData }) {
       </div>
 
       {view === 'people' ? (
-        <Card className="overflow-x-auto">
+        <>
+        {/* Phones: one card per person with the numbers that matter most. */}
+        <Card className="divide-y md:hidden">
+          {rows.map(({ p, s, f }) => {
+            const tone = loadTone(s.open, s.overdue);
+            return (
+              <button key={p.id} onClick={() => navigate('team', p.id)} className="flex w-full items-center gap-3 p-3 text-left text-[0.8rem] hover:bg-accent/40 cursor-pointer">
+                <div className="min-w-0 flex-1">
+                  <div className="font-medium">{p.name}</div>
+                  <div className="text-[0.72rem] text-muted-foreground">
+                    {s.open} open
+                    {s.overdue > 0 && <span className="font-medium text-red-700 dark:text-red-400"> · {s.overdue} late</span>} · {s.done} done
+                    {s.onTimePct != null && ` · ${s.onTimePct}% on time`}
+                    {f.openFollowUps > 0 && ` · ${f.openFollowUps} follow-ups`}
+                  </div>
+                </div>
+                <span className={cn('shrink-0 rounded-md px-1.5 py-0.5 text-[0.7rem] font-medium', TONE_CLASS[tone])}>{TONE_TEXT[tone]}</span>
+              </button>
+            );
+          })}
+        </Card>
+        <Card className="overflow-x-auto max-md:hidden" tabIndex={0} role="region" aria-label="People report">
           <table className="w-full min-w-[720px] text-[0.8rem]">
             <thead className="border-b bg-muted/40 text-left text-[0.7rem] text-muted-foreground">
               <tr>
@@ -98,7 +120,7 @@ export function Reports({ team }: { team: TeamData }) {
                     <td className="px-2 py-2 text-right tabular-nums">{f.avgRating ?? '–'}</td>
                     <td className="px-2 py-2 text-right tabular-nums">{f.openFollowUps || '–'}</td>
                     <td className="px-3 py-2">
-                      <span className={cn('rounded-md px-1.5 py-0.5 text-[0.7rem] font-medium', tone === 'over' ? 'bg-red-500/10 text-red-700 dark:text-red-300' : tone === 'busy' ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300' : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300')}>
+                      <span className={cn('rounded-md px-1.5 py-0.5 text-[0.7rem] font-medium', TONE_CLASS[tone])}>
                         {TONE_TEXT[tone]}
                       </span>
                     </td>
@@ -108,6 +130,7 @@ export function Reports({ team }: { team: TeamData }) {
             </tbody>
           </table>
         </Card>
+        </>
       ) : (
         <Card className="divide-y">
           {teamProjects.length === 0 && <p className="p-4 text-[0.8rem] text-muted-foreground">No team projects yet. Tick "Team project" when you create or edit a project.</p>}
@@ -125,7 +148,7 @@ export function Reports({ team }: { team: TeamData }) {
                     Accountable: {team.nameOf(p.team?.accountableId)} · ends {p.endDate ? shortDate(p.endDate) : 'no date'}
                     {slipped && <span className="font-medium text-red-600 dark:text-red-400"> · past its end date</span>}
                   </div>
-                  {gaps.length > 0 && <div className="text-[0.7rem] text-amber-700 dark:text-amber-300">{gaps.join(' ')}</div>}
+                  {gaps.length > 0 && <div className="text-[0.7rem] text-amber-800 dark:text-amber-300">{gaps.join(' ')}</div>}
                 </div>
                 <ProjectStatusBadge status={p.status} />
                 <div className="w-32">

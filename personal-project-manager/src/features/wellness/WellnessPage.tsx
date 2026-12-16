@@ -13,6 +13,7 @@ import { EmptyState } from '@/components/ui/empty';
 import { Field, Input, NativeSelect } from '@/components/ui/input';
 import { Progress, Ring } from '@/components/ui/progress';
 import { Segmented } from '@/components/ui/tabs';
+import { DurationPicker } from '@/components/common/DurationPicker';
 import { db } from '@/db/database';
 import { navigate } from '@/hooks/useRoute';
 import { usePersistentState } from '@/hooks/usePersistentState';
@@ -207,8 +208,8 @@ function Targets() {
           <Field label="Protein g a day">
             <Input type="number" min={0} value={s.proteinTarget || ''} placeholder="None" onChange={(e) => updateSettings({ proteinTarget: num(e.target.value) })} />
           </Field>
-          <Field label="Active min a week">
-            <Input type="number" min={0} value={s.activeMinutesTarget || ''} onChange={(e) => updateSettings({ activeMinutesTarget: num(e.target.value) || 150 })} />
+          <Field label="Active time a week">
+            <DurationPicker label="Active time a week" minuteStep={10} min={30} max={20 * 60} presets={[90, 150, 210, 300]} minutes={s.activeMinutesTarget || 150} onChange={(m) => updateSettings({ activeMinutesTarget: m || 150 })} />
           </Field>
           <Field label="Weight kg" hint="Only for calories burned.">
             <Input type="number" min={0} value={s.weightKg || ''} placeholder="Not set" onChange={(e) => updateSettings({ weightKg: num(e.target.value) })} />
@@ -542,7 +543,7 @@ function FoodsView() {
           </div>
           <NativeSelect aria-label="Group" className="w-44" value={group} onChange={setGroup} options={[{ value: '', label: 'All groups' }, ...FOOD_GROUPS.map((g) => ({ value: g, label: g }))]} />
         </div>
-        <div className="max-h-[60dvh] overflow-y-auto">
+        <div className="max-h-[60dvh] overflow-y-auto" tabIndex={0} role="region" aria-label="Food table">
           <table className="w-full text-[0.75rem]">
             <thead className="sticky top-0 bg-card text-left text-[0.68rem] text-muted-foreground">
               <tr>

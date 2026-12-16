@@ -805,6 +805,18 @@ const faqFor = (ex: Examples): { q: string; a: ReactNode }[] => [
     a: 'Only in this browser, on this device. Nothing is sent anywhere, so clearing the browser\'s site data deletes it. To keep it safe, go to Settings → Data & backups → Backup folder and pick a folder (a OneDrive or Google Drive folder keeps it in the cloud too). Orbit then saves a copy there after every change. In Safari, Firefox and on phones, download a JSON backup instead: Orbit reminds you once a week.',
   },
   {
+    q: 'Where are my backups and restore points?',
+    a: 'All in one place: Settings → Data & backups. The list there shows every restore point, from this browser and from your backup folder, for the planner, Team mode, Wellness and Team OS on this device. With a backup folder set, restore points are saved there too, so they survive a cleared browser.',
+  },
+  {
+    q: 'Can a task belong to a goal without a project?',
+    a: 'Yes. On Goals, type into the box under a goal (paste a list to add many, such as books for a reading goal), drag a task onto the goal, or type @ and the goal\'s name in quick add. The goal\'s progress counts them.',
+  },
+  {
+    q: 'Why did my new task get dates?',
+    a: 'A task added to a project or goal with no dates of its own starts with the project\'s start and end (or the goal\'s target date). It moves when they move. Change its dates and it keeps yours from then on.',
+  },
+  {
     q: 'How do I clear the sample data and start with my own?',
     a: 'On Home, the banner at the top has a Start fresh button. It clears the examples and walks you through your name, a goal and your first projects.',
   },

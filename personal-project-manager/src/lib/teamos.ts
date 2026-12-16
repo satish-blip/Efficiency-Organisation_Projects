@@ -507,3 +507,28 @@ export async function employeesCSV(): Promise<string> {
 }
 
 export const exportFileName = () => `team-os-backup-${todayISO()}.json`;
+
+/**
+ * Put a Team OS backup (from the backup folder) back into Team OS on this device. Team OS's current
+ * data is kept as one of its snapshots first. Returns what was there, for Undo.
+ */
+export function restoreTeamOSLocal(data: unknown): string | null {
+  const prev = localStorage.getItem(TEAMOS_KEY);
+  if (prev) {
+    let snaps: unknown[] = [];
+    try {
+      snaps = JSON.parse(localStorage.getItem(TEAMOS_SNAPS) ?? '[]');
+    } catch {
+      snaps = [];
+    }
+    snaps.unshift({ at: nowISO(), label: 'Before restore from Orbit', data: prev });
+    localStorage.setItem(TEAMOS_SNAPS, JSON.stringify(snaps.slice(0, 12)));
+  }
+  localStorage.setItem(TEAMOS_KEY, JSON.stringify(data));
+  return prev;
+}
+
+export function undoTeamOSRestore(prev: string | null) {
+  if (prev) localStorage.setItem(TEAMOS_KEY, prev);
+  else localStorage.removeItem(TEAMOS_KEY);
+}

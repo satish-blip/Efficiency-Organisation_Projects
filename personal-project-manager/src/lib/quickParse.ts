@@ -30,7 +30,15 @@ export interface QuickParse {
   recurrence: Recurrence | null;
   /** Team mode: the person typed as +name. */
   assigneeId?: string | null;
+  /** `@name` that matched a goal rather than a project. */
+  goalId?: string | null;
 }
+
+/** Goals for `@name`, so a task can go straight to a goal (set by the app shell). */
+let quickGoals: { id: string; title: string }[] = [];
+export const setQuickGoals = (goals: { id: string; title: string }[]) => {
+  quickGoals = goals;
+};
 
 /** People for +name (set while Team mode is on; empty otherwise, so + stays plain text). */
 let quickPeople: { id: string; name: string }[] = [];
@@ -106,8 +114,13 @@ export function parseQuickAdd(input: string, projects: Project[], now: Date = ne
   take(/\s@([\w-]+)/g, (_m, name) => {
     const q = normName(name);
     const p = projects.find((x) => normName(x.name) === q) ?? projects.find((x) => normName(x.name).startsWith(q)) ?? projects.find((x) => normName(x.name).includes(q));
-    if (!p) return false;
-    out.projectId = p.id;
+    if (p) {
+      out.projectId = p.id;
+      return;
+    }
+    const g = quickGoals.find((x) => normName(x.title) === q) ?? quickGoals.find((x) => normName(x.title).startsWith(q)) ?? quickGoals.find((x) => normName(x.title).includes(q));
+    if (!g) return false;
+    out.goalId = g.id;
   });
   if (quickPeople.length)
     take(/\s\+([\p{L}\p{N}][\p{L}\p{N}_.-]*)/gu, (_m, name) => {
@@ -203,6 +216,9 @@ export function quickTaskFields(parsed: QuickParse, picks: QuickPicks = {}, defa
     status: parsed.status ?? picks.status ?? defaults.status ?? 'todo',
     recurrence: parsed.recurrence ?? defaults.recurrence ?? null,
     ...(parsed.assigneeId ? { assigneeId: parsed.assigneeId } : {}),
+    // A typed @project or @goal wins over the other one coming from where the task was added.
+    ...(parsed.projectId ? { goalId: null } : {}),
+    ...(parsed.goalId ? { goalId: parsed.goalId, projectId: null } : {}),
     ...(priority ? { priority, priorityOverride: true } : {}),
   };
 }

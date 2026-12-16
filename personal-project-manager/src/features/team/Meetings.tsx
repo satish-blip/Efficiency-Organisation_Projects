@@ -13,6 +13,7 @@ import type { TeamData } from '@/hooks/useTeam';
 import { deleteMeeting, saveMeeting } from '@/db/teamRepo';
 import { shortDate, todayISO, uid } from '@/lib/utils';
 import { toast } from '@/store/toast';
+import { DateChips } from './ui';
 import { MEETING_TYPES, type ActionItem, type Meeting, type MeetingType } from '@/types/team';
 
 export const newMeeting = (p: Partial<Meeting> = {}): Meeting => ({
@@ -64,14 +65,16 @@ function MeetingEditor({ initial, team, onClose }: { initial: Meeting; team: Tea
         <Field label="Action items" className="sm:col-span-3" hint="Each open action becomes a task for its owner.">
           <div className="space-y-1.5">
             {d.action_items.map((a, i) => (
-              <div key={i} className="flex flex-wrap items-center gap-1.5">
+              <div key={i} className="flex flex-wrap items-center gap-1.5 rounded-lg border p-1.5">
                 <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={a.done} onChange={(e) => setItem(i, { done: e.target.checked })} aria-label="Done" />
                 <Input className="min-w-40 flex-1" value={a.description} onChange={(e) => setItem(i, { description: e.target.value })} placeholder="What needs doing" aria-label="Action" />
                 <NativeSelect aria-label="Owner" className="w-36" value={a.owner_id ?? ''} onChange={(v) => setItem(i, { owner_id: v || null })} options={[{ value: '', label: 'Me' }, ...people.filter((p) => p.value !== team.meId)]} />
-                <Input type="date" aria-label="Due" className="w-36" value={a.due_date ?? ''} onChange={(e) => setItem(i, { due_date: e.target.value || null })} />
                 <Button variant="ghost" size="icon-sm" aria-label="Remove action" onClick={() => set({ action_items: d.action_items.filter((_, j) => j !== i) })}>
                   <X />
                 </Button>
+                <div className="basis-full pl-5">
+                  <DateChips label="Due" value={a.due_date} onChange={(due_date) => setItem(i, { due_date })} />
+                </div>
               </div>
             ))}
             <Button variant="outline" size="sm" onClick={() => set({ action_items: [...d.action_items, { description: '', owner_id: null, due_date: null, done: false, taskId: null }] })}>
@@ -85,7 +88,7 @@ function MeetingEditor({ initial, team, onClose }: { initial: Meeting; team: Tea
           {!isNew && (
             <Button
               variant="ghost"
-              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+              className="text-red-700 hover:bg-red-500/10 hover:text-red-700 dark:text-red-300 dark:hover:text-red-300"
               onClick={async () => {
                 await deleteMeeting(d.id);
                 onClose();
@@ -114,9 +117,6 @@ function MeetingEditor({ initial, team, onClose }: { initial: Meeting; team: Tea
 export function MeetingList({ team, onEdit }: { team: TeamData; onEdit: (m: Meeting) => void }) {
   return (
     <div className="space-y-3">
-      <Button onClick={() => onEdit(newMeeting())}>
-        <CalendarPlus /> New meeting note
-      </Button>
       {team.meetings.length === 0 ? (
         <Card>
           <EmptyState icon={<CalendarPlus />} title="No meeting notes yet" description="Keep 1:1s and project reviews here. Action items become tasks." />
