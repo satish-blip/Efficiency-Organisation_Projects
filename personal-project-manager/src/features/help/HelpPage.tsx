@@ -28,6 +28,7 @@ import {
 import { navigate, type RouteName } from '@/hooks/useRoute';
 import { openGoal, openProject, openQuickAdd } from '@/store/ui';
 import { cn } from '@/lib/utils';
+import { updateSettings, useSettings } from '@/store/settings';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { Segmented } from '@/components/ui/tabs';
 
@@ -98,6 +99,8 @@ const SECTIONS = [
   { id: 'day', label: 'A good day' },
   { id: 'drag', label: 'Drag and drop' },
   { id: 'pages', label: 'Where things are' },
+  { id: 'team', label: 'Team mode' },
+  { id: 'wellness', label: 'Wellness' },
   { id: 'faq', label: 'Questions' },
 ] as const;
 
@@ -132,6 +135,8 @@ export default function HelpPage() {
         <GoodDay />
         <DragGuide />
         <PageMap />
+        <TeamModeGuide />
+        <WellnessGuide />
         <Faq />
       </div>
     </div>
@@ -829,7 +834,7 @@ function Faq() {
   const FAQ = faqFor(useEx());
   const [open, setOpen] = useState<number | null>(0);
   return (
-    <Section id="faq" n={9} title="Questions people ask" intro="Short answers to the things that come up most.">
+    <Section id="faq" n={11} title="Questions people ask" intro="Short answers to the things that come up most.">
       <div className="divide-y rounded-2xl border bg-card shadow-[var(--shadow-soft)]">
         {FAQ.map((f, i) => {
           const isOpen = open === i;
@@ -848,6 +853,140 @@ function Faq() {
           );
         })}
       </div>
+    </Section>
+  );
+}
+
+/* ───────────────────────── team mode and wellness ───────────────────────── */
+
+const RACI_HELP = [
+  { r: 'R', word: 'Responsible', text: 'Does the work. The task’s assignee. Blank means you.', tone: 'bg-blue-500/15 text-blue-700 dark:text-blue-300' },
+  { r: 'A', word: 'Accountable', text: 'Signs it off. One person, set on the project and inherited by its tasks.', tone: 'bg-violet-500/15 text-violet-700 dark:text-violet-300' },
+  { r: 'C', word: 'Consulted', text: 'Gives input before it is done.', tone: 'bg-amber-500/15 text-amber-700 dark:text-amber-300' },
+  { r: 'I', word: 'Informed', text: 'Told when it is done or late.', tone: 'bg-muted text-muted-foreground' },
+];
+
+function MiniCard({ name, title, open, late, you }: { name: string; title: string; open: number; late?: number; you?: boolean }) {
+  return (
+    <div className={cn('rounded-xl border bg-card px-3 py-2 text-left shadow-[var(--shadow-soft)]', you && 'border-primary/50')}>
+      <div className="text-[0.8rem] font-semibold">
+        {name} {you && <span className="ml-1 rounded bg-primary/10 px-1 text-[0.62rem] text-primary">You</span>}
+      </div>
+      <div className="text-[0.68rem] text-muted-foreground">{title}</div>
+      <div className="mt-1 flex items-center gap-1.5">
+        <span className="h-1.5 w-12 overflow-hidden rounded-full bg-muted">
+          <span className={cn('block h-full rounded-full', late ? 'bg-amber-500' : 'bg-emerald-500')} style={{ width: `${Math.min(100, (open / 12) * 100)}%` }} />
+        </span>
+        <span className="text-[0.62rem] text-muted-foreground">
+          {open} open{late ? <span className="text-red-600 dark:text-red-400"> · {late} late</span> : null}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function TeamModeGuide() {
+  const on = useSettings((s) => s.teamMode);
+  const steps = [
+    { title: 'Switch it on', text: 'Settings → Team mode. Personal pages stay exactly the same.' },
+    { title: 'Bring your team in', text: 'Team → Pull from Team OS, import a backup or Employees CSV, or add people yourself.' },
+    { title: 'Tick “This is me”', text: 'On your own card, so My team and unassigned team tasks know who you are.' },
+    { title: 'Assign with +name', text: 'Type “Draft paper +asha fri” in quick add, or pick an Assignee on the task.' },
+    { title: 'Read the reports', text: 'Team → Reports for load, on-time % and feedback, per person or per team.' },
+  ];
+  return (
+    <Section id="team" n={9} title="Team mode (for managers)" intro="One place for your team: the org chart from Team OS, who does what, who signs it off, feedback and people reports. Only you use it; your team does not log in.">
+      <div className="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
+        <Panel>
+          <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">The org chart, with work on it</p>
+          <div className="space-y-2">
+            <MiniCard name="Priya" title="Head of Analytics" open={3} />
+            <div className="ml-5 space-y-2 border-l border-dashed pl-4">
+              <MiniCard name="Satish" title="Reserving Manager" open={6} you />
+              <div className="ml-5 space-y-2 border-l border-dashed pl-4">
+                <MiniCard name="Asha" title="Senior Analyst" open={9} late={2} />
+                <MiniCard name="Tom" title="Analyst" open={4} />
+              </div>
+            </div>
+          </div>
+          <p className="mt-3 text-[0.75rem] text-muted-foreground">Drag a card onto another person to change who they report to. A manager’s card adds up their whole team.</p>
+        </Panel>
+        <Panel>
+          <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Who does what (RACI)</p>
+          <ul className="space-y-2.5">
+            {RACI_HELP.map((x) => (
+              <li key={x.r} className="flex items-start gap-2.5 text-[0.82rem]">
+                <span className={cn('flex size-7 shrink-0 items-center justify-center rounded-md font-semibold', x.tone)}>{x.r}</span>
+                <span>
+                  <b>{x.word}.</b> <span className="text-muted-foreground">{x.text}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 text-[0.75rem] text-muted-foreground">Open a team project → Accountability to see everyone’s role on every task. Click a cell to change it.</p>
+        </Panel>
+      </div>
+      <ol className="mt-4 grid gap-2 sm:grid-cols-5">
+        {steps.map((s, i) => (
+          <li key={s.title} className="rounded-xl border bg-card p-3 text-[0.78rem]">
+            <span className="mb-1 flex size-6 items-center justify-center rounded-full bg-primary/10 text-[0.72rem] font-semibold text-primary">{i + 1}</span>
+            <b>{s.title}</b>
+            <p className="mt-0.5 text-muted-foreground">{s.text}</p>
+          </li>
+        ))}
+      </ol>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {on ? <TryIt onClick={() => navigate('team')}>Open Team</TryIt> : <TryIt onClick={() => updateSettings({ teamMode: true })}>Switch on Team mode</TryIt>}
+        <span className="self-center text-[0.75rem] text-muted-foreground">Team data goes back out as a Team OS backup or straight into Team OS on this device. Personal projects never do.</span>
+      </div>
+    </Section>
+  );
+}
+
+function WellnessGuide() {
+  const on = useSettings((s) => s.wellness);
+  const rows = [
+    { food: 'Roti / chapati', amt: '2 pieces · 80 g', kcal: 211, p: 7.2 },
+    { food: 'Dal (toor / arhar)', amt: '1 bowl · 150 g', kcal: 174, p: 9 },
+    { food: 'Rice, cooked', amt: '1 cup · 160 g', kcal: 208, p: 4.3 },
+    { food: 'Green salad', amt: '1 bowl · 150 g', kcal: 33, p: 1.5 },
+  ];
+  return (
+    <Section id="wellness" n={10} title="Wellness: meals and moving" intro="Type what you ate the way you would say it. Orbit works out approximate calories and macros offline, from a built-in table that leads with North Indian food.">
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Panel>
+          <div className="mb-3 rounded-lg border bg-background px-3 py-2 font-mono text-[0.8rem]">2 rotis, dal, 1 cup rice, salad</div>
+          <ul className="divide-y text-[0.8rem]">
+            {rows.map((r) => (
+              <li key={r.food} className="flex items-center gap-2 py-1.5">
+                <span className="size-2 rounded-full bg-emerald-500" />
+                <b className="flex-1">{r.food}</b>
+                <span className="text-muted-foreground">{r.amt}</span>
+                <span className="w-24 text-right tabular-nums">{r.kcal} kcal</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-[0.8rem] font-medium">About 626 kcal · 22 g protein</p>
+          <p className="mt-1 text-[0.72rem] text-muted-foreground">Green dot: clear amount. Amber: one serving assumed. Red: not known yet; pick the closest food once and Orbit remembers it.</p>
+        </Panel>
+        <Panel>
+          <div className="mb-3 rounded-lg border bg-background px-3 py-2 font-mono text-[0.8rem]">brisk walk 40 · gym 45 strength · 8000 steps</div>
+          <div className="mb-1 flex justify-between text-[0.8rem]">
+            <span>Active this week</span>
+            <span className="tabular-nums text-muted-foreground">110 / 150 min</span>
+          </div>
+          <div className="h-2 overflow-hidden rounded-full bg-muted">
+            <div className="h-full w-[73%] rounded-full bg-primary" />
+          </div>
+          <ul className="mt-3 space-y-1.5 text-[0.78rem] text-muted-foreground">
+            <li>Vigorous minutes (running, HIIT) count double, as in WHO guidance.</li>
+            <li>Strength days are counted apart: aim for 2 a week.</li>
+            <li>Save a usual meal (“Usual breakfast”) to log it in one tap.</li>
+            <li>Estimates only, not medical or diet advice. Private to you, never in team reports.</li>
+          </ul>
+        </Panel>
+      </div>
+      <div className="mt-3">{on ? <TryIt onClick={() => navigate('wellness')}>Open Wellness</TryIt> : <TryIt onClick={() => updateSettings({ wellness: true })}>Switch on Wellness</TryIt>}</div>
     </Section>
   );
 }

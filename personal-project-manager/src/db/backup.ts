@@ -8,7 +8,7 @@
  *  - Folder: the same moment, a daily JSON file in a folder the person picked (lib/folderBackup).
  */
 import { liveQuery } from 'dexie';
-import { db, SCHEMA_VERSION, usingMemoryFallback } from './database';
+import { db, EXTRA_TABLES, SCHEMA_VERSION, usingMemoryFallback } from './database';
 import { newProject, newTask } from './repository';
 import type { BackupFile, Priority, Project, ProjectCategory, ProjectStatus, Task, TaskStatus } from '@/types/models';
 import { PRIORITIES, PROJECT_CATEGORIES, PROJECT_STATUSES, TASK_STATUSES } from '@/types/models';
@@ -30,7 +30,12 @@ export async function exportBackup(): Promise<BackupFile> {
     db.timeEntries.toArray(),
     db.savedViews.toArray(),
   ]);
-  return { app: 'orbit', schemaVersion: SCHEMA_VERSION, exportedAt: nowISO(), projects, tasks, goals, notes, timeEntries, savedViews };
+  const extra: Record<string, unknown[]> = {};
+  for (const name of EXTRA_TABLES) {
+    const rows = await db.table(name).toArray();
+    if (rows.length) extra[name] = rows;
+  }
+  return { app: 'orbit', schemaVersion: SCHEMA_VERSION, exportedAt: nowISO(), projects, tasks, goals, notes, timeEntries, savedViews, ...extra };
 }
 
 export function isBackupFile(x: unknown): x is BackupFile {
@@ -40,9 +45,14 @@ export function isBackupFile(x: unknown): x is BackupFile {
 
 /** Restore a backup. 'replace' wipes current data first; 'merge' upserts by id. */
 export async function importBackup(b: BackupFile, mode: 'replace' | 'merge'): Promise<void> {
-  await db.transaction('rw', [db.projects, db.tasks, db.goals, db.notes, db.timeEntries, db.savedViews], async () => {
+  const extra = EXTRA_TABLES.map((n) => db.table(n));
+  await db.transaction('rw', [db.projects, db.tasks, db.goals, db.notes, db.timeEntries, db.savedViews, ...extra], async () => {
     if (mode === 'replace') {
-      await Promise.all([db.projects.clear(), db.tasks.clear(), db.goals.clear(), db.notes.clear(), db.timeEntries.clear(), db.savedViews.clear()]);
+      await Promise.all([db.projects.clear(), db.tasks.clear(), db.goals.clear(), db.notes.clear(), db.timeEntries.clear(), db.savedViews.clear(), ...extra.map((t) => t.clear())]);
+    }
+    for (const name of EXTRA_TABLES) {
+      const rows = (b as unknown as Record<string, unknown[] | undefined>)[name];
+      if (Array.isArray(rows) && rows.length) await db.table(name).bulkPut(rows);
     }
     await db.projects.bulkPut(b.projects ?? []);
     await db.tasks.bulkPut((b.tasks ?? []).map((t) => newTask(t)));
@@ -255,6 +265,11 @@ export function startAutoBackup(): () => void {
       db.goals.count(),
       db.timeEntries.count(),
       db.savedViews.count(),
+      ...EXTRA_TABLES.map((n) => db.table(n).toCollection().primaryKeys()),
+      db.people.toArray(),
+      db.feedback.toArray(),
+      db.meetings.toArray(),
+      db.foods.toArray(),
     ]),
   ).subscribe({
     next: () => {
@@ -284,8 +299,9 @@ export function startAutoBackup(): () => void {
 }
 
 export async function clearAllData(): Promise<void> {
-  await db.transaction('rw', [db.projects, db.tasks, db.goals, db.notes, db.timeEntries, db.savedViews], async () => {
-    await Promise.all([db.projects.clear(), db.tasks.clear(), db.goals.clear(), db.notes.clear(), db.timeEntries.clear(), db.savedViews.clear()]);
+  const extra = EXTRA_TABLES.map((n) => db.table(n));
+  await db.transaction('rw', [db.projects, db.tasks, db.goals, db.notes, db.timeEntries, db.savedViews, ...extra], async () => {
+    await Promise.all([db.projects.clear(), db.tasks.clear(), db.goals.clear(), db.notes.clear(), db.timeEntries.clear(), db.savedViews.clear(), ...extra.map((t) => t.clear())]);
   });
 }
 

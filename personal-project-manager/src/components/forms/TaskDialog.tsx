@@ -26,6 +26,7 @@ import { toast } from '@/store/toast';
 import { MarkdownEditor } from '@/features/notes/MarkdownEditor';
 import { SavedIndicator, useMinimalisticMode, useToolAutosave } from '@/lib/minimalMode';
 import { cn } from '@/lib/utils';
+import { AssigneeField, TaskRaciFields, useTeamMode } from '@/features/team/TeamFields';
 
 /** Fields a new-task draft keeps across reloads in Minimalistic Mode (no attachments: they can be large files). */
 type TaskDraftFields = Pick<Task, 'title' | 'description' | 'status' | 'projectId' | 'dueDate'>;
@@ -48,6 +49,7 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
   const [link, setLink] = useState('');
   const [manualMinutes, setManualMinutes] = useState('');
   const [minimal] = useMinimalisticMode();
+  const teamMode = useTeamMode();
   const isNewTask = !id;
   const fields: TaskDraftFields | Record<string, never> = draft
     ? { title: draft.title, description: draft.description, status: draft.status, projectId: draft.projectId, dueDate: draft.dueDate }
@@ -194,7 +196,7 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
         {/* Grows with its text, so an empty description is one line, not a big blank box. */}
         <Textarea value={draft.description} onChange={(e) => set({ description: e.target.value })} placeholder="Add a description…" rows={1} className="min-h-9 max-h-60 [field-sizing:content]" aria-label="Description" />
 
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className={cn('grid grid-cols-2 gap-3', teamMode ? 'lg:grid-cols-5' : 'lg:grid-cols-4')}>
           <Field label="Status">
             <NativeSelect value={draft.status} onChange={(v: TaskStatus) => set({ status: v })} options={TASK_STATUSES.map((s) => ({ value: s, label: TASK_STATUS_META[s].label }))} />
           </Field>
@@ -207,6 +209,7 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
           <Field label="Priority">
             <NativeSelect value={draft.priority} onChange={(v: Priority) => set({ priority: v, priorityOverride: true })} options={PRIORITIES.map((p) => ({ value: p, label: PRIORITY_META[p].label }))} />
           </Field>
+          <AssigneeField task={draft} onChange={set} />
         </div>
 
         <button
@@ -246,6 +249,8 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
                 <TagInput value={draft.tags} onChange={(t) => set({ tags: t })} suggestions={tags} />
               </Field>
             </div>
+
+            <TaskRaciFields task={draft} project={draft.projectId ? projects.find((p) => p.id === draft.projectId) : undefined} onChange={set} />
 
             <div className="grid gap-3 sm:grid-cols-2">
               {loopText && <p role="alert" className="text-[0.72rem] font-medium text-destructive sm:col-span-2">Loop: {loopText}. Remove one of these links.</p>}
@@ -493,5 +498,6 @@ function detailsSummary(t: Task): string {
   if (t.milestone) bits.push('milestone');
   if (t.attachments.length) bits.push(`${t.attachments.length} attachment${t.attachments.length > 1 ? 's' : ''}`);
   if (t.notes.trim()) bits.push('notes');
+  if (t.raci && (t.raci.accountableId || t.raci.consulted?.length || t.raci.informed?.length)) bits.push('accountability');
   return bits.join(' · ');
 }

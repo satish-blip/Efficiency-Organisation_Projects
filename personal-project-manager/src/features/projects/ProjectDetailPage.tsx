@@ -22,11 +22,15 @@ import { DEFAULT_SORT, sortTasks } from '@/lib/filters';
 import { excerpt } from '@/lib/markdown';
 import { isOverdue } from '@/lib/metrics';
 import { cn, daysUntil, formatDate, formatHours, sum, timeAgo, toISODate } from '@/lib/utils';
+import { ProjectRaci } from '@/features/team/ProjectRaci';
+import { useSettings } from '@/store/settings';
+import { Users } from 'lucide-react';
 import type { TaskSort } from '@/types/models';
 
 export function ProjectDetailPage({ id }: { id: string }) {
   const { projectById, tasks, progress, notes, goals, projects } = useWorkspace();
-  const [tab, setTab] = usePersistentState<'board' | 'table' | 'timeline' | 'notes'>('project-tab', 'board');
+  const [tab, setTab] = usePersistentState<'board' | 'table' | 'timeline' | 'notes' | 'raci'>('project-tab', 'board');
+  const teamMode = useSettings((s) => s.teamMode);
   const [sort, setSort] = usePersistentState<TaskSort>('project-sort', DEFAULT_SORT);
   const project = projectById.get(id);
   const own = useMemo(() => tasks.filter((t) => t.projectId === id), [tasks, id]);
@@ -233,17 +237,19 @@ export function ProjectDetailPage({ id }: { id: string }) {
       <QuickCaptureBar defaults={{ projectId: id }} placeholder={`Add a task to ${project.name} and press Enter`} />
 
       <Segmented
-        value={tab}
+        value={tab === 'raci' && !(teamMode && project.team) ? 'board' : tab}
         onChange={setTab}
         options={[
           { value: 'board', label: 'Board', icon: <KanbanSquare /> },
           { value: 'table', label: 'Table', icon: <Table2 /> },
           { value: 'timeline', label: 'Timeline', icon: <GanttChartSquare /> },
           { value: 'notes', label: `Notes (${projectNotes.length})`, icon: <NotebookPen /> },
+          ...(teamMode && project.team ? [{ value: 'raci' as const, label: 'Accountability', icon: <Users /> }] : []),
         ]}
       />
 
-      {tab === 'board' && <KanbanBoard tasks={own} hideProject />}
+      {tab === 'raci' && teamMode && project.team && <ProjectRaci project={project} />}
+      {(tab === 'board' || (tab === 'raci' && !(teamMode && project.team))) && <KanbanBoard tasks={own} hideProject />}
       {tab === 'table' && <TaskTable tasks={sorted} sort={sort} onSort={setSort} groupBy="status" />}
       {tab === 'timeline' && <GanttChart tasks={own} groupByProject projects={[project]} />}
       {tab === 'notes' && (

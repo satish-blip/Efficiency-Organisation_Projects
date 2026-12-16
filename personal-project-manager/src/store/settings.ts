@@ -36,6 +36,19 @@ export interface Settings {
   briefingTime: string;
   /** Send the morning briefing as a notification (needs notifications on). */
   briefingNotify: boolean;
+  /** Team mode: org chart, assigning work, accountability, feedback and people reports. Personal mode is unchanged when off. */
+  teamMode: boolean;
+  /** Which person on the org chart is you (for "My team"). */
+  meId: string | null;
+  /** Wellness page: meals with approximate macros and activity. Private, never in team views. */
+  wellness: boolean;
+  /** Daily targets (0 = no target). */
+  kcalTarget: number;
+  proteinTarget: number;
+  /** Active minutes a week (WHO: at least 150 minutes of moderate activity). */
+  activeMinutesTarget: number;
+  /** Body weight in kg, only used to estimate calories burned (0 = not set). */
+  weightKg: number;
 }
 
 const KEY = 'orbit:settings';
@@ -61,6 +74,13 @@ export const DEFAULT_SETTINGS: Settings = {
   dailyHours: 6,
   briefingTime: '08:30',
   briefingNotify: true,
+  teamMode: false,
+  meId: null,
+  wellness: false,
+  kcalTarget: 0,
+  proteinTarget: 0,
+  activeMinutesTarget: 150,
+  weightKg: 0,
 };
 
 export function readDesign(): string {

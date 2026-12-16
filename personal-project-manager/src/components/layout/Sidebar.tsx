@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion';
 import { ChevronsLeft, ChevronsRight, Plus } from 'lucide-react';
-import { NAV_ITEMS, type NavItem } from './nav';
+import { useNavItems, type NavItem } from './nav';
 import { Logo } from './Logo';
 import { navigate, useRoute } from '@/hooks/useRoute';
 import { useWorkspace } from '@/hooks/useData';
@@ -21,7 +21,7 @@ const NAV_DROPS: Partial<Record<NavItem['name'], (item: DragItem) => void>> = {
 };
 
 /** Minimalistic Mode keeps these views in sight; the rest sit under "More views". */
-const CORE = new Set(['dashboard', 'today', 'tasks', 'projects']);
+const CORE = new Set(['dashboard', 'today', 'tasks', 'projects', 'team']);
 /** Shown at the foot of the sidebar, not in the main list. */
 const FOOT = new Set(['settings', 'help']);
 
@@ -65,6 +65,7 @@ function NavButton({ item, active, collapsed, onClick }: { item: NavItem; active
 
 export function Sidebar({ mobile = false }: { mobile?: boolean }) {
   const route = useRoute();
+  const NAV_ITEMS = useNavItems();
   const collapsedSetting = useSettings((s) => s.sidebarCollapsed);
   const [minimal] = useMinimalisticMode();
   const collapsed = mobile || minimal ? false : collapsedSetting;

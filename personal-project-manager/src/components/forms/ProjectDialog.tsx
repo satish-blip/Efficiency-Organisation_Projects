@@ -20,6 +20,7 @@ import { PROJECT_TEMPLATES, instantiateTemplate, type ProjectTemplate } from '@/
 import { cn, formatDate, parseDate, pluralize, toISODate } from '@/lib/utils';
 import { navigate } from '@/hooks/useRoute';
 import { toast } from '@/store/toast';
+import { ProjectTeamFields } from '@/features/team/TeamFields';
 import { useSettings } from '@/store/settings';
 
 const TEMPLATE_ICONS = { brain: Brain, award: Award, code: Code2, flask: FlaskConical, briefcase: Briefcase, target: Target };
@@ -194,6 +195,7 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
         <Field label="Description" className="sm:col-span-2">
           <Textarea value={draft.description} onChange={(e) => set({ description: e.target.value })} rows={2} />
         </Field>
+        <ProjectTeamFields project={draft} onChange={set} />
         <Field label="Category">
           <NativeSelect value={draft.category} onChange={(v: ProjectCategory) => set({ category: v })} options={PROJECT_CATEGORIES.map((c) => ({ value: c, label: c }))} />
         </Field>
