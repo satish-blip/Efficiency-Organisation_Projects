@@ -19,10 +19,14 @@
 
 - **Add a task bar**: Home, Tasks page and every project page have an "Add a task" line.
   Type and press **Enter**. On a project page the task goes into that project.
-- **Quick add** (`N`, or **New task**): type a task, press **Enter**, and the box stays open for
-  the next one (turn off **Keep open after adding** if you prefer). `Ctrl/⌘ Enter` adds and closes.
-  The buttons set the project, due date, priority, estimate and sprint for everything you add, so
-  a run of tasks for one project takes one click. On a project page the project is already chosen.
+- **Quick add** (`N`, or **New task**): type a task and press **Enter** to add it and close.
+  `Ctrl/⌘ Enter` adds it and keeps the box open for the next one (or turn on **Keep open**).
+  Three rows of one-click buttons set the project (your three most-used projects, plus
+  **Other project…**), the due date and the priority for everything you add. A task with a
+  project, a date and a priority takes five clicks at most. Estimates are typed (`~2h`) or set
+  under **More details**. On a project page the project is already chosen.
+- **Fixing a task**: click it. Every task opens short (title, description, status, project, due,
+  priority); **More details** holds the rest and lists what is set there.
 - **Many at once**: paste a list (from email, notes or a spreadsheet column), or press
   **Shift+Enter** between tasks. Each line becomes a task; bullets and numbers are removed and
   `- [x]` lines are added as done. You see the list before you add it.

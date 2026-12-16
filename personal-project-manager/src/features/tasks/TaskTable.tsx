@@ -207,10 +207,12 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
               <GroupDrop key={g.key} label={g.label} defaults={g.defaults} enabled={groupBy !== 'none'}>
                 {groupBy !== 'none' && (
                   <div className="flex h-10 items-center gap-2 border-b bg-card px-3">
-                    <button onClick={() => setCollapsed((s) => { const n = new Set(s); if (n.has(g.key)) n.delete(g.key); else n.add(g.key); return n; })} className="rounded p-0.5 hover:bg-accent cursor-pointer" aria-label={isCollapsed ? 'Expand group' : 'Collapse group'}>
+                    <button onClick={() => setCollapsed((s) => { const n = new Set(s); if (n.has(g.key)) n.delete(g.key); else n.add(g.key); return n; })} className="rounded p-0.5 hover:bg-accent cursor-pointer" aria-expanded={!isCollapsed} aria-label={`${g.label} group`}>
                       {isCollapsed ? <ChevronRight className="size-4" /> : <ChevronDown className="size-4" />}
                     </button>
-                    <span className="text-[0.82rem] font-semibold" style={{ color: g.color }}>
+                    {/* The colour sits in a dot: a project's own colour is not always readable as text. */}
+                    <span className="inline-flex items-center gap-1.5 text-[0.82rem] font-semibold">
+                      {g.color && <span className="size-2 shrink-0 rounded-full" style={{ background: g.color }} aria-hidden />}
                       {g.label}
                     </span>
                     <span className="text-[0.7rem] text-muted-foreground">
@@ -228,7 +230,7 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
                         <div data-drag-preview className={cn('group grid h-10 max-sm:hidden items-stretch border-b bg-card text-sm transition-colors hover:bg-accent/30', selected.has(t.id) && 'bg-primary/5')} style={{ gridTemplateColumns: template }}>
                           <div className="relative flex items-center justify-center gap-0.5">
                             <span className="absolute inset-y-0 left-0 w-[3px]" style={{ background: g.color }} />
-                            <span {...draggableProps({ kind: 'task', id: t.id, label: t.title })} className="cursor-grab rounded p-0.5 text-muted-foreground/40 hover:bg-accent hover:text-foreground active:cursor-grabbing" aria-label={`Drag ${t.title}`} title="Drag to another group, a project in the sidebar, or the dock">
+                            <span {...draggableProps({ kind: 'task', id: t.id, label: t.title })} className="cursor-grab rounded p-0.5 text-muted-foreground/40 hover:bg-accent hover:text-foreground active:cursor-grabbing" role="img" aria-label={`Drag ${t.title}`} title="Drag to another group, a project in the sidebar, or the dock">
                               <GripVertical className="size-3.5" />
                             </span>
                             <Checkbox checked={selected.has(t.id)} onCheckedChange={() => toggle(t.id)} aria-label={`Select ${t.title}`} />
@@ -237,7 +239,7 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
                             <TitleCell task={t} onOpen={() => openTask(t.id)} />
                             <TaskMarkers task={t} />
                             {t.dependencies.length > 0 && <span className="shrink-0 rounded bg-muted px-1 text-[0.65rem] text-muted-foreground" title="Dependencies">⛓ {t.dependencies.length}</span>}
-                            <button onClick={() => openTask(t.id)} className="shrink-0 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-foreground group-hover:opacity-100 focus:opacity-100 cursor-pointer" aria-label="Open task">
+                            <button onClick={() => openTask(t.id)} className="shrink-0 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-foreground group-hover:opacity-100 group-focus-within:opacity-100 focus:opacity-100 cursor-pointer" aria-label={`Open ${t.title}`} title="Open all details">
                               <Maximize2 className="size-3.5" />
                             </button>
                           </div>

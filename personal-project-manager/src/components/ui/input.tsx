@@ -63,11 +63,28 @@ export function Label({ className, ...props }: React.LabelHTMLAttributes<HTMLLab
   return <label className={cn('text-xs font-medium text-muted-foreground', className)} {...props} />;
 }
 
+/** Controls a Field can point its label at (they all pass `id` through to a real form element). Others register below or in their own file. */
+export const LABELLABLE = new Set<unknown>(['input', 'select', 'textarea']);
+
+/**
+ * A label above a control. The label is tied to the first form control inside (by id), so screen
+ * readers announce "Due, date" rather than an unnamed field; anything else is named as a group.
+ */
 export function Field({ label, children, className, hint, error }: { label: string; children: React.ReactNode; className?: string; hint?: string; error?: string | null }) {
+  const id = React.useId();
+  let target: string | undefined;
+  const kids = React.Children.map(children, (child) => {
+    if (target || !React.isValidElement<{ id?: string }>(child) || !LABELLABLE.has(child.type)) return child;
+    target = child.props.id ?? id;
+    return child.props.id ? child : React.cloneElement(child, { id });
+  });
+  const linked = !!target;
   return (
-    <div className={cn('flex flex-col gap-1.5', className)}>
-      <Label>{label}</Label>
-      {children}
+    <div className={cn('flex flex-col gap-1.5', className)} role={linked ? undefined : 'group'} aria-labelledby={linked ? undefined : `${id}-label`}>
+      <Label id={`${id}-label`} htmlFor={target}>
+        {label}
+      </Label>
+      {kids}
       {error ? <p role="alert" className="text-[0.7rem] font-medium text-destructive">{error}</p> : hint && <p className="text-[0.7rem] text-muted-foreground">{hint}</p>}
     </div>
   );
@@ -80,3 +97,7 @@ export function Kbd({ children, className }: { children: React.ReactNode; classN
     </kbd>
   );
 }
+
+LABELLABLE.add(Input);
+LABELLABLE.add(Textarea);
+LABELLABLE.add(NativeSelect);

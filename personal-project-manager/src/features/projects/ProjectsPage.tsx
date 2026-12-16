@@ -255,7 +255,7 @@ export function ProjectsPage() {
                     </td>
                     <td className="w-44 px-3">
                       <div className="flex items-center gap-2">
-                        <Progress value={progress.get(p.id) ?? 0} color={p.color} size="sm" />
+                        <Progress value={progress.get(p.id) ?? 0} color={p.color} size="sm" label={`${p.name} progress`} />
                         <span className="w-8 text-right tabular-nums text-muted-foreground">{progress.get(p.id) ?? 0}%</span>
                       </div>
                     </td>

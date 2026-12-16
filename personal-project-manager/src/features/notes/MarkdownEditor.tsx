@@ -30,6 +30,7 @@ export function MarkdownEditor({
 }) {
   const [mode, setMode] = useState<Mode>(defaultMode);
   const ref = useRef<HTMLTextAreaElement>(null);
+  const imageInput = useRef<HTMLInputElement>(null);
   const html = useMemo(() => (mode === 'write' ? '' : renderMarkdown(withoutRepeatedTitle(value, title) || '*Nothing to preview yet.*')), [value, mode, title]);
 
   const wrap = (before: string, after = before, placeholder = 'text') => {
@@ -115,12 +116,13 @@ export function MarkdownEditor({
         ))}
         {mode !== 'preview' && (
         <Tooltip content="Insert image">
-          <label className={'rounded p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer'} aria-label="Insert image">
+          {/* A real button, so the picker opens from the keyboard too (a hidden file input inside a label can't be focused). */}
+          <button type="button" onClick={() => imageInput.current?.click()} className="rounded p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer" aria-label="Insert image">
             <Image className="size-3.5" />
-            <input type="file" accept="image/*" className="hidden" onChange={(e) => void addImage(e.target.files?.[0])} />
-          </label>
+          </button>
         </Tooltip>
         )}
+        <input ref={imageInput} type="file" accept="image/*" className="hidden" tabIndex={-1} onChange={(e) => void addImage(e.target.files?.[0])} />
         <div className="ml-auto">
           <Segmented
             size="sm"

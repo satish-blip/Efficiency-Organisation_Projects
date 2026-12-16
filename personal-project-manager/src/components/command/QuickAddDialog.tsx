@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, Check, Clock, CornerDownLeft, Diamond, ExternalLink, FileText, Folder, Hash, HelpCircle, Link2, ListPlus, Repeat, Undo2 } from 'lucide-react';
+import { CalendarDays, Check, Clock, CornerDownLeft, Diamond, ExternalLink, FileText, Flag, Folder, Hash, HelpCircle, Link2, ListPlus, Repeat, Undo2 } from 'lucide-react';
 import { addDays, nextDay } from 'date-fns';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -16,31 +16,21 @@ import { parseQuickAdd, quickTaskFields, splitLines, type QuickParse, type Quick
 import { PRIORITY_META, TASK_STATUS_META } from '@/lib/constants';
 import { cn, modKey, pluralize, shortDate, toISODate } from '@/lib/utils';
 import { toast } from '@/store/toast';
-import { AdvancedOptions, useMinimalisticMode } from '@/lib/minimalMode';
+import { useMinimalisticMode } from '@/lib/minimalMode';
 import { PRIORITIES, type Priority, type Task } from '@/types/models';
 
-const ESTIMATES = [
-  { value: '', label: 'Estimate' },
-  { value: '0.25', label: '15 min' },
-  { value: '0.5', label: '30 min' },
-  { value: '1', label: '1 hour' },
-  { value: '2', label: '2 hours' },
-  { value: '3', label: '3 hours' },
-  { value: '4', label: 'Half day' },
-  { value: '8', label: 'Full day' },
-];
 
 /**
  * Fast task entry. Type one task, or paste or type several (one per line), with optional
- * @project #tag !priority ~estimate date tokens. Buttons set the project, date, priority and
- * estimate for everything added. Enter adds and closes; Ctrl/⌘+Enter adds and keeps the box open
+ * @project #tag !priority ~estimate date tokens. One click each sets the project, date and
+ * priority for everything added (an estimate is typed, ~2h, or set under More details). Enter adds and closes; Ctrl/⌘+Enter adds and keeps the box open
  * for the next one (or turn on "Keep open" to make that the default).
  */
 export function QuickAddDialog() {
   const open = useUI((s) => s.quickAddOpen);
   const defaults = useUI((s) => s.quickAddDefaults);
   const route = useRoute();
-  const { projects, projectById } = useWorkspace();
+  const { projects, projectById, tasks } = useWorkspace();
   const [text, setText] = useState('');
   const [picks, setPicks] = useState<QuickPicks>({});
   const [added, setAdded] = useState<Task[]>([]);
@@ -65,10 +55,10 @@ export function QuickAddDialog() {
   const lines = useMemo(() => splitLines(text).map((l) => ({ ...l, parsed: parseQuickAdd(l.text, projects) })).filter((l) => l.parsed.title), [text, projects]);
   const single = lines.length === 1 ? lines[0].parsed : null;
   const close = () => uiStore.set({ quickAddOpen: false });
-  const set = (patch: QuickPicks) => {
+  /** `e`: the click. After a mouse or touch pick, typing resumes so Enter adds; a keyboard pick keeps focus where it is. */
+  const set = (patch: QuickPicks, e?: { detail: number }) => {
     setPicks((p) => ({ ...p, ...patch }));
-    // Back to typing straight away, so Enter adds rather than pressing the button again.
-    requestAnimationFrame(() => inputRef.current?.focus());
+    if (e && e.detail > 0) requestAnimationFrame(() => inputRef.current?.focus());
   };
 
   const fieldsFor = (parsed: QuickParse, done = false): Partial<Task> => {
@@ -106,9 +96,28 @@ export function QuickAddDialog() {
   ];
   const activeProjects = projects.filter((p) => p.status !== 'completed' && p.status !== 'cancelled');
   const pickedProject = picks.projectId ? projectById.get(picks.projectId) : undefined;
+  // One-click picks for the projects you add to most often lately; the rest stay in the "Other" list.
+  const recentProjects = useMemo(() => {
+    const active = new Set(activeProjects.map((p) => p.id));
+    const ids: string[] = [];
+    for (const t of [...tasks].sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
+      if (t.projectId && active.has(t.projectId) && !ids.includes(t.projectId)) ids.push(t.projectId);
+      if (ids.length === 3) break;
+    }
+    for (const p of activeProjects) if (ids.length < 3 && !ids.includes(p.id)) ids.push(p.id);
+    return ids.map((id) => projectById.get(id)!).filter(Boolean);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, projects.length]);
+  const otherProjects = activeProjects.filter((p) => !recentProjects.some((r) => r.id === p.id));
 
+  // One row per question. Phones keep each row on one line and scroll it sideways, so the box stays short.
+  const row = 'flex items-center gap-1.5 sm:flex-wrap max-sm:-mx-2.5 max-sm:overflow-x-auto max-sm:px-2.5 max-sm:[scrollbar-width:none] max-sm:*:shrink-0';
+  // Toggle chips: 28px on a mouse, 36px under a finger.
   const chip = (active: boolean) =>
-    cn('inline-flex h-7 items-center gap-1 rounded-md border px-2 text-xs transition-colors cursor-pointer', active ? 'border-primary/50 bg-primary/10 font-medium text-primary' : 'hover:bg-accent');
+    cn(
+      'inline-flex h-7 items-center gap-1 rounded-md border px-2 text-xs transition-colors cursor-pointer pointer-coarse:h-9 pointer-coarse:px-2.5',
+      active ? 'border-primary bg-primary/10 font-medium text-primary' : 'hover:bg-accent',
+    );
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && close()}>
@@ -116,15 +125,15 @@ export function QuickAddDialog() {
         <DialogTitle className="sr-only">Add tasks</DialogTitle>
         <div className="space-y-3 p-4">
           <div className="flex items-center justify-between gap-3">
-            <p className="flex items-center gap-1.5 text-sm font-semibold">
+            <p className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-sm font-semibold">
               <ListPlus className="size-4 text-primary" /> Add tasks
               {pickedProject && (
-                <span className="ml-1 inline-flex min-w-0 items-center gap-1 text-xs font-normal text-muted-foreground">
+                <span className="ml-1 inline-flex min-w-0 items-center gap-1 text-xs font-normal text-muted-foreground max-sm:hidden">
                   to <ProjectDot color={pickedProject.color} /> <span className="max-w-48 truncate">{pickedProject.name}</span>
                 </span>
               )}
             </p>
-            <label className="flex items-center gap-2 text-xs text-muted-foreground">
+            <label className="flex shrink-0 items-center gap-2 whitespace-nowrap text-xs text-muted-foreground">
               Keep open
               <Switch checked={keepOpen} onCheckedChange={(c) => { setKeepOpen(c); requestAnimationFrame(() => inputRef.current?.focus()); }} aria-label="Keep open after adding" />
             </label>
@@ -171,47 +180,45 @@ export function QuickAddDialog() {
             </div>
           )}
 
-          {/* One-click settings for everything added; typed tokens on a line win. */}
-          <div className="space-y-2 rounded-lg bg-muted/30 p-2.5">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Folder className="size-3.5 text-muted-foreground" />
-              <NativeSelect
-                className="h-7 w-48 text-xs"
-                value={picks.projectId ?? ''}
-                onChange={(v) => set({ projectId: v || null })}
-                placeholder="No project"
-                options={activeProjects.map((p) => ({ value: p.id, label: p.name }))}
-                aria-label="Project for new tasks"
-              />
-              <span className="mx-1 h-4 w-px bg-border" />
-              <CalendarDays className="size-3.5 text-muted-foreground" />
+          {/* One-click settings for everything added; typed tokens on a line win. Three rows, one question each. */}
+          <div className="space-y-2 rounded-lg bg-muted/30 p-2.5 text-xs">
+            <div role="group" aria-label="Project" className={row}>
+              <Folder className="size-3.5 text-muted-foreground" aria-hidden />
+              {recentProjects.map((p) => (
+                <button type="button" key={p.id} aria-pressed={picks.projectId === p.id} className={cn(chip(picks.projectId === p.id), 'max-w-44')} onClick={(e) => set({ projectId: picks.projectId === p.id ? null : p.id }, e)}>
+                  {picks.projectId === p.id ? <Check className="size-3 shrink-0" aria-hidden /> : <ProjectDot color={p.color} />} <span className="truncate">{p.name}</span>
+                </button>
+              ))}
+              {otherProjects.length > 0 && (
+                <NativeSelect
+                  className={cn('h-7 w-36 text-xs pointer-coarse:h-9', pickedProject && !recentProjects.includes(pickedProject) && 'border-primary font-medium text-primary')}
+                  value={pickedProject && !recentProjects.includes(pickedProject) ? pickedProject.id : ''}
+                  onChange={(v) => set({ projectId: v || null })}
+                  placeholder="Other project…"
+                  options={otherProjects.map((p) => ({ value: p.id, label: p.name }))}
+                  aria-label="Other project"
+                />
+              )}
+            </div>
+            <div role="group" aria-label="Due date" className={row}>
+              <CalendarDays className="size-3.5 text-muted-foreground" aria-hidden />
               {dates.map((d) => (
-                <button type="button" key={d.label} className={chip(picks.dueDate === d.value)} onClick={() => set({ dueDate: picks.dueDate === d.value ? null : d.value })}>
+                <button type="button" key={d.label} aria-pressed={picks.dueDate === d.value} className={chip(picks.dueDate === d.value)} onClick={(e) => set({ dueDate: picks.dueDate === d.value ? null : d.value }, e)}>
+                  {picks.dueDate === d.value && <Check className="size-3" aria-hidden />}
                   {d.label}
                 </button>
               ))}
-              <Input type="date" className="h-7 w-[8.5rem] text-xs" value={picks.dueDate ?? ''} onChange={(e) => set({ dueDate: e.target.value || null })} aria-label="Due date for new tasks" />
+              <Input type="date" className="h-7 w-[8.5rem] text-xs pointer-coarse:h-9" value={picks.dueDate ?? ''} onChange={(e) => set({ dueDate: e.target.value || null })} aria-label="Pick a due date" />
             </div>
-            <AdvancedOptions label="Priority and estimate">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-xs text-muted-foreground">Priority</span>
-                {PRIORITIES.map((p: Priority) => (
-                  <button type="button" key={p} className={chip(picks.priority === p)} onClick={() => set({ priority: picks.priority === p ? undefined : p })}>
-                    <span className="size-2 rounded-full" style={{ background: PRIORITY_META[p].color }} /> {PRIORITY_META[p].label}
-                  </button>
-                ))}
-                <span className="mx-1 h-4 w-px bg-border" />
-                <NativeSelect
-                  className="h-7 w-28 text-xs"
-                  value={picks.estimatedHours !== undefined ? String(picks.estimatedHours) : ''}
-                  onChange={(v) => set({ estimatedHours: v ? Number(v) : undefined })}
-                  options={ESTIMATES.filter((e) => e.value).map((e) => ({ value: e.value, label: e.label }))}
-                  placeholder="Estimate"
-                  aria-label="Estimate for new tasks"
-                />
-                {picks.status && picks.status !== 'todo' && <span className="text-xs text-muted-foreground">Status: {TASK_STATUS_META[picks.status].label}</span>}
-              </div>
-            </AdvancedOptions>
+            <div role="group" aria-label="Priority" className={row}>
+              <Flag className="size-3.5 text-muted-foreground" aria-hidden />
+              {PRIORITIES.map((p: Priority) => (
+                <button type="button" key={p} aria-pressed={picks.priority === p} className={chip(picks.priority === p)} onClick={(e) => set({ priority: picks.priority === p ? undefined : p }, e)}>
+                  {picks.priority === p ? <Check className="size-3" aria-hidden /> : <span className="size-2 rounded-full" style={{ background: PRIORITY_META[p].color }} aria-hidden />} {PRIORITY_META[p].label}
+                </button>
+              ))}
+              {picks.status && picks.status !== 'todo' && <span className="text-muted-foreground">Status: {TASK_STATUS_META[picks.status].label}</span>}
+            </div>
           </div>
 
           {added.length > 0 && (

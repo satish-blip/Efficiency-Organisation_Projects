@@ -338,7 +338,7 @@ export function MyDayPage() {
               </p>
             </div>
           )}
-          <div ref={scrollRef} className="relative overflow-y-auto lg:h-[calc(100dvh-170px)] max-h-[65dvh] lg:max-h-none">
+          <div ref={scrollRef} tabIndex={0} role="region" aria-label="Day schedule" className="relative overflow-y-auto lg:h-[calc(100dvh-170px)] max-h-[65dvh] lg:max-h-none focus-visible:outline-2 focus-visible:outline-ring">
             <div className="relative flex" style={{ height }}>
               {/* Hour gutter with morning / afternoon / evening bands */}
               <div className="relative w-16 shrink-0 border-r">

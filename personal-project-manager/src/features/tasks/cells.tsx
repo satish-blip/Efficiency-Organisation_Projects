@@ -139,7 +139,7 @@ export function ProgressCell({ task }: { task: Task }) {
     <Popover>
       <PopoverTrigger asChild>
         <button className="flex h-full w-full items-center gap-2 px-2 hover:bg-accent/60 cursor-pointer">
-          <Progress value={task.progress} size="sm" className="flex-1" />
+          <Progress value={task.progress} size="sm" className="flex-1" label={`${task.title} progress`} />
           <span className="w-8 text-right text-[0.72rem] tabular-nums text-muted-foreground">{task.progress}%</span>
         </button>
       </PopoverTrigger>
