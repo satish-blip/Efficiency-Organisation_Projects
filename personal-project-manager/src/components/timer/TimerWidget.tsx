@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pause, Play, Square, Timer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Tooltip } from '@/components/ui/tooltip';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { TaskPicker } from '@/components/common/TaskPicker';
 import { useWorkspace } from '@/hooks/useData';
@@ -53,11 +54,13 @@ export function TimerWidget() {
         </div>
       ) : (
         <Popover>
-          <PopoverTrigger asChild>
-            <Button variant="ghost" size="icon" aria-label="Start timer">
-              <Timer />
-            </Button>
-          </PopoverTrigger>
+          <Tooltip content="Time tracker">
+            <PopoverTrigger asChild>
+              <Button variant="ghost" size="icon" aria-label="Start timer">
+                <Timer />
+              </Button>
+            </PopoverTrigger>
+          </Tooltip>
           <PopoverContent align="end" className="w-80 space-y-2">
             <p className="text-xs font-semibold">Start time tracking</p>
             <TaskPicker value={pick || null} onChange={(v) => setPick(v ?? '')} placeholder="No task (unassigned)" autoOpen />

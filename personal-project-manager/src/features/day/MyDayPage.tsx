@@ -246,7 +246,7 @@ export function MyDayPage() {
             <Button variant="outline" size="icon-sm" onClick={() => go(-1)} aria-label="Previous day">
               <ChevronLeft />
             </Button>
-            <Button variant={today ? 'default' : 'outline'} size="sm" onClick={() => setDay(toISODate(new Date()))}>
+            <Button variant={today ? 'secondary' : 'outline'} size="sm" onClick={() => setDay(toISODate(new Date()))} aria-pressed={today}>
               Today
             </Button>
             <Button variant="outline" size="icon-sm" onClick={() => go(1)} aria-label="Next day">
@@ -263,7 +263,7 @@ export function MyDayPage() {
           onChange={setPhonePanel}
           options={[
             { value: 'schedule', label: 'Schedule' },
-            { value: 'tray', label: `To place ${tray.length}` },
+            { value: 'tray', label: `Not scheduled ${tray.length}` },
           ]}
         />
       </div>
@@ -271,7 +271,7 @@ export function MyDayPage() {
         {/* Tray: beside the day on wide screens; on phones it is the "To place" tab. */}
         <Card data-tray="true" className={cn('flex max-h-[75dvh] flex-col overflow-hidden lg:order-1 lg:flex lg:h-[calc(100dvh-170px)] lg:max-h-none', phonePanel !== 'tray' && 'hidden', drag?.overTray && 'ring-2 ring-primary/50')}>
           <div className="space-y-2 border-b p-3" data-tray="true">
-            <p className="text-xs font-semibold">To place</p>
+            <p className="text-xs font-semibold">Not scheduled yet</p>
             <Segmented
               size="sm"
               value={trayTab}

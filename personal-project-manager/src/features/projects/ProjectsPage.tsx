@@ -201,10 +201,10 @@ export function ProjectsPage() {
                 </div>
                 <div className="mt-4 grid grid-cols-3 gap-2 border-t pt-3 text-[0.7rem]">
                   <div>
-                    <p className="text-muted-foreground">Open</p>
+                    <p className="text-muted-foreground">Left</p>
                     <p className="font-semibold tabular-nums">
                       {s.open}
-                      <span className="font-normal text-muted-foreground">/{s.total}</span>
+                      <span className="font-normal text-muted-foreground"> of {s.total}</span>
                     </p>
                   </div>
                   <div>

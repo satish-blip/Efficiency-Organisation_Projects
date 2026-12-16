@@ -40,7 +40,7 @@ export function Ring({ value, size = 44, stroke = 4, color, children }: { value:
           style={{ transition: 'stroke-dashoffset 600ms ease-out' }}
         />
       </svg>
-      <div className="absolute inset-0 flex items-center justify-center text-[0.68rem] font-semibold tabular-nums">{children ?? `${v}%`}</div>
+      <div className="absolute inset-0 flex items-center justify-center text-[0.68rem] font-semibold tabular-nums">{children ?? (v >= 100 ? <span aria-label="100%" className="text-[0.85rem]">✓</span> : `${v}%`)}</div>
     </div>
   );
 }

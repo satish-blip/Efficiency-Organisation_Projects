@@ -32,13 +32,13 @@ export function Topbar() {
       )}
       <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
         <TimerWidget />
-        <Tooltip content="Toggle theme (Shift D)">
+        <Tooltip content="Light / dark (Shift D)">
           <Button variant="ghost" size="icon" onClick={toggleTheme} aria-label="Toggle theme">
             <Sun className="hidden dark:block" />
             <Moon className="dark:hidden" />
           </Button>
         </Tooltip>
-        <Button onClick={() => openQuickAdd()} className="gap-1 max-sm:size-8 max-sm:px-0" aria-label="New task">
+        <Button variant="outline" onClick={() => openQuickAdd()} className="gap-1 max-sm:size-8 max-sm:px-0" aria-label="New task">
           <Plus /> <span className="hidden sm:inline">New task</span>
         </Button>
       </div>

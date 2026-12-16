@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { addDays, nextMonday } from 'date-fns';
-import { ArrowDown, ArrowUp, CalendarDays, ChevronDown, ChevronRight, CircleDot, Columns3, Copy, Flag, Folder, GripVertical, Link2, Maximize2, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, CalendarDays, Check, ChevronDown, ChevronRight, CircleDot, Columns3, Copy, Flag, Folder, GripVertical, Link2, Maximize2, Trash2, X } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { EmptyState } from '@/components/ui/empty';
-import { ProjectDot, TagList, TaskMarkers } from '@/components/common/badges';
+import { DueLabel, PriorityBadge, ProjectDot, TagList, TaskMarkers, TaskStatusBadge } from '@/components/common/badges';
 import { DateCell, NumberCell, PriorityCell, ProgressCell, ProjectCell, StatusCell, TitleCell } from './cells';
 import { useWorkspace } from '@/hooks/useData';
 import { usePersistentState } from '@/hooks/usePersistentState';
@@ -58,7 +58,8 @@ const COLUMNS: ColumnDef[] = [
   { id: 'tags', label: 'Tags', width: '160px' },
 ];
 
-const DEFAULT_VISIBLE: ColumnId[] = ['project', 'status', 'priority', 'due', 'progress', 'estimated', 'actual'];
+// Hours columns are one click away in the column picker; a personal planner leads with what and when.
+const DEFAULT_VISIBLE: ColumnId[] = ['project', 'status', 'priority', 'due', 'progress'];
 
 export type GroupBy = 'project' | 'status' | 'priority' | 'none';
 
@@ -103,6 +104,7 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
     return n;
   });
   const ids = Array.from(selected).filter((id) => taskById.has(id));
+  const showHours = visible.includes('estimated') || visible.includes('actual');
 
   const header = (c: ColumnDef) => {
     const active = c.sortKey && sort.key === c.sortKey;
@@ -167,9 +169,9 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
 
   return (
     <div className="relative">
-      <div className="overflow-x-auto rounded-xl border bg-card shadow-[var(--shadow-soft)]">
-        <div className="min-w-fit">
-          <div className="sticky top-0 z-10 grid h-9 items-center border-b bg-muted/40" style={{ gridTemplateColumns: template }}>
+      <div className="overflow-x-auto rounded-xl border bg-card max-sm:overflow-x-hidden shadow-[var(--shadow-soft)]">
+        <div className="sm:min-w-fit">
+          <div className="sticky top-0 z-10 grid h-9 items-center border-b bg-muted/40 max-sm:hidden" style={{ gridTemplateColumns: template }}>
             <div className="flex justify-center">
               <Checkbox checked={allSelected ? true : selected.size ? 'indeterminate' : false} onCheckedChange={(c) => setSelected(c ? new Set(tasks.map((t) => t.id)) : new Set())} aria-label="Select all" />
             </div>
@@ -212,7 +214,8 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
                       {g.label}
                     </span>
                     <span className="text-[0.7rem] text-muted-foreground">
-                      {pluralize(g.tasks.length, 'task')} · {done} done · {formatHours(act)} / {formatHours(est)}
+                      {pluralize(g.tasks.length, 'task')} · {done} done
+                      {showHours && <span className="max-sm:hidden"> · {formatHours(act)} / {formatHours(est)}</span>}
                     </span>
                   </div>
                 )}
@@ -220,7 +223,9 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
                   {!isCollapsed && (
                     <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.18 }} className="overflow-hidden">
                       {g.tasks.map((t) => (
-                        <div key={t.id} data-drag-preview className={cn('group grid h-10 items-stretch border-b bg-card text-sm transition-colors hover:bg-accent/30', selected.has(t.id) && 'bg-primary/5')} style={{ gridTemplateColumns: template }}>
+                        <div key={t.id}>
+                        <MobileTaskRow task={t} color={g.color} />
+                        <div data-drag-preview className={cn('group grid h-10 max-sm:hidden items-stretch border-b bg-card text-sm transition-colors hover:bg-accent/30', selected.has(t.id) && 'bg-primary/5')} style={{ gridTemplateColumns: template }}>
                           <div className="relative flex items-center justify-center gap-0.5">
                             <span className="absolute inset-y-0 left-0 w-[3px]" style={{ background: g.color }} />
                             <span {...draggableProps({ kind: 'task', id: t.id, label: t.title })} className="cursor-grab rounded p-0.5 text-muted-foreground/40 hover:bg-accent hover:text-foreground active:cursor-grabbing" aria-label={`Drag ${t.title}`} title="Drag to another group, a project in the sidebar, or the dock">
@@ -242,6 +247,7 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
                             </div>
                           ))}
                           <div aria-hidden />
+                        </div>
                         </div>
                       ))}
                     </motion.div>
@@ -381,6 +387,36 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
           </motion.div>
         )}
       </AnimatePresence>
+    </div>
+  );
+}
+
+/** Phones: one card per task (title on top, status, priority and due date below) instead of a sideways-scrolling table. */
+function MobileTaskRow({ task: t, color }: { task: Task; color: string }) {
+  const done = t.status === 'done';
+  return (
+    <div className="relative flex items-start gap-3 border-b bg-card py-2.5 pl-4 pr-3 sm:hidden">
+      <span className="absolute inset-y-0 left-0 w-[3px]" style={{ background: color }} />
+      <button
+        onClick={async () => {
+          await updateTask(t.id, done ? { status: 'todo' } : { status: 'done' });
+          if (!done) toast('Marked done', { description: t.title, tone: 'success', action: { label: 'Undo', onClick: () => void updateTask(t.id, { status: t.status, progress: t.progress }) } });
+        }}
+        className={cn('-m-2 flex size-10 shrink-0 items-center justify-center cursor-pointer')}
+        aria-label={done ? `Mark ${t.title} not done` : `Mark ${t.title} done`}
+      >
+        <span className={cn('flex size-5 items-center justify-center rounded-full border-2', done ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-muted-foreground/50 text-transparent')}>
+          <Check className="size-3" strokeWidth={4} />
+        </span>
+      </button>
+      <button onClick={() => openTask(t.id)} className="min-w-0 flex-1 text-left cursor-pointer">
+        <span className={cn('line-clamp-2 text-[0.88rem] font-medium leading-snug', done && 'text-muted-foreground line-through decoration-muted-foreground/40')}>{t.title}</span>
+        <span className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs">
+          <TaskStatusBadge status={t.status} />
+          <PriorityBadge priority={t.priority} />
+          <DueLabel task={t} className="ml-auto whitespace-nowrap" />
+        </span>
+      </button>
     </div>
   );
 }
