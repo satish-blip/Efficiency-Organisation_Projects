@@ -293,6 +293,13 @@ type names one per line and/or tick templates. New projects are linked to the go
 
 ## Backups
 
+**Backup folder** (Chrome and Edge on a computer): **Settings → Data & backups → Choose folder**.
+Orbit then saves `orbit-backup-YYYY-MM-DD.json` there a few seconds after every change (one file
+a day, the newest 14 kept). Pick a OneDrive, Google Drive, Dropbox or iCloud Drive folder and the
+backups reach the cloud too. After a browser restart the browser may ask again: press **Allow** on
+the "Backups to your folder are paused" message. Safari, Firefox and phones can't write to a
+folder; there Orbit reminds you once a week to download a JSON backup.
+
 Orbit writes a snapshot to LocalStorage a few seconds after every change, plus an hourly restore
 point (five kept). Use **Settings → Data & backups** to export JSON/CSV, import, restore a
 snapshot, or make storage persistent so the browser does not evict it.

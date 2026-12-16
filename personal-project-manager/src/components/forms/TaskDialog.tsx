@@ -9,6 +9,7 @@ import { Field, Input, NativeSelect, Textarea } from '@/components/ui/input';
 import { Switch } from '@/components/ui/checkbox';
 import { TagInput } from './TagInput';
 import { MultiSelect } from '@/components/common/MultiSelect';
+import { DurationPicker } from '@/components/common/DurationPicker';
 import { useWorkspace } from '@/hooks/useData';
 import { openTask, uiStore, useUI } from '@/store/ui';
 import { db } from '@/db/database';
@@ -225,12 +226,12 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
               <Field label="Start" error={dateError}>
                 <Input type="date" value={draft.startDate ?? ''} max={draft.dueDate ?? undefined} aria-invalid={!!dateError} onChange={(e) => set({ startDate: e.target.value || null })} />
               </Field>
-              <Field label="Estimate (hours)">
-                <Input type="number" min={0} max={MAX_ESTIMATE_HOURS} step={0.25} value={draft.estimatedHours} onChange={(e) => set({ estimatedHours: Math.min(MAX_ESTIMATE_HOURS, Math.max(0, Number(e.target.value) || 0)) })} />
+              <Field label="Estimate">
+                <DurationPicker label="Estimate" minutes={Math.round(draft.estimatedHours * 60)} max={MAX_ESTIMATE_HOURS * 60} onChange={(m) => set({ estimatedHours: round(m / 60, 2) })} emptyText="No estimate" />
               </Field>
               {!isNew && (
-                <Field label="Actual (hours)">
-                  <Input type="number" min={0} step={0.25} value={draft.actualHours} onChange={(e) => set({ actualHours: Number(e.target.value) })} />
+                <Field label="Time spent">
+                  <DurationPicker label="Time spent" minutes={Math.round(draft.actualHours * 60)} max={MAX_ESTIMATE_HOURS * 60} onChange={(m) => set({ actualHours: round(m / 60, 2) })} emptyText="None yet" />
                 </Field>
               )}
               {!isNew && (
@@ -403,7 +404,7 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
                   ))}
                 </div>
                 <div className="mt-1.5 flex gap-1.5">
-                  <Input type="number" min={1} value={manualMinutes} onChange={(e) => setManualMinutes(e.target.value)} placeholder="Minutes" className="h-7 w-24 text-xs" />
+                  <DurationPicker label="Time to log" minutes={Number(manualMinutes) || 0} onChange={(m) => setManualMinutes(m ? String(m) : '')} presets={[15, 30, 45, 60, 90, 120]} emptyText="How long?" className="h-7 w-32 text-xs" />
                   <Button
                     variant="outline"
                     size="sm"

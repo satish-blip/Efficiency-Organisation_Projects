@@ -1,10 +1,11 @@
 import { useDropTarget } from '@/lib/drag';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Bell, Database, SlidersHorizontal, Download, HardDrive, History, Laptop, Monitor, Moon, Palette, RotateCcw, Settings, Smartphone, Sparkles, Sun, Timer, Trash2, Upload, User } from 'lucide-react';
+import { Bell, Cloud, Database, FolderOpen, SlidersHorizontal, Download, HardDrive, History, Laptop, Monitor, Moon, Palette, RotateCcw, Settings, Smartphone, Sparkles, Sun, Timer, Trash2, Upload, User } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input, NativeSelect } from '@/components/ui/input';
+import { DurationPicker } from '@/components/common/DurationPicker';
 import { Switch } from '@/components/ui/checkbox';
 import { Segmented } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -16,6 +17,7 @@ import { usingMemoryFallback } from '@/db/database';
 import {
   startFresh,
   downloadJSONBackup,
+  exportBackup,
   downloadProjectsCSV,
   downloadTasksCSV,
   importBackup,
@@ -34,6 +36,7 @@ import { toast } from '@/store/toast';
 import { useWorkspace } from '@/hooks/useData';
 import type { BackupFile } from '@/types/models';
 import { useMinimalisticMode } from '@/lib/minimalMode';
+import { chooseBackupFolder, resumeFolderBackup, stopFolderBackup, useFolderBackup, writeFolderBackup } from '@/lib/folderBackup';
 
 declare const __APP_VERSION__: string;
 declare const __STANDALONE__: boolean;
@@ -85,6 +88,58 @@ function DesignPicker({ value, onChange, all }: { value: string; onChange: (id: 
         );
       })}
     </div>
+  );
+}
+
+/** Automatic daily backup file in a folder the person picks; a cloud-synced folder puts it in the cloud. */
+function FolderBackupRow() {
+  const f = useFolderBackup();
+  const backup = () => exportBackup();
+  if (f.status === 'unsupported') {
+    return (
+      <Row label="Backup folder" hint="This browser can't save to a folder (Chrome and Edge on a computer can). Download a JSON backup now and then: Orbit reminds you once a week.">
+        <Button variant="outline" size="sm" onClick={() => void downloadJSONBackup()}>
+          <Download /> Download backup
+        </Button>
+      </Row>
+    );
+  }
+  const hint =
+    f.status === 'off'
+      ? 'Save a backup file to a folder after every change (one file a day, the last 14 kept). Pick a OneDrive, Google Drive or Dropbox folder to keep it in the cloud too.'
+      : f.status === 'paused'
+        ? `Paused: the browser needs your OK again to save to “${f.folder}”.`
+        : f.status === 'error'
+          ? `Couldn't save to “${f.folder}”: ${f.message}`
+          : `Saving to “${f.folder}” after every change${f.savedAt ? ` · last saved ${Date.now() - Date.parse(f.savedAt) < 60_000 ? 'just now' : timeAgo(f.savedAt)}` : ''}.`;
+  return (
+    <Row label="Backup folder" hint={hint}>
+      {f.status === 'off' && (
+        <Button size="sm" onClick={() => void chooseBackupFolder(backup).then((ok) => ok && toast('Backup folder set', { description: 'A copy is saved there after every change.', tone: 'success' }))}>
+          <FolderOpen /> Choose folder
+        </Button>
+      )}
+      {f.status === 'paused' && (
+        <Button size="sm" onClick={() => void resumeFolderBackup(backup)}>
+          Allow
+        </Button>
+      )}
+      {(f.status === 'on' || f.status === 'error') && (
+        <Button variant="outline" size="sm" onClick={() => void writeFolderBackup(backup).then((ok) => ok && toast('Backed up', { tone: 'success' }))}>
+          <Cloud /> Back up now
+        </Button>
+      )}
+      {f.status !== 'off' && (
+        <>
+          <Button variant="outline" size="sm" onClick={() => void chooseBackupFolder(backup)}>
+            Change
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => void stopFolderBackup().then(() => toast('Folder backups stopped', { description: 'Files already saved stay in the folder.' }))}>
+            Stop
+          </Button>
+        </>
+      )}
+    </Row>
   );
 }
 
@@ -160,7 +215,7 @@ export function SettingsPage() {
 
       <Section icon={<User />} title="Profile" description="Used in the greeting on Home and the morning briefing.">
         <Row label="Your name">
-          <Input value={s.ownerName} onChange={(e) => updateSettings({ ownerName: e.target.value })} className="w-56" />
+          <Input value={s.ownerName} onChange={(e) => updateSettings({ ownerName: e.target.value })} className="w-56" aria-label="Your name" />
         </Row>
       </Section>
 
@@ -197,6 +252,7 @@ export function SettingsPage() {
         <Row label="Week starts on">
           <NativeSelect
             className="w-36"
+            aria-label="Week starts on"
             value={String(s.weekStartsOn) as '0' | '1'}
             onChange={(v) => updateSettings({ weekStartsOn: Number(v) as 0 | 1 })}
             options={[
@@ -208,15 +264,15 @@ export function SettingsPage() {
       </Section>
 
       <Section icon={<Timer />} title="Focus & time" description="Pomodoro lengths and the weekly focus target used by the productivity score.">
-        <Row label="Focus session (minutes)">
-          <Input type="number" min={5} max={120} value={s.pomodoroWork} onChange={(e) => updateSettings({ pomodoroWork: Math.max(1, Number(e.target.value)) })} className="w-24" />
+        <Row label="Focus session">
+          <DurationPicker label="Focus session" hours={false} minuteStep={5} min={5} max={120} presets={[25, 45, 50, 90]} minutes={s.pomodoroWork} onChange={(m) => updateSettings({ pomodoroWork: m })} className="w-32" />
         </Row>
-        <Row label="Short break / long break (minutes)">
-          <Input type="number" min={1} max={60} value={s.pomodoroBreak} onChange={(e) => updateSettings({ pomodoroBreak: Math.max(1, Number(e.target.value)) })} className="w-20" />
-          <Input type="number" min={1} max={60} value={s.pomodoroLongBreak} onChange={(e) => updateSettings({ pomodoroLongBreak: Math.max(1, Number(e.target.value)) })} className="w-20" />
+        <Row label="Short break / long break">
+          <DurationPicker label="Short break" hours={false} minuteStep={1} min={1} max={60} presets={[5, 10, 15]} minutes={s.pomodoroBreak} onChange={(m) => updateSettings({ pomodoroBreak: m })} className="w-28" />
+          <DurationPicker label="Long break" hours={false} minuteStep={1} min={1} max={60} presets={[15, 20, 30]} minutes={s.pomodoroLongBreak} onChange={(m) => updateSettings({ pomodoroLongBreak: m })} className="w-28" />
         </Row>
         <Row label="Weekly focus target (hours)">
-          <Input type="number" min={1} max={80} value={s.weeklyFocusTargetHours} onChange={(e) => updateSettings({ weeklyFocusTargetHours: Math.max(1, Number(e.target.value)) })} className="w-24" />
+          <Input type="number" min={1} max={80} value={s.weeklyFocusTargetHours} onChange={(e) => updateSettings({ weeklyFocusTargetHours: Math.max(1, Number(e.target.value)) })} className="w-24" aria-label="Weekly focus target in hours" />
         </Row>
         <Row label="Celebrate finished tasks" hint="A short burst of confetti when you complete a task. Never shown in Minimalistic Mode or when your device asks for reduced motion.">
           <Switch checked={s.celebrate} onCheckedChange={(c) => updateSettings({ celebrate: c })} aria-label="Celebrate finished tasks" />
@@ -264,11 +320,12 @@ export function SettingsPage() {
           <Input type="time" value={s.briefingTime} onChange={(e) => e.target.value && updateSettings({ briefingTime: e.target.value })} className="w-28" aria-label="Briefing time" />
         </Row>
         <Row label="Hours to plan each day" hint="How much task work the Briefing fits into today's plan.">
-          <Input type="number" min={1} max={16} step={0.5} value={s.dailyHours} onChange={(e) => updateSettings({ dailyHours: Math.min(16, Math.max(1, Number(e.target.value) || 6)) })} className="w-20" aria-label="Hours to plan each day" />
+          <DurationPicker label="Hours to plan each day" minuteStep={30} min={60} max={16 * 60} presets={[240, 360, 420, 480]} minutes={Math.round(s.dailyHours * 60)} onChange={(m) => updateSettings({ dailyHours: m / 60 })} className="w-32" />
         </Row>
       </Section>
 
-      <Section icon={<Database />} title="Data & backups" description="All data lives in this browser (IndexedDB). Export regularly, or move data between devices with a JSON backup.">
+      <Section icon={<Database />} title="Data & backups" description="Your data lives only in this browser (IndexedDB). Clearing the browser's site data deletes it, so keep a copy outside: a backup folder, or a JSON backup now and then.">
+        <FolderBackupRow />
         <div className="grid grid-cols-2 gap-2 rounded-lg border bg-muted/30 p-3 text-xs sm:grid-cols-5">
           {[
             ['Projects', projects.length],
