@@ -3,6 +3,7 @@ import { Pencil } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Button } from '@/components/ui/button';
 import { Input, NativeSelect } from '@/components/ui/input';
+import { Segmented } from '@/components/ui/tabs';
 import { Switch } from '@/components/ui/checkbox';
 import { saveGoal, updateProject } from '@/db/repository';
 import { openGoal } from '@/store/ui';
@@ -36,30 +37,23 @@ export function GoalQuickEdit({ goal, linked, progress }: { goal: Goal; linked: 
           <span className="text-[0.7rem] text-muted-foreground">Goal</span>
           <Input value={title} onChange={(e) => setTitle(e.target.value)} onBlur={commitTitle} onKeyDown={(e) => e.key === 'Enter' && commitTitle()} aria-label="Goal title" />
         </label>
-        <div className="grid grid-cols-2 gap-2">
-          <label className="block space-y-1">
-            <span className="text-[0.7rem] text-muted-foreground">Target date</span>
-            {goal.ongoing ? (
-              <span className="flex h-8 items-center gap-2 text-xs">
-                Ongoing
-                <button className="text-primary hover:underline cursor-pointer" onClick={() => save({ ongoing: false })}>
-                  Set an end
-                </button>
-              </span>
-            ) : (
-              <span className="flex items-center gap-1.5">
-                <Input type="date" value={goal.targetDate ?? ''} onChange={(e) => save({ targetDate: e.target.value || null })} aria-label="Target date" />
-                <button className="shrink-0 text-xs text-primary hover:underline cursor-pointer" onClick={() => save({ ongoing: true, targetDate: null })} title="No end date, e.g. a lifelong reading goal">
-                  Ongoing
-                </button>
-              </span>
-            )}
-          </label>
-          <label className="block space-y-1">
-            <span className="text-[0.7rem] text-muted-foreground">Category</span>
-            <NativeSelect value={goal.category} onChange={(v: ProjectCategory) => save({ category: v })} options={PROJECT_CATEGORIES.map((c) => ({ value: c, label: c }))} aria-label="Category" />
-          </label>
+        <div className="space-y-1">
+          <span className="text-[0.7rem] text-muted-foreground">Timeline</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <Segmented
+              size="sm"
+              value={goal.ongoing ? 'ongoing' : 'date'}
+              onChange={(v) => save(v === 'ongoing' ? { ongoing: true, targetDate: null } : { ongoing: false })}
+              options={[{ value: 'date', label: 'Ends on a date' }, { value: 'ongoing', label: 'Ongoing' }]}
+            />
+            {!goal.ongoing && <Input type="date" className="w-[9.5rem]" value={goal.targetDate ?? ''} onChange={(e) => save({ targetDate: e.target.value || null })} aria-label="Target date" />}
+          </div>
+          {goal.ongoing && <p className="text-[0.7rem] text-muted-foreground">No end date, like a lifelong reading goal.</p>}
         </div>
+        <label className="block space-y-1">
+          <span className="text-[0.7rem] text-muted-foreground">Category</span>
+          <NativeSelect value={goal.category} onChange={(v: ProjectCategory) => save({ category: v })} options={PROJECT_CATEGORIES.map((c) => ({ value: c, label: c }))} aria-label="Category" />
+        </label>
         {linked.length > 0 && (
           <div className="space-y-2 border-t pt-2.5">
             <p className="text-[0.7rem] text-muted-foreground">Linked projects</p>

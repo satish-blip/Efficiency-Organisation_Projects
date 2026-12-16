@@ -136,7 +136,7 @@ try {
   await seen(page.getByRole('button', { name: 'Amusing Ourselves to Death' }), 'the goal lists its own tasks');
   // A goal can be ongoing (no end date): its tasks that only had its date become undated.
   await page.locator(`#goal-${goal.id}`).getByRole('button', { name: 'Edit goal' }).click();
-  await page.getByRole('button', { name: 'Ongoing', exact: true }).click();
+  await page.getByRole('tab', { name: 'Ongoing', exact: true }).click();
   await page.keyboard.press('Escape');
   await page.waitForTimeout(400);
   const g2 = (await idb(page, 'goals')).find((g) => g.id === goal.id);
