@@ -797,7 +797,7 @@ function PageMap() {
 const faqFor = (ex: Examples): { q: string; a: ReactNode }[] => [
   {
     q: 'Where is my data kept?',
-    a: 'Only in this browser, on this device. Nothing is sent anywhere. To keep it safe, or to move it to another computer, use Settings → Data & backups → Export backup.',
+    a: 'Only in this browser, on this device. Nothing is sent anywhere, so clearing the browser\'s site data deletes it. To keep it safe, go to Settings → Data & backups → Backup folder and pick a folder (a OneDrive or Google Drive folder keeps it in the cloud too). Orbit then saves a copy there after every change. In Safari, Firefox and on phones, download a JSON backup instead: Orbit reminds you once a week.',
   },
   {
     q: 'How do I clear the sample data and start with my own?',
