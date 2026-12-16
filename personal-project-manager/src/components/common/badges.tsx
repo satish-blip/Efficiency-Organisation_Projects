@@ -50,7 +50,7 @@ export function DueLabel({ task, className }: { task: Pick<Task, 'dueDate' | 'st
       className={cn(
         'inline-flex items-center gap-1 tabular-nums',
         d < 0 && 'text-red-600 dark:text-red-400 font-medium',
-        d === 0 && 'text-amber-600 dark:text-amber-400 font-medium',
+        d === 0 && 'text-amber-700 dark:text-amber-400 font-medium',
         className,
       )}
     >

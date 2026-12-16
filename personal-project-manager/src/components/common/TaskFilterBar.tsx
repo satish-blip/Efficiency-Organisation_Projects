@@ -84,14 +84,20 @@ export function TaskFilterBar({
   const extraActive = filter.categories.length + filter.tags.length + filter.owners.length + (filter.dateFrom || filter.dateTo ? 1 : 0) + (filter.minProgress > 0 || filter.maxProgress < 100 ? 1 : 0);
   const [more, setMore] = useState(false);
   const showMore = more || extraActive > 0;
+  // Phones: the filter chips and sort fold behind one "Filters" button so they do not take three rows.
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      <div className="relative">
+      <div className="relative max-sm:flex-1">
         <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-        <Input value={filter.search} onChange={(e) => set({ search: e.target.value })} placeholder="Filter tasks…" className="h-7 w-44 pl-7 text-xs" aria-label="Filter tasks" />
+        <Input value={filter.search} onChange={(e) => set({ search: e.target.value })} placeholder="Filter tasks…" className="h-7 w-44 pl-7 text-xs max-sm:h-9 max-sm:w-full" aria-label="Filter tasks" />
       </div>
       <AdvancedOptions label="Filters and sorting" summary={count ? `${count} filter${count > 1 ? 's' : ''} on` : undefined}>
+      <Button variant="outline" size="sm" className={cn('h-9 sm:hidden', count > 0 && 'border-primary/40 text-primary')} onClick={() => setMobileOpen((o) => !o)} aria-expanded={mobileOpen}>
+        <SlidersHorizontal /> Filters{count > 0 ? ` (${count})` : ''}
+      </Button>
+      <div className={cn('contents', !mobileOpen && 'max-sm:hidden')}>
       <MultiSelect
         label="Status"
         icon={<CircleDot />}
@@ -198,10 +204,11 @@ export function TaskFilterBar({
           <X /> Clear {count}
         </Button>
       )}
+      </div>
 
       <div className="ml-auto flex items-center gap-1.5">
         {!hideSort && (
-          <div className="flex items-center gap-1">
+          <div className={cn('flex items-center gap-1', !mobileOpen && 'max-sm:hidden')}>
             <ArrowDownUp className="size-3.5 text-muted-foreground" />
             <NativeSelect
               aria-label="Sort by"
@@ -217,7 +224,7 @@ export function TaskFilterBar({
         )}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="sm" className="h-7">
+            <Button variant="outline" size="sm" className="h-7 max-sm:h-9">
               <Bookmark /> Views
             </Button>
           </DropdownMenuTrigger>

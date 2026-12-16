@@ -119,8 +119,8 @@ export function Sidebar({ mobile = false }: { mobile?: boolean }) {
         {!collapsed && (
           <div className="mt-5">
             <div className="mb-1 flex items-center justify-between px-2.5">
-              <span className="text-[0.66rem] font-semibold uppercase tracking-wider text-muted-foreground/80">Active projects</span>
-              <button onClick={() => openProject(null)} className="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer" aria-label="New project">
+              <span className="text-[0.7rem] font-semibold uppercase tracking-wider text-muted-foreground">Active projects</span>
+              <button onClick={() => openProject(null)} className="-m-1 rounded p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer" aria-label="New project" title="New project">
                 <Plus className="size-3.5" />
               </button>
             </div>
@@ -165,6 +165,7 @@ function SidebarProject({ project: p, progress, current, onOpen }: { project: Pr
         drop.over && 'bg-primary/10 text-primary outline-primary outline-solid',
       )}
       aria-label={`${p.name}, ${progress}% done`}
+      title={`${p.name} · ${progress}% done`}
     >
       <ProjectDot color={p.color} />
       <span className="flex-1 truncate text-left">{p.name}</span>

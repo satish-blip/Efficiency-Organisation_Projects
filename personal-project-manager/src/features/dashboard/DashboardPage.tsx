@@ -47,7 +47,7 @@ export function DashboardPage() {
   }, [tasks, projects, minimal]);
   const deadlines = tasks
     .filter((t) => t.status !== 'done' && t.dueDate && (daysUntil(t.dueDate) ?? 99) >= 0 && (daysUntil(t.dueDate) ?? 99) <= 14)
-    .sort((a, b) => (a.dueDate! < b.dueDate! ? -1 : 1))
+    .sort((a, b) => a.dueDate!.localeCompare(b.dueDate!) || a.title.localeCompare(b.title))
     .slice(0, 6);
 
   return (
@@ -140,7 +140,7 @@ export function DashboardPage() {
               </CardHeader>
               <CardContent className="space-y-3.5">
                 {goals.length === 0 && <p className="text-xs text-muted-foreground">No goals yet.</p>}
-                {goals.map((g) => {
+                {[...goals].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.title.localeCompare(b.title)).map((g) => {
                   const v = goalProgress(g, projects, progress);
                   return (
                     <button key={g.id} onClick={() => navigate('goals', g.id)} className="group block w-full text-left cursor-pointer">
@@ -203,7 +203,7 @@ function UpNextRow({ task: t, projectName, projectColor }: { task: Task; project
           await updateTask(t.id, { status: 'done' });
           toast('Marked done', { description: t.title, tone: 'success', action: { label: 'Undo', onClick: () => void updateTask(t.id, { status: t.status, progress: t.progress }) } });
         }}
-        className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border-2 border-muted-foreground/40 text-transparent transition-colors hover:border-emerald-600 hover:text-emerald-600 cursor-pointer"
+        className="relative mt-0.5 flex size-4 shrink-0 items-center before:absolute before:-inset-1.5 before:content-[''] max-sm:before:-inset-3 justify-center rounded-full border-2 border-muted-foreground/40 text-transparent transition-colors hover:border-emerald-600 hover:text-emerald-600 cursor-pointer"
         aria-label={`Mark ${t.title} done`}
         title="Mark done"
       >
@@ -219,7 +219,7 @@ function UpNextRow({ task: t, projectName, projectColor }: { task: Task; project
           )}
         </span>
         <span className="flex shrink-0 items-center gap-2">
-          <PriorityBadge priority={t.priority} compact />
+          <PriorityBadge priority={t.priority} />
           <DueLabel task={t} className="whitespace-nowrap text-xs sm:w-28 sm:justify-end sm:text-right" />
         </span>
       </button>

@@ -4,19 +4,19 @@ import { Check } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Progress } from '@/components/ui/progress';
-import { PriorityBadge, ProjectDot } from '@/components/common/badges';
+import { PriorityBadge, ProjectDot, TaskStatusBadge } from '@/components/common/badges';
 import { updateTask } from '@/db/repository';
 import { PRIORITY_META, TASK_STATUS_META } from '@/lib/constants';
 import { PRIORITIES, TASK_STATUSES, type Project, type Task } from '@/types/models';
-import { cn, daysUntil } from '@/lib/utils';
+import { cn, daysUntil, shortDate } from '@/lib/utils';
 
 export function StatusCell({ task }: { task: Task }) {
   const meta = TASK_STATUS_META[task.status];
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button className="flex h-full w-full items-center justify-center px-2 text-[0.72rem] font-semibold text-white transition-[filter] hover:brightness-110 cursor-pointer" style={{ background: meta.color }}>
-          {meta.label}
+        <button className="flex h-full w-full items-center px-2 hover:bg-accent/60 cursor-pointer" aria-label={`Status: ${meta.label}`}>
+          <TaskStatusBadge status={task.status} />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="center" className="w-44">
@@ -88,14 +88,25 @@ export function ProjectCell({ task, projects, projectById }: { task: Task; proje
 export function DateCell({ task }: { task: Task }) {
   const d = daysUntil(task.dueDate);
   const late = task.status !== 'done' && d !== null && d < 0;
+  // Shows "16 Dec" like the rest of Orbit; the native picker opens on click (its own text is hidden because it follows the browser locale).
   return (
-    <input
-      type="date"
-      value={task.dueDate ?? ''}
-      onChange={(e) => void updateTask(task.id, { dueDate: e.target.value || null })}
-      className={cn('h-full w-full bg-transparent px-2 text-[0.78rem] tabular-nums outline-none hover:bg-accent/60 focus:bg-accent/60 cursor-pointer', late && 'text-red-600 dark:text-red-400 font-medium', !task.dueDate && 'text-muted-foreground/60')}
-      aria-label="Due date"
-    />
+    <label className={cn('relative flex h-full w-full items-center px-2 text-[0.78rem] tabular-nums hover:bg-accent/60 focus-within:bg-accent/60 cursor-pointer', late && 'text-red-600 dark:text-red-400 font-medium', !task.dueDate && 'text-muted-foreground')}>
+      <span className="pointer-events-none">{task.dueDate ? shortDate(task.dueDate) : 'No date'}</span>
+      <input
+        type="date"
+        value={task.dueDate ?? ''}
+        onChange={(e) => void updateTask(task.id, { dueDate: e.target.value || null })}
+        onClick={(e) => {
+          try {
+            e.currentTarget.showPicker?.();
+          } catch {
+            /* older browsers: the input still takes typing */
+          }
+        }}
+        className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+        aria-label="Due date"
+      />
+    </label>
   );
 }
 

@@ -47,7 +47,7 @@ export function QuickCaptureBar({ defaults, className, placeholder }: { defaults
         <button
           type="button"
           onClick={() => openQuickAdd({ ...defaults })}
-          className="mt-[1px] rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
+          className="-my-1 -mr-1 mt-[1px] rounded p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
           aria-label="More ways to add tasks"
           title="Open quick add (N)"
         >
