@@ -134,6 +134,15 @@ try {
   let book = (await idb(page, 'tasks')).find((t) => t.title === 'Amusing Ourselves to Death');
   check(book?.goalId === goal.id && !book.projectId && book.dueDate === goal.targetDate, 'a task added on a goal belongs to it and takes its target date');
   await seen(page.getByRole('button', { name: 'Amusing Ourselves to Death' }), 'the goal lists its own tasks');
+  // A goal can be ongoing (no end date): its tasks that only had its date become undated.
+  await page.locator(`#goal-${goal.id}`).getByRole('button', { name: 'Edit goal' }).click();
+  await page.getByRole('button', { name: 'Ongoing', exact: true }).click();
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(400);
+  const g2 = (await idb(page, 'goals')).find((g) => g.id === goal.id);
+  book = (await idb(page, 'tasks')).find((t) => t.title === 'Amusing Ourselves to Death');
+  check(g2.ongoing && !g2.targetDate && !book.dueDate, 'an ongoing goal has no end date and its inherited task dates clear');
+  await seen(page.locator(`#goal-${goal.id}`).getByText(/Ongoing/), 'the goal shows as ongoing');
   const slug = goal.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   await page.goto(`${ORBIT}#/tasks`);
   await page.getByPlaceholder(/task/i).first().fill(`Deep Work @${slug}`);

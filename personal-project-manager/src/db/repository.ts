@@ -75,7 +75,8 @@ async function parentDates(t: Pick<Task, 'projectId' | 'goalId'>): Promise<DateP
   }
   if (t.goalId) {
     const g = await db.goals.get(t.goalId);
-    return g?.targetDate ? [null, g.targetDate] : null;
+    // An ongoing goal has no end to give: its tasks stay undated until someone dates them.
+    return g && !g.ongoing && g.targetDate ? [g.startDate ?? null, g.targetDate] : null;
   }
   return null;
 }
@@ -472,7 +473,8 @@ export function newGoal(partial: Partial<Goal> = {}): Goal {
 export async function saveGoal(g: Goal): Promise<void> {
   const before = await db.goals.get(g.id);
   await db.goals.put({ ...g, updatedAt: nowISO() });
-  if (before) await followParentDates({ goalId: g.id }, [null, before.targetDate], [null, g.targetDate]);
+  const span = (x: Goal): DatePair => (!x.ongoing && x.targetDate ? [x.startDate ?? null, x.targetDate] : [null, null]);
+  if (before) await followParentDates({ goalId: g.id }, span(before), span(g));
 }
 
 export async function deleteGoal(id: ID): Promise<void> {
