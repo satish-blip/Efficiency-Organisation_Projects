@@ -3,6 +3,9 @@
  * Dates without time are stored as ISO `yyyy-MM-dd` strings; timestamps as full ISO strings.
  */
 
+import type { Feedback, Meeting, Person, ProjectTeam, ReportingLine, TaskRaci, TeamUnit } from './team';
+import type { Activity, Meal, MyFood } from './wellness';
+
 export type ID = string;
 export type ISODate = string;
 export type ISODateTime = string;
@@ -90,6 +93,8 @@ export interface Project {
   dependsOn?: ID[];
   /** When to show a reminder notification, local "yyyy-MM-ddTHH:mm" (absent on older data). */
   reminderAt?: string | null;
+  /** Team mode: set when this is a team project (accountability, Team OS fields). */
+  team?: ProjectTeam | null;
   createdAt: ISODateTime;
   updatedAt: ISODateTime;
 }
@@ -144,6 +149,12 @@ export interface Task {
   scheduledMinutes?: number | null;
   /** When to show a reminder notification, local "yyyy-MM-ddTHH:mm" (absent on older data). */
   reminderAt?: string | null;
+  /** Team mode: the person doing the task (Responsible). Empty means you. */
+  assigneeId?: ID | null;
+  /** Team mode: Accountable override, Consulted and Informed. */
+  raci?: TaskRaci | null;
+  /** Team OS status when it has no exact Orbit match (blocked, waiting). */
+  teamosStatus?: string | null;
   /** Sort order inside a Kanban column. */
   order: number;
   completedAt: ISODateTime | null;
@@ -237,4 +248,13 @@ export interface BackupFile {
   notes: Note[];
   timeEntries: TimeEntry[];
   savedViews: SavedView[];
+  /** Team mode and Wellness tables (absent in older backups). */
+  people?: Person[];
+  teamUnits?: TeamUnit[];
+  reportingLines?: ReportingLine[];
+  feedback?: Feedback[];
+  meetings?: Meeting[];
+  meals?: Meal[];
+  activities?: Activity[];
+  foods?: MyFood[];
 }

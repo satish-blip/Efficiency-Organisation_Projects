@@ -8,6 +8,7 @@ import { parseQuickAdd, quickTaskFields, splitLines } from '@/lib/quickParse';
 import { cn, pluralize, shortDate } from '@/lib/utils';
 import { openQuickAdd, openTask } from '@/store/ui';
 import { toast } from '@/store/toast';
+import { useSettings } from '@/store/settings';
 import type { Task } from '@/types/models';
 
 /**
@@ -17,6 +18,7 @@ import type { Task } from '@/types/models';
 export function QuickCaptureBar({ defaults, className, placeholder }: { defaults?: Partial<Task>; className?: string; placeholder?: string }) {
   const { projects, projectById } = useWorkspace();
   const [text, setText] = useState('');
+  const teamHint = useSettings((s) => s.teamMode) ? ' · + person' : '';
   const lines = useMemo(() => splitLines(text).map((l) => ({ ...l, parsed: parseQuickAdd(l.text, projects) })).filter((l) => l.parsed.title), [text, projects]);
   const first = lines[0]?.parsed;
   const project = first?.projectId ? projectById.get(first.projectId) : defaults?.projectId ? projectById.get(defaults.projectId) : undefined;
@@ -72,7 +74,7 @@ export function QuickCaptureBar({ defaults, className, placeholder }: { defaults
                 </span>
               )}
               {first?.priority && <PriorityBadge priority={first.priority} compact />}
-              <span className="ml-auto hidden sm:inline">Shift+Enter for another line · @ project · # tag</span>
+              <span className="ml-auto hidden sm:inline">Shift+Enter for another line · @ project · # tag{teamHint}</span>
             </>
           )}
         </div>

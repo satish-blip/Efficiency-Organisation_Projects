@@ -13,6 +13,9 @@ import { applyTaskFilter, DEFAULT_SORT, EMPTY_FILTER, SMART_VIEWS, sortTasks } f
 import { QuickCaptureBar } from '@/components/common/QuickCaptureBar';
 import type { TaskFilter, TaskSort } from '@/types/models';
 import { formatHours, pluralize, sum } from '@/lib/utils';
+import { useSettings } from '@/store/settings';
+import { useTeam } from '@/hooks/useTeam';
+import { subtreeIds } from '@/lib/team';
 
 /**
  * All tasks, as a table or a board (one page; the old Board page link, #/board, opens it as a board).
@@ -47,7 +50,21 @@ export function TasksPage() {
     }
   }, [viewParam, projectParam, setFilter, setSort]);
 
-  const visible = useMemo(() => sortTasks(applyTaskFilter(tasks, filter, projects), sort, projects), [tasks, filter, sort, projects]);
+  // Team mode: "Who" narrows to me, my team or one person. Personal mode shows every task as before.
+  const teamMode = useSettings((s) => s.teamMode);
+  const team = useTeam();
+  const [who, setWho] = usePersistentState<string>('tasks-who', '');
+  const whoIds = useMemo(() => {
+    if (!teamMode || !who) return null;
+    if (who === 'me') return new Set<string | null>([null, team.meId]);
+    if (who === 'team') return team.meId ? new Set<string | null>([...subtreeIds(team.meId, team.people, team.lines)].filter((x) => x !== team.meId)) : new Set<string | null>(team.people.map((p) => p.id));
+    return new Set<string | null>([who]);
+  }, [teamMode, who, team]);
+  const visible = useMemo(
+    () => sortTasks(applyTaskFilter(tasks, filter, projects).filter((t) => !whoIds || whoIds.has(t.assigneeId ?? null)), sort, projects),
+    [tasks, filter, sort, projects, whoIds],
+  );
+  const effectiveGroup: GroupBy = !teamMode && groupBy === 'assignee' ? 'project' : groupBy;
   const open = visible.filter((t) => t.status !== 'done');
 
   return (
@@ -66,17 +83,27 @@ export function TasksPage() {
                 { value: 'kanban', label: 'Board', icon: <KanbanSquare /> },
               ]}
             />
+            {teamMode && (
+              <NativeSelect
+                aria-label="Who"
+                className="w-40"
+                value={who}
+                onChange={setWho}
+                options={[{ value: '', label: 'Who: Everyone' }, { value: 'me', label: 'Who: Me' }, { value: 'team', label: 'Who: My team' }, ...team.people.filter((p) => p.id !== team.meId).map((p) => ({ value: p.id, label: p.name }))]}
+              />
+            )}
             {view === 'table' && (
               <div className="flex items-center gap-1.5">
                 <NativeSelect
                   aria-label="Group by"
                   className="w-40 whitespace-nowrap"
-                  value={groupBy}
+                  value={effectiveGroup}
                   onChange={setGroupBy}
                   options={[
                     { value: 'project', label: 'Group: Project' },
                     { value: 'status', label: 'Group: Status' },
                     { value: 'priority', label: 'Group: Priority' },
+                    ...(teamMode ? [{ value: 'assignee' as const, label: 'Group: Person' }] : []),
                     { value: 'none', label: 'No grouping' },
                   ]}
                 />
@@ -89,7 +116,7 @@ export function TasksPage() {
       <div className="mb-4">
         <TaskFilterBar filter={filter} onFilter={setFilter} sort={sort} onSort={setSort} hideSort={view === 'kanban'} />
       </div>
-      {view === 'table' ? <TaskTable tasks={visible} sort={sort} onSort={setSort} groupBy={groupBy} /> : <KanbanBoard tasks={visible} />}
+      {view === 'table' ? <TaskTable tasks={visible} sort={sort} onSort={setSort} groupBy={effectiveGroup} /> : <KanbanBoard tasks={visible} />}
     </div>
   );
 }

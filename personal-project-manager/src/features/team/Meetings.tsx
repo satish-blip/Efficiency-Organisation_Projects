@@ -1,0 +1,147 @@
+/** Meeting notes: attendees, notes, decisions and action items that become Orbit tasks. */
+import { useState } from 'react';
+import { CalendarPlus, Plus, Trash2, X } from 'lucide-react';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Field, Input, NativeSelect, Textarea } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
+import { EmptyState } from '@/components/ui/empty';
+import { MultiSelect } from '@/components/common/MultiSelect';
+import { useWorkspace } from '@/hooks/useData';
+import type { TeamData } from '@/hooks/useTeam';
+import { deleteMeeting, saveMeeting } from '@/db/teamRepo';
+import { shortDate, todayISO, uid } from '@/lib/utils';
+import { toast } from '@/store/toast';
+import { MEETING_TYPES, type ActionItem, type Meeting, type MeetingType } from '@/types/team';
+
+export const newMeeting = (p: Partial<Meeting> = {}): Meeting => ({
+  id: uid(), date: todayISO(), meeting_type: 'one_on_one', title: '', project_id: null, attendee_ids: [], notes: '', decisions: '', action_items: [], ...p,
+});
+
+export function MeetingDialog({ value, team, onClose }: { value: Meeting | null; team: TeamData; onClose: () => void }) {
+  return (
+    <Dialog open={!!value} onOpenChange={(o) => !o && onClose()}>
+      {value && <MeetingEditor key={value.id} initial={value} team={team} onClose={onClose} />}
+    </Dialog>
+  );
+}
+
+function MeetingEditor({ initial, team, onClose }: { initial: Meeting; team: TeamData; onClose: () => void }) {
+  const { projects } = useWorkspace();
+  const [d, setD] = useState(initial);
+  const set = (p: Partial<Meeting>) => setD((x) => ({ ...x, ...p }));
+  const setItem = (i: number, p: Partial<ActionItem>) => set({ action_items: d.action_items.map((a, j) => (j === i ? { ...a, ...p } : a)) });
+  const isNew = !team.meetings.some((m) => m.id === d.id);
+  const people = team.people.map((p) => ({ value: p.id, label: p.name }));
+  return (
+    <DialogContent className="max-w-2xl" aria-describedby={undefined}>
+      <DialogHeader>
+        <DialogTitle>{isNew ? 'New meeting note' : d.title || 'Meeting'}</DialogTitle>
+      </DialogHeader>
+      <div className="grid max-h-[70dvh] gap-3 overflow-y-auto px-5 pb-5 sm:grid-cols-3">
+        <Field label="Title" className="sm:col-span-3">
+          <Input autoFocus value={d.title} onChange={(e) => set({ title: e.target.value })} placeholder="e.g. 1:1 with Asha" />
+        </Field>
+        <Field label="Type">
+          <NativeSelect value={d.meeting_type} onChange={(v: MeetingType) => set({ meeting_type: v })} options={Object.entries(MEETING_TYPES).map(([value, label]) => ({ value: value as MeetingType, label }))} />
+        </Field>
+        <Field label="Date">
+          <Input type="date" value={d.date} onChange={(e) => e.target.value && set({ date: e.target.value })} />
+        </Field>
+        <Field label="Project (optional)">
+          <NativeSelect value={d.project_id ?? ''} onChange={(v) => set({ project_id: v || null })} placeholder="None" options={projects.filter((p) => p.team).map((p) => ({ value: p.id, label: p.name }))} />
+        </Field>
+        <Field label="Attendees" className="sm:col-span-3">
+          <MultiSelect label="People" options={people} selected={d.attendee_ids} onChange={(attendee_ids) => set({ attendee_ids })} />
+        </Field>
+        <Field label="Notes" className="sm:col-span-3">
+          <Textarea rows={3} value={d.notes} onChange={(e) => set({ notes: e.target.value })} />
+        </Field>
+        <Field label="Decisions" className="sm:col-span-3">
+          <Textarea rows={2} value={d.decisions} onChange={(e) => set({ decisions: e.target.value })} />
+        </Field>
+        <Field label="Action items" className="sm:col-span-3" hint="Each open action becomes a task for its owner.">
+          <div className="space-y-1.5">
+            {d.action_items.map((a, i) => (
+              <div key={i} className="flex flex-wrap items-center gap-1.5">
+                <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={a.done} onChange={(e) => setItem(i, { done: e.target.checked })} aria-label="Done" />
+                <Input className="min-w-40 flex-1" value={a.description} onChange={(e) => setItem(i, { description: e.target.value })} placeholder="What needs doing" aria-label="Action" />
+                <NativeSelect aria-label="Owner" className="w-36" value={a.owner_id ?? ''} onChange={(v) => setItem(i, { owner_id: v || null })} options={[{ value: '', label: 'Me' }, ...people.filter((p) => p.value !== team.meId)]} />
+                <Input type="date" aria-label="Due" className="w-36" value={a.due_date ?? ''} onChange={(e) => setItem(i, { due_date: e.target.value || null })} />
+                <Button variant="ghost" size="icon-sm" aria-label="Remove action" onClick={() => set({ action_items: d.action_items.filter((_, j) => j !== i) })}>
+                  <X />
+                </Button>
+              </div>
+            ))}
+            <Button variant="outline" size="sm" onClick={() => set({ action_items: [...d.action_items, { description: '', owner_id: null, due_date: null, done: false, taskId: null }] })}>
+              <Plus /> Add action
+            </Button>
+          </div>
+        </Field>
+      </div>
+      <DialogFooter className="justify-between">
+        <div>
+          {!isNew && (
+            <Button
+              variant="ghost"
+              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+              onClick={async () => {
+                await deleteMeeting(d.id);
+                onClose();
+                toast('Meeting deleted', { description: 'Its tasks stay in Tasks.', action: { label: 'Undo', onClick: () => void saveMeeting(initial) } });
+              }}
+            >
+              <Trash2 /> Delete
+            </Button>
+          )}
+        </div>
+        <Button
+          onClick={async () => {
+            if (!d.title.trim()) return toast('A meeting needs a title', { tone: 'error' });
+            await saveMeeting({ ...d, title: d.title.trim(), action_items: d.action_items.filter((a) => a.description.trim()).map((a) => ({ ...a, owner_id: a.owner_id ?? team.meId })) });
+            toast('Meeting saved', { tone: 'success' });
+            onClose();
+          }}
+        >
+          Save
+        </Button>
+      </DialogFooter>
+    </DialogContent>
+  );
+}
+
+export function MeetingList({ team, onEdit }: { team: TeamData; onEdit: (m: Meeting) => void }) {
+  return (
+    <div className="space-y-3">
+      <Button onClick={() => onEdit(newMeeting())}>
+        <CalendarPlus /> New meeting note
+      </Button>
+      {team.meetings.length === 0 ? (
+        <Card>
+          <EmptyState icon={<CalendarPlus />} title="No meeting notes yet" description="Keep 1:1s and project reviews here. Action items become tasks." />
+        </Card>
+      ) : (
+        <Card className="divide-y">
+          {team.meetings.map((m) => {
+            const open = m.action_items.filter((a) => !a.done).length;
+            return (
+              <button key={m.id} onClick={() => onEdit(m)} className="flex w-full items-start gap-3 p-3 text-left text-[0.8rem] hover:bg-accent/40 cursor-pointer">
+                <div className="w-16 shrink-0 text-[0.72rem] text-muted-foreground">{shortDate(m.date)}</div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium">{m.title}</span>
+                    <Badge tone="gray">{MEETING_TYPES[m.meeting_type]}</Badge>
+                    {open > 0 && <Badge tone="amber">{open} open actions</Badge>}
+                  </div>
+                  <p className="truncate text-[0.72rem] text-muted-foreground">{m.attendee_ids.map((a) => team.nameOf(a)).join(', ') || 'No attendees'}</p>
+                  {m.decisions && <p className="mt-0.5 line-clamp-1">Decided: {m.decisions}</p>}
+                </div>
+              </button>
+            );
+          })}
+        </Card>
+      )}
+    </div>
+  );
+}

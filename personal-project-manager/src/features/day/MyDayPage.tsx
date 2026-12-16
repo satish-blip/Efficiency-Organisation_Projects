@@ -47,6 +47,8 @@ import { openQuickAdd, openTask } from '@/store/ui';
 import { pomodoroStore, startPomodoro } from '@/store/timer';
 import { toast } from '@/store/toast';
 import { useMinimalisticMode } from '@/lib/minimalMode';
+import { MyTeamStrip } from '@/features/team/MyTeamStrip';
+import { WellnessStrip } from '@/features/wellness/WellnessStrip';
 import type { ProjectCategory, Task } from '@/types/models';
 
 const HOUR_PX = 64;
@@ -257,6 +259,8 @@ export function MyDayPage() {
         }
       />
 
+      <MyTeamStrip />
+      <WellnessStrip />
       <div className="mb-3 lg:hidden">
         <Segmented<'schedule' | 'tray'>
           value={phonePanel}

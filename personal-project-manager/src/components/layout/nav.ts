@@ -6,6 +6,8 @@ import {
   FolderKanban,
   GanttChartSquare,
   Home,
+  HeartPulse,
+  Network,
   LifeBuoy,
   LineChart,
   NotebookPen,
@@ -15,6 +17,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import type { RouteName } from '@/hooks/useRoute';
+import { useSettings } from '@/store/settings';
 
 export interface NavItem {
   name: RouteName;
@@ -49,3 +52,23 @@ export const NAV_ITEMS: NavItem[] = [
 export const BRIEFING_ITEM: NavItem = { name: 'briefing', label: 'Morning briefing', icon: Newspaper, shortcut: 'G I' };
 export const FOCUS_ITEM: NavItem = { name: 'focus', label: 'Focus mode', icon: Crosshair, shortcut: 'F' };
 export const EXTRA_ITEMS: NavItem[] = [BRIEFING_ITEM, FOCUS_ITEM];
+
+/** Team mode adds Team; Wellness adds Wellness. Both stay out of the menu when switched off. */
+export const TEAM_ITEM: NavItem = { name: 'team', label: 'Team', icon: Network, shortcut: 'G M' };
+export const WELLNESS_ITEM: NavItem = { name: 'wellness', label: 'Wellness', icon: HeartPulse, shortcut: 'G W' };
+
+export function withOptional(items: NavItem[], team: boolean, wellness: boolean): NavItem[] {
+  const out: NavItem[] = [];
+  for (const i of items) {
+    out.push(i);
+    if (i.name === 'projects' && team) out.push(TEAM_ITEM);
+    if (i.name === 'goals' && wellness) out.push(WELLNESS_ITEM);
+  }
+  return out;
+}
+
+export function useNavItems(): NavItem[] {
+  const team = useSettings((s) => s.teamMode);
+  const wellness = useSettings((s) => s.wellness);
+  return withOptional(NAV_ITEMS, team, wellness);
+}

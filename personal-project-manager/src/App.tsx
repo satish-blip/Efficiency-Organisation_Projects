@@ -18,6 +18,8 @@ import { MyDayPage } from '@/features/day/MyDayPage';
 const CalendarPage = lazy(() => import('@/features/calendar/CalendarPage'));
 const ReviewPage = lazy(() => import('@/features/review/ReviewPage'));
 const HelpPage = lazy(() => import('@/features/help/HelpPage'));
+const TeamPage = lazy(() => import('@/features/team/TeamPage').then((m) => ({ default: m.TeamPage })));
+const WellnessPage = lazy(() => import('@/features/wellness/WellnessPage').then((m) => ({ default: m.WellnessPage })));
 
 function PageSkeleton() {
   return (
@@ -63,6 +65,10 @@ export default function App() {
         return <SettingsPage />;
       case 'help':
         return <HelpPage />;
+      case 'team':
+        return <TeamPage />;
+      case 'wellness':
+        return <WellnessPage />;
       default:
         return <DashboardPage />;
     }

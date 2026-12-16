@@ -23,6 +23,9 @@ import { ListChecks } from 'lucide-react';
 import { draggableProps, useDropTarget } from '@/lib/drag';
 import { setTaskField } from '@/lib/dropActions';
 import type { ReactNode } from 'react';
+import { useSettings } from '@/store/settings';
+import { personOptions, useTeam } from '@/hooks/useTeam';
+import { NativeSelect } from '@/components/ui/input';
 
 /** A table group takes tasks dropped from another group, and gives them its status, priority or project. */
 function GroupDrop({ label, defaults, enabled, children }: { label: string; defaults: Partial<Task>; enabled: boolean; children: ReactNode }) {
@@ -37,7 +40,7 @@ function GroupDrop({ label, defaults, enabled, children }: { label: string; defa
   );
 }
 
-type ColumnId = 'project' | 'status' | 'priority' | 'due' | 'progress' | 'estimated' | 'actual' | 'tags' | 'risk';
+type ColumnId = 'assignee' | 'project' | 'status' | 'priority' | 'due' | 'progress' | 'estimated' | 'actual' | 'tags' | 'risk';
 
 interface ColumnDef {
   id: ColumnId;
@@ -48,6 +51,7 @@ interface ColumnDef {
 
 const COLUMNS: ColumnDef[] = [
   { id: 'project', label: 'Project', width: '180px', sortKey: 'project' },
+  { id: 'assignee', label: 'Assignee', width: '140px' },
   { id: 'status', label: 'Status', width: '118px' },
   { id: 'priority', label: 'Priority', width: '112px', sortKey: 'priority' },
   { id: 'due', label: 'Due date', width: '128px', sortKey: 'deadline' },
@@ -61,7 +65,7 @@ const COLUMNS: ColumnDef[] = [
 // Hours columns are one click away in the column picker; a personal planner leads with what and when.
 const DEFAULT_VISIBLE: ColumnId[] = ['project', 'status', 'priority', 'due', 'progress'];
 
-export type GroupBy = 'project' | 'status' | 'priority' | 'none';
+export type GroupBy = 'project' | 'status' | 'priority' | 'assignee' | 'none';
 
 /** Set or move the due date of several tasks at once, with Undo. */
 async function reschedule(ids: string[], due: (t: Task) => string | null, label: string) {
@@ -76,7 +80,13 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   // The group header already names the project, so the column would only repeat it.
-  const cols = COLUMNS.filter((c) => visible.includes(c.id) && !(groupBy === 'project' && c.id === 'project'));
+  const teamMode = useSettings((s) => s.teamMode);
+  const team = useTeam();
+  // Assignee is a Team mode column only; personal mode never sees it.
+  const columns = teamMode ? COLUMNS : COLUMNS.filter((c) => c.id !== 'assignee');
+  const [showAssignee, setShowAssignee] = usePersistentState('table-assignee', true);
+  const isOn = (id: ColumnId) => (id === 'assignee' ? showAssignee : visible.includes(id));
+  const cols = columns.filter((c) => isOn(c.id) && !(groupBy === 'project' && c.id === 'project') && !(groupBy === 'assignee' && c.id === 'assignee'));
   // One template for the header and every row. The last 36px track holds the column picker in the
   // header and is empty in rows, so header labels sit exactly over their cells.
   const template = `52px minmax(240px,1fr) ${cols.map((c) => c.width).join(' ')} 36px`;
@@ -87,6 +97,12 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
       return TASK_STATUSES.map((s) => ({ key: s, label: TASK_STATUS_META[s].label, color: TASK_STATUS_META[s].color, tasks: tasks.filter((t) => t.status === s), defaults: { status: s } as Partial<Task> }));
     if (groupBy === 'priority')
       return PRIORITIES.map((p) => ({ key: p, label: PRIORITY_META[p].label, color: PRIORITY_META[p].color, tasks: tasks.filter((t) => t.priority === p), defaults: { priority: p, priorityOverride: true } as Partial<Task> }));
+    if (groupBy === 'assignee' && teamMode) {
+      const who = Array.from(new Set(tasks.map((t) => t.assigneeId ?? '')));
+      return who
+        .map((id) => ({ key: id || 'me', label: team.nameOf(id || null), color: 'var(--primary)', tasks: tasks.filter((t) => (t.assigneeId ?? '') === id), defaults: { assigneeId: id || null } as Partial<Task> }))
+        .sort((a, b) => (a.key === 'me' ? -1 : b.key === 'me' ? 1 : a.label.localeCompare(b.label)));
+    }
     const ids = Array.from(new Set(tasks.map((t) => t.projectId ?? 'none')));
     return ids
       .map((id) => {
@@ -94,7 +110,7 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
         return { key: id, label: p?.name ?? 'No project', color: p?.color ?? '#8b8d98', tasks: tasks.filter((t) => (t.projectId ?? 'none') === id), defaults: { projectId: p?.id ?? null } as Partial<Task> };
       })
       .sort((a, b) => (a.key === 'none' ? 1 : b.key === 'none' ? -1 : a.label.localeCompare(b.label)));
-  }, [groupBy, tasks, projectById]);
+  }, [groupBy, tasks, projectById, teamMode, team]);
 
   const allSelected = tasks.length > 0 && tasks.every((t) => selected.has(t.id));
   const toggle = (id: string) => setSelected((s) => {
@@ -123,6 +139,12 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
 
   const cell = (c: ColumnDef, t: Task) => {
     switch (c.id) {
+      case 'assignee':
+        return (
+          <span className="flex h-full items-center px-1">
+            <NativeSelect aria-label="Assignee" className="h-7 w-full border-transparent bg-transparent shadow-none hover:border-border" value={t.assigneeId ?? ''} onChange={(v) => void updateTask(t.id, { assigneeId: v || null })} options={personOptions(team)} />
+          </span>
+        );
       case 'project':
         return <ProjectCell task={t} projects={projects} projectById={projectById} />;
       case 'status':
@@ -188,8 +210,8 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuLabel>Visible columns</DropdownMenuLabel>
-                  {COLUMNS.map((c) => (
-                    <DropdownMenuCheckboxItem key={c.id} checked={visible.includes(c.id)} onCheckedChange={(on) => setVisible(on ? COLUMNS.filter((x) => x.id === c.id || visible.includes(x.id)).map((x) => x.id) : visible.filter((x) => x !== c.id))}>
+                  {columns.map((c) => (
+                    <DropdownMenuCheckboxItem key={c.id} checked={isOn(c.id)} onCheckedChange={(on) => c.id === 'assignee' ? setShowAssignee(on) : setVisible(on ? COLUMNS.filter((x) => x.id === c.id || visible.includes(x.id)).map((x) => x.id) : visible.filter((x) => x !== c.id))}>
                       {c.label}
                     </DropdownMenuCheckboxItem>
                   ))}

@@ -8,8 +8,14 @@
  */
 import Dexie, { type Table } from 'dexie';
 import type { Goal, Note, Project, SavedView, Task, TimeEntry } from '@/types/models';
+import type { Feedback, Meeting, Person, ReportingLine, TeamUnit } from '@/types/team';
+import type { Activity, Meal, MyFood } from '@/types/wellness';
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
+
+/** Tables added in version 2 (Team mode and Wellness). Backups carry them when present. */
+export const EXTRA_TABLES = ['people', 'teamUnits', 'reportingLines', 'feedback', 'meetings', 'meals', 'activities', 'foods'] as const;
+export type ExtraTable = (typeof EXTRA_TABLES)[number];
 
 export class OrbitDB extends Dexie {
   projects!: Table<Project, string>;
@@ -19,10 +25,18 @@ export class OrbitDB extends Dexie {
   timeEntries!: Table<TimeEntry, string>;
   savedViews!: Table<SavedView, string>;
   meta!: Table<{ key: string; value: unknown }, string>;
+  people!: Table<Person, string>;
+  teamUnits!: Table<TeamUnit, string>;
+  reportingLines!: Table<ReportingLine, string>;
+  feedback!: Table<Feedback, string>;
+  meetings!: Table<Meeting, string>;
+  meals!: Table<Meal, string>;
+  activities!: Table<Activity, string>;
+  foods!: Table<MyFood, string>;
 
   constructor(options?: ConstructorParameters<typeof Dexie>[1]) {
     super('orbit', options);
-    this.version(SCHEMA_VERSION).stores({
+    this.version(1).stores({
       projects: 'id, name, status, category, priority, owner, startDate, endDate, updatedAt, *tags',
       tasks: 'id, title, status, projectId, priority, dueDate, startDate, completedAt, createdAt, updatedAt, inSprint, *tags, *dependencies',
       goals: 'id, title, targetDate, *projectIds',
@@ -30,6 +44,18 @@ export class OrbitDB extends Dexie {
       timeEntries: 'id, taskId, projectId, start, source',
       savedViews: 'id, name',
       meta: 'key',
+    });
+    // Version 2 adds tables only; existing records are untouched.
+    this.version(2).stores({
+      tasks: 'id, title, status, projectId, priority, dueDate, startDate, completedAt, createdAt, updatedAt, inSprint, assigneeId, *tags, *dependencies',
+      people: 'id, name, manager_id, team_id',
+      teamUnits: 'id, name',
+      reportingLines: 'id, employee_id, manager_id',
+      feedback: 'id, date, employee_id, project_id',
+      meetings: 'id, date, project_id',
+      meals: 'id, date',
+      activities: 'id, date',
+      foods: 'id, name',
     });
   }
 }

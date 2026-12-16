@@ -3,6 +3,7 @@
  *   Draft abstract #research @conference !high ~3h friday every week // notes for the description
  *
  *   #tag              add a tag                  @project      assign to a project (name prefix, - for spaces)
+ *   +person           Team mode: assign to a person (first name or name prefix, - for spaces)
  *   !critical !high !medium !low  (also !1…!4, !p1…!p4, !urgent, !!! = critical, !! = high)
  *   ~2h  ~30m  ~1h30m ~1.5h       estimate
  *   today tonight tomorrow tmr  mon…sun  next fri  in 3 days  in 2 weeks  next week  next month
@@ -27,7 +28,15 @@ export interface QuickParse {
   milestone: boolean;
   status: TaskStatus | null;
   recurrence: Recurrence | null;
+  /** Team mode: the person typed as +name. */
+  assigneeId?: string | null;
 }
+
+/** People for +name (set while Team mode is on; empty otherwise, so + stays plain text). */
+let quickPeople: { id: string; name: string }[] = [];
+export const setQuickPeople = (people: { id: string; name: string }[]) => {
+  quickPeople = people;
+};
 
 const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
@@ -100,6 +109,16 @@ export function parseQuickAdd(input: string, projects: Project[], now: Date = ne
     if (!p) return false;
     out.projectId = p.id;
   });
+  if (quickPeople.length)
+    take(/\s\+([\p{L}\p{N}][\p{L}\p{N}_.-]*)/gu, (_m, name) => {
+      const q = normName(name);
+      const p =
+        quickPeople.find((x) => normName(x.name) === q) ??
+        quickPeople.find((x) => normName(x.name).split(' ')[0] === q) ??
+        quickPeople.find((x) => normName(x.name).startsWith(q));
+      if (!p) return false;
+      out.assigneeId = p.id;
+    });
 
   // Repeats (before dates, so "every monday" also sets the first due date).
   take(new RegExp(`\\s(?:every|each)\\s${WEEKDAY}\\b`, 'i'), (_m, d) => {
@@ -183,6 +202,7 @@ export function quickTaskFields(parsed: QuickParse, picks: QuickPicks = {}, defa
     milestone: parsed.milestone || !!defaults.milestone,
     status: parsed.status ?? picks.status ?? defaults.status ?? 'todo',
     recurrence: parsed.recurrence ?? defaults.recurrence ?? null,
+    ...(parsed.assigneeId ? { assigneeId: parsed.assigneeId } : {}),
     ...(priority ? { priority, priorityOverride: true } : {}),
   };
 }

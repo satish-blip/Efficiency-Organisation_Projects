@@ -1,6 +1,6 @@
 import { useDropTarget } from '@/lib/drag';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Bell, Database, SlidersHorizontal, Download, HardDrive, History, Laptop, Monitor, Moon, Palette, RotateCcw, Settings, Smartphone, Sparkles, Sun, Timer, Trash2, Upload, User } from 'lucide-react';
+import { Bell, HeartPulse, Network, Database, SlidersHorizontal, Download, HardDrive, History, Laptop, Monitor, Moon, Palette, RotateCcw, Settings, Smartphone, Sparkles, Sun, Timer, Trash2, Upload, User } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -236,6 +236,26 @@ export function SettingsPage() {
             <Switch checked={s.moveDependents} onCheckedChange={(c) => updateSettings({ moveDependents: c })} aria-label="Move dependent work together" />
           </Row>
         )}
+      </Section>
+
+      <Section
+        icon={<Network />}
+        title="Team mode"
+        description="For managers: bring in your org chart from Team OS (or start a new team), assign tasks to people, set who is accountable, log feedback and see people reports. Off by default. Personal mode stays exactly as it is, and your team data is kept when you switch it off."
+      >
+        <Row label="Use Team mode" hint="Adds a Team page (G M), an Assignee field on tasks (type +name in quick add), team projects with accountability, and a My team line on Today.">
+          <Switch checked={s.teamMode} onCheckedChange={(teamMode) => updateSettings({ teamMode })} aria-label="Use Team mode" />
+        </Row>
+      </Section>
+
+      <Section
+        icon={<HeartPulse />}
+        title="Wellness"
+        description="A private page for meals with approximate macros and your activity. Works offline with a built-in food table. Never part of team views, reports or exports."
+      >
+        <Row label="Show Wellness" hint="Adds a Wellness page (G W) and a small wellness line on Today.">
+          <Switch checked={s.wellness} onCheckedChange={(wellness) => updateSettings({ wellness })} aria-label="Show Wellness" />
+        </Row>
       </Section>
 
       <Section icon={<Bell />} title="Notifications" description="Notifications on this computer for task and project reminders, the morning briefing and focus sessions. They show while Orbit is open in a tab or installed as an app (it can sit minimised). Nothing leaves your device.">
