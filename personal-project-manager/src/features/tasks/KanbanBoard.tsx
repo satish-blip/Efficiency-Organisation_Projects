@@ -70,7 +70,7 @@ function TaskCard({ task, overlay }: { task: Task; overlay?: boolean }) {
           <TagList tags={task.tags} max={3} />
         </div>
       )}
-      {task.progress > 0 && task.status !== 'done' && <Progress value={task.progress} size="sm" className="mt-2.5" />}
+      {task.progress > 0 && task.status !== 'done' && <Progress value={task.progress} size="sm" className="mt-2.5" label={`${task.title} progress`} />}
       <div className="mt-2.5 flex items-center gap-3 text-[0.68rem] text-muted-foreground">
         <span className="inline-flex items-center gap-1">
           <Clock className="size-3" /> {formatHours(task.actualHours)}/{formatHours(task.estimatedHours)}

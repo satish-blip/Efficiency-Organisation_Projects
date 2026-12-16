@@ -238,7 +238,7 @@ export function BriefingPage() {
                       {r.reason}
                     </span>
                   </div>
-                  <Progress value={r.progress} color={r.project.color} size="sm" />
+                  <Progress value={r.progress} color={r.project.color} size="sm" label={`${r.project.name} progress`} />
                 </button>
               ))}
             </CardContent>

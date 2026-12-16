@@ -169,7 +169,7 @@ function SidebarProject({ project: p, progress, current, onOpen }: { project: Pr
     >
       <ProjectDot color={p.color} />
       <span className="flex-1 truncate text-left">{p.name}</span>
-      <span className="text-[0.65rem] tabular-nums opacity-70">{progress}%</span>
+      <span className="text-[0.65rem] tabular-nums">{progress}%</span>
     </button>
   );
 }

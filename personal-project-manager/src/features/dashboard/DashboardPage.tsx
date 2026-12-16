@@ -148,7 +148,7 @@ export function DashboardPage() {
                         <span className="truncate font-medium group-hover:text-primary">{g.title}</span>
                         <span className="tabular-nums text-muted-foreground">{v}%</span>
                       </div>
-                      <Progress value={v} color={g.color} />
+                      <Progress value={v} color={g.color} label={`${g.title} progress`} />
                     </button>
                   );
                 })}

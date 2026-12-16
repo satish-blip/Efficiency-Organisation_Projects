@@ -42,7 +42,7 @@ function UnlinkedStrip({ projects }: { projects: Project[] }) {
       </p>
       <div className="flex flex-wrap gap-1.5">
         {projects.map((p) => (
-          <span key={p.id} {...draggableProps({ kind: 'project', id: p.id, label: p.name })} className="inline-flex cursor-grab items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 text-[0.75rem] font-medium shadow-[var(--shadow-soft)] hover:border-primary/40 active:cursor-grabbing" aria-label={`Drag ${p.name}`}>
+          <span key={p.id} {...draggableProps({ kind: 'project', id: p.id, label: p.name })} className="inline-flex cursor-grab items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 text-[0.75rem] font-medium shadow-[var(--shadow-soft)] hover:border-primary/40 active:cursor-grabbing" title={`Drag ${p.name} onto a goal`}>
             <ProjectDot color={p.color} /> {p.name}
           </span>
         ))}
@@ -127,7 +127,7 @@ export function GoalsPage({ highlight }: { highlight: string | null }) {
                         </span>
                         <ProjectStatusBadge status={p.status} />
                         <span className="flex items-center gap-2">
-                          <Progress value={progress.get(p.id) ?? 0} color={p.color} size="sm" />
+                          <Progress value={progress.get(p.id) ?? 0} color={p.color} size="sm" label={`${p.name} progress`} />
                           <span className="w-8 text-right text-[0.7rem] tabular-nums text-muted-foreground">{progress.get(p.id) ?? 0}%</span>
                         </span>
                       </button>

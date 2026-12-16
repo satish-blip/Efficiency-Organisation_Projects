@@ -1,10 +1,11 @@
 import { cn } from '@/lib/utils';
 
-export function Progress({ value, className, color, size = 'default' }: { value: number; className?: string; color?: string; size?: 'default' | 'sm' | 'lg' }) {
+export function Progress({ value, className, color, size = 'default', label = 'Progress' }: { value: number; className?: string; color?: string; size?: 'default' | 'sm' | 'lg'; /** What is measured, for screen readers. */ label?: string }) {
   const v = Math.max(0, Math.min(100, value));
   return (
     <div
       role="progressbar"
+      aria-label={label}
       aria-valuenow={v}
       aria-valuemin={0}
       aria-valuemax={100}

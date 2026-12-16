@@ -1,16 +1,17 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { LABELLABLE } from '@/components/ui/input';
 
 /** Tag editor: type and press Enter or comma; Backspace removes the last tag. */
-export function TagInput({ value, onChange, suggestions = [], className }: { value: string[]; onChange: (v: string[]) => void; suggestions?: string[]; className?: string }) {
+export function TagInput({ value, onChange, suggestions = [], className, id }: { value: string[]; onChange: (v: string[]) => void; suggestions?: string[]; className?: string; id?: string }) {
   const [draft, setDraft] = useState('');
   const add = (raw: string) => {
     const t = raw.trim().toLowerCase().replace(/^#/, '');
     if (t && !value.includes(t)) onChange([...value, t]);
     setDraft('');
   };
-  const listId = `tags-${Math.random().toString(36).slice(2, 7)}`;
+  const listId = `tags-${useId()}`;
   return (
     <div className={cn('flex min-h-8 flex-wrap items-center gap-1 rounded-md border border-input bg-card px-1.5 py-1 focus-within:ring-2 focus-within:ring-ring/40', className)}>
       {value.map((t) => (
@@ -22,6 +23,7 @@ export function TagInput({ value, onChange, suggestions = [], className }: { val
         </span>
       ))}
       <input
+        id={id}
         list={listId}
         value={draft}
         onChange={(e) => (e.target.value.endsWith(',') ? add(e.target.value.slice(0, -1)) : setDraft(e.target.value))}
@@ -43,3 +45,6 @@ export function TagInput({ value, onChange, suggestions = [], className }: { val
     </div>
   );
 }
+
+// A Field label points at the tag input itself.
+LABELLABLE.add(TagInput);

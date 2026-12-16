@@ -57,8 +57,10 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
   });
   const [usedDraft, setUsedDraft] = useState(false);
   const titleRef = useRef<HTMLInputElement>(null);
-  // New tasks open short (title, description, the four fields that matter); existing tasks show everything.
-  const [showDetails, setShowDetails] = useState(!!id);
+  const fileInput = useRef<HTMLInputElement>(null);
+  // Every task opens short (title, description, the four fields that matter), so a quick fix is a
+  // couple of clicks. The "More details" line says what is tucked away behind it.
+  const [showDetails, setShowDetails] = useState(false);
   const [blocks, setBlocks] = useState<string[]>(() => (id ? tasks.filter((t) => t.dependencies.includes(id)).map((t) => t.id) : []));
 
   useEffect(() => {
@@ -188,9 +190,10 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
           className={cn('w-full bg-transparent text-lg font-semibold tracking-tight outline-none placeholder:text-muted-foreground/50', minimal && 'rounded-md border bg-card px-3 py-2')}
           aria-label="Task title"
         />
-        <Textarea value={draft.description} onChange={(e) => set({ description: e.target.value })} placeholder="Add a description…" rows={2} aria-label="Description" />
+        {/* Grows with its text, so an empty description is one line, not a big blank box. */}
+        <Textarea value={draft.description} onChange={(e) => set({ description: e.target.value })} placeholder="Add a description…" rows={1} className="min-h-9 max-h-60 [field-sizing:content]" aria-label="Description" />
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Field label="Status">
             <NativeSelect value={draft.status} onChange={(v: TaskStatus) => set({ status: v })} options={TASK_STATUSES.map((s) => ({ value: s, label: TASK_STATUS_META[s].label }))} />
           </Field>
@@ -340,10 +343,10 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
             <div {...fileDrop.props} data-drop-files className={cn('-m-1.5 rounded-lg p-1.5 transition-colors', fileDrop.over && 'bg-primary/5 outline-2 outline-dashed outline-primary')}>
               <div className="mb-1.5 flex items-center justify-between">
                 <p className="text-xs font-medium text-muted-foreground">Attachments <span className="font-normal opacity-70">· drop files here</span></p>
-                <label className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-primary hover:underline">
+                <button type="button" onClick={() => fileInput.current?.click()} className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-primary hover:underline">
                   <Paperclip className="size-3.5" /> Add files
-                  <input type="file" multiple className="hidden" onChange={(e) => void addFiles(e.target.files)} />
-                </label>
+                </button>
+                <input ref={fileInput} type="file" multiple className="hidden" tabIndex={-1} onChange={(e) => void addFiles(e.target.files)} />
               </div>
               <div className="space-y-1">
                 {draft.attachments.map((a) => (
