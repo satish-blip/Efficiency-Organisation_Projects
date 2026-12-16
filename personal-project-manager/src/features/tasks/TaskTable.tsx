@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { EmptyState } from '@/components/ui/empty';
 import { DueLabel, PriorityBadge, ProjectDot, TagList, TaskMarkers, TaskStatusBadge } from '@/components/common/badges';
-import { DateCell, NumberCell, PriorityCell, ProgressCell, ProjectCell, StatusCell, TitleCell } from './cells';
+import { DateCell, DurationCell, PriorityCell, ProgressCell, ProjectCell, StatusCell, TitleCell } from './cells';
 import { useWorkspace } from '@/hooks/useData';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { bulkUpdateTasks, chainTasks, copyTasks, deleteTasks, updateTask } from '@/db/repository';
@@ -156,11 +156,11 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
       case 'progress':
         return <ProgressCell task={t} />;
       case 'estimated':
-        return <NumberCell value={t.estimatedHours} onCommit={(v) => void updateTask(t.id, { estimatedHours: v })} label="Estimated hours" />;
+        return <DurationCell hours={t.estimatedHours} onCommit={(v) => void updateTask(t.id, { estimatedHours: v })} label={`Estimate for ${t.title}`} />;
       case 'actual':
         return (
           <div className={cn('h-full', t.estimatedHours > 0 && t.actualHours > t.estimatedHours && '[&_input]:text-red-600 dark:[&_input]:text-red-400')}>
-            <NumberCell value={t.actualHours} onCommit={(v) => void updateTask(t.id, { actualHours: v })} label="Actual hours" />
+            <DurationCell hours={t.actualHours} onCommit={(v) => void updateTask(t.id, { actualHours: v })} label={`Time spent on ${t.title}`} />
           </div>
         );
       case 'risk': {

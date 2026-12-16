@@ -4,7 +4,8 @@ import './index.css';
 import App from './App';
 import { DataProvider } from '@/hooks/useData';
 import { db, initDatabase } from '@/db/database';
-import { importBackup, readLatestSnapshot, startAutoBackup, writeSnapshot } from '@/db/backup';
+import { downloadJSONBackup, exportBackup, importBackup, readLatestSnapshot, startAutoBackup, writeSnapshot } from '@/db/backup';
+import { backupNudgeDue, initFolderBackup, resumeFolderBackup } from '@/lib/folderBackup';
 import { seedSampleData } from '@/db/seed';
 import { applyDesign, applyTheme, getSettings, readDesign, settingsStore, updateSettings } from '@/store/settings';
 import { DESIGN_STORAGE_KEY } from '@/lib/designThemes';
@@ -62,6 +63,23 @@ async function bootstrap() {
     else if (created.length > 1) toast(`${created.length} repeating projects created`, { description: created.map((p) => p.name).join(', '), tone: 'success' });
   };
   void checkRecurring();
+
+  // Backups that survive clearing the browser: the chosen folder, or a weekly nudge to download one.
+  void initFolderBackup().then((f) => {
+    if (f.status === 'paused') {
+      toast('Backups to your folder are paused', {
+        description: `Allow Orbit to keep saving to “${f.folder}”.`,
+        duration: 0,
+        action: { label: 'Allow', onClick: () => void resumeFolderBackup(exportBackup).then((ok) => ok && toast('Backing up to your folder again', { tone: 'success' })) },
+      });
+    } else if (backupNudgeDue()) {
+      toast('Time for a backup', {
+        description: 'Your tasks live only in this browser. Download a copy, or pick a backup folder in Settings.',
+        duration: 0,
+        action: { label: 'Download', onClick: () => void downloadJSONBackup() },
+      });
+    }
+  });
   setInterval(() => void checkRecurring(), 60 * 60 * 1000);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') void checkRecurring();

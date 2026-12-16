@@ -8,7 +8,8 @@ import { PriorityBadge, ProjectDot, TaskStatusBadge } from '@/components/common/
 import { updateTask } from '@/db/repository';
 import { PRIORITY_META, TASK_STATUS_META } from '@/lib/constants';
 import { PRIORITIES, TASK_STATUSES, type Project, type Task } from '@/types/models';
-import { cn, daysUntil, shortDate } from '@/lib/utils';
+import { MAX_ESTIMATE_HOURS, cn, daysUntil, shortDate } from '@/lib/utils';
+import { DurationPicker } from '@/components/common/DurationPicker';
 
 export function StatusCell({ task }: { task: Task }) {
   const meta = TASK_STATUS_META[task.status];
@@ -110,28 +111,9 @@ export function DateCell({ task }: { task: Task }) {
   );
 }
 
-export function NumberCell({ value, onCommit, suffix = 'h', label }: { value: number; onCommit: (v: number) => void; suffix?: string; label: string }) {
-  const [draft, setDraft] = useState(String(value));
-  useEffect(() => setDraft(String(value)), [value]);
-  const commit = () => {
-    const n = Number(draft);
-    if (!Number.isNaN(n) && n !== value) onCommit(Math.max(0, n));
-    else setDraft(String(value));
-  };
-  return (
-    <div className="flex h-full items-center px-2 hover:bg-accent/60 focus-within:bg-accent/60">
-      <input
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={commit}
-        onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-        inputMode="decimal"
-        className="w-full bg-transparent text-right text-[0.78rem] tabular-nums outline-none"
-        aria-label={label}
-      />
-      <span className="ml-0.5 text-[0.7rem] text-muted-foreground">{suffix}</span>
-    </div>
-  );
+/** Estimate or time spent: a time wheel instead of typing hours. Stored in hours. */
+export function DurationCell({ hours, onCommit, label }: { hours: number; onCommit: (hours: number) => void; label: string }) {
+  return <DurationPicker compact label={label} minutes={Math.round(hours * 60)} max={MAX_ESTIMATE_HOURS * 60} onChange={(m) => onCommit(Math.round((m / 60) * 100) / 100)} />;
 }
 
 export function ProgressCell({ task }: { task: Task }) {

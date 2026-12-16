@@ -86,8 +86,9 @@ vite-plugin-pwa (Workbox) · vite-plugin-singlefile.
 ## Privacy
 
 Orbit has no server. Data is stored in your browser's IndexedDB, with automatic snapshots in
-LocalStorage. Clearing site data in your browser deletes it, so export a JSON backup regularly
-(**Settings → Data & backups**). Notifications are local and never leave the device.
+LocalStorage. Clearing site data in your browser deletes both, so keep a copy outside the browser:
+pick a **Backup folder** (Chrome/Edge; a OneDrive or Google Drive folder syncs it to the cloud) or
+download a JSON backup (**Settings → Data & backups**). Notifications are local and never leave the device.
 
 ## Licence
 

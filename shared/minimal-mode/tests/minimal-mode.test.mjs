@@ -185,8 +185,8 @@ await test('new-task draft survives a reload; advanced fields are tucked away', 
   const p = await page(); await p.goto(BASE + 'personal-project-manager/app/?minimal=1');
   const open = async () => { await p.click('header button[aria-label="New task"]'); await p.click('[role=dialog] button:text("More details")'); await p.waitForSelector('input[aria-label="Task title"]'); };
   await open(); await p.fill('input[aria-label="Task title"]', 'Draft from test'); await p.waitForSelector('text=Saved');
-  ok(!(await p.isVisible('[role=dialog] >> text=Estimate (hours)')), 'details tucked away');
-  await p.click('[role=dialog] button:has-text("More details")'); await p.waitForSelector('[role=dialog] >> text=Estimate (hours)', { timeout: 3000 });
+  ok(!(await p.isVisible('[role=dialog] >> label:text-is("Estimate")')), 'details tucked away');
+  await p.click('[role=dialog] button:has-text("More details")'); await p.waitForSelector('[role=dialog] >> label:text-is("Estimate")', { timeout: 3000 });
   await p.reload(); await open();
   eq(await p.inputValue('input[aria-label="Task title"]'), 'Draft from test', 'restored');
   await p.click('[role=dialog] button:text("Create task")'); await p.waitForSelector('text=Task created');

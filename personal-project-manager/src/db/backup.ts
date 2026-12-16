@@ -5,6 +5,7 @@
  *  - CSV: tasks and projects, for spreadsheets.
  *  - LocalStorage: automatic rolling snapshots (latest + up to 5 dated copies), written a few
  *    seconds after any change. Used to restore data and to hydrate the in-memory fallback.
+ *  - Folder: the same moment, a daily JSON file in a folder the person picked (lib/folderBackup).
  */
 import { liveQuery } from 'dexie';
 import { db, EXTRA_TABLES, SCHEMA_VERSION, usingMemoryFallback } from './database';
@@ -15,6 +16,7 @@ import { parseCSV, toCSV } from '@/lib/csv';
 import { downloadFile, nowISO, parseTags, toISODate } from '@/lib/utils';
 import { getSettings } from '@/store/settings';
 import { format } from 'date-fns';
+import { noteBackupDownloaded, writeFolderBackup } from '@/lib/folderBackup';
 
 const LATEST_KEY = 'orbit:backup:latest';
 const SNAPSHOTS_KEY = 'orbit:backup:snapshots';
@@ -64,6 +66,7 @@ export async function importBackup(b: BackupFile, mode: 'replace' | 'merge'): Pr
 export async function downloadJSONBackup(): Promise<void> {
   const b = await exportBackup();
   downloadFile(`orbit-backup-${format(new Date(), 'yyyy-MM-dd-HHmm')}.json`, JSON.stringify(b, null, 2));
+  noteBackupDownloaded();
 }
 
 export const TASK_CSV_COLUMNS = [
@@ -275,10 +278,18 @@ export function startAutoBackup(): () => void {
         return;
       }
       clearTimeout(timer);
-      timer = setTimeout(() => void writeSnapshot(), 2500);
+      timer = setTimeout(() => {
+        void writeSnapshot();
+        // Also to the chosen backup folder, if there is one (see lib/folderBackup).
+        void writeFolderBackup(exportBackup);
+      }, 2500);
     },
   });
-  const onHide = () => document.visibilityState === 'hidden' && void writeSnapshot();
+  const onHide = () => {
+    if (document.visibilityState !== 'hidden') return;
+    void writeSnapshot();
+    void writeFolderBackup(exportBackup);
+  };
   document.addEventListener('visibilitychange', onHide);
   return () => {
     sub.unsubscribe();
