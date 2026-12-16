@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { AddRow, AddTile } from '@/components/common/AddHere';
 import { draggableProps, useDropTarget } from '@/lib/drag';
 import { linkNoteToProject, moveTaskToProject } from '@/lib/dropActions';
 import { useMemo } from 'react';
@@ -220,6 +221,7 @@ export function ProjectsPage() {
               </ProjectDrop>
             );
           })}
+          <AddTile label="New project" onClick={() => openProject(null)} />
         </div>
       ) : (
         <Card className="overflow-hidden">
@@ -264,6 +266,7 @@ export function ProjectsPage() {
               </tbody>
             </table>
           </div>
+          <AddRow label="New project" onClick={() => openProject(null)} className="border-t" />
         </Card>
       )}
     </div>

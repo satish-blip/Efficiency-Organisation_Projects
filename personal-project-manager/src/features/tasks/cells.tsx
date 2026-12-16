@@ -6,6 +6,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Progress } from '@/components/ui/progress';
 import { PriorityBadge, ProjectDot, TaskStatusBadge } from '@/components/common/badges';
 import { updateTask } from '@/db/repository';
+import { useWorkspace } from '@/hooks/useData';
 import { PRIORITY_META, TASK_STATUS_META } from '@/lib/constants';
 import { PRIORITIES, TASK_STATUSES, type Project, type Task } from '@/types/models';
 import { MAX_ESTIMATE_HOURS, cn, daysUntil, shortDate } from '@/lib/utils';
@@ -57,6 +58,8 @@ export function PriorityCell({ task }: { task: Task }) {
 
 export function ProjectCell({ task, projects, projectById }: { task: Task; projects: Project[]; projectById: Map<string, Project> }) {
   const p = task.projectId ? projectById.get(task.projectId) : undefined;
+  const { goals } = useWorkspace();
+  const goal = !p && task.goalId ? goals.find((g) => g.id === task.goalId) : undefined;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -66,19 +69,32 @@ export function ProjectCell({ task, projects, projectById }: { task: Task; proje
               <ProjectDot color={p.color} />
               <span className="truncate">{p.name}</span>
             </>
+          ) : goal ? (
+            <>
+              <ProjectDot color={goal.color} />
+              <span className="truncate">Goal · {goal.title}</span>
+            </>
           ) : (
-            <span className="text-muted-foreground/60">No project</span>
+            <span className="text-muted-foreground">Unattached</span>
           )}
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-64">
-        <DropdownMenuItem onSelect={() => void updateTask(task.id, { projectId: null })}>No project</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => void updateTask(task.id, { projectId: null, goalId: null })}>Unattached</DropdownMenuItem>
         <DropdownMenuSeparator />
         {projects.map((x) => (
-          <DropdownMenuItem key={x.id} onSelect={() => void updateTask(task.id, { projectId: x.id })}>
+          <DropdownMenuItem key={x.id} onSelect={() => void updateTask(task.id, { projectId: x.id, goalId: null })}>
             <ProjectDot color={x.color} />
             <span className="flex-1 truncate">{x.name}</span>
             {x.id === task.projectId && <Check />}
+          </DropdownMenuItem>
+        ))}
+        {goals.length > 0 && <DropdownMenuSeparator />}
+        {goals.map((g) => (
+          <DropdownMenuItem key={g.id} onSelect={() => void updateTask(task.id, { projectId: null, goalId: g.id })}>
+            <ProjectDot color={g.color} />
+            <span className="flex-1 truncate">Goal · {g.title}</span>
+            {!task.projectId && g.id === task.goalId && <Check />}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

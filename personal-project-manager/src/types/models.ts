@@ -40,7 +40,7 @@ export const PROJECT_CATEGORIES = [
 ] as const;
 export type ProjectCategory = (typeof PROJECT_CATEGORIES)[number];
 
-export const NOTE_TYPES = ['project', 'task', 'personal'] as const;
+export const NOTE_TYPES = ['project', 'goal', 'task', 'personal'] as const;
 export type NoteType = (typeof NOTE_TYPES)[number];
 
 /** A 1–5 rating used by the smart prioritisation formula. */
@@ -193,6 +193,8 @@ export interface Note {
   content: string;
   type: NoteType;
   projectId: ID | null;
+  /** A note about a goal (no project). */
+  goalId?: ID | null;
   taskId: ID | null;
   tags: string[];
   pinned: boolean;

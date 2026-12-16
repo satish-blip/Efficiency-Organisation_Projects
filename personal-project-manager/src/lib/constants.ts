@@ -41,6 +41,7 @@ export const PRIORITY_META: Record<Priority, { label: string; tone: Tone; color:
 
 export const NOTE_TYPE_LABEL: Record<NoteType, string> = {
   project: 'Project note',
+  goal: 'Goal note',
   task: 'Task note',
   personal: 'Personal note',
 };
