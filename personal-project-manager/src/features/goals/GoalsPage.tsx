@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { AddTile } from '@/components/common/AddHere';
 import { motion } from 'framer-motion';
 import { CalendarDays, Flag, Plus, Target } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -149,6 +150,7 @@ export function GoalsPage({ highlight }: { highlight: string | null }) {
               </motion.div>
             );
           })}
+          <AddTile label="New goal" onClick={() => openGoal(null)} className="min-h-40" />
         </div>
         </>
       )}

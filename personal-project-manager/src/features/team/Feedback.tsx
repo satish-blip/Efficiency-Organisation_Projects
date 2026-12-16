@@ -1,4 +1,5 @@
 /** Feedback: a short form, a list, and follow-up actions that become Orbit tasks. */
+import { AddRow } from '@/components/common/AddHere';
 import { useState } from 'react';
 import { MessageSquarePlus, Trash2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -121,7 +122,7 @@ function FeedbackEditor({ initial, team, onClose }: { initial: Feedback; team: T
 
 const PAGE = 10;
 
-export function FeedbackList({ team, onEdit }: { team: TeamData; onEdit: (f: Feedback) => void }) {
+export function FeedbackList({ team, onEdit, onAdd }: { team: TeamData; onEdit: (f: Feedback) => void; onAdd: () => void }) {
   const [who, setWho] = useState('');
   const [shown, setShown] = useState(PAGE);
   const all = team.feedback.filter((f) => !who || f.employee_id === who).sort((a, b) => b.date.localeCompare(a.date));
@@ -155,6 +156,7 @@ export function FeedbackList({ team, onEdit }: { team: TeamData; onEdit: (f: Fee
               </div>
             </button>
           ))}
+          <AddRow label="Add feedback" onClick={onAdd} />
           {all.length > shown && (
             <div className="p-2 text-center">
               <Button variant="ghost" size="sm" onClick={() => setShown((n) => n + PAGE)}>

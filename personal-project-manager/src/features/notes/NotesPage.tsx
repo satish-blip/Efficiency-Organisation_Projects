@@ -1,11 +1,12 @@
 import { draggableProps, useDropTarget } from '@/lib/drag';
+import { AddRow } from '@/components/common/AddHere';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CheckSquare, FileText, Folder, ListTodo, NotebookPen, Pin, PinOff, Plus, Search, Trash2 } from 'lucide-react';
+import { CheckSquare, FileText, ListTodo, NotebookPen, Pin, PinOff, Plus, Search, Trash2 } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ProjectDot } from '@/components/common/badges';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Input, NativeSelect } from '@/components/ui/input';
+import { Input } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/tabs';
 import { EmptyState } from '@/components/ui/empty';
 import { TagInput } from '@/components/forms/TagInput';
@@ -17,11 +18,12 @@ import { deleteNote, newNote, saveNote } from '@/db/repository';
 import { checklistStats, excerpt } from '@/lib/markdown';
 import { NOTE_TYPE_LABEL } from '@/lib/constants';
 import type { Note, NoteType } from '@/types/models';
+import { LinkPicker, type NoteLink } from './LinkPicker';
 import { cn, formatDate, timeAgo } from '@/lib/utils';
 import { toast } from '@/store/toast';
 
 export function NotesPage({ noteId }: { noteId: string | null }) {
-  const { notes, projectById, tasks } = useWorkspace();
+  const { notes, projectById, tasks, goals } = useWorkspace();
   const taskTitle = useMemo(() => new Map(tasks.map((t) => [t.id, t.title])), [tasks]);
   const [query, setQuery] = useState('');
   const [type, setType] = useState<NoteType | 'all'>('all');
@@ -71,16 +73,19 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
               options={[
                 { value: 'all', label: 'All' },
                 { value: 'project', label: 'Project' },
+                { value: 'goal', label: 'Goal' },
                 { value: 'task', label: 'Task' },
                 { value: 'personal', label: 'Personal' },
               ]}
             />
           </div>
           <div className="flex-1 overflow-y-auto p-1.5">
+            <AddRow label="New note" onClick={() => void create()} className="mb-0.5 rounded-lg px-3" />
             {list.length === 0 && <p className="p-4 text-center text-xs text-muted-foreground">No notes found.</p>}
             {list.map((n) => {
               const c = checklistStats(n.content);
               const p = n.projectId ? projectById.get(n.projectId) : undefined;
+              const goal = !p && n.goalId ? goals.find((g) => g.id === n.goalId) : undefined;
               return (
                 <button key={n.id} {...draggableProps({ kind: 'note', id: n.id, label: n.title || 'Untitled' })} onClick={() => navigate('notes', n.id)} className={cn('mb-0.5 block w-full rounded-lg px-3 py-2.5 text-left transition-colors cursor-pointer', n.id === noteId ? 'bg-accent' : 'hover:bg-accent/50')}>
                   <div className="flex items-center gap-1.5">
@@ -96,6 +101,11 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
                     {p && (
                       <span className="inline-flex min-w-0 items-center gap-1">
                         <ProjectDot color={p.color} /> <span className="truncate">{p.name}</span>
+                      </span>
+                    )}
+                    {goal && (
+                      <span className="inline-flex min-w-0 items-center gap-1">
+                        <ProjectDot color={goal.color} /> <span className="truncate">{goal.title}</span>
                       </span>
                     )}
                     {n.taskId && taskTitle.has(n.taskId) && (
@@ -128,7 +138,7 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
 }
 
 function NoteEditor({ note }: { note: Note }) {
-  const { projects, tasks, tags } = useWorkspace();
+  const { tasks, tags } = useWorkspace();
   const [draft, setDraft] = useState(note);
   const [saved, setSaved] = useState(true);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -153,19 +163,20 @@ function NoteEditor({ note }: { note: Note }) {
     }, 600);
   };
 
-  const projectTasks = tasks.filter((t) => !draft.projectId || t.projectId === draft.projectId);
-  /** Link the note to a project and/or task; its type follows from what it is linked to. */
+  /** Link the note to a project, goal or task; its type follows from what it is linked to. */
+  const setLink = (l: NoteLink) => {
+    const type: NoteType = l.taskId ? 'task' : l.projectId ? 'project' : l.goalId ? 'goal' : 'personal';
+    set({ projectId: l.projectId, goalId: l.goalId, taskId: l.taskId, type });
+  };
   const link = (projectId: string | null, taskId: string | null) => {
     const task = taskId ? tasks.find((t) => t.id === taskId) : undefined;
-    const pid = task ? task.projectId ?? projectId : projectId;
-    const type: NoteType = taskId ? 'task' : pid ? 'project' : 'personal';
-    set({ projectId: pid, taskId, type });
+    setLink(task ? { projectId: task.projectId ?? null, goalId: task.projectId ? null : task.goalId ?? null, taskId } : { projectId, goalId: null, taskId: null });
   };
 
   // Drop a project (from the sidebar) or a task onto the bar to link this note to it.
   const drop = useDropTarget({
-    accept: ['project', 'task'],
-    onDrop: (item) => (item.kind === 'project' ? link(item.id, null) : link(draft.projectId, item.id)),
+    accept: ['project', 'task', 'goal'],
+    onDrop: (item) => (item.kind === 'project' ? link(item.id, null) : item.kind === 'goal' ? setLink({ projectId: null, goalId: item.id, taskId: null }) : link(draft.projectId, item.id)),
   });
 
   return (
@@ -174,14 +185,8 @@ function NoteEditor({ note }: { note: Note }) {
         <button onClick={() => navigate('notes')} className="text-xs text-muted-foreground hover:text-foreground lg:hidden cursor-pointer">
           ← Notes
         </button>
-        <span className="inline-flex items-center gap-1 text-[0.7rem] text-muted-foreground">
-          <Folder className="size-3.5" /> Project
-        </span>
-        <NativeSelect className="h-7 w-48 text-xs" value={draft.projectId ?? ''} onChange={(v) => link(v || null, null)} placeholder="None (personal note)" options={projects.map((p) => ({ value: p.id, label: p.name }))} aria-label="Linked project" />
-        <span className="inline-flex items-center gap-1 text-[0.7rem] text-muted-foreground">
-          <ListTodo className="size-3.5" /> Task
-        </span>
-        <NativeSelect className="h-7 w-52 text-xs" value={draft.taskId ?? ''} onChange={(v) => link(draft.projectId, v || null)} placeholder="None" options={projectTasks.map((t) => ({ value: t.id, label: t.title }))} aria-label="Linked task" />
+        <span className="text-[0.7rem] text-muted-foreground">About</span>
+        <LinkPicker value={{ projectId: draft.projectId, goalId: draft.goalId ?? null, taskId: draft.taskId }} onChange={setLink} />
         <span className="ml-auto text-[0.68rem] text-muted-foreground">{saved ? 'Saved' : 'Saving…'}</span>
         <Button variant="ghost" size="icon-sm" onClick={() => set({ pinned: !draft.pinned })} aria-label={draft.pinned ? 'Unpin' : 'Pin'}>
           {draft.pinned ? <PinOff /> : <Pin />}

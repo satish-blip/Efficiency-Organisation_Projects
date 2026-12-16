@@ -2,6 +2,7 @@
  * Team mode's home: org chart with work on it, people, reports, feedback, meetings, and moving the
  * team in and out of Team OS. Only reachable when Team mode is on in Settings.
  */
+import { AddRow } from '@/components/common/AddHere';
 import { useEffect, useState } from 'react';
 import { CalendarPlus, MessageSquarePlus, Network, RefreshCw, Settings as SettingsIcon, UserPlus } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -145,8 +146,8 @@ export function TeamPage() {
           {tab === 'org' && <OrgChart team={team} onAdd={(managerId) => setEditing(newPerson({ manager_id: managerId }))} />}
           {tab === 'people' && <PeopleList team={team} onEdit={setEditing} />}
           {tab === 'reports' && <Reports team={team} />}
-          {tab === 'feedback' && <FeedbackList team={team} onEdit={setFeedback} />}
-          {tab === 'meetings' && <MeetingList team={team} onEdit={setMeeting} />}
+          {tab === 'feedback' && <FeedbackList team={team} onEdit={setFeedback} onAdd={() => setFeedback(newFeedback())} />}
+          {tab === 'meetings' && <MeetingList team={team} onEdit={setMeeting} onAdd={() => setMeeting(newMeeting())} />}
           {tab === 'data' && <ImportExport hasPeople={team.people.length > 0} />}
         </>
       )}
@@ -237,6 +238,7 @@ function PeopleList({ team, onEdit }: { team: ReturnType<typeof useTeam>; onEdit
           </div>
         ))}
         {list.length === 0 && <p className="p-4 text-[0.8rem] text-muted-foreground">Nobody matches.</p>}
+        <AddRow label="Add person" onClick={() => onEdit(newPerson({ manager_id: team.meId }))} />
       </Card>
     </div>
   );

@@ -1,4 +1,5 @@
 /** Meeting notes: attendees, notes, decisions and action items that become Orbit tasks. */
+import { AddRow } from '@/components/common/AddHere';
 import { useState } from 'react';
 import { CalendarPlus, Plus, Trash2, X } from 'lucide-react';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -114,7 +115,7 @@ function MeetingEditor({ initial, team, onClose }: { initial: Meeting; team: Tea
   );
 }
 
-export function MeetingList({ team, onEdit }: { team: TeamData; onEdit: (m: Meeting) => void }) {
+export function MeetingList({ team, onEdit, onAdd }: { team: TeamData; onEdit: (m: Meeting) => void; onAdd: () => void }) {
   return (
     <div className="space-y-3">
       {team.meetings.length === 0 ? (
@@ -140,6 +141,7 @@ export function MeetingList({ team, onEdit }: { team: TeamData; onEdit: (m: Meet
               </button>
             );
           })}
+          <AddRow label="New meeting note" onClick={onAdd} />
         </Card>
       )}
     </div>

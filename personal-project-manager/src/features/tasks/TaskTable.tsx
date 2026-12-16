@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { addDays, nextMonday } from 'date-fns';
-import { ArrowDown, ArrowUp, CalendarDays, Check, ChevronDown, ChevronRight, CircleDot, Columns3, Copy, Flag, Folder, GripVertical, Link2, Maximize2, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, CalendarDays, Check, ChevronDown, ChevronRight, CircleDot, Columns3, Copy, Flag, Folder, GripVertical, Link2, Maximize2, Plus, Trash2, X } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -12,7 +12,7 @@ import { useWorkspace } from '@/hooks/useData';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { bulkUpdateTasks, chainTasks, copyTasks, deleteTasks, updateTask } from '@/db/repository';
 import { db } from '@/db/database';
-import { openTask } from '@/store/ui';
+import { openQuickAdd, openTask } from '@/store/ui';
 import { toast } from '@/store/toast';
 import { PRIORITY_META, TASK_STATUS_META } from '@/lib/constants';
 import { openDependencyCount } from '@/lib/filters';
@@ -75,7 +75,8 @@ async function reschedule(ids: string[], due: (t: Task) => string | null, label:
 }
 
 export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sort: TaskSort; onSort: (s: TaskSort) => void; groupBy: GroupBy }) {
-  const { projects, projectById, taskById } = useWorkspace();
+  const { projects, projectById, taskById, goals } = useWorkspace();
+  const goalById = useMemo(() => new Map(goals.map((g) => [g.id, g])), [goals]);
   const [visible, setVisible] = usePersistentState<ColumnId[]>('table-columns', DEFAULT_VISIBLE);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
@@ -103,14 +104,23 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
         .map((id) => ({ key: id || 'me', label: team.nameOf(id || null), color: 'var(--primary)', tasks: tasks.filter((t) => (t.assigneeId ?? '') === id), defaults: { assigneeId: id || null } as Partial<Task> }))
         .sort((a, b) => (a.key === 'me' ? -1 : b.key === 'me' ? 1 : a.label.localeCompare(b.label)));
     }
-    const ids = Array.from(new Set(tasks.map((t) => t.projectId ?? 'none')));
+    // Projects first, then goals (for tasks that belong straight to a goal), then Unattached last.
+    const groupOf = (t: Task) => (t.projectId && projectById.has(t.projectId) ? t.projectId : t.goalId && goalById.has(t.goalId) ? `goal:${t.goalId}` : 'none');
+    const rank = (key: string) => (key === 'none' ? 2 : key.startsWith('goal:') ? 1 : 0);
+    const ids = Array.from(new Set(tasks.map(groupOf)));
     return ids
       .map((id) => {
-        const p = id === 'none' ? undefined : projectById.get(id);
-        return { key: id, label: p?.name ?? 'No project', color: p?.color ?? '#8b8d98', tasks: tasks.filter((t) => (t.projectId ?? 'none') === id), defaults: { projectId: p?.id ?? null } as Partial<Task> };
+        const list = tasks.filter((t) => groupOf(t) === id);
+        if (id === 'none') return { key: id, label: 'Unattached', color: '#8b8d98', tasks: list, defaults: { projectId: null, goalId: null } as Partial<Task> };
+        if (id.startsWith('goal:')) {
+          const g = goalById.get(id.slice(5))!;
+          return { key: id, label: `Goal · ${g.title}`, color: g.color, tasks: list, defaults: { projectId: null, goalId: g.id } as Partial<Task> };
+        }
+        const p = projectById.get(id)!;
+        return { key: id, label: p.name, color: p.color, tasks: list, defaults: { projectId: p.id, goalId: null } as Partial<Task> };
       })
-      .sort((a, b) => (a.key === 'none' ? 1 : b.key === 'none' ? -1 : a.label.localeCompare(b.label)));
-  }, [groupBy, tasks, projectById, teamMode, team]);
+      .sort((a, b) => rank(a.key) - rank(b.key) || a.label.localeCompare(b.label));
+  }, [groupBy, tasks, projectById, goalById, teamMode, team]);
 
   const allSelected = tasks.length > 0 && tasks.every((t) => selected.has(t.id));
   const toggle = (id: string) => setSelected((s) => {
@@ -274,6 +284,13 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
                         </div>
                         </div>
                       ))}
+                      {/* Add right where the tasks are: the new task lands in this group. */}
+                      <button
+                        onClick={() => openQuickAdd({ ...g.defaults })}
+                        className="flex h-9 w-full items-center gap-1.5 border-b bg-card px-4 text-left text-[0.78rem] text-muted-foreground transition-colors hover:bg-accent/40 hover:text-foreground cursor-pointer"
+                      >
+                        <Plus className="size-3.5" /> Add task{groupBy === 'project' && g.key !== 'none' ? ` to ${g.label.replace(/^Goal · /, '')}` : ''}
+                      </button>
                     </motion.div>
                   )}
                 </AnimatePresence>

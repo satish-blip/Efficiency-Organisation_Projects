@@ -150,6 +150,34 @@ try {
   await page.waitForTimeout(400);
   check((await idb(page, 'tasks')).find((t) => t.title === 'Deep Work')?.goalId === goal.id, 'quick add "@goal" puts the task on the goal');
 
+  // Tasks page: goal tasks have their own group, tasks with neither sit last under Unattached.
+  await page.goto(`${ORBIT}#/tasks`);
+  await seen(page.getByRole('button', { name: `Goal · ${goal.title} group` }), 'Tasks groups a goal\'s own tasks under the goal');
+  const groups = await page.locator('[aria-label$=" group"][aria-expanded]').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+  check(groups.length > 1 && groups[groups.length - 1] === 'Unattached group', `Unattached is the last group (${groups.at(-1)})`);
+  await page.getByRole('button', { name: `Add task to ${goal.title}` }).click();
+  await page.keyboard.type('Thinking, Fast and Slow');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(400);
+  check((await idb(page, 'tasks')).find((t) => t.title === 'Thinking, Fast and Slow')?.goalId === goal.id, 'the Add task row under a goal adds the task to that goal');
+  await page.keyboard.press('Escape');
+
+  // Notes: one picker for project, goal or task; a goal opens to show its tasks.
+  await page.goto(`${ORBIT}#/notes`);
+  await page.getByRole('button', { name: 'New note' }).first().click();
+  await page.getByRole('button', { name: /^Linked to:/ }).click();
+  await page.getByRole('button', { name: `Show tasks in Goal · ${goal.title}` }).click();
+  await page.getByRole('listbox').getByRole('button', { name: 'Thinking, Fast and Slow' }).click();
+  await page.waitForTimeout(900);
+  let note = (await idb(page, 'notes')).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  const thinking = (await idb(page, 'tasks')).find((t) => t.title === 'Thinking, Fast and Slow');
+  check(note.taskId === thinking.id && note.goalId === goal.id && note.type === 'task', 'a note links to a goal\'s task from the grouped picker');
+  await page.getByRole('button', { name: /^Linked to:/ }).click();
+  await page.getByRole('listbox').getByRole('button', { name: new RegExp(`^Goal · ${goal.title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) }).click();
+  await page.waitForTimeout(900);
+  note = (await idb(page, 'notes')).find((n) => n.id === note.id);
+  check(note.type === 'goal' && note.goalId === goal.id && !note.taskId, 'a note can be about a goal');
+
   const proj = (await idb(page, 'projects')).find((x) => x.startDate && x.endDate && x.status !== 'completed');
   await page.goto(`${ORBIT}#/projects/${proj.id}`);
   const projBar = page.getByPlaceholder(/Add a task to/);

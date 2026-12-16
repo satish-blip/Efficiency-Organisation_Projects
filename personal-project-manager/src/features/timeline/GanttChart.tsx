@@ -140,11 +140,11 @@ export function GanttChart({
       const pe = parseDate(p?.endDate);
       const start = ps ?? (starts.length ? minDate(starts) : pe);
       const end = pe ?? (ends.length ? maxDate(ends) : ps);
-      const row: Row = { kind: 'project', id: pid, label: p?.name ?? 'No project', color: p?.color ?? '#8b8d98', start, end: start && end && end < start ? start : end, project: p, depth: 0 };
+      const row: Row = { kind: 'project', id: pid, label: p?.name ?? 'Unattached', color: p?.color ?? '#8b8d98', start, end: start && end && end < start ? start : end, project: p, depth: 0 };
       return { row, list };
     });
     summary
-      .sort((a, b) => (a.row.start?.getTime() ?? Infinity) - (b.row.start?.getTime() ?? Infinity) || a.row.label.localeCompare(b.row.label))
+      .sort((a, b) => Number(a.row.id === 'none') - Number(b.row.id === 'none') || (a.row.start?.getTime() ?? Infinity) - (b.row.start?.getTime() ?? Infinity) || a.row.label.localeCompare(b.row.label))
       .forEach(({ row, list }) => {
         out.push(row);
         if (!projectsOnly && !collapsed.has(row.id)) list.forEach((t) => out.push(taskRow(t, 1)));
