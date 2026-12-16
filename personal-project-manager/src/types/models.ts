@@ -176,6 +176,10 @@ export interface Goal {
   description: string;
   category: ProjectCategory;
   targetDate: ISODate | null;
+  /** When the goal began (optional; shown on the Timeline). */
+  startDate?: ISODate | null;
+  /** A lifelong goal with no end date, such as reading: targetDate stays empty. */
+  ongoing?: boolean;
   projectIds: ID[];
   color: string;
   createdAt: ISODateTime;

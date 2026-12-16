@@ -3,6 +3,7 @@ import { Trash2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Field, Input, NativeSelect, Textarea } from '@/components/ui/input';
+import { Segmented } from '@/components/ui/tabs';
 import { MultiSelect } from '@/components/common/MultiSelect';
 import { ProjectDot } from '@/components/common/badges';
 import { useWorkspace } from '@/hooks/useData';
@@ -48,8 +49,20 @@ function GoalEditor({ id, onClose }: { id: string | null; onClose: () => void })
         <Field label="Category">
           <NativeSelect value={draft.category} onChange={(v: ProjectCategory) => set({ category: v })} options={PROJECT_CATEGORIES.map((c) => ({ value: c, label: c }))} />
         </Field>
-        <Field label="Target date">
-          <Input type="date" value={draft.targetDate ?? ''} onChange={(e) => set({ targetDate: e.target.value || null })} />
+        <Field label="Timeline" className="sm:col-span-2" hint={draft.ongoing ? 'A lifelong goal, such as reading: no end date. Its tasks have no dates until you give them one.' : undefined}>
+          <div className="flex flex-wrap items-center gap-2">
+            <Segmented value={draft.ongoing ? 'ongoing' : 'date'} onChange={(v) => set(v === 'ongoing' ? { ongoing: true, targetDate: null } : { ongoing: false })} options={[{ value: 'date', label: 'Ends on a date' }, { value: 'ongoing', label: 'Ongoing' }]} />
+            <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              From
+              <Input type="date" className="w-[9.5rem]" value={draft.startDate ?? ''} onChange={(e) => set({ startDate: e.target.value || null })} aria-label="Start date" />
+            </label>
+            {!draft.ongoing && (
+              <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                to
+                <Input type="date" className="w-[9.5rem]" value={draft.targetDate ?? ''} onChange={(e) => set({ targetDate: e.target.value || null })} aria-label="Target date" />
+              </label>
+            )}
+          </div>
         </Field>
         <Field label="Linked projects" className="sm:col-span-2" hint="Goal completion is the average progress of these projects.">
           <MultiSelect

@@ -105,7 +105,12 @@ export function GoalsPage({ highlight }: { highlight: string | null }) {
                       <h2 className="text-lg font-semibold leading-tight tracking-tight">{g.title}</h2>
                       <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{g.description}</p>
                       <div className="mt-2.5 flex flex-wrap gap-3 text-[0.7rem] text-muted-foreground">
-                        {g.targetDate && (
+                        {g.ongoing && (
+                          <span className="inline-flex items-center gap-1">
+                            <CalendarDays className="size-3" /> Ongoing{g.startDate ? ` since ${formatDate(g.startDate)}` : ''}
+                          </span>
+                        )}
+                        {!g.ongoing && g.targetDate && (
                           <span className="inline-flex items-center gap-1">
                             <CalendarDays className="size-3" /> {formatDate(g.targetDate)} {d !== null && (d >= 0 ? `· ${d}d left` : `· ${Math.abs(d)}d past`)}
                           </span>

@@ -39,7 +39,21 @@ export function GoalQuickEdit({ goal, linked, progress }: { goal: Goal; linked: 
         <div className="grid grid-cols-2 gap-2">
           <label className="block space-y-1">
             <span className="text-[0.7rem] text-muted-foreground">Target date</span>
-            <Input type="date" value={goal.targetDate ?? ''} onChange={(e) => save({ targetDate: e.target.value || null })} aria-label="Target date" />
+            {goal.ongoing ? (
+              <span className="flex h-8 items-center gap-2 text-xs">
+                Ongoing
+                <button className="text-primary hover:underline cursor-pointer" onClick={() => save({ ongoing: false })}>
+                  Set an end
+                </button>
+              </span>
+            ) : (
+              <span className="flex items-center gap-1.5">
+                <Input type="date" value={goal.targetDate ?? ''} onChange={(e) => save({ targetDate: e.target.value || null })} aria-label="Target date" />
+                <button className="shrink-0 text-xs text-primary hover:underline cursor-pointer" onClick={() => save({ ongoing: true, targetDate: null })} title="No end date, e.g. a lifelong reading goal">
+                  Ongoing
+                </button>
+              </span>
+            )}
           </label>
           <label className="block space-y-1">
             <span className="text-[0.7rem] text-muted-foreground">Category</span>

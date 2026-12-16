@@ -814,7 +814,7 @@ const faqFor = (ex: Examples): { q: string; a: ReactNode }[] => [
   },
   {
     q: 'Why did my new task get dates?',
-    a: 'A task added to a project or goal with no dates of its own starts with the project\'s start and end (or the goal\'s target date). It moves when they move. Change its dates and it keeps yours from then on.',
+    a: 'A task added to a project or goal with no dates of its own starts with the project\'s start and end (or the goal\'s dates). It moves when they move. Change its dates and it keeps yours from then on. A goal set to Ongoing (no end date, like reading) leaves its tasks undated.',
   },
   {
     q: 'How do I clear the sample data and start with my own?',

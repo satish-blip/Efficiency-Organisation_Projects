@@ -16,7 +16,7 @@ import { useSettings } from '@/store/settings';
 import { TASK_STATUS_META } from '@/lib/constants';
 import { cn, parseDate, pluralize, toISODate } from '@/lib/utils';
 import { addProjectDependency, addTaskDependency } from '@/lib/dropActions';
-import type { Project, Task } from '@/types/models';
+import type { Goal, Project, Task } from '@/types/models';
 
 export type Zoom = 'day' | 'week' | 'month' | 'quarter';
 const PX_PER_DAY: Record<Zoom, number> = { day: 34, week: 13, month: 4.2, quarter: 1.6 };
@@ -33,6 +33,10 @@ interface Row {
   end: Date | null;
   task?: Task;
   project?: Project;
+  /** A goal's own tasks (no project) are grouped under the goal. */
+  goal?: Goal;
+  /** An ongoing goal: the bar fades out instead of ending. */
+  ongoing?: boolean;
   depth: number;
 }
 
@@ -53,7 +57,8 @@ export function GanttChart({
   /** Show only the project summary bars, not their tasks. */
   projectsOnly?: boolean;
 }) {
-  const { projectById, progress } = useWorkspace();
+  const { projectById, progress, goals } = useWorkspace();
+  const goalById = useMemo(() => new Map(goals.map((g) => [g.id, g])), [goals]);
   const [zoom, setZoom] = usePersistentState<Zoom>('gantt-zoom', 'week');
   const [showDeps, setShowDeps] = usePersistentState('gantt-deps', true);
   const advanced = useSettings((x) => x.advanced);
@@ -115,8 +120,19 @@ export function GanttChart({
     const groups = new Map<string, Task[]>();
     // Every requested project gets a row, even before any of its tasks has a date.
     (projectRows ?? []).forEach((p) => groups.set(p.id, []));
-    sorted.forEach((t) => groups.set(t.projectId ?? 'none', [...(groups.get(t.projectId ?? 'none') ?? []), t]));
+    const groupOf = (t: Task) => t.projectId ?? (t.goalId && goalById.has(t.goalId) ? `goal:${t.goalId}` : 'none');
+    sorted.forEach((t) => groups.set(groupOf(t), [...(groups.get(groupOf(t)) ?? []), t]));
     const summary = Array.from(groups.entries()).map(([pid, list]) => {
+      const goal = pid.startsWith('goal:') ? goalById.get(pid.slice(5)) : undefined;
+      if (goal) {
+        const starts = list.map((t) => span(t)[0]);
+        const ends = list.map((t) => span(t)[1]);
+        const start = parseDate(goal.startDate) ?? (starts.length ? minDate(starts) : null);
+        // An ongoing goal runs on past today and its last task; its bar fades out there.
+        const end = goal.ongoing ? addDays(maxDate([...ends, startOfDay(new Date()), ...(start ? [start] : [])]), 45) : parseDate(goal.targetDate) ?? (ends.length ? maxDate(ends) : start);
+        const row: Row = { kind: 'project', id: pid, label: goal.ongoing ? `${goal.title} · ongoing` : goal.title, color: goal.color, start, end: start && end && end < start ? start : end, goal, ongoing: !!goal.ongoing, depth: 0 };
+        return { row, list };
+      }
       const p = projectById.get(pid);
       const starts = list.map((t) => span(t)[0]);
       const ends = list.map((t) => span(t)[1]);
@@ -134,7 +150,7 @@ export function GanttChart({
         if (!projectsOnly && !collapsed.has(row.id)) list.forEach((t) => out.push(taskRow(t, 1)));
       });
     return out;
-  }, [scheduled, groupByProject, projectById, collapsed, projectRows, projectsOnly]);
+  }, [scheduled, groupByProject, projectById, goalById, collapsed, projectRows, projectsOnly]);
 
   const today = startOfDay(new Date());
   const allDates = rows.flatMap((r) => [r.start, r.end]).filter((d): d is Date => !!d);
@@ -346,8 +362,8 @@ export function GanttChart({
                       <span className="size-1.5 shrink-0 rounded-full" style={{ background: TASK_STATUS_META[t!.status].color }} />
                     )}
                     <button
-                      onClick={() => (t ? openTask(t.id) : r.project && navigate('projects', r.project.id))}
-                      className={cn('flex-1 truncate text-left', (t || r.project) && 'hover:text-primary cursor-pointer', t?.status === 'done' && 'text-muted-foreground line-through')}
+                      onClick={() => (t ? openTask(t.id) : r.project ? navigate('projects', r.project.id) : r.goal && navigate('goals', r.goal.id))}
+                      className={cn('flex-1 truncate text-left', (t || r.project || r.goal) && 'hover:text-primary cursor-pointer', t?.status === 'done' && 'text-muted-foreground line-through')}
                     >
                       {r.label}
                     </button>
@@ -356,12 +372,12 @@ export function GanttChart({
                   </div>
                   <div className="relative border-b border-border/50" style={{ width }}>
                     {g && r.kind === 'project' && (
-                      <Tooltip content={`${r.label} · ${format(g.s, 'd MMM yyyy')} → ${format(g.e, 'd MMM yyyy')} · ${progress.get(r.id) ?? 0}%`}>
+                      <Tooltip content={r.ongoing ? `${r.label} · since ${format(g.s, 'd MMM yyyy')}, no end date` : `${r.label} · ${format(g.s, 'd MMM yyyy')} → ${format(g.e, 'd MMM yyyy')} · ${progress.get(r.id) ?? 0}%`}>
                         <div
                           role="button"
                           onPointerDown={(e) => r.project && onPointerDown(e, r.project.id, 'move', true)}
                           className={cn('absolute top-1/2 z-10 -translate-y-1/2 cursor-grab overflow-hidden rounded-full active:cursor-grabbing', projectsOnly ? 'h-[18px]' : 'h-3', drag?.id === r.id && 'opacity-80 shadow-lg')}
-                          style={{ left: g.left, width: g.width, background: `${r.color}40` }}
+                          style={{ left: g.left, width: g.width, background: r.ongoing ? `linear-gradient(to right, ${r.color}66, ${r.color}00)` : `${r.color}40` }}
                           aria-label={`Project bar ${r.label}`}
                           data-gantt-id={r.project?.id}
                           data-gantt-kind="project"
