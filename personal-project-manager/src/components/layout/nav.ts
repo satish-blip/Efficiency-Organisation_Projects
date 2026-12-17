@@ -67,6 +67,34 @@ export function withOptional(items: NavItem[], team: boolean, wellness: boolean)
   return out;
 }
 
+/**
+ * The sidebar groups pages into sections, so the list reads as a few short groups:
+ * Home on its own, then Plan (when), Work (what), Personal and Look back.
+ * Team and Wellness join their sections only when switched on; empty sections are hidden.
+ */
+export interface NavSection {
+  id: string;
+  label: string;
+  items: RouteName[];
+}
+
+export const NAV_SECTIONS: NavSection[] = [
+  { id: 'start', label: '', items: ['dashboard'] },
+  { id: 'plan', label: 'Plan', items: ['today', 'calendar', 'timeline'] },
+  { id: 'work', label: 'Work', items: ['tasks', 'projects', 'goals', 'team'] },
+  { id: 'personal', label: 'Personal', items: ['notes', 'wellness'] },
+  { id: 'review', label: 'Look back', items: ['review'] },
+];
+
+/** The sections with the pages that are switched on, in order. */
+export function groupNav(items: NavItem[]): { section: NavSection; items: NavItem[] }[] {
+  const byName = new Map(items.map((i) => [i.name, i]));
+  return NAV_SECTIONS.map((section) => ({
+    section,
+    items: section.items.map((n) => byName.get(n)).filter((i): i is NavItem => !!i),
+  })).filter((g) => g.items.length > 0);
+}
+
 export function useNavItems(): NavItem[] {
   const team = useSettings((s) => s.teamMode);
   const wellness = useSettings((s) => s.wellness);
