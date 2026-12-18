@@ -840,6 +840,10 @@ const faqFor = (ex: Examples): { q: string; a: ReactNode }[] => [
     q: 'The screen feels busy. Can I make it calmer?',
     a: 'Press Alt+M, or turn on Minimalistic mode in Settings. It hides extras and shows only what you need right now.',
   },
+  {
+    q: 'Can I change how Orbit looks?',
+    a: 'Yes. In Settings → Appearance, pick a Layout (Classic, Bento, Orbits or Dock) and a Design theme for the colours. Any layout works with any theme. Tap the star to keep your favourites at the top.',
+  },
 ];
 
 function Faq() {

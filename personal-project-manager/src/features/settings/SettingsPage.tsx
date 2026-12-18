@@ -9,7 +9,9 @@ import { DurationPicker } from '@/components/common/DurationPicker';
 import { Switch } from '@/components/ui/checkbox';
 import { Segmented } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { updateSettings, useSettings, type ThemePreference } from '@/store/settings';
+import { toggleFavorite, updateSettings, useSettings, type ThemePreference } from '@/store/settings';
+import { OptionDropdown, Swatches } from '@/components/common/OptionDropdown';
+import { LAYOUTS, type LayoutId } from '@/lib/layouts';
 import { openStartFresh } from '@/store/ui';
 import { DESIGN_THEMES } from '@/lib/designThemes';
 import { cn } from '@/lib/utils';
@@ -61,34 +63,89 @@ function Section({ icon, title, description, children }: { icon: ReactNode; titl
 const CORE_THEMES = new Set(['classic', 'moss', 'travertine']);
 
 function DesignPicker({ value, onChange, all }: { value: string; onChange: (id: string) => void; all: boolean }) {
-  const themes = DESIGN_THEMES.filter((t) => all || CORE_THEMES.has(t.id) || t.id === value);
+  const favorites = useSettings((x) => x.favoriteDesigns);
+  const themes = DESIGN_THEMES.filter((t) => all || CORE_THEMES.has(t.id) || t.id === value || favorites.includes(t.id));
   return (
-    <div role="radiogroup" aria-label="Design theme" className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-      {themes.map((t) => {
-        const on = t.id === value;
-        return (
-          <button
-            key={t.id}
-            type="button"
-            role="radio"
-            aria-checked={on}
-            onClick={() => onChange(t.id)}
-            className={cn(
-              'flex cursor-pointer flex-col items-start gap-1 rounded-lg border bg-card px-3 py-2.5 text-left transition-colors hover:border-primary',
-              on && 'border-primary ring-2 ring-primary',
-            )}
-          >
-            <span className="eo-sw flex">
-              {t.swatches.map((c, i) => (
-                <i key={i} style={{ background: c }} />
-              ))}
-            </span>
-            <b className="text-[0.82rem] font-semibold">{t.name}</b>
-            <small className="text-[0.72rem] leading-snug text-muted-foreground">{t.tagline}</small>
-          </button>
-        );
-      })}
-    </div>
+    <OptionDropdown
+      label="Design theme"
+      value={value}
+      onChange={onChange}
+      favorites={favorites}
+      onToggleFavorite={(id) => toggleFavorite('favoriteDesigns', id)}
+      options={themes.map((t) => ({ id: t.id, name: t.name, tagline: t.tagline, preview: <Swatches colors={t.swatches} /> }))}
+      footer={!all ? 'Turn on Advanced planning below to see every theme.' : undefined}
+    />
+  );
+}
+
+/** A small picture of each layout, drawn in the current theme's colours. */
+function LayoutPicture({ id }: { id: LayoutId }) {
+  const line = 'var(--border)';
+  const fill = 'var(--muted)';
+  const acc = 'var(--primary)';
+  return (
+    <svg width="58" height="40" viewBox="0 0 58 40" aria-hidden className="rounded-md bg-background ring-1 ring-border">
+      {id === 'classic' && (
+        <>
+          <rect x="0" y="0" width="14" height="40" fill={fill} />
+          <rect x="3" y="5" width="8" height="2" rx="1" fill={acc} />
+          <rect x="3" y="10" width="8" height="2" rx="1" fill={line} />
+          <rect x="3" y="15" width="8" height="2" rx="1" fill={line} />
+          <rect x="18" y="6" width="22" height="28" rx="2" fill="none" stroke={line} />
+          <rect x="43" y="6" width="12" height="13" rx="2" fill="none" stroke={line} />
+          <rect x="43" y="21" width="12" height="13" rx="2" fill="none" stroke={line} />
+        </>
+      )}
+      {id === 'bento' && (
+        <>
+          <rect x="4" y="3" width="50" height="4" rx="2" fill={fill} />
+          <rect x="4" y="10" width="24" height="12" rx="3" fill="var(--foreground)" />
+          <rect x="30" y="10" width="11" height="12" rx="3" fill="none" stroke={line} />
+          <rect x="43" y="10" width="11" height="12" rx="3" fill="none" stroke={line} />
+          <rect x="4" y="25" width="24" height="12" rx="3" fill="none" stroke={line} />
+          <rect x="30" y="25" width="24" height="12" rx="3" fill="none" stroke={line} />
+          <circle cx="36" cy="31" r="3" fill="none" stroke={acc} strokeWidth="1.5" />
+          <circle cx="45" cy="31" r="3" fill="none" stroke={acc} strokeWidth="1.5" />
+        </>
+      )}
+      {id === 'orbits' && (
+        <>
+          <rect x="0" y="0" width="12" height="40" fill={fill} />
+          <circle cx="30" cy="20" r="15" fill="none" stroke={line} />
+          <circle cx="30" cy="20" r="9" fill="none" stroke={line} />
+          <circle cx="30" cy="20" r="4" fill={acc} />
+          <circle cx="39" cy="20" r="1.8" fill="var(--destructive)" />
+          <circle cx="22" cy="11" r="1.6" fill="var(--foreground)" />
+          <circle cx="40" cy="30" r="1.6" fill="var(--foreground)" />
+          <rect x="48" y="6" width="8" height="28" rx="2" fill="none" stroke={line} />
+        </>
+      )}
+      {id === 'dock' && (
+        <>
+          <rect x="17" y="3" width="24" height="4" rx="2" fill={fill} />
+          <rect x="6" y="10" width="22" height="18" rx="3" fill="none" stroke={line} />
+          <rect x="30" y="10" width="22" height="18" rx="3" fill="none" stroke={line} />
+          <rect x="11" y="31" width="36" height="6" rx="3" fill="var(--card)" stroke={line} />
+          <circle cx="42" cy="34" r="1.8" fill={acc} />
+        </>
+      )}
+    </svg>
+  );
+}
+
+function LayoutPicker() {
+  const value = useSettings((x) => x.layout);
+  const favorites = useSettings((x) => x.favoriteLayouts);
+  return (
+    <OptionDropdown
+      label="Layout"
+      value={value}
+      onChange={(id) => updateSettings({ layout: id as LayoutId })}
+      favorites={favorites}
+      onToggleFavorite={(id) => toggleFavorite('favoriteLayouts', id)}
+      options={LAYOUTS.map((l) => ({ id: l.id, name: l.name, tagline: l.tagline, details: l.details, preview: <LayoutPicture id={l.id} /> }))}
+      footer="Every layout works with every design theme, light or dark. Minimalistic Mode always uses the Classic layout."
+    />
   );
 }
 
@@ -220,13 +277,15 @@ export function SettingsPage() {
         </Row>
       </Section>
 
-      <Section icon={<Palette />} title="Appearance" description="Design theme, light or dark, and layout. Saved in this browser.">
+      <Section icon={<Palette />} title="Appearance" description="Layout, design theme and light or dark. Saved in this browser.">
+        <div>
+          <p className="text-[0.82rem] font-medium">Layout</p>
+          <p className="mb-2 text-[0.72rem] text-muted-foreground">How pages are arranged: where the menu sits and how Home looks. Star your favourites to keep them at the top.</p>
+          <LayoutPicker />
+        </div>
         <div>
           <p className="text-[0.82rem] font-medium">Design theme</p>
-          <p className="mb-2 text-[0.72rem] text-muted-foreground">
-            Classic is Orbit's original look. Your choice is shared with the other tools on this site in this browser.
-            {!s.advanced && ' Turn on Advanced planning below to see every theme.'}
-          </p>
+          <p className="mb-2 text-[0.72rem] text-muted-foreground">Colours and type. Classic is Orbit's original look. Your choice is shared with the other tools on this site in this browser.</p>
           <DesignPicker value={s.design} onChange={(design) => updateSettings({ design })} all={s.advanced} />
         </div>
         <Row label="Light or dark">

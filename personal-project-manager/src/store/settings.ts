@@ -1,6 +1,7 @@
 /** User preferences, persisted in LocalStorage so they apply before the database opens. */
 import { createStore, useStore } from './createStore';
 import { DESIGN_STORAGE_KEY, DESIGN_THEMES } from '@/lib/designThemes';
+import { isLayout, type LayoutId } from '@/lib/layouts';
 
 export type ThemePreference = 'light' | 'dark' | 'system';
 
@@ -8,6 +9,11 @@ export interface Settings {
   theme: ThemePreference;
   /** Design theme id ('classic' = Orbit's own look). Shared with the other tools via DESIGN_STORAGE_KEY. */
   design: string;
+  /** Page layout ('classic' = sidebar and cards). Works with any design theme. */
+  layout: LayoutId;
+  /** Design themes and layouts marked with a star: listed first in Settings. */
+  favoriteDesigns: string[];
+  favoriteLayouts: LayoutId[];
   sidebarCollapsed: boolean;
   ownerName: string;
   pomodoroWork: number;
@@ -56,6 +62,9 @@ const KEY = 'orbit:settings';
 export const DEFAULT_SETTINGS: Settings = {
   theme: 'system',
   design: 'classic',
+  layout: 'classic',
+  favoriteDesigns: [],
+  favoriteLayouts: [],
   sidebarCollapsed: false,
   ownerName: 'Me',
   pomodoroWork: 25,
@@ -94,7 +103,8 @@ export function readDesign(): string {
 
 function load(): Settings {
   try {
-    return { ...DEFAULT_SETTINGS, ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>), design: readDesign() };
+    const saved = { ...DEFAULT_SETTINGS, ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>), design: readDesign() };
+    return { ...saved, layout: isLayout(saved.layout) ? saved.layout : 'classic' };
   } catch {
     return DEFAULT_SETTINGS;
   }
@@ -114,6 +124,12 @@ export const getSettings = (): Settings => settingsStore.get();
 /** Dependent tasks and projects move together only when Advanced planning is on. */
 export const cascadeOn = (): boolean => getSettings().advanced && getSettings().moveDependents;
 export const updateSettings = (patch: Partial<Settings>): void => settingsStore.set(patch);
+/** Star or unstar a design theme or layout. */
+export function toggleFavorite(kind: 'favoriteDesigns' | 'favoriteLayouts', id: string): void {
+  const list = getSettings()[kind] as string[];
+  updateSettings({ [kind]: list.includes(id) ? list.filter((x) => x !== id) : [...list, id] } as Partial<Settings>);
+}
+
 export function useSettings<S>(selector: (s: Settings) => S): S {
   return useStore(settingsStore, selector);
 }

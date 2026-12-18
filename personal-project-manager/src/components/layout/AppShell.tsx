@@ -2,6 +2,8 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
+import { TopNav } from './TopNav';
+import { BottomDock } from './BottomDock';
 import { Toaster } from './Toaster';
 import { CommandPalette } from '@/components/command/CommandPalette';
 import { QuickAddDialog } from '@/components/command/QuickAddDialog';
@@ -21,13 +23,20 @@ import { useReminders } from '@/lib/reminders';
 import { useMinimalisticMode } from '@/lib/minimalMode';
 import { useQuickPeopleSync } from '@/hooks/useTeam';
 import { useWorkspace } from '@/hooks/useData';
+import { cn } from '@/lib/utils';
 import { setQuickGoals } from '@/lib/quickParse';
+import { useSettings } from '@/store/settings';
+import { usesTopNav } from '@/lib/layouts';
 
 export function AppShell({ children }: { children: ReactNode }) {
   const route = useRoute();
   const mobileOpen = useUI((s) => s.mobileNavOpen);
   const focus = route.name === 'focus';
   const [minimal] = useMinimalisticMode();
+  const layout = useSettings((s) => s.layout);
+  // Bento and Dock put the menu along the top; Minimalistic Mode keeps the calm sidebar.
+  const topNav = !minimal && usesTopNav(layout);
+  const dock = topNav && layout === 'dock';
   useGlobalShortcuts();
   useReminders();
   useQuickPeopleSync();
@@ -51,7 +60,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <MotionConfig reducedMotion={minimal ? 'always' : 'user'}>
     <TooltipProvider delayDuration={300}>
       <div className="flex h-dvh overflow-hidden">
-        {!focus && (
+        {!focus && !topNav && (
           <div className="hidden lg:block no-print">
             <Sidebar />
           </div>
@@ -67,7 +76,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           )}
         </AnimatePresence>
         <div className="flex min-w-0 flex-1 flex-col">
-          {!focus && <Topbar />}
+          {!focus && (topNav ? <TopNav dock={dock} /> : <Topbar />)}
           <main ref={mainRef} className="flex-1 overflow-y-auto">
             <motion.div
               key={`${route.name}/${route.param ?? ''}`}
@@ -75,13 +84,14 @@ export function AppShell({ children }: { children: ReactNode }) {
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.2, ease: 'easeOut' }}
-              className={focus ? 'h-full' : 'mx-auto w-full max-w-[1480px] px-3 py-5 sm:px-6 sm:py-6'}
+              className={focus ? 'h-full' : cn('mx-auto w-full max-w-[1480px] px-3 py-5 sm:px-6 sm:py-6', dock && 'pb-28 sm:pb-28')}
             >
               {children}
             </motion.div>
           </main>
         </div>
       </div>
+      {!focus && dock && <BottomDock />}
       <CommandPalette />
       <QuickAddDialog />
       <ShortcutsDialog />
