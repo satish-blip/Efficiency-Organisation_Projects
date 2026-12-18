@@ -1,16 +1,14 @@
 import { draggableProps } from '@/lib/drag';
 import { useMemo } from 'react';
 import { format } from 'date-fns';
-import { AlarmClock, ArrowRight, CalendarClock, Check, FolderKanban, LineChart, ListTodo, Newspaper, Sparkles, Sun, Target, X } from 'lucide-react';
+import { AlarmClock, ArrowRight, CalendarClock, FolderKanban, LineChart, ListTodo, Newspaper, Sparkles, Sun, Target, X } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { StatCard } from '@/components/common/StatCard';
-import { DueLabel, PriorityBadge, ProjectDot } from '@/components/common/badges';
+import { DueLabel, ProjectDot } from '@/components/common/badges';
 import { QuickCaptureBar } from '@/components/common/QuickCaptureBar';
 import { useWorkspace } from '@/hooks/useData';
-import { updateTask } from '@/db/repository';
-import { toast } from '@/store/toast';
 import { navigate } from '@/hooks/useRoute';
 import { updateSettings, useSettings } from '@/store/settings';
 import { openStartFresh, openTask } from '@/store/ui';
@@ -19,18 +17,25 @@ import { sortTasks } from '@/lib/filters';
 import { cn, daysUntil } from '@/lib/utils';
 import { AdvancedOptions, useMinimalisticMode } from '@/lib/minimalMode';
 import { startPomodoro } from '@/store/timer';
-import type { Task } from '@/types/models';
+import { UpNextRow, greeting } from './homeData';
+import { BentoHome, DockHome, OrbitsHome } from './HomeLayouts';
 
-function greeting(): string {
-  const h = new Date().getHours();
-  return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
-}
 
 /**
  * Home: where things stand, kept calm. What to do next, goals, what is due soon and four counts.
  * Charts and trends live on Review; planning the day happens on Today.
  */
 export function DashboardPage() {
+  const layout = useSettings((s) => s.layout);
+  const [minimal] = useMinimalisticMode();
+  // Minimalistic Mode keeps the calm classic Home whatever the layout.
+  if (!minimal && layout === 'bento') return <BentoHome />;
+  if (!minimal && layout === 'orbits') return <OrbitsHome />;
+  if (!minimal && layout === 'dock') return <DockHome />;
+  return <ClassicHome />;
+}
+
+function ClassicHome() {
   const { projects, tasks, timeEntries, goals, progress, projectById } = useWorkspace();
   const owner = useSettings((s) => s.ownerName);
   const weekStartsOn = useSettings((s) => s.weekStartsOn);
@@ -190,39 +195,6 @@ export function DashboardPage() {
           </button>
         </div>
       </AdvancedOptions>
-    </div>
-  );
-}
-
-/** One open task. Two lines on phones (title, then project and due date) so nothing runs off the edge. */
-function UpNextRow({ task: t, projectName, projectColor }: { task: Task; projectName?: string; projectColor?: string }) {
-  return (
-    <div {...draggableProps({ kind: 'task', id: t.id, label: t.title })} className="group flex w-full cursor-grab items-start gap-3 px-5 py-2.5 transition-colors hover:bg-accent/50 active:cursor-grabbing">
-      <button
-        onClick={async () => {
-          await updateTask(t.id, { status: 'done' });
-          toast('Marked done', { description: t.title, tone: 'success', action: { label: 'Undo', onClick: () => void updateTask(t.id, { status: t.status, progress: t.progress }) } });
-        }}
-        className="relative mt-0.5 flex size-4 shrink-0 items-center before:absolute before:-inset-1.5 before:content-[''] max-sm:before:-inset-3 justify-center rounded-full border-2 border-muted-foreground/40 text-transparent transition-colors hover:border-emerald-600 hover:text-emerald-600 cursor-pointer"
-        aria-label={`Mark ${t.title} done`}
-        title="Mark done"
-      >
-        <Check className="size-2.5" strokeWidth={4} />
-      </button>
-      <button onClick={() => openTask(t.id)} className="flex min-w-0 flex-1 flex-col gap-0.5 text-left cursor-pointer sm:flex-row sm:items-center sm:gap-3">
-        <span className="min-w-0 flex-1">
-          <span className="block text-[0.84rem] font-medium leading-snug sm:truncate">{t.title}</span>
-          {projectName && (
-            <span className="flex min-w-0 items-center gap-1.5 text-[0.7rem] text-muted-foreground">
-              <ProjectDot color={projectColor} /> <span className="truncate">{projectName}</span>
-            </span>
-          )}
-        </span>
-        <span className="flex shrink-0 items-center gap-2">
-          <PriorityBadge priority={t.priority} />
-          <DueLabel task={t} className="whitespace-nowrap text-xs sm:w-28 sm:justify-end sm:text-right" />
-        </span>
-      </button>
     </div>
   );
 }
