@@ -95,6 +95,22 @@ export function groupNav(items: NavItem[]): { section: NavSection; items: NavIte
   })).filter((g) => g.items.length > 0);
 }
 
+/** Settings and Help! sit apart from the sections (the sidebar's foot, the top bar's icons). */
+export const FOOT_ITEMS = new Set<RouteName>(['settings', 'help']);
+
+/**
+ * The Dock layout splits by section, so each group stays whole: Home, Plan and Work on the top
+ * tabs, Personal and Look back (with Help! and Settings) in the dock at the bottom.
+ */
+export const DOCK_BAR_SECTIONS = new Set(['personal', 'review']);
+
+/** Every page in section order, then Settings and Help!: for lists such as ⌘K and the shortcuts. */
+export function orderedNav(items: NavItem[]): NavItem[] {
+  const grouped = groupNav(items).flatMap((g) => g.items);
+  const seen = new Set(grouped.map((i) => i.name));
+  return [...grouped, ...items.filter((i) => !seen.has(i.name))];
+}
+
 export function useNavItems(): NavItem[] {
   const team = useSettings((s) => s.teamMode);
   const wellness = useSettings((s) => s.wellness);

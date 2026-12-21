@@ -4,6 +4,7 @@
  *
  *   npm run build:pages && node tests/team-wellness.test.mjs
  *
+ * The menu checks look in the page menu (nav "Pages"), which is the sidebar or the top bar depending on the layout.
  * Serves the repository root, loads Team OS once (it saves its demo team in this browser), then in
  * Orbit: personal mode shows no team UI; Team mode pulls the team from Team OS, assigns with +name,
  * shows the accountability matrix and sends the team back to Team OS; Wellness logs a meal and an
@@ -50,15 +51,15 @@ try {
 
   await page.goto(`${ORBIT}#/settings`);
   await page.getByLabel('Use Team mode').waitFor();
-  check((await page.locator('aside').getByText('Team', { exact: true }).count()) === 0, 'personal mode: no Team page in the menu');
-  check((await page.locator('aside').getByText('Wellness', { exact: true }).count()) === 0, 'personal mode: no Wellness page in the menu');
+  check((await page.locator('nav[aria-label="Pages"]').getByText('Team', { exact: true }).count()) === 0, 'personal mode: no Team page in the menu');
+  check((await page.locator('nav[aria-label="Pages"]').getByText('Wellness', { exact: true }).count()) === 0, 'personal mode: no Wellness page in the menu');
   await page.goto(`${ORBIT}#/tasks`);
   check((await page.getByText('Assignee', { exact: true }).count()) === 0, 'personal mode: no Assignee column');
 
   await page.goto(`${ORBIT}#/settings`);
   await page.getByLabel('Use Team mode').click();
   await page.getByLabel('Show Wellness').click();
-  check((await page.locator('aside').getByText('Team', { exact: true }).count()) === 1, 'Team mode adds Team to the menu');
+  check((await page.locator('nav[aria-label="Pages"]').getByText('Team', { exact: true }).count()) === 1, 'Team mode adds Team to the menu');
 
   await page.goto(`${ORBIT}#/team`);
   await page.getByRole('button', { name: 'Pull from Team OS' }).first().click();
@@ -202,7 +203,7 @@ try {
   // Switching Team mode off hides it again and keeps the data.
   await page.goto(`${ORBIT}#/settings`);
   await page.getByLabel('Use Team mode').click();
-  check((await page.locator('aside').getByText('Team', { exact: true }).count()) === 0, 'Team mode off: Team leaves the menu');
+  check((await page.locator('nav[aria-label="Pages"]').getByText('Team', { exact: true }).count()) === 0, 'Team mode off: Team leaves the menu');
   check((await idb(page, 'people')).length === teamosPeople, 'Team mode off: team data is kept');
 
   check(errors.length === 0, `no page errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);

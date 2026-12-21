@@ -1,7 +1,7 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Kbd } from '@/components/ui/input';
 import { uiStore, useUI } from '@/store/ui';
-import { useNavItems, EXTRA_ITEMS } from '@/components/layout/nav';
+import { orderedNav, useNavItems, EXTRA_ITEMS } from '@/components/layout/nav';
 import { modKey } from '@/lib/utils';
 
 const GENERAL: [string, string[]][] = [
@@ -16,7 +16,7 @@ const GENERAL: [string, string[]][] = [
 ];
 
 export function ShortcutsDialog() {
-  const NAV_ITEMS = useNavItems();
+  const NAV_ITEMS = orderedNav(useNavItems());
   const open = useUI((s) => s.shortcutsOpen);
   return (
     <Dialog open={open} onOpenChange={(o) => uiStore.set({ shortcutsOpen: o })}>

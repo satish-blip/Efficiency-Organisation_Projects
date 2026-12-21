@@ -18,7 +18,7 @@ import {
   Target,
   Upload,
 } from 'lucide-react';
-import { EXTRA_ITEMS, useNavItems } from '@/components/layout/nav';
+import { EXTRA_ITEMS, orderedNav, useNavItems } from '@/components/layout/nav';
 import { ProjectDot, TaskStatusBadge } from '@/components/common/badges';
 import { useWorkspace } from '@/hooks/useData';
 import { navigate } from '@/hooks/useRoute';
@@ -38,7 +38,7 @@ const groupCls = '[&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:pb-1 
 /** Ctrl/⌘ K: global search across projects, tasks, notes and goals, plus every app command. */
 export function CommandPalette() {
   const open = useUI((s) => s.paletteOpen);
-  const NAV_ITEMS = useNavItems();
+  const NAV_ITEMS = orderedNav(useNavItems());
   const { projects, tasks, notes, goals, projectById } = useWorkspace();
   const [query, setQuery] = useState('');
   const close = () => {

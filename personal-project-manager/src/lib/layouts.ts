@@ -23,7 +23,7 @@ export const LAYOUTS: LayoutOption[] = [
     id: 'bento',
     name: 'Bento',
     tagline: 'Tiles of different sizes, with the menu across the top.',
-    details: ['Menu as pills along the top, no sidebar', 'Home: your next step in a large tile, counts, goal rings and your week'],
+    details: ['Menu as pills along the top in the same sections as the sidebar, no sidebar', 'Home: your next step in a large tile, counts, goal rings and your week'],
   },
   {
     id: 'orbits',
@@ -35,7 +35,7 @@ export const LAYOUTS: LayoutOption[] = [
     id: 'dock',
     name: 'Dock',
     tagline: 'No sidebar: tabs at the top and a floating dock at the bottom.',
-    details: ['Main pages as tabs at the top', 'A dock at the bottom with the other pages and a task box'],
+    details: ['Home, Plan and Work as tabs at the top', 'A dock at the bottom with Personal, Look back, Help! and Settings, and a task box'],
   },
 ];
 
