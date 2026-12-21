@@ -26,9 +26,9 @@ export function TopNav({ dock = false }: { dock?: boolean }) {
       <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => uiStore.set({ mobileNavOpen: true })} aria-label="Open navigation">
         <Menu />
       </Button>
-      <button onClick={() => navigate('dashboard')} className="flex shrink-0 items-center gap-2 rounded-lg pr-1 cursor-pointer" aria-label="Orbit home">
+      <button onClick={() => navigate('dashboard')} className="flex shrink-0 items-center gap-2 rounded-lg pr-1 cursor-pointer" aria-label="SS home">
         <Logo size={28} />
-        <span className="hidden text-[0.95rem] font-semibold tracking-tight sm:inline">Orbit</span>
+        <span className="hidden text-[0.95rem] font-semibold tracking-tight sm:inline">SS</span>
       </button>
       <nav aria-label="Pages" className={cn('hidden min-w-0 items-center gap-0.5 overflow-x-auto rounded-full bg-muted p-1 lg:flex', dock ? 'mx-auto' : 'ml-3')}>
         {items.map((i) => {

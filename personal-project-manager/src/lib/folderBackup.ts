@@ -2,7 +2,7 @@
  * Automatic backup to a folder the person chooses (File System Access API).
  *
  * The browser remembers the folder (its handle lives in a small IndexedDB store of its own, so
- * clearing Orbit's data in Settings never forgets it). After every change Orbit writes
+ * clearing SS's data in Settings never forgets it). After every change SS writes
  * `orbit-backup-YYYY-MM-DD.json` there (one file per day, overwritten during the day) and keeps
  * the 14 newest. Restore points (taken before big changes, or with Snapshot now) are saved there too
  * as `orbit-restore-point-…json` (10 kept), and so is Team OS's data from this browser
@@ -10,12 +10,12 @@
  * also land in the cloud.
  *
  * Works in Chrome and Edge on a computer. Safari, Firefox and phones can't write to folders:
- * there Orbit nudges for a JSON download once a week instead (see `backupNudgeDue`).
+ * there SS nudges for a JSON download once a week instead (see `backupNudgeDue`).
  */
 import { format } from 'date-fns';
 import { useSyncExternalStore } from 'react';
 
-/** The parts of the File System Access API Orbit uses (not in every TypeScript DOM lib yet). */
+/** The parts of the File System Access API SS uses (not in every TypeScript DOM lib yet). */
 interface DirHandle {
   kind: 'directory';
   name: string;
@@ -86,7 +86,7 @@ const savedAt = () => {
   }
 };
 
-/** On start-up: find the remembered folder and see whether Orbit may still write to it. */
+/** On start-up: find the remembered folder and see whether SS may still write to it. */
 export async function initFolderBackup(): Promise<FolderState> {
   if (!folderBackupSupported) return state;
   try {
@@ -186,7 +186,7 @@ function readTeamOS(): string | null {
 async function prune(dir: DirHandle) {
   const names: string[] = [];
   for await (const entry of dir.values()) if (entry.kind === 'file') names.push(entry.name);
-  // Dated names sort by date; only Orbit's own files are ever removed.
+  // Dated names sort by date; only SS's own files are ever removed.
   for (const [re, keep] of PATTERNS) for (const name of names.filter((n) => re.test(n)).sort().reverse().slice(keep)) await dir.removeEntry(name).catch(() => undefined);
 }
 
@@ -209,7 +209,7 @@ export interface FolderFile {
   at: Date;
 }
 
-/** Orbit's and Team OS's files in the backup folder, newest first (empty when there is no folder). */
+/** SS's and Team OS's files in the backup folder, newest first (empty when there is no folder). */
 export async function listFolderFiles(): Promise<FolderFile[]> {
   if (!handle || state.status !== 'on') return [];
   const out: FolderFile[] = [];
@@ -249,7 +249,7 @@ export function noteBackupDownloaded() {
 }
 
 /**
- * True when there is no folder backup and no download for a week, and Orbit hasn't asked in the
+ * True when there is no folder backup and no download for a week, and SS hasn't asked in the
  * last week. Marks the nudge as shown.
  */
 export function backupNudgeDue(): boolean {

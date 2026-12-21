@@ -1,5 +1,5 @@
 /**
- * Orbit as a Mac app (the Tauri shell in `desktop/`).
+ * SS as a Mac app (the Tauri shell in `desktop/`).
  *
  * The same web build runs inside the app. When it does, these helpers talk to the small Rust side
  * (desktop/src-tauri/src/lib.rs) so that:

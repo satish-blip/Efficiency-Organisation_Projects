@@ -81,17 +81,17 @@ npm run dev                  # run it without packaging
 ## Reminders and notifications
 
 Task and project reminders, the morning briefing and focus-timer alerts are real Mac notifications.
-The app shows them itself (`src-tauri/src/reminders.rs`): Orbit hands it the list of upcoming
+The app shows them itself (`src-tauri/src/reminders.rs`): SS hands it the list of upcoming
 reminders whenever something changes, and it checks every 10 seconds, so they come on time even
 with the window closed.
 
 - Turn them on in **Settings › Notifications**. The first one makes macOS ask once; if nothing
-  appears, allow Orbit in **System Settings › Notifications**.
-- Closing the window (red button) keeps Orbit running in the Dock; click the Dock icon to bring it
-  back. **⌘Q** quits, and then reminders stop until Orbit opens again (any that came due show then).
-- **Settings › Notifications › Open Orbit when I log in** starts it quietly in the background at
+  appears, allow SS in **System Settings › Notifications**.
+- Closing the window (red button) keeps SS running in the Dock; click the Dock icon to bring it
+  back. **⌘Q** quits, and then reminders stop until SS opens again (any that came due show then).
+- **Settings › Notifications › Open SS when I log in** starts it quietly in the background at
   login, so reminders come even if you never open it that day.
-- Clicking a notification brings Orbit to the front; it doesn't jump to the task yet.
+- Clicking a notification brings SS to the front; it doesn't jump to the task yet.
 
 ## Not in the app yet
 

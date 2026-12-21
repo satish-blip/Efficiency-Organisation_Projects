@@ -1,12 +1,12 @@
-# Builds Orbit's Mac app (personal-project-manager/desktop) on a GitHub Mac.
+# Builds SS – Sundials and Sticks' Mac app (formerly Orbit) (personal-project-manager/desktop) on a GitHub Mac.
 #
-#  - On a pull request that touches the app: builds it and attaches Orbit.dmg to the run (Artifacts).
+#  - On a pull request that touches the app: builds it and attaches SS.dmg to the run (Artifacts).
 #  - On a tag `orbit-vX.Y.Z`: also publishes a GitHub Release with the .dmg. The tag must match
 #    "version" in personal-project-manager/package.json, or the build stops.
 #  - Run it by hand from the Actions tab (Run workflow).
 #
 # GitHub Pages is served from main and is not touched by this workflow.
-name: Orbit Mac app
+name: SS Mac app
 
 on:
   workflow_dispatch:
@@ -53,7 +53,7 @@ jobs:
             echo "Tag $GITHUB_REF_NAME does not match package.json ($want)"; exit 1
           fi
 
-      - name: Build Orbit's single-file web app
+      - name: Build SS's single-file web app
         run: |
           npm ci
           npm run build:standalone
@@ -69,12 +69,12 @@ jobs:
         run: |
           v=$(node -p "require('./package.json').version")
           src=$(ls desktop/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg | head -1)
-          mkdir -p out && cp "$src" "out/Orbit-$v-mac.dmg"
-          echo "file=personal-project-manager/out/Orbit-$v-mac.dmg" >> "$GITHUB_OUTPUT"
+          mkdir -p out && cp "$src" "out/SS-$v-mac.dmg"
+          echo "file=personal-project-manager/out/SS-$v-mac.dmg" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Orbit-mac
+          name: SS-mac
           path: ${{ steps.dmg.outputs.file }}
           retention-days: 14
 
@@ -84,5 +84,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" "../${{ steps.dmg.outputs.file }}" \
-            --title "Orbit ${GITHUB_REF_NAME#orbit-v} for Mac" \
-            --notes "Download the .dmg, open it and drag Orbit into Applications (replace the old one when asked). Your data stays: it lives outside the app, and a copy is saved before the new version first opens."
+            --title "SS – Sundials and Sticks ${GITHUB_REF_NAME#orbit-v} for Mac" \
+            --notes "Download the .dmg, open it and drag SS into Applications (replace the old one when asked; if you still have the old Orbit app, you can delete it once SS opens with your data). Your data stays: it lives outside the app, and a copy is saved before the new version first opens."

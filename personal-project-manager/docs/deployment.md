@@ -3,7 +3,7 @@
 ## GitHub Pages (this repository)
 
 The repository publishes GitHub Pages straight from the `main` branch root, with no Actions
-workflow. Orbit's production build is committed in `personal-project-manager/app/`, so merging to
+workflow. SS's production build is committed in `personal-project-manager/app/`, so merging to
 `main` is all it takes to go live at:
 
 https://satish-blip.github.io/Efficiency-Organisation_Projects/personal-project-manager/app/
@@ -15,7 +15,7 @@ cd personal-project-manager
 npm install
 npm run build:all          # refreshes app/ and download/orbit-standalone.html
 git add app download src
-git commit -m "Orbit: <change>"
+git commit -m "SS: <change>"
 git push                   # then merge the pull request into main
 ```
 

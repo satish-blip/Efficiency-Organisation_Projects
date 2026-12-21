@@ -13,12 +13,12 @@ import type { Project, Task } from '@/types/models';
 
 /**
  * Reminders for tasks and projects, shown as notifications on the computer (and as a message in
- * Orbit). They are checked every 20 seconds while Orbit is open in a tab or as an installed app;
- * a reminder that came due while Orbit was closed shows the next time it opens. The morning
+ * SS). They are checked every 20 seconds while SS is open in a tab or as an installed app;
+ * a reminder that came due while SS was closed shows the next time it opens. The morning
  * briefing notification works the same way.
  *
  * In the Mac app the app itself shows the notifications (desktop/src-tauri/src/reminders.rs):
- * Orbit hands it the upcoming list, so they arrive on time even with the window closed. The
+ * SS hands it the upcoming list, so they arrive on time even with the window closed. The
  * in-app messages still come from here.
  */
 
@@ -71,7 +71,7 @@ export async function ensureNotifications(): Promise<boolean> {
     updateSettings({ notifications: true });
     return true;
   }
-  toast('Reminders will show inside Orbit only', { description: 'Allow notifications for this site in your browser to get them on your computer.' });
+  toast('Reminders will show inside SS only', { description: 'Allow notifications for this site in your browser to get them on your computer.' });
   return false;
 }
 
@@ -96,16 +96,16 @@ export function upcoming(tasks: Task[], projects: Project[], progress: Parameter
   const out: ScheduledReminder[] = [
     ...tasks
       .filter((x) => x.status !== 'done' && keep(x))
-      .map((x) => ({ key: reminderKey(x), at: at(x.reminderAt!), title: `Reminder: ${x.title}`, body: 'Task in Orbit' })),
+      .map((x) => ({ key: reminderKey(x), at: at(x.reminderAt!), title: `Reminder: ${x.title}`, body: 'Task in SS' })),
     ...projects
       .filter((x) => !['completed', 'cancelled'].includes(x.status) && keep(x))
-      .map((x) => ({ key: reminderKey(x), at: at(x.reminderAt!), title: `Reminder: ${x.name}`, body: 'Project in Orbit' })),
+      .map((x) => ({ key: reminderKey(x), at: at(x.reminderAt!), title: `Reminder: ${x.name}`, body: 'Project in SS' })),
   ].filter((r) => Number.isFinite(r.at));
   if (s.briefingNotify) {
     const [h, m] = s.briefingTime.split(':').map(Number);
     for (const day of [now, addDays(now, 1)]) {
       const when = setMinutes(setHours(startOfDay(day), h || 0), m || 0);
-      out.push({ key: `briefing@${format(day, 'yyyy-MM-dd')}`, at: when.getTime(), title: 'Your day in Orbit', body: briefingSummary(buildBriefing(tasks, projects, progress, s.dailyHours, when)) });
+      out.push({ key: `briefing@${format(day, 'yyyy-MM-dd')}`, at: when.getTime(), title: 'Your day in SS', body: briefingSummary(buildBriefing(tasks, projects, progress, s.dailyHours, when)) });
     }
   }
   return out;
@@ -129,7 +129,7 @@ export function useReminders() {
           toast(`${all.length} reminders`, { description: all.map((a) => a.title).slice(0, 3).join(' · '), action: { label: 'Briefing', onClick: () => navigate('briefing') } });
         } else
           for (const a of all) {
-            if (!isDesktop) void notify(`Reminder: ${a.title}`, `${a.kind} in Orbit · click to open`, `orbit-${a.title}`, a.open);
+            if (!isDesktop) void notify(`Reminder: ${a.title}`, `${a.kind} in SS · click to open`, `orbit-${a.title}`, a.open);
             toast(`Reminder: ${a.title}`, { description: a.kind, action: { label: 'Open', onClick: a.open } });
           }
       }
@@ -145,7 +145,7 @@ export function useReminders() {
       }
       if (s.briefingNotify && format(now, 'HH:mm') >= s.briefingTime && !shownToday) {
         const b = buildBriefing(tasks, projects, progress, s.dailyHours, now);
-        if (!isDesktop) void notify('Your day in Orbit', briefingSummary(b), 'orbit-briefing', () => navigate('briefing'));
+        if (!isDesktop) void notify('Your day in SS', briefingSummary(b), 'orbit-briefing', () => navigate('briefing'));
       }
       if (isDesktop) void scheduleReminders(upcoming(tasks, projects, progress, now));
     };

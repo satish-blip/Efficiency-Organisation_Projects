@@ -1,6 +1,13 @@
-# Orbit: Personal Project & Goal Manager
+# SS – Sundials and Sticks
 
-Orbit is a personal work operating system for one professional: projects, tasks, goals, notes,
+<img src="public/icon-512.png" alt="SS app icon: the sun, a stick in the ground and its shadow" width="96" align="right">
+
+Personal Project & Goal Manager, formerly called **Orbit**. The name comes from how people kept
+time before clocks: the shadow of a stick or sundial, and notches cut into a tally stick.
+Renaming changed only what you see: data, backups and storage keys still use `orbit`, so
+everything saved by Orbit opens in SS as it is.
+
+SS is a personal work operating system for one professional: projects, tasks, goals, notes,
 time tracking and reviews in one fast, offline-first app. It is designed to replace spreadsheets,
 notebooks and scattered to-do lists for someone juggling work delivery, AI/ML learning,
 certifications, research and long-term career goals.
@@ -44,7 +51,7 @@ Everything you enter stays in your browser (IndexedDB). There is no backend and 
 | **Search & commands** | Global search across projects, tasks, notes and goals; command palette (`Ctrl/⌘ K`), quick add with natural syntax, keyboard shortcuts |
 | **Data** | IndexedDB storage, automatic LocalStorage snapshots, JSON and CSV import/export, restore points |
 | **PWA** | Installable, works offline, app icons, local notifications, mobile-friendly, light and dark mode |
-| **Mac app** | Orbit as a real Mac app, with backup files on disk and a copy before every update: see [desktop/](desktop/README.md) |
+| **Mac app** | SS as a real Mac app, with backup files on disk and a copy before every update: see [desktop/](desktop/README.md) |
 
 ## Quick start
 
@@ -89,7 +96,7 @@ vite-plugin-pwa (Workbox) · vite-plugin-singlefile.
 
 ## Privacy
 
-Orbit has no server. Data is stored in your browser's IndexedDB, with automatic snapshots in
+SS has no server. Data is stored in your browser's IndexedDB, with automatic snapshots in
 LocalStorage. Clearing site data in your browser deletes both, so keep a copy outside the browser:
 pick a **Backup folder** (Chrome/Edge; a OneDrive or Google Drive folder syncs it to the cloud) or
 download a JSON backup (**Settings → Data & backups**). Notifications are local and never leave the device.

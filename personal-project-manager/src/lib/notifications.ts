@@ -28,7 +28,7 @@ export function notificationsReady(): boolean {
 }
 
 /**
- * Show a notification on the computer. `onClick` runs when it is clicked (the Orbit window is
+ * Show a notification on the computer. `onClick` runs when it is clicked (the SS window is
  * brought to the front first). Desktop browsers show page notifications directly; where they are
  * refused (some mobile browsers), the service worker shows it instead.
  */
@@ -71,7 +71,7 @@ export type TestResult = 'shown' | 'sent' | 'blocked' | 'unsupported' | 'failed'
  */
 export async function testNotification(): Promise<TestResult> {
   if (!notificationsSupported()) return 'unsupported';
-  const title = 'Orbit notifications are on';
+  const title = 'SS notifications are on';
   if (isDesktop) {
     return notifyNow(title, 'You will be reminded about due work and focus sessions, even with the window closed.').then(
       () => 'sent' as const,

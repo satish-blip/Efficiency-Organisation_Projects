@@ -79,7 +79,7 @@ export async function saveLine(l: Omit<ReportingLine, 'id'>): Promise<void> {
 export const deleteLine = (id: ID) => db.reportingLines.delete(id);
 
 /**
- * Make an Orbit task for every open follow-up and action item that has none yet, so they land on
+ * Make an SS task for every open follow-up and action item that has none yet, so they land on
  * Today and in Tasks, and keep the done state in step both ways.
  */
 export async function syncLinkedTasks(): Promise<number> {

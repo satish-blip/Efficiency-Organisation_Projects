@@ -39,7 +39,7 @@
 
 ## Quick add syntax
 
-Type naturally and Orbit picks out the details (the "Understood" line shows what it found):
+Type naturally and SS picks out the details (the "Understood" line shows what it found):
 
 ```
 Draft abstract @conference #writing !high ~1h30m next fri // start from the outline
@@ -60,7 +60,7 @@ Draft abstract @conference #writing !high ~1h30m next fri // start from the outl
 ## Finding your way
 
 - The Dashboard leads with **Up next**: tick the circle to mark a task done (with Undo). Stats sit
-  below, and charts are under **Insights and charts** (opens on click; Orbit remembers).
+  below, and charts are under **Insights and charts** (opens on click; SS remembers).
 - The Tasks page shows the common filters (status, priority, project); **More filters** adds
   category, tags, owner, dates and completion. When grouped by project, the table drops the
   repeated Project column.
@@ -113,7 +113,7 @@ Completing the task creates the next occurrence with shifted dates.
 
 For work that comes round every period (month-end reporting, a weekly review, a quarterly
 valuation), turn on **Repeat this project** in the project editor and pick **week, month, quarter
-or year**. Orbit names the project after its period (for example "Monthly reporting · Dec 2026")
+or year**. SS names the project after its period (for example "Monthly reporting · Dec 2026")
 and, when the next period starts, creates the next one by itself: same details, the same tasks
 reset to Todo, and every date moved on one period. Dependencies and goal links are carried over.
 
@@ -121,7 +121,7 @@ reset to Todo, and every date moved on one period. Dependencies and goal links a
 - **Stop after** ends the series on a date. **Stop repeating** on the project page ends it now.
 - **Create next now** on the project page makes the next period straight away.
 - If the start date is in the past, saving creates the periods that have already begun.
-- Orbit checks when it opens, every hour while open and when you come back to it, so periods
+- SS checks when it opens, every hour while open and when you come back to it, so periods
   missed while it was closed are caught up.
 - A task's own **Recurring** setting is switched off in the copies, because the whole project
   repeats.
@@ -243,10 +243,10 @@ Give any task or project a reminder under **Remind me** in its editor: one click
 with a reminder show a small bell.
 
 When it is time, a notification appears on your computer (click it to open the task or project)
-and a message appears in Orbit. The first reminder you set asks your browser to allow
-notifications. Reminders are checked while Orbit is open, in a tab or as an installed app (it can
-sit minimised); one that came due while Orbit was closed shows when you next open it. Browsers
-cannot wake a closed web page, so install Orbit (the install button in Settings) and leave it
+and a message appears in SS. The first reminder you set asks your browser to allow
+notifications. Reminders are checked while SS is open, in a tab or as an installed app (it can
+sit minimised); one that came due while SS was closed shows when you next open it. Browsers
+cannot wake a closed web page, so install SS (the install button in Settings) and leave it
 running for reminders through the day.
 
 ## Daily briefing
@@ -285,7 +285,7 @@ opening the full form.
 
 ## Start fresh
 
-Orbit opens with sample data so you can explore. **Start fresh** (dashboard, Settings → Data &
+SS opens with sample data so you can explore. **Start fresh** (dashboard, Settings → Data &
 backups, or `Ctrl/⌘ K` → "Start fresh") removes every project, task, goal, note and time entry,
 keeps a restore point, and lets you enter your name, one long-term goal and your first projects:
 type names one per line and/or tick templates. New projects are linked to the goal. Preferences
@@ -294,12 +294,12 @@ type names one per line and/or tick templates. New projects are linked to the go
 ## Backups
 
 **Backup folder** (Chrome and Edge on a computer): **Settings → Data & backups → Choose folder**.
-Orbit then saves `orbit-backup-YYYY-MM-DD.json` there a few seconds after every change (one file
+SS then saves `orbit-backup-YYYY-MM-DD.json` there a few seconds after every change (one file
 a day, the newest 14 kept). Pick a OneDrive, Google Drive, Dropbox or iCloud Drive folder and the
 backups reach the cloud too. After a browser restart the browser may ask again: press **Allow** on
 the "Backups to your folder are paused" message. Safari, Firefox and phones can't write to a
-folder; there Orbit reminds you once a week to download a JSON backup.
+folder; there SS reminds you once a week to download a JSON backup.
 
-Orbit writes a snapshot to LocalStorage a few seconds after every change, plus an hourly restore
+SS writes a snapshot to LocalStorage a few seconds after every change, plus an hourly restore
 point (five kept). Use **Settings → Data & backups** to export JSON/CSV, import, restore a
 snapshot, or make storage persistent so the browser does not evict it.
