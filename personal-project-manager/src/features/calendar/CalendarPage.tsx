@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import FullCalendar from '@fullcalendar/react';
 import dayGridPlugin from '@fullcalendar/daygrid';
 import timeGridPlugin from '@fullcalendar/timegrid';
@@ -34,6 +34,7 @@ export default function CalendarPage() {
   const [projectIds, setProjectIds] = usePersistentState<string[]>('calendar-projects', []);
   const [showSpans, setShowSpans] = usePersistentState('calendar-spans', false);
   const [showDone, setShowDone] = usePersistentState('calendar-done', true);
+  const [visibleRange, setVisibleRange] = useState<{ start: string; end: string } | null>(null);
   const ref = useRef<FullCalendar>(null);
   const trayRef = useRef<HTMLDivElement>(null);
   const [trayTab, setTrayTab] = usePersistentState<'none' | 'overdue'>('calendar-tray', 'none');
@@ -76,11 +77,13 @@ export default function CalendarPage() {
 
   const events = useMemo<EventInput[]>(() => {
     const inScope = (pid: string | null) => !projectIds.length || projectIds.includes(pid ?? 'none');
+    const inWindow = (start: string, end: string) => !visibleRange || (end >= visibleRange.start && start <= visibleRange.end);
     const out: EventInput[] = [];
     tasks.forEach((t) => {
       if (!t.dueDate || !inScope(t.projectId) || (!showDone && t.status === 'done')) return;
-      const color = t.milestone ? '#d4a017' : (t.projectId && projectById.get(t.projectId)?.color) || '#8b8d98';
       const spanStart = showSpans && t.startDate && t.startDate < t.dueDate ? t.startDate : t.dueDate;
+      if (!inWindow(spanStart, t.dueDate)) return;
+      const color = t.milestone ? '#d4a017' : (t.projectId && projectById.get(t.projectId)?.color) || '#8b8d98';
       out.push({
         id: `task:${t.id}`,
         title: `${t.milestone ? '◆ ' : ''}${t.status === 'done' ? '✓ ' : ''}${t.title}`,
@@ -98,6 +101,8 @@ export default function CalendarPage() {
     // Time slots planned on Today show at their time in the week and day views.
     tasks.forEach((t) => {
       if (!t.scheduledAt || !inScope(t.projectId) || (!showDone && t.status === 'done')) return;
+      const day = t.scheduledAt.slice(0, 10);
+      if (!inWindow(day, day)) return;
       const color = (t.projectId && projectById.get(t.projectId)?.color) || '#6e56cf';
       const start = new Date(`${t.scheduledAt}:00`);
       out.push({
@@ -116,6 +121,7 @@ export default function CalendarPage() {
     });
     projects.forEach((p) => {
       if (!p.endDate || !inScope(p.id) || p.status === 'cancelled') return;
+      if (!inWindow(p.endDate, p.endDate)) return;
       out.push({
         id: `project:${p.id}`,
         title: `⚑ ${p.name} deadline`,
@@ -130,7 +136,7 @@ export default function CalendarPage() {
       });
     });
     return out;
-  }, [tasks, projects, projectById, projectIds, showSpans, showDone]);
+  }, [tasks, projects, projectById, projectIds, showSpans, showDone, visibleRange]);
 
   const onClick = (arg: EventClickArg) => {
     const { kind, id } = arg.event.extendedProps as { kind: string; id: string };
@@ -221,6 +227,7 @@ export default function CalendarPage() {
           height="auto"
           dayMaxEvents={4}
           events={events}
+          datesSet={(arg) => setVisibleRange({ start: toISODate(addDays(arg.start, -7)), end: toISODate(addDays(arg.end, 7)) })}
           editable
           eventResizableFromStart
           eventClick={onClick}

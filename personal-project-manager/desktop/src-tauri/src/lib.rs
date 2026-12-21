@@ -14,13 +14,24 @@
 
 mod reminders;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io::Write;
 use std::path::PathBuf;
 use std::process::Command;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::SystemTime;
 use tauri::{AppHandle, Manager};
+
+#[cfg(unix)]
+use std::os::unix::fs::PermissionsExt;
+
+static TMP_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+#[derive(Deserialize)]
+struct BackupHeader {
+    app: String,
+}
 
 const DAILY_PREFIX: &str = "orbit-backup-";
 const PRE_UPDATE_PREFIX: &str = "orbit-before-update-";
@@ -48,16 +59,63 @@ fn clean(label: &str) -> String {
         .collect()
 }
 
-/// Write to a temporary file first and then rename it, so a crash mid-write never leaves a
-/// half-written backup in place of a good one.
+/// Write to a unique temporary file first and then rename it, so a crash or concurrent write
+/// never leaves a half-written backup in place of a good one.
 fn write_atomic(path: &PathBuf, text: &str) -> Result<(), String> {
-    let tmp = path.with_extension("json.tmp");
+    let seq = TMP_COUNTER.fetch_add(1, Ordering::Relaxed);
+    let pid = std::process::id();
+    let file_name = path.file_name().and_then(|n| n.to_str()).unwrap_or("backup");
+    let tmp = path.with_file_name(format!("{file_name}.{pid}.{seq}.tmp"));
     {
         let mut f = fs::File::create(&tmp).map_err(|e| e.to_string())?;
+        #[cfg(unix)]
+        {
+            let _ = f.set_permissions(fs::Permissions::from_mode(0o600));
+        }
         f.write_all(text.as_bytes()).map_err(|e| e.to_string())?;
         f.sync_all().map_err(|e| e.to_string())?;
     }
     fs::rename(&tmp, path).map_err(|e| e.to_string())
+}
+
+fn is_valid_backup_json(json: &str) -> Result<(), String> {
+    let header: BackupHeader = serde_json::from_str(json).map_err(|e| format!("Not valid JSON: {e}"))?;
+    if header.app != "orbit" {
+        return Err("Not an Orbit backup".into());
+    }
+    Ok(())
+}
+
+fn is_valid_backup_name(name: &str) -> bool {
+    clean(name) == name
+        && name.ends_with(".json")
+        && (name.starts_with(DAILY_PREFIX) || name.starts_with(PRE_UPDATE_PREFIX))
+}
+
+fn has_allowed_export_ext(name: &str) -> bool {
+    let Some((stem, ext)) = name.rsplit_once('.') else {
+        return false;
+    };
+    if stem.is_empty() || stem.chars().all(|c| c == '.') {
+        return false;
+    }
+    matches!(ext.to_ascii_lowercase().as_str(), "json" | "csv" | "md" | "txt")
+}
+
+fn is_safe_release_url(url: &str) -> bool {
+    let Some(rest) = url.strip_prefix(RELEASES_PREFIX) else {
+        return false;
+    };
+    if !rest.is_empty() && !matches!(rest.as_bytes()[0], b'/' | b'?' | b'#') {
+        return false;
+    }
+    if url.contains("..") || url.contains('\\') || url.contains('@') {
+        return false;
+    }
+    url.chars().all(|c| {
+        c.is_ascii_alphanumeric()
+            || matches!(c, '-' | '.' | '_' | '~' | ':' | '/' | '?' | '#' | '=' | '&' | '%' | '+')
+    })
 }
 
 /// Keep the newest `keep` files that start with `prefix` (names sort by date).
@@ -83,22 +141,23 @@ fn prune(dir: &PathBuf, prefix: &str, keep: usize) {
 }
 
 #[tauri::command]
-fn save_backup(app: AppHandle, kind: String, label: String, json: String) -> Result<String, String> {
-    // Never write something that is not an Orbit backup over a good file.
-    let parsed: serde_json::Value = serde_json::from_str(&json).map_err(|e| format!("Not valid JSON: {e}"))?;
-    if parsed.get("app").and_then(|v| v.as_str()) != Some("orbit") {
-        return Err("Not an Orbit backup".into());
-    }
-    let dir = backup_dir(&app)?;
-    let (prefix, keep) = if kind == "pre-update" {
-        (PRE_UPDATE_PREFIX, KEEP_PRE_UPDATE)
-    } else {
-        (DAILY_PREFIX, KEEP_DAILY)
-    };
-    let path = dir.join(format!("{prefix}{}.json", clean(&label)));
-    write_atomic(&path, &json)?;
-    prune(&dir, prefix, keep);
-    Ok(path.to_string_lossy().into_owned())
+async fn save_backup(app: AppHandle, kind: String, label: String, json: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        // Never write something that is not an Orbit backup over a good file.
+        is_valid_backup_json(&json)?;
+        let dir = backup_dir(&app)?;
+        let (prefix, keep) = if kind == "pre-update" {
+            (PRE_UPDATE_PREFIX, KEEP_PRE_UPDATE)
+        } else {
+            (DAILY_PREFIX, KEEP_DAILY)
+        };
+        let path = dir.join(format!("{prefix}{}.json", clean(&label)));
+        write_atomic(&path, &json)?;
+        prune(&dir, prefix, keep);
+        Ok(path.to_string_lossy().into_owned())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[derive(Serialize)]
@@ -128,39 +187,73 @@ fn iso(t: SystemTime) -> String {
 }
 
 #[tauri::command]
-fn list_backups(app: AppHandle) -> Result<Vec<BackupInfo>, String> {
-    let dir = backup_dir(&app)?;
-    let mut out = Vec::new();
-    for e in fs::read_dir(&dir).map_err(|e| e.to_string())?.flatten() {
-        let name = e.file_name().to_string_lossy().into_owned();
-        let kind = if name.starts_with(DAILY_PREFIX) {
-            "daily"
-        } else if name.starts_with(PRE_UPDATE_PREFIX) {
-            "pre-update"
-        } else {
-            continue;
-        };
-        if !name.ends_with(".json") {
-            continue;
+async fn list_backups(app: AppHandle) -> Result<Vec<BackupInfo>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let dir = backup_dir(&app)?;
+        let mut out = Vec::new();
+        for e in fs::read_dir(&dir).map_err(|e| e.to_string())?.flatten() {
+            let name = e.file_name().to_string_lossy().into_owned();
+            let kind = if name.starts_with(DAILY_PREFIX) {
+                "daily"
+            } else if name.starts_with(PRE_UPDATE_PREFIX) {
+                "pre-update"
+            } else {
+                continue;
+            };
+            if !name.ends_with(".json") {
+                continue;
+            }
+            let meta = e.metadata().map_err(|e| e.to_string())?;
+            out.push(BackupInfo {
+                name,
+                kind,
+                modified: iso(meta.modified().unwrap_or(SystemTime::UNIX_EPOCH)),
+                bytes: meta.len(),
+            });
         }
-        let meta = e.metadata().map_err(|e| e.to_string())?;
-        out.push(BackupInfo {
-            name,
-            kind,
-            modified: iso(meta.modified().unwrap_or(SystemTime::UNIX_EPOCH)),
-            bytes: meta.len(),
-        });
-    }
-    out.sort_by(|a, b| b.modified.cmp(&a.modified));
-    Ok(out)
+        out.sort_by(|a, b| b.modified.cmp(&a.modified));
+        Ok(out)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn read_backup(app: AppHandle, name: String) -> Result<String, String> {
-    if clean(&name) != name || !name.ends_with(".json") {
-        return Err("Bad file name".into());
-    }
-    fs::read_to_string(backup_dir(&app)?.join(name)).map_err(|e| e.to_string())
+async fn read_backup(app: AppHandle, name: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        if !is_valid_backup_name(&name) {
+            return Err("Bad file name".into());
+        }
+        fs::read_to_string(backup_dir(&app)?.join(name)).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn clear_backups(app: AppHandle) -> Result<usize, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut removed = 0usize;
+        if let Ok(dir) = backup_dir(&app) {
+            if let Ok(entries) = fs::read_dir(&dir) {
+                for e in entries.flatten() {
+                    let name = e.file_name().to_string_lossy().into_owned();
+                    if is_valid_backup_name(&name) && fs::remove_file(e.path()).is_ok() {
+                        removed += 1;
+                    }
+                }
+            }
+        }
+        if let Ok(app_dir) = app.path().app_data_dir() {
+            let shown = app_dir.join("reminders-shown.json");
+            if shown.exists() {
+                let _ = fs::remove_file(shown);
+            }
+        }
+        Ok(removed)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 fn reveal(path: &PathBuf) -> Result<(), String> {
@@ -183,32 +276,36 @@ fn open_backup_folder(app: AppHandle) -> Result<(), String> {
     r.map(|_| ()).map_err(|e| e.to_string())
 }
 
-/// Exports (JSON, CSV, Markdown) go to ~/Downloads, never over an existing file.
+/// Exports (JSON, CSV, Markdown, text) go to ~/Downloads, never over an existing file.
 #[tauri::command]
-fn save_download(app: AppHandle, filename: String, content: String) -> Result<String, String> {
-    let name = clean(&filename);
-    if name.is_empty() {
-        return Err("Bad file name".into());
-    }
-    let dir = app.path().download_dir().map_err(|e| e.to_string())?;
-    let (stem, ext) = match name.rsplit_once('.') {
-        Some((s, e)) => (s.to_string(), format!(".{e}")),
-        None => (name.clone(), String::new()),
-    };
-    let mut path = dir.join(&name);
-    let mut n = 2;
-    while path.exists() {
-        path = dir.join(format!("{stem} ({n}){ext}"));
-        n += 1;
-    }
-    fs::write(&path, content).map_err(|e| e.to_string())?;
-    let _ = reveal(&path);
-    Ok(path.to_string_lossy().into_owned())
+async fn save_download(app: AppHandle, filename: String, content: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let name = clean(&filename);
+        if name.is_empty() || !has_allowed_export_ext(&name) {
+            return Err("Only .json, .csv, .md, and .txt exports can be saved".into());
+        }
+        let dir = app.path().download_dir().map_err(|e| e.to_string())?;
+        let (stem, ext) = match name.rsplit_once('.') {
+            Some((s, e)) => (s.to_string(), format!(".{e}")),
+            None => (name.clone(), String::new()),
+        };
+        let mut path = dir.join(&name);
+        let mut n = 2;
+        while path.exists() {
+            path = dir.join(format!("{stem} ({n}){ext}"));
+            n += 1;
+        }
+        fs::write(&path, content).map_err(|e| e.to_string())?;
+        let _ = reveal(&path);
+        Ok(path.to_string_lossy().into_owned())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
 fn open_release_page(url: String) -> Result<(), String> {
-    if !url.starts_with(RELEASES_PREFIX) || url.chars().any(|c| c.is_whitespace()) {
+    if !is_safe_release_url(&url) {
         return Err("Only Orbit's release page can be opened".into());
     }
     #[cfg(target_os = "macos")]
@@ -259,6 +356,7 @@ pub fn run() {
             save_backup,
             list_backups,
             read_backup,
+            clear_backups,
             open_backup_folder,
             save_download,
             open_release_page,
@@ -297,5 +395,44 @@ mod tests {
         assert_eq!(iso(SystemTime::UNIX_EPOCH), "1970-01-01T00:00:00Z");
         let t = SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_798_243_200); // 2026-12-26
         assert_eq!(&iso(t)[..10], "2026-12-26");
+    }
+
+    #[test]
+    fn export_extension_allowlist() {
+        assert!(has_allowed_export_ext("orbit-backup-2026-12-21.json"));
+        assert!(has_allowed_export_ext("tasks.CSV"));
+        assert!(has_allowed_export_ext("report.md"));
+        assert!(has_allowed_export_ext("notes.txt"));
+        assert!(!has_allowed_export_ext("payload.command"));
+        assert!(!has_allowed_export_ext("run.bat"));
+        assert!(!has_allowed_export_ext("install.exe"));
+        assert!(!has_allowed_export_ext("..json"));
+        assert!(!has_allowed_export_ext("noext"));
+    }
+
+    #[test]
+    fn backup_name_prefix_validation() {
+        assert!(is_valid_backup_name("orbit-backup-2026-12-21.json"));
+        assert!(is_valid_backup_name("orbit-before-update-from-1.0.0-to-1.1.0.json"));
+        assert!(!is_valid_backup_name("other.json"));
+        assert!(!is_valid_backup_name("../orbit-backup-2026-12-21.json"));
+        assert!(!is_valid_backup_name("orbit-backup-2026-12-21.txt"));
+    }
+
+    #[test]
+    fn release_url_rejects_traversal_and_injections() {
+        assert!(is_safe_release_url(RELEASES_PREFIX));
+        assert!(is_safe_release_url("https://github.com/satish-blip/Efficiency-Organisation_Projects/releases/tag/SS-v1.0.0"));
+        assert!(!is_safe_release_url("https://github.com/satish-blip/Efficiency-Organisation_Projects/releases/../../../evil/repo"));
+        assert!(!is_safe_release_url("https://github.com/satish-blip/Efficiency-Organisation_Projects/releases.evil.com/x"));
+        assert!(!is_safe_release_url("https://github.com/satish-blip/Efficiency-Organisation_Projects/releases/tag/x y"));
+        assert!(!is_safe_release_url("https://github.com/satish-blip/Efficiency-Organisation_Projects/releases/tag/\"calc\""));
+    }
+
+    #[test]
+    fn backup_header_validation() {
+        assert!(is_valid_backup_json(r#"{"app":"orbit","projects":[],"tasks":[]}"#).is_ok());
+        assert!(is_valid_backup_json(r#"{"app":"other","projects":[]}"#).is_err());
+        assert!(is_valid_backup_json("not json").is_err());
     }
 }

@@ -1,9 +1,10 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Bold, Code, Columns2, Eye, Heading2, Image, Italic, Link2, List, ListChecks, ListOrdered, Pencil, Quote, Table } from 'lucide-react';
 import { Segmented } from '@/components/ui/tabs';
 import { Tooltip } from '@/components/ui/tooltip';
 import { renderMarkdown, toggleTaskItem } from '@/lib/markdown';
 import { cn, readFileAsDataURL } from '@/lib/utils';
+import { isBlobRef, resolveBlobUrl, saveBlob } from '@/db/blobs';
 import { toast } from '@/store/toast';
 import { highlightMentions } from '@/lib/asks';
 
@@ -34,12 +35,31 @@ export function MarkdownEditor({
 }) {
   const [mode, setMode] = useState<Mode>(defaultMode);
   const ref = useRef<HTMLTextAreaElement>(null);
+  const previewRef = useRef<HTMLDivElement>(null);
   const imageInput = useRef<HTMLInputElement>(null);
   const html = useMemo(() => {
     if (mode === 'write') return '';
     const out = renderMarkdown(withoutRepeatedTitle(value, title) || '*Nothing to preview yet.*');
     return people?.length ? highlightMentions(out, people) : out;
   }, [value, mode, title, people]);
+
+  // Lazily resolve out-of-line orbit-blob:// image references in the rendered preview.
+  useEffect(() => {
+    const el = previewRef.current;
+    if (!el || !html.includes('orbit-blob://')) return;
+    let cancelled = false;
+    const imgs = Array.from(el.querySelectorAll<HTMLImageElement>('img[src^="orbit-blob://"]'));
+    for (const img of imgs) {
+      const src = img.getAttribute('src');
+      if (!src || !isBlobRef(src)) continue;
+      void resolveBlobUrl(src).then((dataUrl) => {
+        if (!cancelled && dataUrl) img.src = dataUrl;
+      });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [html]);
 
   const wrap = (before: string, after = before, placeholder = 'text') => {
     const ta = ref.current;
@@ -79,8 +99,9 @@ export function MarkdownEditor({
       toast('Image is larger than 2 MB', { tone: 'error', description: 'Use a smaller image or link to it instead.' });
       return;
     }
-    const url = await readFileAsDataURL(file);
-    insert(`\n![${file.name}](${url})\n`);
+    const dataUrl = await readFileAsDataURL(file);
+    const blobRef = await saveBlob(dataUrl, file.type || 'image/png', file.size);
+    insert(`\n![${file.name}](${blobRef})\n`);
   };
 
   const tools = [
@@ -98,6 +119,7 @@ export function MarkdownEditor({
 
   const preview = (
     <div
+      ref={previewRef}
       className="prose-orbit min-w-0 overflow-y-auto px-4 py-3"
       style={{ minHeight }}
       onClick={(e) => {

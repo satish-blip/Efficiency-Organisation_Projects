@@ -253,6 +253,15 @@ export interface SavedView {
   createdAt: ISODateTime;
 }
 
+/** Out-of-line binary/image blob stored in Dexie v3 `blobs` table. */
+export interface StoredBlob {
+  id: ID;
+  mime: string;
+  size: number;
+  data: string;
+  createdAt: ISODateTime;
+}
+
 /** Full export format used by JSON backup and restore. */
 export interface BackupFile {
   app: 'orbit';
@@ -264,6 +273,8 @@ export interface BackupFile {
   notes: Note[];
   timeEntries: TimeEntry[];
   savedViews: SavedView[];
+  /** Out-of-line binary blobs (added in schemaVersion 3; absent in older backups). */
+  blobs?: StoredBlob[];
   /** Team mode and Wellness tables (absent in older backups). */
   people?: Person[];
   teamUnits?: TeamUnit[];

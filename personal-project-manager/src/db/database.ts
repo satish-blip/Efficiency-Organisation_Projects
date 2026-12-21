@@ -7,11 +7,11 @@
  * and saved to the LocalStorage backup, so the app keeps working everywhere.
  */
 import Dexie, { type Table } from 'dexie';
-import type { Goal, Note, Project, SavedView, Task, TimeEntry } from '@/types/models';
+import type { Goal, Note, Project, SavedView, StoredBlob, Task, TimeEntry } from '@/types/models';
 import type { Feedback, Meeting, Person, ReportingLine, TeamUnit } from '@/types/team';
 import type { Activity, Meal, MyFood } from '@/types/wellness';
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 /** Tables added in version 2 (Team mode and Wellness). Backups carry them when present. */
 export const EXTRA_TABLES = ['people', 'teamUnits', 'reportingLines', 'feedback', 'meetings', 'meals', 'activities', 'foods'] as const;
@@ -33,6 +33,7 @@ export class OrbitDB extends Dexie {
   meals!: Table<Meal, string>;
   activities!: Table<Activity, string>;
   foods!: Table<MyFood, string>;
+  blobs!: Table<StoredBlob, string>;
 
   constructor(options?: ConstructorParameters<typeof Dexie>[1]) {
     super('orbit', options);
@@ -56,6 +57,10 @@ export class OrbitDB extends Dexie {
       meals: 'id, date',
       activities: 'id, date',
       foods: 'id, name',
+    });
+    // Version 3 adds out-of-line blob storage; existing tables and records are untouched.
+    this.version(3).stores({
+      blobs: 'id, mime, size, createdAt',
     });
   }
 }
