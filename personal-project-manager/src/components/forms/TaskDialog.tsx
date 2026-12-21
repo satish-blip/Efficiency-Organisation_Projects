@@ -16,7 +16,7 @@ import { db } from '@/db/database';
 import { dayShift, deleteTasks, deleteTimeEntry, logTime, newNote, newTask, saveNote, saveTask } from '@/db/repository';
 import { navigate } from '@/hooks/useRoute';
 import { excerpt } from '@/lib/markdown';
-import { PRIORITY_META, TASK_STATUS_META } from '@/lib/constants';
+import { PRIORITY_META, PROJECT_COLORS, TASK_STATUS_META } from '@/lib/constants';
 import { PRIORITIES, TASK_STATUSES, type Attachment, type Priority, type RecurrenceFrequency, type Task, type TaskStatus } from '@/types/models';
 import { findLoop, upstreamOf } from '@/lib/dependencies';
 import { downloadAttachment, isSafeFileUrl, isSafeLinkUrl } from '@/lib/attachments';
@@ -220,6 +220,42 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
             <NativeSelect value={draft.priority} onChange={(v: Priority) => set({ priority: v, priorityOverride: true })} options={PRIORITIES.map((p) => ({ value: p, label: PRIORITY_META[p].label }))} />
           </Field>
           <AssigneeField task={draft} onChange={set} />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-medium text-muted-foreground">Colour</span>
+          {(() => {
+            const inherited =
+              (draft.projectId && projects.find((p) => p.id === draft.projectId)?.color) ||
+              (draft.goalId && goals.find((g) => g.id === draft.goalId)?.color) ||
+              '#8b8d98';
+            return (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => set({ color: null })}
+                  className={cn(
+                    'inline-flex h-6 items-center gap-1.5 rounded-md border px-2 text-[0.7rem] font-medium cursor-pointer',
+                    !draft.color ? 'border-foreground/50 bg-accent text-foreground' : 'text-muted-foreground hover:bg-accent/50',
+                  )}
+                  title="Inherit colour from project or goal"
+                >
+                  <span className="size-2.5 rounded-full" style={{ background: inherited }} />
+                  Auto
+                </button>
+                {PROJECT_COLORS.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => set({ color: c })}
+                    className={cn('size-5 rounded-md ring-offset-2 ring-offset-popover transition-transform hover:scale-110 cursor-pointer', draft.color === c && 'ring-2 ring-foreground/60')}
+                    style={{ background: c }}
+                    aria-label={`Task colour ${c}`}
+                  />
+                ))}
+              </div>
+            );
+          })()}
         </div>
 
         <button

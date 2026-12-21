@@ -163,6 +163,8 @@ export interface Task {
   raci?: TaskRaci | null;
   /** Team OS status when it has no exact SS match (blocked, waiting). */
   teamosStatus?: string | null;
+  /** Optional custom colour override (inherits from project/goal category when unset). */
+  color?: string | null;
   /** Sort order inside a Kanban column. */
   order: number;
   completedAt: ISODateTime | null;
@@ -182,6 +184,8 @@ export interface Goal {
   ongoing?: boolean;
   projectIds: ID[];
   color: string;
+  /** Custom display order on the Goals page (optional; older goals sort by creation date). */
+  order?: number;
   createdAt: ISODateTime;
   updatedAt: ISODateTime;
 }
@@ -231,6 +235,7 @@ export interface TaskFilter {
   statuses: TaskStatus[];
   priorities: Priority[];
   projectIds: ID[];
+  goalIds?: ID[];
   categories: ProjectCategory[];
   tags: string[];
   owners: string[];

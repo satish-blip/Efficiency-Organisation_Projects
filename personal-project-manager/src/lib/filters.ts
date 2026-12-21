@@ -1,6 +1,6 @@
 /** Task filtering, sorting and built-in smart views. */
 import { addDays, endOfWeek, startOfDay, startOfWeek } from 'date-fns';
-import type { Project, Task, TaskFilter, TaskSort } from '@/types/models';
+import type { Goal, Project, Task, TaskFilter, TaskSort } from '@/types/models';
 import { PRIORITY_RANK, riskScore } from './priority';
 import { parseDate, toISODate } from './utils';
 
@@ -9,6 +9,7 @@ export const EMPTY_FILTER: TaskFilter = {
   statuses: [],
   priorities: [],
   projectIds: [],
+  goalIds: [],
   categories: [],
   tags: [],
   owners: [],
@@ -26,6 +27,7 @@ export function activeFilterCount(f: TaskFilter): number {
     (f.statuses.length ? 1 : 0) +
     (f.priorities.length ? 1 : 0) +
     (f.projectIds.length ? 1 : 0) +
+    (f.goalIds?.length ? 1 : 0) +
     (f.categories.length ? 1 : 0) +
     (f.tags.length ? 1 : 0) +
     (f.owners.length ? 1 : 0) +
@@ -38,14 +40,21 @@ export function openDependencyCount(t: Task, byId: Map<string, Task>): number {
   return t.dependencies.filter((d) => byId.get(d)?.status !== 'done' && byId.has(d)).length;
 }
 
-export function applyTaskFilter(tasks: Task[], f: TaskFilter, projects: Project[]): Task[] {
+export function applyTaskFilter(tasks: Task[], f: TaskFilter, projects: Project[], goals: Goal[] = []): Task[] {
   const projectById = new Map(projects.map((p) => [p.id, p]));
+  const goalProjectIds = f.goalIds?.length
+    ? new Set(goals.filter((g) => f.goalIds!.includes(g.id)).flatMap((g) => g.projectIds))
+    : null;
   const q = f.search.trim().toLowerCase();
   return tasks.filter((t) => {
     if (q && !`${t.title} ${t.description} ${t.tags.join(' ')}`.toLowerCase().includes(q)) return false;
     if (f.statuses.length && !f.statuses.includes(t.status)) return false;
     if (f.priorities.length && !f.priorities.includes(t.priority)) return false;
     if (f.projectIds.length && !f.projectIds.includes(t.projectId ?? 'none')) return false;
+    if (f.goalIds?.length) {
+      const inGoal = (t.goalId && f.goalIds.includes(t.goalId)) || (t.projectId && goalProjectIds?.has(t.projectId));
+      if (!inGoal) return false;
+    }
     if (f.categories.length) {
       const cat = t.projectId ? projectById.get(t.projectId)?.category : undefined;
       if (!cat || !f.categories.includes(cat)) return false;

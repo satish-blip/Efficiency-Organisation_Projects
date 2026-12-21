@@ -202,3 +202,8 @@ select::-ms-expand { display: none; }
 body:has([role='dialog'][data-state='open']) .orbit-toasts {
   bottom: 5rem;
 }
+
+/* In Dock layout, lift toasts cleanly above the floating bottom dock. */
+html[data-layout='dock'] .orbit-toasts {
+  bottom: 5.5rem;
+}

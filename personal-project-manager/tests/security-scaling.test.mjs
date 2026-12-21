@@ -11,13 +11,15 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
-// Verify CSP & identifier invariants in tauri.conf.json
-test('tauri.conf.json keeps identifier and enforces strict CSP', () => {
+// Verify CSP, productName, & identifier invariants in tauri.conf.json
+test('tauri.conf.json keeps identifier, sets productName Sundials and Sticks, and enforces CSP with style-src compatibility', () => {
   const conf = JSON.parse(readFileSync(join(ROOT, 'desktop/src-tauri/tauri.conf.json'), 'utf8'));
   assert.equal(conf.identifier, 'io.github.satishblip.orbit');
+  assert.equal(conf.productName, 'Sundials and Sticks');
   assert.equal(typeof conf.app?.security?.csp, 'string');
   assert.ok(conf.app.security.csp.includes("object-src 'none'"));
   assert.ok(conf.app.security.csp.includes("frame-ancestors 'none'"));
+  assert.deepEqual(conf.app?.security?.dangerousDisableAssetCspModification, ['style-src']);
 });
 
 // Verify highlightMentions pure-JS quote-aware tokenizer logic against XSS/attribute breakout & $ tokens

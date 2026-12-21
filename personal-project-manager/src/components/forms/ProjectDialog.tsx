@@ -13,7 +13,7 @@ import { announceMove, dayShift, deleteProject, moveProject, newProject, restore
 import { MultiSelect } from '@/components/common/MultiSelect';
 import { ProjectDot } from '@/components/common/badges';
 import { addDays } from 'date-fns';
-import { PROJECT_COLORS, PRIORITY_META, PROJECT_STATUS_META } from '@/lib/constants';
+import { categoryColor, PROJECT_COLORS, PRIORITY_META, PROJECT_STATUS_META } from '@/lib/constants';
 import { PRIORITIES, PROJECT_CATEGORIES, PROJECT_FREQUENCIES, PROJECT_STATUSES, type Priority, type Project, type ProjectCategory, type ProjectFrequency, type ProjectStatus } from '@/types/models';
 import { FREQUENCY_LABEL, defaultRecurrence, nextCreationDate, nextPeriodStart, periodLabel, periodsDue, runProjectRecurrences, seriesName, startOfPeriod } from '@/lib/projectRecurrence';
 import { PROJECT_TEMPLATES, instantiateTemplate, type ProjectTemplate } from '@/lib/templates';
@@ -41,6 +41,7 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
   const [moveTasks, setMoveTasks] = useState(true);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [draft, setDraft] = useState<Project | null>(null);
+  const [colorTouched, setColorTouched] = useState(!!id);
   const [template, setTemplate] = useState<ProjectTemplate | null>(PROJECT_TEMPLATES.find((t) => t.id === initialTemplate) ?? null);
   // The blank form opens straight away; templates are one click away, never in the way.
   const [step, setStep] = useState<'template' | 'details'>('details');
@@ -197,7 +198,28 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
         </Field>
         <ProjectTeamFields project={draft} onChange={set} />
         <Field label="Category">
-          <NativeSelect value={draft.category} onChange={(v: ProjectCategory) => set({ category: v })} options={PROJECT_CATEGORIES.map((c) => ({ value: c, label: c }))} />
+          <NativeSelect
+            value={draft.category}
+            onChange={(v: ProjectCategory) => set({ category: v, ...(!colorTouched ? { color: categoryColor(v) } : {}) })}
+            options={PROJECT_CATEGORIES.map((c) => ({ value: c, label: c }))}
+          />
+        </Field>
+        <Field label="Colour" hint={!colorTouched ? `Auto from ${draft.category}` : undefined}>
+          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+            {PROJECT_COLORS.map((c) => (
+              <button
+                key={c}
+                type="button"
+                onClick={() => {
+                  setColorTouched(true);
+                  set({ color: c });
+                }}
+                className={cn('size-5 rounded-md ring-offset-2 ring-offset-popover transition-transform hover:scale-110 cursor-pointer', draft.color === c && 'ring-2 ring-foreground/60')}
+                style={{ background: c }}
+                aria-label={`Colour ${c}`}
+              />
+            ))}
+          </div>
         </Field>
         <Field label="Start date">
           <Input type="date" value={draft.startDate ?? ''} onChange={(e) => set({ startDate: e.target.value || null })} />

@@ -360,6 +360,9 @@ export function SettingsPage() {
         <Row label="Collapsed sidebar" hint="Shortcut: [">
           <Switch checked={s.sidebarCollapsed} onCheckedChange={(sidebarCollapsed) => updateSettings({ sidebarCollapsed })} aria-label="Collapsed sidebar" />
         </Row>
+        <Row label="Shortcut notifications" hint="Show a brief confirmation in the bottom right whenever you use a keyboard shortcut.">
+          <Switch checked={s.shortcutToasts} onCheckedChange={(shortcutToasts) => updateSettings({ shortcutToasts })} aria-label="Shortcut notifications" />
+        </Row>
         <Row label="Week starts on">
           <NativeSelect
             className="w-36"

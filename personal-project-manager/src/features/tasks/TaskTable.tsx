@@ -14,7 +14,8 @@ import { bulkUpdateTasks, chainTasks, copyTasks, deleteTasks, updateTask } from 
 import { db } from '@/db/database';
 import { openQuickAdd, openTask } from '@/store/ui';
 import { toast } from '@/store/toast';
-import { PRIORITY_META, TASK_STATUS_META } from '@/lib/constants';
+import { PRIORITY_META, resolveTaskColor, TASK_STATUS_META } from '@/lib/constants';
+import { setActiveSelection } from '@/store/clipboard';
 import { openDependencyCount } from '@/lib/filters';
 import { riskLabel, riskScore } from '@/lib/priority';
 import { PRIORITIES, TASK_STATUSES, type Task, type TaskSort, type TaskSortKey } from '@/types/models';
@@ -145,6 +146,12 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
     return n;
   });
   const ids = Array.from(selected).filter((id) => taskById.has(id));
+  useEffect(() => {
+    if (ids.length > 0) {
+      const first = taskById.get(ids[0]);
+      setActiveSelection({ kind: 'tasks', ids, label: ids.length === 1 ? first?.title : undefined });
+    }
+  }, [ids.join(','), taskById]);
   const showHours = visible.includes('estimated') || visible.includes('actual');
 
   const header = (c: ColumnDef) => {
@@ -279,9 +286,16 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
                           {!isDesktopView ? (
                             <MobileTaskRow task={t} color={g.color} />
                           ) : (
-                            <div data-drag-preview className={cn('group grid h-10 items-stretch border-b bg-card text-sm transition-colors hover:bg-accent/30', selected.has(t.id) && 'bg-primary/5')} style={{ gridTemplateColumns: template }}>
+                            <div
+                              data-drag-preview
+                              onMouseEnter={() => {
+                                if (ids.length === 0) setActiveSelection({ kind: 'tasks', ids: [t.id], label: t.title });
+                              }}
+                              className={cn('group grid h-10 items-stretch border-b bg-card text-sm transition-colors hover:bg-accent/30', selected.has(t.id) && 'bg-primary/5')}
+                              style={{ gridTemplateColumns: template }}
+                            >
                               <div className="relative flex items-center justify-center gap-0.5">
-                                <span className="absolute inset-y-0 left-0 w-[3px]" style={{ background: g.color }} />
+                                <span className="absolute inset-y-0 left-0 w-[3px]" style={{ background: t.color || resolveTaskColor(t, projectById, goalById) || g.color }} />
                                 <span {...draggableProps({ kind: 'task', id: t.id, label: t.title })} className="cursor-grab rounded p-0.5 text-muted-foreground/40 hover:bg-accent hover:text-foreground active:cursor-grabbing" role="img" aria-label={`Drag ${t.title}`} title="Drag to another group, a project in the sidebar, or the dock">
                                   <GripVertical className="size-3.5" />
                                 </span>

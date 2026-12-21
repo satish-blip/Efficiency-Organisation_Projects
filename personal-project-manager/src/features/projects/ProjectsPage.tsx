@@ -2,9 +2,9 @@ import type { ReactNode } from 'react';
 import { AddRow, AddTile } from '@/components/common/AddHere';
 import { draggableProps, useDropTarget } from '@/lib/drag';
 import { linkNoteToProject, moveTaskToProject } from '@/lib/dropActions';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowDownUp, CalendarDays, CircleDot, Flag, FolderKanban, LayoutGrid, Layers, List, Plus, Search } from 'lucide-react';
+import { ArrowDownUp, CalendarDays, CircleDot, Flag, FolderKanban, LayoutGrid, Layers, List, Pencil, Plus, Search } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { MultiSelect } from '@/components/common/MultiSelect';
 import { PriorityBadge, ProjectStatusBadge, RepeatBadge, TagList } from '@/components/common/badges';
@@ -18,6 +18,8 @@ import { useWorkspace } from '@/hooks/useData';
 import { navigate, useRoute } from '@/hooks/useRoute';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { openProject } from '@/store/ui';
+import { updateProject } from '@/db/repository';
+import { setActiveSelection } from '@/store/clipboard';
 import { PRIORITY_META, PROJECT_STATUS_META } from '@/lib/constants';
 import { PRIORITY_RANK } from '@/lib/priority';
 import { PRIORITIES, PROJECT_CATEGORIES, PROJECT_STATUSES, type Priority, type Project, type ProjectCategory, type ProjectStatus } from '@/types/models';
@@ -58,6 +60,57 @@ function ProjectDrop({ project, row, onClick, children }: { project: Project; ro
     <div {...props} className={cn('rounded-xl transition-all [&>button]:h-full', ring, drop.over && 'scale-[1.01]')}>
       {children}
     </div>
+  );
+}
+
+function InlineProjectName({ project, className }: { project: Project; className?: string }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(project.name);
+  useEffect(() => setDraft(project.name), [project.name]);
+  const commit = () => {
+    setEditing(false);
+    const trimmed = draft.trim();
+    if (trimmed && trimmed !== project.name) void updateProject(project.id, { name: trimmed });
+    else setDraft(project.name);
+  };
+  if (editing) {
+    return (
+      <input
+        autoFocus
+        value={draft}
+        onClick={(e) => e.stopPropagation()}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === 'Enter') commit();
+          if (e.key === 'Escape') {
+            setDraft(project.name);
+            setEditing(false);
+          }
+        }}
+        className="w-full rounded bg-background px-1 text-[0.9rem] font-semibold outline-none ring-1 ring-primary"
+        aria-label="Rename project"
+      />
+    );
+  }
+  return (
+    <span className={cn('group/pn inline-flex min-w-0 items-center gap-1', className)}>
+      <span className="truncate">{project.name}</span>
+      <span
+        role="button"
+        tabIndex={-1}
+        onClick={(e) => {
+          e.stopPropagation();
+          setEditing(true);
+        }}
+        className="shrink-0 rounded p-0.5 text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-foreground group-hover/pn:opacity-100 group-hover:opacity-100 cursor-pointer"
+        aria-label={`Rename ${project.name}`}
+        title="Rename project"
+      >
+        <Pencil className="size-3" />
+      </span>
+    </span>
   );
 }
 
@@ -182,6 +235,7 @@ export function ProjectsPage() {
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: Math.min(i * 0.025, 0.3) }}
+                onMouseEnter={() => setActiveSelection({ kind: 'project', id: p.id, label: p.name })}
                 onClick={() => navigate('projects', p.id)}
                 className="group relative flex flex-col overflow-hidden rounded-xl border bg-card p-4 text-left shadow-[var(--shadow-soft)] transition-all hover:-translate-y-0.5 hover:shadow-[var(--shadow-float)] hover:border-primary/25 cursor-pointer"
               >
@@ -189,7 +243,9 @@ export function ProjectsPage() {
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-[0.68rem] font-medium uppercase tracking-wider text-muted-foreground">{p.category}</p>
-                    <p className="mt-0.5 truncate text-[0.95rem] font-semibold tracking-tight group-hover:text-primary">{p.name}</p>
+                    <p className="mt-0.5 text-[0.95rem] font-semibold tracking-tight group-hover:text-primary">
+                      <InlineProjectName project={p} />
+                    </p>
                   </div>
                   <Ring value={v} size={42} color={p.color} />
                 </div>
@@ -239,10 +295,10 @@ export function ProjectsPage() {
               <tbody className="divide-y">
                 {visible.map((p) => (
                   <ProjectDrop key={p.id} project={p} row onClick={() => navigate('projects', p.id)}>
-                    <td className="px-3 py-2.5">
+                    <td className="px-3 py-2.5" onMouseEnter={() => setActiveSelection({ kind: 'project', id: p.id, label: p.name })}>
                       <span className="flex items-center gap-2 font-medium">
                         <span className="h-4 w-1 rounded-full" style={{ background: p.color }} />
-                        {p.name}
+                        <InlineProjectName project={p} />
                         <RepeatBadge project={p} />
                       </span>
                     </td>

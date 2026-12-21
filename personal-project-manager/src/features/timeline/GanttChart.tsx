@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { addDays, differenceInCalendarDays, eachDayOfInterval, eachMonthOfInterval, eachQuarterOfInterval, eachWeekOfInterval, endOfMonth, endOfQuarter, format, max as maxDate, min as minDate, startOfDay, startOfMonth } from 'date-fns';
-import { ChevronDown, ChevronRight, Crosshair, GitBranch, Route } from 'lucide-react';
+import { addDays, differenceInCalendarDays, eachDayOfInterval, eachMonthOfInterval, eachQuarterOfInterval, eachWeekOfInterval, eachYearOfInterval, endOfMonth, endOfQuarter, endOfYear, format, max as maxDate, min as minDate, startOfDay, startOfMonth } from 'date-fns';
+import { ChevronDown, ChevronRight, Crosshair, GitBranch, Route, ZoomIn, ZoomOut } from 'lucide-react';
 import { Segmented } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/checkbox';
 import { Tooltip } from '@/components/ui/tooltip';
 import { EmptyState } from '@/components/ui/empty';
+import { FullscreenWrap } from '@/components/common/FullscreenWrap';
 import { useWorkspace } from '@/hooks/useData';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { announceMove, moveProject, updateProject, updateTask } from '@/db/repository';
@@ -13,15 +14,17 @@ import { openTask } from '@/store/ui';
 import { navigate } from '@/hooks/useRoute';
 import { criticalPath } from '@/lib/criticalPath';
 import { useSettings } from '@/store/settings';
-import { TASK_STATUS_META } from '@/lib/constants';
+import { resolveTaskColor, TASK_STATUS_META } from '@/lib/constants';
 import { cn, parseDate, pluralize, toISODate } from '@/lib/utils';
 import { addProjectDependency, addTaskDependency } from '@/lib/dropActions';
 import type { Goal, Project, Task } from '@/types/models';
 
-export type Zoom = 'day' | 'week' | 'month' | 'quarter';
-const PX_PER_DAY: Record<Zoom, number> = { day: 34, week: 13, month: 4.2, quarter: 1.6 };
+export type Zoom = 'day' | 'week' | 'month' | 'quarter' | 'year';
+const ZOOM_ORDER: Zoom[] = ['year', 'quarter', 'month', 'week', 'day'];
+const PX_PER_DAY: Record<Zoom, number> = { day: 34, week: 13, month: 4.2, quarter: 1.6, year: 0.55 };
 const ROW = 34;
 const HEADER = 52;
+const BOTTOM_PAD = 28;
 const LEFT = 280;
 
 interface Row {
@@ -125,7 +128,7 @@ export function GanttChart({
     const sorted = [...scheduled].sort((a, b) => span(a)[0].getTime() - span(b)[0].getTime() || a.title.localeCompare(b.title));
     const taskRow = (t: Task, depth: number): Row => {
       const [s, e] = span(t);
-      return { kind: 'task', id: t.id, label: t.title, color: (t.projectId && projectById.get(t.projectId)?.color) || '#8b8d98', start: s, end: e, task: t, depth };
+      return { kind: 'task', id: t.id, label: t.title, color: resolveTaskColor(t, projectById, goalById), start: s, end: e, task: t, depth };
     };
     if (!groupByProject) return sorted.map((t) => taskRow(t, 0));
     const out: Row[] = [];
@@ -178,13 +181,20 @@ export function GanttChart({
   }, [zoom]);
 
   // Header tick rows.
-  const top = zoom === 'quarter' ? eachQuarterOfInterval({ start: rangeStart, end: rangeEnd }).map((d) => ({ d, end: endOfQuarter(d), label: `Q${Math.floor(d.getMonth() / 3) + 1} ${format(d, 'yyyy')}` })) : eachMonthOfInterval({ start: rangeStart, end: rangeEnd }).map((d) => ({ d, end: endOfMonth(d), label: format(d, zoom === 'day' ? 'MMMM yyyy' : 'MMM yyyy') }));
+  const top =
+    zoom === 'year'
+      ? eachYearOfInterval({ start: rangeStart, end: rangeEnd }).map((d) => ({ d, end: endOfYear(d), label: format(d, 'yyyy') }))
+      : zoom === 'quarter'
+        ? eachQuarterOfInterval({ start: rangeStart, end: rangeEnd }).map((d) => ({ d, end: endOfQuarter(d), label: `Q${Math.floor(d.getMonth() / 3) + 1} ${format(d, 'yyyy')}` }))
+        : eachMonthOfInterval({ start: rangeStart, end: rangeEnd }).map((d) => ({ d, end: endOfMonth(d), label: format(d, zoom === 'day' ? 'MMMM yyyy' : 'MMM yyyy') }));
   const bottom =
     zoom === 'day'
       ? eachDayOfInterval({ start: rangeStart, end: rangeEnd }).map((d) => ({ d, days: 1, label: format(d, 'd'), weekend: d.getDay() === 0 || d.getDay() === 6 }))
       : zoom === 'week'
         ? eachWeekOfInterval({ start: rangeStart, end: rangeEnd }, { weekStartsOn: 1 }).map((d) => ({ d, days: 7, label: format(d, 'd'), weekend: false }))
-        : eachMonthOfInterval({ start: rangeStart, end: rangeEnd }).map((d) => ({ d, days: differenceInCalendarDays(endOfMonth(d), d) + 1, label: format(d, zoom === 'quarter' ? 'MMM' : 'MMM'), weekend: false }));
+        : zoom === 'year'
+          ? eachQuarterOfInterval({ start: rangeStart, end: rangeEnd }).map((d) => ({ d, days: differenceInCalendarDays(endOfQuarter(d), d) + 1, label: `Q${Math.floor(d.getMonth() / 3) + 1}`, weekend: false }))
+          : eachMonthOfInterval({ start: rangeStart, end: rangeEnd }).map((d) => ({ d, days: differenceInCalendarDays(endOfMonth(d), d) + 1, label: format(d, zoom === 'quarter' ? 'MMM' : 'MMM'), weekend: false }));
 
   const rowIndex = new Map(rows.map((r, i) => [r.id, i]));
   const visibleStart = Math.max(0, Math.floor((scrollTop - HEADER) / ROW) - 8);
@@ -265,19 +275,34 @@ export function GanttChart({
     );
   }
 
+  const zoomIdx = ZOOM_ORDER.indexOf(zoom);
+  const canZoomOut = zoomIdx > 0;
+  const canZoomIn = zoomIdx < ZOOM_ORDER.length - 1;
+
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <Segmented
-          value={zoom}
-          onChange={setZoom}
-          options={[
-            { value: 'day', label: 'Day' },
-            { value: 'week', label: 'Week' },
-            { value: 'month', label: 'Month' },
-            { value: 'quarter', label: 'Quarter' },
-          ]}
-        />
+    <FullscreenWrap title="Timeline">
+      {({ fullscreen, toggleButton }) => (
+    <div className={cn('space-y-3', fullscreen && 'flex min-h-0 flex-1 flex-col')}>
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+        <div className="flex items-center gap-1">
+          <Button variant="outline" size="icon-sm" disabled={!canZoomOut} onClick={() => canZoomOut && setZoom(ZOOM_ORDER[zoomIdx - 1])} aria-label="Zoom out" title="Zoom out (macro view)">
+            <ZoomOut />
+          </Button>
+          <Segmented
+            value={zoom}
+            onChange={setZoom}
+            options={[
+              { value: 'day', label: 'Day' },
+              { value: 'week', label: 'Week' },
+              { value: 'month', label: 'Month' },
+              { value: 'quarter', label: 'Quarter' },
+              { value: 'year', label: 'Year' },
+            ]}
+          />
+          <Button variant="outline" size="icon-sm" disabled={!canZoomIn} onClick={() => canZoomIn && setZoom(ZOOM_ORDER[zoomIdx + 1])} aria-label="Zoom in" title="Zoom in (detail view)">
+            <ZoomIn />
+          </Button>
+        </div>
         <label htmlFor="gantt-deps" className="flex items-center gap-2 text-xs text-muted-foreground">
           <Switch id="gantt-deps" aria-label="Show dependencies" checked={showDeps} onCheckedChange={setShowDeps} /> <GitBranch className="size-3.5" /> Dependencies
         </label>
@@ -287,14 +312,17 @@ export function GanttChart({
           {showCritical && critical.size > 0 && <span className="rounded bg-red-500/10 px-1.5 text-[0.68rem] font-medium text-red-600 dark:text-red-400">{pluralize(critical.size, 'task')}</span>}
         </label>
         )}
-        <Button variant="outline" size="sm" onClick={scrollToToday} className="ml-auto">
-          <Crosshair /> Today
-        </Button>
+        <div className="ml-auto flex items-center gap-1.5">
+          <Button variant="outline" size="sm" onClick={scrollToToday}>
+            <Crosshair /> Today
+          </Button>
+          {!fullscreen && toggleButton}
+        </div>
       </div>
 
-      <div className="overflow-hidden rounded-xl border bg-card shadow-[var(--shadow-soft)]">
-        <div ref={scrollRef} onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)} className="relative max-h-[calc(100dvh-260px)] min-h-[300px] overflow-auto" onPointerMove={onPointerMove} onPointerUp={() => void onPointerUp()}>
-          <div className="relative" style={{ width: LEFT + width, height: HEADER + rows.length * ROW }}>
+      <div className={cn('overflow-hidden rounded-xl border bg-card shadow-[var(--shadow-soft)]', fullscreen && 'flex min-h-0 flex-1 flex-col')}>
+        <div ref={scrollRef} onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)} className={cn('relative overflow-auto', fullscreen ? 'min-h-0 flex-1' : 'max-h-[calc(100dvh-280px)] min-h-[300px]')} onPointerMove={onPointerMove} onPointerUp={() => void onPointerUp()}>
+          <div className="relative" style={{ width: LEFT + width, height: HEADER + rows.length * ROW + BOTTOM_PAD }}>
             {/* Header */}
             <div className="sticky top-0 z-20 flex" style={{ height: HEADER }}>
               <div className="sticky left-0 z-40 flex items-end border-b border-r bg-muted px-3 pb-2 text-[0.7rem] font-medium text-muted-foreground" style={{ width: LEFT, minWidth: LEFT }}>
@@ -466,9 +494,54 @@ export function GanttChart({
           <circle cx={link.x1} cy={link.y1} r={4} fill="var(--primary)" />
         </svg>
       )}
+      {/* Legend */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-lg border bg-card/70 px-3 py-2 text-[0.7rem] text-muted-foreground">
+        <span className="font-semibold text-foreground">Legend:</span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="relative inline-block h-2.5 w-6 overflow-hidden rounded-full bg-primary/30"><span className="absolute inset-y-0 left-0 w-3.5 bg-primary" /></span>
+          Project (progress)
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="inline-block h-2.5 w-6 rounded-full" style={{ background: 'linear-gradient(to right, #5b5bd688, transparent)' }} />
+          Ongoing goal
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="inline-block h-3 w-5 rounded bg-primary/30 border border-primary/40" />
+          Task
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="inline-block size-2.5 rotate-45 rounded-[2px] border border-amber-500 bg-amber-400" />
+          Milestone
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="inline-block h-3.5 w-0.5 bg-red-500" />
+          Today
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="font-mono text-[0.72rem]">→</span>
+          Dependency
+        </span>
+        {showCritical && (
+          <span className="inline-flex items-center gap-1.5">
+            <span className="rounded bg-red-500/10 px-1 text-[0.62rem] font-semibold text-red-600 dark:text-red-400">CP</span>
+            Critical path
+          </span>
+        )}
+        <span className="ml-auto hidden sm:inline-flex items-center gap-2.5">
+          {(['todo', 'in_progress', 'review', 'done'] as const).map((s) => (
+            <span key={s} className="inline-flex items-center gap-1">
+              <span className="size-1.5 rounded-full" style={{ background: TASK_STATUS_META[s].color }} />
+              {TASK_STATUS_META[s].label}
+            </span>
+          ))}
+        </span>
+      </div>
+
       <p className="text-[0.7rem] text-muted-foreground">
         Drag a bar to move it (what comes after moves too), drag either edge to change its start or end, drag the dot after a bar onto another bar to make that one come after it, click to open. {tasks.length - scheduled.length > 0 && `${pluralize(tasks.length - scheduled.length, 'unscheduled task')} hidden.`}
       </p>
     </div>
+      )}
+    </FullscreenWrap>
   );
 }

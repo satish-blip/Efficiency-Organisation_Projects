@@ -1,17 +1,26 @@
 /**
  * Global keyboard shortcuts.
  *
- *  Ctrl/⌘ K   command palette          N / Q   quick add task
- *  /          search (palette)          ?       shortcut help
- *  [          collapse sidebar          F       focus mode
- *  Shift D    toggle dark mode          G then D/Y/I/P/T/C/L/O/N/R/S  go to a page
- *  Alt M      Minimalistic Mode
+ *  Ctrl/⌘ K        command palette          N / Q      quick add task
+ *  /               search (palette)         ?          shortcut help
+ *  [               collapse sidebar         F          focus mode
+ *  Shift D         toggle dark mode         Alt M      Minimalistic Mode
+ *  Ctrl/⌘ Z        undo                     Ctrl/⌘ Y   redo (also ⇧⌘Z)
+ *  Ctrl/⌘ C        copy task / project      Ctrl/⌘ V   paste copy
+ *  Ctrl/⌘ S        snapshot now             G + key    go to a page
  */
 import { useEffect } from 'react';
 import { navigate, type RouteName } from './useRoute';
 import { openQuickAdd, uiStore } from '@/store/ui';
 import { applyTheme, getSettings, updateSettings } from '@/store/settings';
 import { readMinimal, setMinimal } from '@/lib/minimalMode';
+import { toast } from '@/store/toast';
+import { redoLast, undoLast } from '@/store/history';
+import { copyActiveItem, pasteClipboardItem } from '@/store/clipboard';
+import { exportBackup, writeSnapshot } from '@/db/backup';
+import { writeNativeBackup } from '@/lib/desktop';
+import { writeFolderBackup } from '@/lib/folderBackup';
+import { modKey } from '@/lib/utils';
 
 export const GOTO_KEYS: Record<string, RouteName> = {
   d: 'dashboard',
@@ -37,6 +46,16 @@ function isTyping(target: EventTarget | null): boolean {
   return el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName);
 }
 
+function hasTextSelection(): boolean {
+  const sel = typeof window !== 'undefined' ? window.getSelection()?.toString() : '';
+  return !!sel && sel.trim().length > 0;
+}
+
+function notifyShortcut(title: string, description?: string, tone: 'default' | 'success' | 'error' = 'default'): void {
+  if (!getSettings().shortcutToasts) return;
+  toast(title, { description, tone, duration: 2400 });
+}
+
 export function toggleTheme(): void {
   const dark = document.documentElement.classList.contains('dark');
   const theme = dark ? 'light' : 'dark';
@@ -49,47 +68,125 @@ export function useGlobalShortcuts(): void {
     let pendingG = 0;
     const onKey = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
-      if (mod && e.key.toLowerCase() === 'k') {
+      const lower = e.key.toLowerCase();
+      const typing = isTyping(e.target);
+
+      // Ctrl/Cmd + S: snapshot current state (always prevent browser "Save page")
+      if (mod && !e.altKey && lower === 's') {
         e.preventDefault();
-        uiStore.set((s) => ({ paletteOpen: !s.paletteOpen }));
+        void (async () => {
+          const backup = await exportBackup();
+          const json = JSON.stringify(backup);
+          await Promise.all([
+            writeSnapshot(true, { backup, json }),
+            writeNativeBackup(json),
+            writeFolderBackup(backup),
+          ]);
+          notifyShortcut('Snapshot saved', `${backup.projects.length} projects · ${backup.tasks.length} tasks (${modKey}S)`, 'success');
+        })();
         return;
       }
+
+      if (mod && !e.altKey && lower === 'k') {
+        e.preventDefault();
+        const opening = !uiStore.get().paletteOpen;
+        uiStore.set({ paletteOpen: opening });
+        if (opening) notifyShortcut('Command palette', `${modKey}K`);
+        return;
+      }
+
+      // Undo / Redo (when not typing in a field)
+      if (mod && !e.altKey && !typing && lower === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) {
+          void redoLast().then((label) => {
+            if (label) notifyShortcut(`Redone: ${label}`, `⇧${modKey}Z`, 'success');
+            else notifyShortcut('Nothing to redo', `⇧${modKey}Z`);
+          });
+        } else {
+          void undoLast().then((label) => {
+            if (label) notifyShortcut(`Undone: ${label}`, `${modKey}Z`, 'success');
+            else notifyShortcut('Nothing to undo', `${modKey}Z`);
+          });
+        }
+        return;
+      }
+      if (mod && !e.altKey && !e.shiftKey && !typing && lower === 'y') {
+        e.preventDefault();
+        void redoLast().then((label) => {
+          if (label) notifyShortcut(`Redone: ${label}`, `${modKey}Y`, 'success');
+          else notifyShortcut('Nothing to redo', `${modKey}Y`);
+        });
+        return;
+      }
+
+      // Copy / Paste tasks & projects (only when not typing and no highlighted text)
+      if (mod && !e.altKey && !e.shiftKey && !typing && lower === 'c' && !hasTextSelection()) {
+        const res = copyActiveItem();
+        if (res.ok) {
+          e.preventDefault();
+          notifyShortcut(res.message, `Press ${modKey}V to paste`, 'success');
+        }
+        return;
+      }
+      if (mod && !e.altKey && !e.shiftKey && !typing && lower === 'v') {
+        const st = uiStore.get();
+        if (st.paletteOpen || st.taskDialog || st.projectDialog || st.goalDialog || st.quickAddOpen) return;
+        const hash = window.location.hash;
+        const projMatch = /^#\/projects\/([^/?#]+)/.exec(hash);
+        const targetProjectId = projMatch ? decodeURIComponent(projMatch[1]) : null;
+        void pasteClipboardItem(targetProjectId).then((res) => {
+          if (res.ok) notifyShortcut(res.message, `${modKey}V`, 'success');
+        });
+        return;
+      }
+
       // Minimalistic Mode lives in Settings now (no header toggle), but Alt+M still switches it.
-      if (e.altKey && !mod && e.code === 'KeyM' && !isTyping(e.target)) {
+      if (e.altKey && !mod && e.code === 'KeyM' && !typing) {
         e.preventDefault();
-        setMinimal(!readMinimal());
+        const next = !readMinimal();
+        setMinimal(next);
+        notifyShortcut(`Minimalistic Mode ${next ? 'on' : 'off'}`, 'Alt+M');
         return;
       }
-      if (isTyping(e.target) || mod || e.altKey) return;
+      if (typing || mod || e.altKey) return;
       const st = uiStore.get();
       if (st.paletteOpen || st.taskDialog || st.projectDialog || st.goalDialog || st.quickAddOpen) return;
       if (document.querySelector('[role="dialog"]')) return;
-      const key = e.key.toLowerCase();
-      if (Date.now() - pendingG < 1200 && GOTO_KEYS[key]) {
+      if (Date.now() - pendingG < 1200 && GOTO_KEYS[lower]) {
         e.preventDefault();
         pendingG = 0;
-        navigate(GOTO_KEYS[key]);
+        const dest = GOTO_KEYS[lower];
+        navigate(dest);
+        notifyShortcut(`Opened ${dest[0].toUpperCase()}${dest.slice(1)}`, `G ${lower.toUpperCase()}`);
         return;
       }
-      if (key === 'g') {
+      if (lower === 'g') {
         pendingG = Date.now();
         return;
       }
-      if (key === 'n' || key === 'q') {
+      if (lower === 'n' || lower === 'q') {
         e.preventDefault();
         openQuickAdd();
-      } else if (key === '/') {
+        notifyShortcut('Quick add task', lower.toUpperCase());
+      } else if (lower === '/') {
         e.preventDefault();
         uiStore.set({ paletteOpen: true });
+        notifyShortcut('Search', '/');
       } else if (e.key === '?') {
         e.preventDefault();
         uiStore.set({ shortcutsOpen: true });
-      } else if (key === '[') {
-        updateSettings({ sidebarCollapsed: !getSettings().sidebarCollapsed });
-      } else if (key === 'f') {
+      } else if (lower === '[') {
+        const collapsed = !getSettings().sidebarCollapsed;
+        updateSettings({ sidebarCollapsed: collapsed });
+        notifyShortcut(collapsed ? 'Sidebar collapsed' : 'Sidebar expanded', '[');
+      } else if (lower === 'f') {
         navigate('focus');
-      } else if (e.shiftKey && key === 'd') {
+        notifyShortcut('Opened Focus mode', 'F');
+      } else if (e.shiftKey && lower === 'd') {
         toggleTheme();
+        const dark = document.documentElement.classList.contains('dark');
+        notifyShortcut(dark ? 'Dark mode' : 'Light mode', 'Shift+D');
       }
     };
     window.addEventListener('keydown', onKey);

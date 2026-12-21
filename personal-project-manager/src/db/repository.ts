@@ -8,20 +8,22 @@ import type { Goal, ID, Note, Project, SavedView, Task, TimeEntry } from '@/type
 import { effectivePriority } from '@/lib/priority';
 import { MAX_ESTIMATE_HOURS, nowISO, parseDate, toISODate, uid } from '@/lib/utils';
 import { upstreamOf } from '@/lib/dependencies';
-import { PROJECT_COLORS } from '@/lib/constants';
+import { categoryColor } from '@/lib/constants';
 import { cascadeOn, getSettings } from '@/store/settings';
 import { celebrate } from '@/lib/confetti';
 import { toast } from '@/store/toast';
+import { recordHistory } from '@/store/history';
 
 /* ----------------------------------------------------------------------------- Projects */
 
 export function newProject(partial: Partial<Project> = {}): Project {
   const now = nowISO();
+  const category = partial.category ?? 'Work';
   return {
     id: uid(),
     name: 'Untitled project',
     description: '',
-    category: 'Work',
+    category,
     priority: 'medium',
     status: 'not_started',
     owner: getSettings().ownerName,
@@ -32,7 +34,7 @@ export function newProject(partial: Partial<Project> = {}): Project {
     budget: null,
     notes: '',
     tags: [],
-    color: PROJECT_COLORS[Math.floor(Math.random() * PROJECT_COLORS.length)],
+    color: categoryColor(category),
     createdAt: now,
     updatedAt: now,
     ...partial,
@@ -51,6 +53,16 @@ export async function saveProject(p: Project): Promise<Project> {
   const before = await db.projects.get(p.id);
   const next = normaliseProject({ ...p, updatedAt: nowISO() });
   await db.projects.put(next);
+  recordHistory({
+    label: before ? `edit project “${next.name}”` : `create project “${next.name}”`,
+    undo: async () => {
+      if (before) await db.projects.put(before);
+      else await db.projects.delete(next.id);
+    },
+    redo: async () => {
+      await db.projects.put(next);
+    },
+  });
   if (before) await followParentDates({ projectId: p.id }, [before.startDate, before.endDate], [next.startDate, next.endDate]);
   return next;
 }
@@ -132,7 +144,17 @@ export async function deleteProject(id: ID, withTasks = false): Promise<ProjectD
     await db.projects.bulkPut(dependents.map((p) => ({ ...p, dependsOn: p.dependsOn!.filter((x) => x !== id) })));
     await db.projects.delete(id);
   });
-  return snapshot;
+  const snap = snapshot as ProjectDeletion | null;
+  if (snap) {
+    recordHistory({
+      label: `delete project “${snap.project.name}”`,
+      undo: async () => restoreProject(snap),
+      redo: async () => {
+        await deleteProject(snap.project.id, withTasks);
+      },
+    });
+  }
+  return snap;
 }
 
 /** Undo a project delete. */
@@ -278,6 +300,16 @@ export async function saveTask(t: Task): Promise<Task> {
     if (days && cascadeOn()) await shiftDependentTasks([next.id], days, new Set([next.id]), moved);
   });
   announceMove(moved, next.title);
+  recordHistory({
+    label: previous ? `edit task “${next.title}”` : `create task “${next.title}”`,
+    undo: async () => {
+      if (previous) await db.tasks.put(previous);
+      else await db.tasks.delete(next.id);
+    },
+    redo: async () => {
+      await db.tasks.put(next);
+    },
+  });
   if (finished) celebrate();
   return next;
 }
@@ -437,6 +469,7 @@ export async function bulkUpdateTasks(ids: ID[], changes: Partial<Task>): Promis
 }
 
 export async function deleteTasks(ids: ID[]): Promise<void> {
+  const deleted = (await db.tasks.bulkGet(ids)).filter((t): t is Task => !!t);
   await db.transaction('rw', [db.tasks, db.notes, db.timeEntries], async () => {
     await db.tasks.bulkDelete(ids);
     const set = new Set(ids);
@@ -445,6 +478,17 @@ export async function deleteTasks(ids: ID[]): Promise<void> {
     await db.notes.where('taskId').anyOf(ids).modify({ taskId: null });
     await db.timeEntries.where('taskId').anyOf(ids).modify({ taskId: null });
   });
+  if (deleted.length) {
+    recordHistory({
+      label: deleted.length === 1 ? `delete “${deleted[0].title}”` : `delete ${deleted.length} tasks`,
+      undo: async () => {
+        await db.tasks.bulkPut(deleted);
+      },
+      redo: async () => {
+        await db.tasks.bulkDelete(deleted.map((t) => t.id));
+      },
+    });
+  }
 }
 
 /** Reorder / move a task on the Kanban board. */
@@ -456,14 +500,15 @@ export async function moveTask(id: ID, status: Task['status'], order: number): P
 
 export function newGoal(partial: Partial<Goal> = {}): Goal {
   const now = nowISO();
+  const category = partial.category ?? 'Career';
   return {
     id: uid(),
     title: 'New goal',
     description: '',
-    category: 'Career',
+    category,
     targetDate: null,
     projectIds: [],
-    color: PROJECT_COLORS[0],
+    color: categoryColor(category),
     createdAt: now,
     updatedAt: now,
     ...partial,
@@ -472,13 +517,58 @@ export function newGoal(partial: Partial<Goal> = {}): Goal {
 
 export async function saveGoal(g: Goal): Promise<void> {
   const before = await db.goals.get(g.id);
-  await db.goals.put({ ...g, updatedAt: nowISO() });
+  const next = { ...g, updatedAt: nowISO() };
+  await db.goals.put(next);
+  recordHistory({
+    label: before ? `edit goal “${next.title}”` : `create goal “${next.title}”`,
+    undo: async () => {
+      if (before) await db.goals.put(before);
+      else await db.goals.delete(next.id);
+    },
+    redo: async () => {
+      await db.goals.put(next);
+    },
+  });
   const span = (x: Goal): DatePair => (!x.ongoing && x.targetDate ? [x.startDate ?? null, x.targetDate] : [null, null]);
   if (before) await followParentDates({ goalId: g.id }, span(before), span(g));
 }
 
+export async function reorderGoals(orderedIds: ID[]): Promise<void> {
+  const all = await db.goals.toArray();
+  const byId = new Map(all.map((g) => [g.id, g]));
+  const before = all.map((g) => ({ ...g }));
+  const now = nowISO();
+  const updated: Goal[] = [];
+  orderedIds.forEach((id, index) => {
+    const g = byId.get(id);
+    if (g) updated.push({ ...g, order: index, updatedAt: now });
+  });
+  await db.goals.bulkPut(updated);
+  recordHistory({
+    label: 'reorder goals',
+    undo: async () => {
+      await db.goals.bulkPut(before);
+    },
+    redo: async () => {
+      await db.goals.bulkPut(updated);
+    },
+  });
+}
+
 export async function deleteGoal(id: ID): Promise<void> {
+  const before = await db.goals.get(id);
   await db.goals.delete(id);
+  if (before) {
+    recordHistory({
+      label: `delete goal “${before.title}”`,
+      undo: async () => {
+        await db.goals.put(before);
+      },
+      redo: async () => {
+        await db.goals.delete(before.id);
+      },
+    });
+  }
 }
 
 /* -------------------------------------------------------------------------------- Notes */
@@ -591,6 +681,17 @@ export async function copyTasks(ids: ID[], opts: { suffix?: string } = {}): Prom
     }),
   );
   await db.tasks.bulkPut(copies);
+  if (copies.length) {
+    recordHistory({
+      label: copies.length === 1 ? `copy “${copies[0].title}”` : `copy ${copies.length} tasks`,
+      undo: async () => {
+        await db.tasks.bulkDelete(copies.map((c) => c.id));
+      },
+      redo: async () => {
+        await db.tasks.bulkPut(copies);
+      },
+    });
+  }
   return copies;
 }
 
@@ -632,6 +733,21 @@ export async function copyProject(id: ID, opts: { name: string; shiftDays: numbe
   await db.transaction('rw', [db.projects, db.tasks], async () => {
     await db.projects.put(copy);
     await db.tasks.bulkPut(copies);
+  });
+  recordHistory({
+    label: `copy project “${copy.name}”`,
+    undo: async () => {
+      await db.transaction('rw', [db.projects, db.tasks], async () => {
+        await db.projects.delete(copy.id);
+        await db.tasks.bulkDelete(copies.map((c) => c.id));
+      });
+    },
+    redo: async () => {
+      await db.transaction('rw', [db.projects, db.tasks], async () => {
+        await db.projects.put(copy);
+        await db.tasks.bulkPut(copies);
+      });
+    },
   });
   return copy;
 }

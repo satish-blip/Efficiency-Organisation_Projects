@@ -32,8 +32,8 @@ export default defineConfig(({ mode }) => {
         injectRegister: false,
         includeAssets: ['icon.svg', 'apple-touch-icon.png'],
         manifest: {
-          name: 'SS – Sundials and Sticks',
-          short_name: 'SS',
+          name: 'Sundials and Sticks',
+          short_name: 'Sundials and Sticks',
           description: 'Offline-first projects, tasks, goals, notes and time tracking for one professional.',
           theme_color: '#5b5bd6',
           background_color: '#0b0b0f',

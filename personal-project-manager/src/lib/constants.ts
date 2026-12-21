@@ -1,4 +1,4 @@
-import type { NoteType, Priority, ProjectStatus, TaskStatus } from '@/types/models';
+import type { Goal, NoteType, Priority, Project, ProjectCategory, ProjectStatus, Task, TaskStatus } from '@/types/models';
 
 /** Muted, professional project accent colours (work in light and dark themes). */
 export const PROJECT_COLORS = [
@@ -13,6 +13,40 @@ export const PROJECT_COLORS = [
   '#f76b15',
   '#3e63dd',
 ];
+
+/** Default accent colour per category (users can override on any goal, project, or task). */
+export const CATEGORY_COLORS: Record<ProjectCategory, string> = {
+  Work: '#0d74ce',
+  'AI/ML Learning': '#5b5bd6',
+  Certification: '#8e4ec6',
+  'Professional Development': '#12a594',
+  Software: '#3e63dd',
+  Research: '#d6409f',
+  Career: '#f76b15',
+  Personal: '#2b9a66',
+};
+
+export function categoryColor(category: ProjectCategory | undefined): string {
+  return (category && CATEGORY_COLORS[category]) || PROJECT_COLORS[0];
+}
+
+/** Task accent colour: explicit task override → project colour → goal colour → neutral. */
+export function resolveTaskColor(
+  t: Pick<Task, 'color' | 'projectId' | 'goalId'>,
+  projectById: Map<string, Project>,
+  goalById?: Map<string, Goal>,
+): string {
+  if (t.color) return t.color;
+  if (t.projectId) {
+    const pc = projectById.get(t.projectId)?.color;
+    if (pc) return pc;
+  }
+  if (t.goalId && goalById) {
+    const gc = goalById.get(t.goalId)?.color;
+    if (gc) return gc;
+  }
+  return '#8b8d98';
+}
 
 export const PROJECT_STATUS_META: Record<ProjectStatus, { label: string; tone: Tone }> = {
   not_started: { label: 'Not Started', tone: 'gray' },

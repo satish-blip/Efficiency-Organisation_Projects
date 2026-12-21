@@ -7,7 +7,8 @@ import { Segmented } from '@/components/ui/tabs';
 import { Switch } from '@/components/ui/checkbox';
 import { saveGoal, updateProject } from '@/db/repository';
 import { openGoal } from '@/store/ui';
-import { PROJECT_STATUS_META } from '@/lib/constants';
+import { categoryColor, PROJECT_COLORS, PROJECT_STATUS_META } from '@/lib/constants';
+import { cn } from '@/lib/utils';
 import { PROJECT_CATEGORIES, PROJECT_STATUSES, type Goal, type Project, type ProjectCategory, type ProjectStatus } from '@/types/models';
 
 /**
@@ -52,8 +53,33 @@ export function GoalQuickEdit({ goal, linked, progress }: { goal: Goal; linked: 
         </div>
         <label className="block space-y-1">
           <span className="text-[0.7rem] text-muted-foreground">Category</span>
-          <NativeSelect value={goal.category} onChange={(v: ProjectCategory) => save({ category: v })} options={PROJECT_CATEGORIES.map((c) => ({ value: c, label: c }))} aria-label="Category" />
+          <NativeSelect
+            value={goal.category}
+            onChange={(v: ProjectCategory) =>
+              save({
+                category: v,
+                ...(goal.color === categoryColor(goal.category) ? { color: categoryColor(v) } : {}),
+              })
+            }
+            options={PROJECT_CATEGORIES.map((c) => ({ value: c, label: c }))}
+            aria-label="Category"
+          />
         </label>
+        <div className="space-y-1">
+          <span className="text-[0.7rem] text-muted-foreground">Colour</span>
+          <div className="flex flex-wrap gap-1.5">
+            {PROJECT_COLORS.map((c) => (
+              <button
+                key={c}
+                type="button"
+                onClick={() => save({ color: c })}
+                className={cn('size-5 rounded-md ring-offset-2 ring-offset-popover cursor-pointer', goal.color === c && 'ring-2 ring-foreground/60')}
+                style={{ background: c }}
+                aria-label={`Colour ${c}`}
+              />
+            ))}
+          </div>
+        </div>
         {linked.length > 0 && (
           <div className="space-y-2 border-t pt-2.5">
             <p className="text-[0.7rem] text-muted-foreground">Linked projects</p>

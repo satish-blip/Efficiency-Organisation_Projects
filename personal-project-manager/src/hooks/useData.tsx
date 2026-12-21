@@ -34,6 +34,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const savedViews = useLiveQuery(() => db.savedViews.toArray(), []);
 
   const sortedProjects = useMemo(() => [...(projects ?? [])].sort((a, b) => a.name.localeCompare(b.name)), [projects]);
+  const sortedGoals = useMemo(
+    () =>
+      [...(goals ?? [])].sort(
+        (a, b) => (a.order ?? Number.MAX_SAFE_INTEGER) - (b.order ?? Number.MAX_SAFE_INTEGER) || a.createdAt.localeCompare(b.createdAt) || a.title.localeCompare(b.title),
+      ),
+    [goals],
+  );
   const taskList = useMemo(() => tasks ?? [], [tasks]);
   const projectById = useMemo(() => new Map(sortedProjects.map((x) => [x.id, x])), [sortedProjects]);
   const taskById = useMemo(() => new Map(taskList.map((x) => [x.id, x])), [taskList]);
@@ -52,7 +59,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       loaded: !!(projects && tasks && goals && notes && timeEntries && savedViews),
       projects: sortedProjects,
       tasks: taskList,
-      goals: goals ?? [],
+      goals: sortedGoals,
       notes: notes ?? [],
       timeEntries: timeEntries ?? [],
       savedViews: savedViews ?? [],
@@ -62,7 +69,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       tags,
       owners,
     }),
-    [projects, tasks, goals, notes, timeEntries, savedViews, sortedProjects, taskList, projectById, taskById, progress, tags, owners],
+    [projects, tasks, goals, notes, timeEntries, savedViews, sortedProjects, sortedGoals, taskList, projectById, taskById, progress, tags, owners],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
