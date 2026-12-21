@@ -73,3 +73,10 @@ A full security, malware/supply-chain, data-leak, architecture, and scaling audi
 - **Orbit dot sizing & priority shapes:** Orbit dots now scale by `f1 × time + f2 × criticality` (configurable sliders + presets in Settings) and render distinct shapes per priority (`◆ Critical`, `▲ High`, `● Medium`, `■ Low`) with a shape legend.
 - **Date alignment & desktop polish:** Centered `<input type="date">` vertically across WKWebView/Safari/Chrome and hid the redundant "Install app" card in desktop Settings.
 - **New colorful high-contrast Design Themes:** Added **Bauhaus Studio** (`bauhaus`) and **Prism Paper** (`prism`) across all layouts in Light and Dark modes.
+
+## v1.3.0 — Goal Picker, Logo Home, Ongoing Timeline, Tasks Flowchart & Note Mind Map
+- **Goal selection when adding Projects & Tasks:** Added `Goals (optional)` multi-select in `ProjectDialog` (syncing `goal.projectIds` on save) and a Goal picker row (`Target` icon + chips + dropdown) in `QuickAddDialog` and `QuickCaptureBar`.
+- **Clickable Logo → Home:** Clicking the sidebar `SS / Sundials and Sticks` logo/title now navigates to Home (`dashboard`) from anywhere, matching `TopNav`.
+- **Ongoing Goals extend to end of Timeline:** Ongoing goal bars now stretch cleanly to `rangeEnd` with a vibrant `0% → 82%` fill and a soft fade only near the far right edge (`82% → 100%`).
+- **Tasks Flowchart (`Goals → Projects → Tasks`):** Added a `Flow` view alongside `Table` and `Board` in `TasksPage` (`TaskFlowChart.tsx`) on a dotted canvas with Bézier connectors, optional dependency arrows, pan/zoom, hover chain highlighting, and fullscreen mode.
+- **Inline Note Cross-Linking (`[[` / `@`) & Mind Map:** Added live `[[` / `@` autocomplete in `MarkdownEditor` (stored as portable `[[Kind: Title]]` wiki-links), XSS-safe clickable preview pills, a **Connections & Backlinks** panel in `NotesPage`, and an interactive draggable/pannable/zoomable **Mind map** view (`MindMapView.tsx`).

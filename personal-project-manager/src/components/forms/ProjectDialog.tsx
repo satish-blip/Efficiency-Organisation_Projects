@@ -9,7 +9,7 @@ import { TagInput } from './TagInput';
 import { useWorkspace } from '@/hooks/useData';
 import { uiStore, useUI } from '@/store/ui';
 import { db } from '@/db/database';
-import { announceMove, dayShift, deleteProject, moveProject, newProject, restoreProject, saveProject } from '@/db/repository';
+import { announceMove, dayShift, deleteProject, moveProject, newProject, restoreProject, saveGoal, saveProject } from '@/db/repository';
 import { MultiSelect } from '@/components/common/MultiSelect';
 import { ProjectDot } from '@/components/common/badges';
 import { addDays } from 'date-fns';
@@ -36,8 +36,11 @@ export function ProjectDialog() {
 }
 
 function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; initialTemplate?: string; onClose: () => void }) {
-  const { tags, progress, projects, tasks } = useWorkspace();
+  const { tags, progress, projects, tasks, goals } = useWorkspace();
   const [original, setOriginal] = useState<Project | null>(null);
+  const [selectedGoalIds, setSelectedGoalIds] = useState<string[]>(() =>
+    id ? goals.filter((g) => g.projectIds.includes(id)).map((g) => g.id) : [],
+  );
   const [moveTasks, setMoveTasks] = useState(true);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [draft, setDraft] = useState<Project | null>(null);
@@ -69,6 +72,15 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
 
   const endError = draft.startDate && draft.endDate && draft.endDate < draft.startDate ? 'End is before the start date.' : null;
 
+  const syncProjectGoals = async (projectId: string) => {
+    for (const g of goals) {
+      const wants = selectedGoalIds.includes(g.id);
+      const has = g.projectIds.includes(projectId);
+      if (wants && !has) await saveGoal({ ...g, projectIds: [...g.projectIds, projectId] });
+      else if (!wants && has) await saveGoal({ ...g, projectIds: g.projectIds.filter((pid) => pid !== projectId) });
+    }
+  };
+
   const save = async () => {
     if (!draft.name.trim()) {
       toast('A project needs a name', { tone: 'error' });
@@ -87,6 +99,7 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
         await db.projects.put(finalProject);
         await db.tasks.bulkPut(tasks);
       });
+      await syncProjectGoals(finalProject.id);
       toast('Project created from template', { description: `${finalProject.name} · ${pluralize(tasks.length, 'task')}`, tone: 'success' });
       onClose();
       navigate('projects', finalProject.id);
@@ -94,6 +107,7 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
       return;
     }
     await saveProject(final);
+    await syncProjectGoals(final.id);
     toast(id ? 'Project saved' : 'Project created', { description: final.name, tone: 'success' });
     if (id && original) {
       // Dates changed: bring its tasks along (if chosen) and the projects that start after it.
@@ -221,6 +235,17 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
             ))}
           </div>
         </Field>
+        {goals.length > 0 && (
+          <Field label="Goals (optional)" className="sm:col-span-2" hint="Link this project to one or more goals so progress rolls up automatically.">
+            <MultiSelect
+              label="Goals"
+              icon={<Target />}
+              options={goals.map((g) => ({ value: g.id, label: <span className="inline-flex items-center gap-2"><ProjectDot color={g.color} />{g.title}</span> }))}
+              selected={selectedGoalIds}
+              onChange={setSelectedGoalIds}
+            />
+          </Field>
+        )}
         <Field label="Start date">
           <Input type="date" value={draft.startDate ?? ''} onChange={(e) => set({ startDate: e.target.value || null })} />
         </Field>

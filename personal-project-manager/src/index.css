@@ -153,6 +153,9 @@
 .prose-orbit img { @apply my-3 max-w-full rounded-lg border; }
 .prose-orbit hr { @apply my-6; }
 .orbit-mention { @apply rounded bg-amber-500/15 px-1 font-medium text-amber-800 dark:text-amber-300; }
+.orbit-wikilink { @apply inline-flex items-center gap-1 rounded-md border border-primary/25 bg-primary/10 px-1.5 py-px text-[0.82em] font-medium text-primary no-underline hover:bg-primary/20 cursor-pointer align-baseline; }
+.orbit-wikilink-missing { @apply border-dashed border-muted-foreground/30 bg-muted text-muted-foreground cursor-default; }
+.orbit-wikilink-dot { @apply inline-block size-1.5 rounded-full bg-primary; }
 
 /* FullCalendar theming. */
 .fc {

@@ -198,17 +198,40 @@ export function splitLines(input: string): { text: string; done: boolean }[] {
 }
 
 /** Field values picked with buttons in the quick-add bar; typed tokens win over these. */
-export type QuickPicks = Partial<Pick<Task, 'projectId' | 'dueDate' | 'priority' | 'estimatedHours' | 'inSprint' | 'status'>>;
+export type QuickPicks = Partial<Pick<Task, 'projectId' | 'goalId' | 'dueDate' | 'priority' | 'estimatedHours' | 'inSprint' | 'status'>>;
 
 /** Merge a parsed line with picked values and caller defaults into the fields for `newTask`. */
 export function quickTaskFields(parsed: QuickParse, picks: QuickPicks = {}, defaults: Partial<Task> = {}): Partial<Task> {
   const priority = parsed.priority ?? picks.priority ?? null;
+  let projectId: string | null = defaults.projectId ?? null;
+  let goalId: string | null = defaults.goalId ?? null;
+  if (parsed.projectId) {
+    projectId = parsed.projectId;
+    goalId = null;
+  } else if (parsed.goalId) {
+    goalId = parsed.goalId;
+    projectId = null;
+  } else if (picks.projectId !== undefined && picks.projectId !== null) {
+    projectId = picks.projectId;
+    goalId = null;
+  } else if (picks.goalId !== undefined && picks.goalId !== null) {
+    goalId = picks.goalId;
+    projectId = null;
+  } else if (picks.projectId === null && picks.goalId === null) {
+    projectId = null;
+    goalId = null;
+  } else if (picks.projectId === null) {
+    projectId = null;
+  } else if (picks.goalId === null) {
+    goalId = null;
+  }
   return {
     ...defaults,
     title: parsed.title,
     description: parsed.description || defaults.description || '',
     tags: Array.from(new Set([...(defaults.tags ?? []), ...parsed.tags])),
-    projectId: parsed.projectId ?? (picks.projectId !== undefined ? picks.projectId : defaults.projectId ?? null),
+    projectId,
+    goalId,
     dueDate: parsed.dueDate ?? (picks.dueDate !== undefined ? picks.dueDate : defaults.dueDate ?? null),
     estimatedHours: parsed.estimatedHours ?? picks.estimatedHours ?? defaults.estimatedHours ?? 1,
     inSprint: parsed.inSprint || !!picks.inSprint || !!defaults.inSprint,
@@ -216,9 +239,6 @@ export function quickTaskFields(parsed: QuickParse, picks: QuickPicks = {}, defa
     status: parsed.status ?? picks.status ?? defaults.status ?? 'todo',
     recurrence: parsed.recurrence ?? defaults.recurrence ?? null,
     ...(parsed.assigneeId ? { assigneeId: parsed.assigneeId } : {}),
-    // A typed @project or @goal wins over the other one coming from where the task was added.
-    ...(parsed.projectId ? { goalId: null } : {}),
-    ...(parsed.goalId ? { goalId: parsed.goalId, projectId: null } : {}),
     ...(priority ? { priority, priorityOverride: true } : {}),
   };
 }

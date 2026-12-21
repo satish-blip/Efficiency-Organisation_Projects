@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { CalendarDays, Folder, Plus, SlidersHorizontal } from 'lucide-react';
+import { CalendarDays, Folder, Plus, SlidersHorizontal, Target } from 'lucide-react';
 import { SmartTaskInput } from '@/components/command/SmartTaskInput';
 import { PriorityBadge, ProjectDot } from './badges';
 import { useWorkspace } from '@/hooks/useData';
@@ -16,12 +16,13 @@ import type { Task } from '@/types/models';
  * (@project, #tag, !high, ~2h, friday), and a pasted list adds one task per line.
  */
 export function QuickCaptureBar({ defaults, className, placeholder }: { defaults?: Partial<Task>; className?: string; placeholder?: string }) {
-  const { projects, projectById } = useWorkspace();
+  const { projects, projectById, goals } = useWorkspace();
   const [text, setText] = useState('');
   const teamHint = useSettings((s) => s.teamMode) ? ' · + person' : '';
   const lines = useMemo(() => splitLines(text).map((l) => ({ ...l, parsed: parseQuickAdd(l.text, projects) })).filter((l) => l.parsed.title), [text, projects]);
   const first = lines[0]?.parsed;
   const project = first?.projectId ? projectById.get(first.projectId) : defaults?.projectId ? projectById.get(defaults.projectId) : undefined;
+  const goal = !project ? goals.find((g) => g.id === (first?.goalId ?? defaults?.goalId)) : undefined;
 
   const add = async () => {
     if (!lines.length) return;
@@ -68,13 +69,18 @@ export function QuickCaptureBar({ defaults, className, placeholder }: { defaults
                   <Folder className="size-3" /> <ProjectDot color={project.color} /> {project.name}
                 </span>
               )}
+              {goal && (
+                <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5">
+                  <Target className="size-3" /> <ProjectDot color={goal.color} /> {goal.title}
+                </span>
+              )}
               {(first?.dueDate ?? defaults?.dueDate) && (
                 <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5">
                   <CalendarDays className="size-3" /> {shortDate(first?.dueDate ?? defaults?.dueDate)}
                 </span>
               )}
               {first?.priority && <PriorityBadge priority={first.priority} compact />}
-              <span className="ml-auto hidden sm:inline">Shift+Enter for another line · @ project · # tag{teamHint}</span>
+              <span className="ml-auto hidden sm:inline">Shift+Enter for another line · @ project/goal · # tag{teamHint}</span>
             </>
           )}
         </div>

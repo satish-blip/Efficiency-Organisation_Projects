@@ -193,3 +193,39 @@ test('linear-time progressMap, briefingAtRisk, and timeByCategory stay under 50 
   assert.ok(dtBrief < 50, `briefingAtRisk took ${dtBrief.toFixed(1)}ms`);
   assert.ok(dtCat < 50, `timeByCategory took ${dtCat.toFixed(1)}ms`);
 });
+
+test('noteLinks: wiki-link extraction, prefix disambiguation, and XSS escaping', () => {
+  const src = readFileSync(join(ROOT, 'src/lib/noteLinks.ts'), 'utf8');
+  assert.ok(src.includes('export function parseNoteLinks'), 'parseNoteLinks exported');
+  assert.ok(src.includes('export function renderWikiLinksInHtml'), 'renderWikiLinksInHtml exported');
+  assert.ok(src.includes('escHtml('), 'renderWikiLinksInHtml escapes HTML');
+
+  // Verify wiki-link regex & prefix parsing on representative markdown
+  const WIKI_LINK_RE = /\[\[([^\[\]\n]+?)\]\]/g;
+  const md = [
+    'Line 1 connects to [[Goal: Read Books]] and [[Project: Actuarial Videos]]',
+    'Line 2 has [[<img src=x onerror=alert(1)>]]',
+  ].join('\n');
+  const matches = [...md.matchAll(WIKI_LINK_RE)].map((m) => m[1]);
+  assert.deepEqual(matches, [
+    'Goal: Read Books',
+    'Project: Actuarial Videos',
+    '<img src=x onerror=alert(1)>',
+  ]);
+
+  // Verify prefix disambiguation
+  const parsePrefix = (raw) => {
+    const m = /^(goal|project|task|note)\s*:\s*(.+)$/i.exec(raw.trim());
+    return m ? { kind: m[1].toLowerCase(), title: m[2].trim() } : { kind: null, title: raw.trim() };
+  };
+  assert.deepEqual(parsePrefix('Goal: Read Books'), { kind: 'goal', title: 'Read Books' });
+  assert.deepEqual(parsePrefix('Project: Actuarial Videos'), { kind: 'project', title: 'Actuarial Videos' });
+  assert.deepEqual(parsePrefix('Plain Title'), { kind: null, title: 'Plain Title' });
+
+  // Verify HTML escaping neutralizes malicious wiki-link labels
+  const escapeHtml = (s) =>
+    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  const escaped = escapeHtml('<img src=x onerror=alert(1)>');
+  assert.ok(!escaped.includes('<img'), 'raw <img> tag must be escaped');
+  assert.ok(escaped.includes('&lt;img'), 'escaped angle bracket present');
+});

@@ -1,11 +1,12 @@
 import { useEffect, useMemo } from 'react';
-import { CheckSquare, KanbanSquare, Table2 } from 'lucide-react';
+import { CheckSquare, GitFork, KanbanSquare, Table2 } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { TaskFilterBar } from '@/components/common/TaskFilterBar';
 import { NativeSelect } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/tabs';
 import { TaskTable, type GroupBy } from './TaskTable';
 import { KanbanBoard } from './KanbanBoard';
+import { TaskFlowChart } from './TaskFlowChart';
 import { useWorkspace } from '@/hooks/useData';
 import { navigate, useRoute } from '@/hooks/useRoute';
 import { usePersistentState } from '@/hooks/usePersistentState';
@@ -24,7 +25,7 @@ import { subtreeIds } from '@/lib/team';
 export function TasksPage() {
   const { tasks, projects, goals } = useWorkspace();
   const route = useRoute();
-  const [view, setView] = usePersistentState<'table' | 'kanban'>('tasks-view', 'table');
+  const [view, setView] = usePersistentState<'table' | 'kanban' | 'flow'>('tasks-view', 'table');
   const layoutParam = route.query.get('layout');
   useEffect(() => {
     if (layoutParam === 'board') {
@@ -81,6 +82,7 @@ export function TasksPage() {
               options={[
                 { value: 'table', label: 'Table', icon: <Table2 /> },
                 { value: 'kanban', label: 'Board', icon: <KanbanSquare /> },
+                { value: 'flow', label: 'Flow', icon: <GitFork /> },
               ]}
             />
             {teamMode && (
@@ -114,9 +116,15 @@ export function TasksPage() {
       />
       <QuickCaptureBar className="mb-3" />
       <div className="mb-4">
-        <TaskFilterBar filter={filter} onFilter={setFilter} sort={sort} onSort={setSort} hideSort={view === 'kanban'} />
+        <TaskFilterBar filter={filter} onFilter={setFilter} sort={sort} onSort={setSort} hideSort={view !== 'table'} />
       </div>
-      {view === 'table' ? <TaskTable tasks={visible} sort={sort} onSort={setSort} groupBy={effectiveGroup} /> : <KanbanBoard tasks={visible} />}
+      {view === 'table' ? (
+        <TaskTable tasks={visible} sort={sort} onSort={setSort} groupBy={effectiveGroup} />
+      ) : view === 'kanban' ? (
+        <KanbanBoard tasks={visible} />
+      ) : (
+        <TaskFlowChart tasks={visible} />
+      )}
     </div>
   );
 }

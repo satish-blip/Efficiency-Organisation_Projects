@@ -1,7 +1,7 @@
 {
   "name": "orbit-personal-project-manager",
   "private": true,
-  "version": "1.2.0",
+  "version": "1.3.0",
   "type": "module",
   "description": "SS – Sundials and Sticks: an offline-first personal project, task, goal and work management platform.",
   "license": "MIT",

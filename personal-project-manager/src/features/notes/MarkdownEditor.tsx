@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Bold, Code, Columns2, Eye, Heading2, Image, Italic, Link2, List, ListChecks, ListOrdered, Pencil, Quote, Table } from 'lucide-react';
+import { Bold, Code, Columns2, Eye, Heading2, Image, Italic, Link2, List, ListChecks, ListOrdered, Network, Pencil, Quote, Table } from 'lucide-react';
 import { Segmented } from '@/components/ui/tabs';
 import { Tooltip } from '@/components/ui/tooltip';
 import { renderMarkdown, toggleTaskItem } from '@/lib/markdown';
@@ -7,6 +7,7 @@ import { cn, readFileAsDataURL } from '@/lib/utils';
 import { isBlobRef, resolveBlobUrl, saveBlob } from '@/db/blobs';
 import { toast } from '@/store/toast';
 import { highlightMentions } from '@/lib/asks';
+import { formatWikiLink, renderWikiLinksInHtml, type NoteEntity, type NoteEntityKind } from '@/lib/noteLinks';
 
 type Mode = 'write' | 'preview' | 'split';
 
@@ -22,6 +23,8 @@ export function MarkdownEditor({
   className,
   title,
   people,
+  entities,
+  onOpenLink,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -32,16 +35,63 @@ export function MarkdownEditor({
   title?: string;
   /** Team members: their @mentions are highlighted in the preview. */
   people?: { id: string; name: string }[];
+  /** Goals, projects, tasks, and notes available for inline `[[` / `@` linking. */
+  entities?: NoteEntity[];
+  /** Called when the user clicks a rendered `[[...]]` pill in Preview. */
+  onOpenLink?: (kind: NoteEntityKind, id: string) => void;
 }) {
   const [mode, setMode] = useState<Mode>(defaultMode);
+  const [ac, setAc] = useState<{ start: number; end: number; query: string } | null>(null);
+  const [acIndex, setAcIndex] = useState(0);
   const ref = useRef<HTMLTextAreaElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
   const imageInput = useRef<HTMLInputElement>(null);
   const html = useMemo(() => {
     if (mode === 'write') return '';
-    const out = renderMarkdown(withoutRepeatedTitle(value, title) || '*Nothing to preview yet.*');
+    let out = renderMarkdown(withoutRepeatedTitle(value, title) || '*Nothing to preview yet.*');
+    if (entities?.length) out = renderWikiLinksInHtml(out, entities);
     return people?.length ? highlightMentions(out, people) : out;
-  }, [value, mode, title, people]);
+  }, [value, mode, title, people, entities]);
+
+  const acMatches = useMemo(() => {
+    if (!ac || !entities?.length) return [];
+    const q = ac.query.trim().toLowerCase();
+    const list = q
+      ? entities.filter((e) => e.label.toLowerCase().includes(q) || e.kind.includes(q))
+      : entities;
+    return list.slice(0, 8);
+  }, [ac, entities]);
+
+  const detectAutocomplete = (text: string, cursor: number) => {
+    if (!entities?.length) {
+      setAc(null);
+      return;
+    }
+    const before = text.slice(0, cursor);
+    const m = /(?:^|[\s(])(\[\[|@)([^\[\]\n@]{0,40})$/.exec(before);
+    if (!m) {
+      setAc(null);
+      return;
+    }
+    const triggerStart = before.length - m[1].length - m[2].length;
+    setAc({ start: triggerStart, end: cursor, query: m[2] });
+    setAcIndex(0);
+  };
+
+  const applyAutocomplete = (entity: NoteEntity) => {
+    if (!ac || !entities) return;
+    const token = formatWikiLink(entity, entities);
+    const next = value.slice(0, ac.start) + token + ' ' + value.slice(ac.end);
+    const nextPos = ac.start + token.length + 1;
+    onChange(next);
+    setAc(null);
+    requestAnimationFrame(() => {
+      const ta = ref.current;
+      if (!ta) return;
+      ta.focus();
+      ta.setSelectionRange(nextPos, nextPos);
+    });
+  };
 
   // Lazily resolve out-of-line orbit-blob:// image references in the rendered preview.
   useEffect(() => {
@@ -114,6 +164,27 @@ export function MarkdownEditor({
     { icon: Quote, label: 'Quote', run: () => linePrefix('> ') },
     { icon: Code, label: 'Code block', run: () => wrap('\n```\n', '\n```\n', 'code') },
     { icon: Link2, label: 'Link', run: () => wrap('[', '](https://)', 'link text') },
+    ...(entities?.length
+      ? [
+          {
+            icon: Network,
+            label: 'Connect to goal, project, task or note ([[)',
+            run: () => {
+              const ta = ref.current;
+              const pos = ta?.selectionStart ?? value.length;
+              const next = value.slice(0, pos) + '[[' + value.slice(pos);
+              onChange(next);
+              const nextPos = pos + 2;
+              requestAnimationFrame(() => {
+                if (!ta) return;
+                ta.focus();
+                ta.setSelectionRange(nextPos, nextPos);
+                detectAutocomplete(next, nextPos);
+              });
+            },
+          },
+        ]
+      : []),
     { icon: Table, label: 'Table', run: () => insert('\n| Column | Column |\n|---|---|\n| Cell | Cell |\n') },
   ];
 
@@ -127,6 +198,12 @@ export function MarkdownEditor({
         if (el instanceof HTMLInputElement && el.dataset.taskIndex) {
           e.preventDefault();
           onChange(toggleTaskItem(value, Number(el.dataset.taskIndex)));
+          return;
+        }
+        const link = el.closest<HTMLAnchorElement>('a[data-orbit-kind][data-orbit-id]');
+        if (link && onOpenLink) {
+          e.preventDefault();
+          onOpenLink(link.dataset.orbitKind as NoteEntityKind, link.dataset.orbitId!);
         }
       }}
       dangerouslySetInnerHTML={{ __html: html }}
@@ -166,12 +243,17 @@ export function MarkdownEditor({
           />
         </div>
       </div>
-      <div className={cn(mode === 'split' && 'grid md:grid-cols-2 md:divide-x')}>
+      <div className={cn('relative', mode === 'split' && 'grid md:grid-cols-2 md:divide-x')}>
         {mode !== 'preview' && (
+          <div className="relative">
           <textarea
             ref={ref}
             value={value}
-            onChange={(e) => onChange(e.target.value)}
+            onChange={(e) => {
+              onChange(e.target.value);
+              detectAutocomplete(e.target.value, e.target.selectionStart);
+            }}
+            onClick={(e) => detectAutocomplete(e.currentTarget.value, e.currentTarget.selectionStart)}
             onPaste={(e) => {
               const file = Array.from(e.clipboardData.files).find((f) => f.type.startsWith('image/'));
               if (file) {
@@ -188,6 +270,28 @@ export function MarkdownEditor({
               }
             }}
             onKeyDown={(e) => {
+              if (ac && acMatches.length > 0) {
+                if (e.key === 'ArrowDown') {
+                  e.preventDefault();
+                  setAcIndex((i) => (i + 1) % acMatches.length);
+                  return;
+                }
+                if (e.key === 'ArrowUp') {
+                  e.preventDefault();
+                  setAcIndex((i) => (i - 1 + acMatches.length) % acMatches.length);
+                  return;
+                }
+                if (e.key === 'Enter' || e.key === 'Tab') {
+                  e.preventDefault();
+                  applyAutocomplete(acMatches[acIndex] ?? acMatches[0]);
+                  return;
+                }
+                if (e.key === 'Escape') {
+                  e.preventDefault();
+                  setAc(null);
+                  return;
+                }
+              }
               if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'b') {
                 e.preventDefault();
                 wrap('**');
@@ -196,11 +300,39 @@ export function MarkdownEditor({
                 wrap('*');
               }
             }}
-            placeholder="Write in Markdown: **bold**, - [ ] checklist, ``` code ```, [links](https://…), paste images…"
+            placeholder="Write in Markdown: **bold**, - [ ] checklist, [[link to goal/project/task/note]] or @mention…"
             className="block w-full resize-y bg-transparent px-4 py-3 font-mono text-[0.8rem] leading-relaxed outline-none placeholder:text-muted-foreground/60"
             style={{ minHeight }}
             spellCheck
           />
+          {ac && acMatches.length > 0 && (
+            <div className="absolute left-3 right-3 bottom-3 z-30 max-h-56 overflow-y-auto rounded-lg border bg-popover p-1 shadow-lg">
+              <p className="px-2 py-1 text-[0.65rem] font-semibold uppercase tracking-wider text-muted-foreground">
+                Connect line to… (Enter to insert)
+              </p>
+              {acMatches.map((item, idx) => (
+                <button
+                  key={`${item.kind}:${item.id}`}
+                  type="button"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    applyAutocomplete(item);
+                  }}
+                  className={cn(
+                    'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs cursor-pointer',
+                    idx === acIndex ? 'bg-accent text-foreground' : 'hover:bg-accent/60',
+                  )}
+                >
+                  <span className="size-2 shrink-0 rounded-full" style={{ background: item.color }} />
+                  <span className="flex-1 truncate font-medium">{item.label}</span>
+                  <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[0.62rem] capitalize text-muted-foreground">
+                    {item.kind}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+          </div>
         )}
         {mode !== 'write' && preview}
       </div>

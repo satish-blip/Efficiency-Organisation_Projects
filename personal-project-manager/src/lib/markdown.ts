@@ -47,7 +47,7 @@ export function renderMarkdown(source: string): string {
     FORBID_TAGS: ['style', 'form', 'video', 'audio', 'source', 'picture', 'object', 'embed', 'link', 'meta'],
     FORBID_ATTR: ['style'],
   });
-  return clean.replace(/<a href=/g, '<a target="_blank" rel="noreferrer noopener" href=');
+  return clean.replace(/<a href="(https?:|mailto:)/gi, '<a target="_blank" rel="noreferrer noopener" href="$1');
 }
 
 /** Toggle the n-th task-list item (`- [ ]` / `- [x]`) in a Markdown source string. */

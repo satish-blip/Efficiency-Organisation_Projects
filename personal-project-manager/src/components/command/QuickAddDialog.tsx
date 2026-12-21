@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, Check, Clock, CornerDownLeft, Diamond, ExternalLink, FileText, Flag, Folder, Hash, HelpCircle, Link2, ListPlus, Repeat, Undo2 } from 'lucide-react';
+import { CalendarDays, Check, Clock, CornerDownLeft, Diamond, ExternalLink, FileText, Flag, Folder, Hash, HelpCircle, Link2, ListPlus, Repeat, Target, Undo2 } from 'lucide-react';
 import { addDays, nextDay } from 'date-fns';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -30,7 +30,8 @@ export function QuickAddDialog() {
   const open = useUI((s) => s.quickAddOpen);
   const defaults = useUI((s) => s.quickAddDefaults);
   const route = useRoute();
-  const { projects, projectById, tasks } = useWorkspace();
+  const { projects, projectById, tasks, goals } = useWorkspace();
+  const goalById = useMemo(() => new Map(goals.map((g) => [g.id, g])), [goals]);
   const [text, setText] = useState('');
   const [picks, setPicks] = useState<QuickPicks>({});
   const [added, setAdded] = useState<Task[]>([]);
@@ -45,9 +46,10 @@ export function QuickAddDialog() {
     if (!open) return;
     setText('');
     setAdded([]);
-    // Smart default: on a project page, new tasks go to that project.
+    // Smart default: on a project or goal page, new tasks go to that project or goal.
     const routeProject = route.name === 'projects' && route.param && projectById.has(route.param) ? route.param : undefined;
-    setPicks({ projectId: defaults?.projectId ?? routeProject, dueDate: defaults?.dueDate, status: defaults?.status });
+    const routeGoal = route.name === 'goals' && route.param && goalById.has(route.param) ? route.param : undefined;
+    setPicks({ projectId: defaults?.projectId ?? routeProject, goalId: defaults?.goalId ?? routeGoal, dueDate: defaults?.dueDate, status: defaults?.status });
     // Only when the box opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -96,6 +98,9 @@ export function QuickAddDialog() {
   ];
   const activeProjects = projects.filter((p) => p.status !== 'completed' && p.status !== 'cancelled');
   const pickedProject = picks.projectId ? projectById.get(picks.projectId) : undefined;
+  const pickedGoal = picks.goalId ? goalById.get(picks.goalId) : undefined;
+  const recentGoals = goals.slice(0, 3);
+  const otherGoals = goals.slice(3);
   // One-click picks for the projects you add to most often lately; the rest stay in the "Other" list.
   const recentProjects = useMemo(() => {
     const active = new Set(activeProjects.map((p) => p.id));
@@ -132,6 +137,11 @@ export function QuickAddDialog() {
                   to <ProjectDot color={pickedProject.color} /> <span className="max-w-48 truncate">{pickedProject.name}</span>
                 </span>
               )}
+              {!pickedProject && pickedGoal && (
+                <span className="ml-1 inline-flex min-w-0 items-center gap-1 text-xs font-normal text-muted-foreground max-sm:hidden">
+                  to <Target className="size-3" /> <ProjectDot color={pickedGoal.color} /> <span className="max-w-48 truncate">{pickedGoal.title}</span>
+                </span>
+              )}
             </p>
             <label className="flex shrink-0 items-center gap-2 whitespace-nowrap text-xs text-muted-foreground">
               Keep open
@@ -152,7 +162,15 @@ export function QuickAddDialog() {
           </div>
 
           {/* Preview of what will be created. */}
-          {single && <ParsedChips parsed={single} projectName={single.projectId ? projectById.get(single.projectId)?.name : undefined} projectColor={single.projectId ? projectById.get(single.projectId)?.color : undefined} />}
+          {single && (
+            <ParsedChips
+              parsed={single}
+              projectName={single.projectId ? projectById.get(single.projectId)?.name : undefined}
+              projectColor={single.projectId ? projectById.get(single.projectId)?.color : undefined}
+              goalName={single.goalId ? goalById.get(single.goalId)?.title : undefined}
+              goalColor={single.goalId ? goalById.get(single.goalId)?.color : undefined}
+            />
+          )}
           {lines.length > 1 && (
             <div className="rounded-lg border bg-muted/30 p-2">
               <div className="mb-1 flex items-center justify-between gap-2 px-1">
@@ -185,7 +203,7 @@ export function QuickAddDialog() {
             <div role="group" aria-label="Project" className={row}>
               <Folder className="size-3.5 text-muted-foreground" aria-hidden />
               {recentProjects.map((p) => (
-                <button type="button" key={p.id} aria-pressed={picks.projectId === p.id} className={cn(chip(picks.projectId === p.id), 'max-w-44')} onClick={(e) => set({ projectId: picks.projectId === p.id ? null : p.id }, e)}>
+                <button type="button" key={p.id} aria-pressed={picks.projectId === p.id} className={cn(chip(picks.projectId === p.id), 'max-w-44')} onClick={(e) => set({ projectId: picks.projectId === p.id ? null : p.id, goalId: null }, e)}>
                   {picks.projectId === p.id ? <Check className="size-3 shrink-0" aria-hidden /> : <ProjectDot color={p.color} />} <span className="truncate">{p.name}</span>
                 </button>
               ))}
@@ -193,13 +211,33 @@ export function QuickAddDialog() {
                 <NativeSelect
                   className={cn('h-7 w-36 text-xs pointer-coarse:h-9', pickedProject && !recentProjects.includes(pickedProject) && 'border-primary font-medium text-primary')}
                   value={pickedProject && !recentProjects.includes(pickedProject) ? pickedProject.id : ''}
-                  onChange={(v) => set({ projectId: v || null })}
+                  onChange={(v) => set({ projectId: v || null, goalId: null })}
                   placeholder="Other project…"
                   options={otherProjects.map((p) => ({ value: p.id, label: p.name }))}
                   aria-label="Other project"
                 />
               )}
             </div>
+            {goals.length > 0 && (
+              <div role="group" aria-label="Goal" className={row}>
+                <Target className="size-3.5 text-muted-foreground" aria-hidden />
+                {recentGoals.map((g) => (
+                  <button type="button" key={g.id} aria-pressed={picks.goalId === g.id} className={cn(chip(picks.goalId === g.id), 'max-w-44')} onClick={(e) => set({ goalId: picks.goalId === g.id ? null : g.id, projectId: null }, e)}>
+                    {picks.goalId === g.id ? <Check className="size-3 shrink-0" aria-hidden /> : <ProjectDot color={g.color} />} <span className="truncate">{g.title}</span>
+                  </button>
+                ))}
+                {otherGoals.length > 0 && (
+                  <NativeSelect
+                    className={cn('h-7 w-36 text-xs pointer-coarse:h-9', pickedGoal && !recentGoals.includes(pickedGoal) && 'border-primary font-medium text-primary')}
+                    value={pickedGoal && !recentGoals.includes(pickedGoal) ? pickedGoal.id : ''}
+                    onChange={(v) => set({ goalId: v || null, projectId: null })}
+                    placeholder="Other goal…"
+                    options={otherGoals.map((g) => ({ value: g.id, label: g.title }))}
+                    aria-label="Other goal"
+                  />
+                )}
+              </div>
+            )}
             <div role="group" aria-label="Due date" className={row}>
               <CalendarDays className="size-3.5 text-muted-foreground" aria-hidden />
               {dates.map((d) => (
@@ -282,9 +320,9 @@ export function QuickAddDialog() {
   );
 }
 
-function ParsedChips({ parsed, projectName, projectColor }: { parsed: QuickParse; projectName?: string; projectColor?: string }) {
+function ParsedChips({ parsed, projectName, projectColor, goalName, goalColor }: { parsed: QuickParse; projectName?: string; projectColor?: string; goalName?: string; goalColor?: string }) {
   const pill = 'inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5';
-  const any = projectName || parsed.dueDate || parsed.priority || parsed.estimatedHours !== null || parsed.milestone || parsed.status || parsed.recurrence || parsed.tags.length || parsed.description;
+  const any = projectName || goalName || parsed.dueDate || parsed.priority || parsed.estimatedHours !== null || parsed.milestone || parsed.status || parsed.recurrence || parsed.tags.length || parsed.description;
   if (!any) return null;
   return (
     <div className="flex min-h-6 flex-wrap items-center gap-1.5 text-xs">
@@ -292,6 +330,11 @@ function ParsedChips({ parsed, projectName, projectColor }: { parsed: QuickParse
       {projectName && (
         <span className={pill}>
           <Folder className="size-3" /> <ProjectDot color={projectColor} /> {projectName}
+        </span>
+      )}
+      {!projectName && goalName && (
+        <span className={pill}>
+          <Target className="size-3" /> <ProjectDot color={goalColor} /> {goalName}
         </span>
       )}
       {parsed.dueDate && (

@@ -183,10 +183,10 @@ export function GanttChart({
   }, [scheduled, groupByProject, projectById, goalById, collapsed, projectRows, goalRows, projectsOnly]);
 
   const today = startOfDay(new Date());
-  const allDates = rows.flatMap((r) => [r.start, r.end]).filter((d): d is Date => !!d);
+  const nonOngoingDates = rows.flatMap((r) => (r.ongoing ? [r.start] : [r.start, r.end])).filter((d): d is Date => !!d);
   const minHorizonEnd = endOfMonth(addYears(today, horizonYears));
-  const rangeStart = startOfMonth(addDays(minDate([...allDates, today]), -7));
-  const rangeEnd = endOfMonth(maxDate([addDays(maxDate([...allDates, today]), 14), minHorizonEnd]));
+  const rangeStart = startOfMonth(addDays(minDate([...nonOngoingDates, today]), -7));
+  const rangeEnd = endOfMonth(maxDate([addDays(maxDate([...nonOngoingDates, today]), 14), minHorizonEnd]));
   const totalDays = differenceInCalendarDays(rangeEnd, rangeStart) + 1;
   const width = totalDays * px;
   const x = (d: Date) => differenceInCalendarDays(d, rangeStart) * px;
@@ -272,7 +272,7 @@ export function GanttChart({
 
   const barGeom = (r: Row) => {
     let s = r.start!;
-    let e = r.end!;
+    let e = r.ongoing ? maxDate([r.end ?? rangeEnd, rangeEnd]) : r.end!;
     if (drag && (drag.id === r.id || (drag.project && drag.mode === 'move' && r.task?.projectId === drag.id && r.task.status !== 'done'))) {
       if (drag.mode === 'move') {
         s = addDays(s, drag.delta);
@@ -438,7 +438,7 @@ export function GanttChart({
                           role="button"
                           onPointerDown={(e) => r.project && onPointerDown(e, r.project.id, 'move', true)}
                           className={cn('absolute top-1/2 z-10 -translate-y-1/2 cursor-grab overflow-hidden rounded-full active:cursor-grabbing', projectsOnly ? 'h-[18px]' : 'h-3', drag?.id === r.id && 'opacity-80 shadow-lg')}
-                          style={{ left: g.left, width: g.width, background: r.ongoing ? `linear-gradient(to right, ${r.color}66, ${r.color}00)` : `${r.color}40` }}
+                          style={{ left: g.left, width: g.width, background: r.ongoing ? `linear-gradient(to right, ${r.color}aa 0%, ${r.color}88 82%, ${r.color}33 94%, ${r.color}00 100%)` : `${r.color}40` }}
                           aria-label={`Project bar ${r.label}`}
                           data-gantt-id={r.project?.id}
                           data-gantt-kind="project"
@@ -518,7 +518,7 @@ export function GanttChart({
           Project (progress)
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block h-2.5 w-6 rounded-full" style={{ background: 'linear-gradient(to right, #5b5bd688, transparent)' }} />
+          <span className="inline-block h-2.5 w-6 rounded-full" style={{ background: 'linear-gradient(to right, #5b5bd6aa 0%, #5b5bd688 78%, transparent 100%)' }} />
           Ongoing goal
         </span>
         <span className="inline-flex items-center gap-1.5">

@@ -114,13 +114,21 @@ export function Sidebar({ mobile = false }: { mobile?: boolean }) {
       )}
     >
       <div className={cn('flex h-14 items-center gap-2 px-3', collapsed && 'justify-center px-0')}>
-        <Logo />
-        {!collapsed && (
-          <div className="flex-1 leading-tight">
-            <div className="text-[0.9rem] font-semibold tracking-tight">SS</div>
-            <div className="text-[0.65rem] text-muted-foreground">Sundials and Sticks</div>
-          </div>
-        )}
+        <button
+          type="button"
+          onClick={() => go('dashboard')}
+          className={cn('flex min-w-0 items-center gap-2 rounded-lg text-left transition-opacity hover:opacity-80 cursor-pointer', !collapsed && 'flex-1')}
+          aria-label="Sundials and Sticks home"
+          title="Go to Home"
+        >
+          <Logo />
+          {!collapsed && (
+            <div className="min-w-0 flex-1 leading-tight">
+              <div className="text-[0.9rem] font-semibold tracking-tight">SS</div>
+              <div className="truncate text-[0.65rem] text-muted-foreground">Sundials and Sticks</div>
+            </div>
+          )}
+        </button>
         {!mobile && !collapsed && (
           <button onClick={() => updateSettings({ sidebarCollapsed: true })} className="rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer" aria-label="Collapse sidebar">
             <ChevronsLeft className="size-4" />

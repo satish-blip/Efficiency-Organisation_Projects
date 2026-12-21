@@ -1,7 +1,7 @@
 import { draggableProps, useDropTarget } from '@/lib/drag';
 import { AddRow } from '@/components/common/AddHere';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CheckSquare, FileText, ListTodo, NotebookPen, Pin, PinOff, Plus, Search, Trash2 } from 'lucide-react';
+import { CheckSquare, FileText, ListTodo, Network, NotebookPen, Pin, PinOff, Plus, Search, Trash2 } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ProjectDot } from '@/components/common/badges';
 import { Card } from '@/components/ui/card';
@@ -11,6 +11,9 @@ import { Segmented } from '@/components/ui/tabs';
 import { EmptyState } from '@/components/ui/empty';
 import { TagInput } from '@/components/forms/TagInput';
 import { MarkdownEditor } from './MarkdownEditor';
+import { MindMapView } from './MindMapView';
+import { buildNoteEntities, parseNoteLinks, type NoteEntityKind } from '@/lib/noteLinks';
+import { openTask } from '@/store/ui';
 import { useWorkspace } from '@/hooks/useData';
 import { navigate } from '@/hooks/useRoute';
 import { db } from '@/db/database';
@@ -36,6 +39,8 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
   }, [asks]);
   const taskTitle = useMemo(() => new Map(tasks.map((t) => [t.id, t.title])), [tasks]);
   const [query, setQuery] = useState('');
+  const [view, setView] = useState<'notes' | 'mindmap'>('notes');
+  const [mapFocus, setMapFocus] = useState<string | null>(null);
   const [type, setType] = useState<NoteType | 'all'>('all');
   const [noteLimit, setNoteLimit] = useState(60);
   const loadMoreRef = useRef<HTMLDivElement>(null);
@@ -82,11 +87,24 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
         title="Notes"
         description="Project, task and personal notes in Markdown with checklists, code, images and links"
         actions={
-          <Button onClick={() => void create()}>
-            <Plus /> New note
-          </Button>
+          <div className="flex items-center gap-2">
+            <Segmented
+              value={view}
+              onChange={setView}
+              options={[
+                { value: 'notes', label: 'Notes', icon: <NotebookPen /> },
+                { value: 'mindmap', label: 'Mind map', icon: <Network /> },
+              ]}
+            />
+            <Button onClick={() => { setView('notes'); void create(); }}>
+              <Plus /> New note
+            </Button>
+          </div>
         }
       />
+      {view === 'mindmap' ? (
+        <MindMapView focusKey={mapFocus} onOpenNote={() => setView('notes')} />
+      ) : (
       <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
         <Card className={cn('flex flex-col overflow-hidden lg:h-[calc(100dvh-190px)]', current && 'hidden lg:flex')}>
           <div className="space-y-2 border-b p-3">
@@ -174,19 +192,34 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
         </Card>
 
         {current ? (
-          <NoteEditor key={current.id} note={current} />
+          <NoteEditor
+            key={current.id}
+            note={current}
+            onShowInMindMap={() => {
+              setMapFocus(`note:${current.id}`);
+              setView('mindmap');
+            }}
+          />
         ) : (
           <Card className="hidden lg:block">
             <EmptyState icon={<NotebookPen />} title="Select or create a note" action={<Button onClick={() => void create()}><Plus /> New note</Button>} />
           </Card>
         )}
       </div>
+      )}
     </div>
   );
 }
 
-function NoteEditor({ note }: { note: Note }) {
-  const { tasks, tags } = useWorkspace();
+function NoteEditor({ note, onShowInMindMap }: { note: Note; onShowInMindMap: () => void }) {
+  const { tasks, tags, goals, projects, notes } = useWorkspace();
+  const entities = useMemo(() => buildNoteEntities(goals, projects, tasks, notes), [goals, projects, tasks, notes]);
+  const openEntityLink = (kind: NoteEntityKind, id: string) => {
+    if (kind === 'goal') navigate('goals', id);
+    else if (kind === 'project') navigate('projects', id);
+    else if (kind === 'note') navigate('notes', id);
+    else if (kind === 'task') openTask(id);
+  };
   const { on: teamOn, team, people, asks } = useAsks();
   const [draft, setDraft] = useState(note);
   const [saved, setSaved] = useState(true);
@@ -228,6 +261,23 @@ function NoteEditor({ note }: { note: Note }) {
     onDrop: (item) => (item.kind === 'project' ? link(item.id, null) : item.kind === 'goal' ? setLink({ projectId: null, goalId: item.id, taskId: null }) : link(draft.projectId, item.id)),
   });
 
+  const outgoingLinks = useMemo(
+    () => parseNoteLinks(draft.content, entities).filter((l) => l.target !== null),
+    [draft.content, entities],
+  );
+  const backlinks = useMemo(() => {
+    const out: { note: Note; lineText: string }[] = [];
+    for (const other of notes) {
+      if (other.id === note.id) continue;
+      for (const l of parseNoteLinks(other.content, entities)) {
+        if (l.target?.kind === 'note' && l.target.id === note.id) {
+          out.push({ note: other, lineText: l.lineText });
+        }
+      }
+    }
+    return out;
+  }, [notes, note.id, entities]);
+
   const about = teamOn && draft.personId ? team.personById.get(draft.personId) : undefined;
 
   return (
@@ -267,7 +317,62 @@ function NoteEditor({ note }: { note: Note }) {
         </p>
         {about && <PersonAsks personId={about.id} name={about.name} asks={asks.filter((a) => a.personId === about.id && a.noteId !== note.id)} />}
         <TagInput value={draft.tags} onChange={(t) => set({ tags: t })} suggestions={tags} className="max-w-md" />
-        <MarkdownEditor value={draft.content} onChange={(content) => set({ content })} minHeight={380} defaultMode={draft.content ? 'preview' : 'write'} title={draft.title} people={people} />
+        <MarkdownEditor
+          value={draft.content}
+          onChange={(content) => set({ content })}
+          minHeight={380}
+          defaultMode={draft.content ? 'preview' : 'write'}
+          title={draft.title}
+          people={people}
+          entities={entities}
+          onOpenLink={openEntityLink}
+        />
+        {(outgoingLinks.length > 0 || backlinks.length > 0) && (
+          <div className="space-y-2 rounded-lg border bg-muted/25 p-3 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 font-semibold">
+                <Network className="size-3.5 text-primary" /> Connections ({outgoingLinks.length + backlinks.length})
+              </span>
+              <button type="button" onClick={onShowInMindMap} className="text-[0.72rem] font-medium text-primary hover:underline cursor-pointer">
+                View in Mind map →
+              </button>
+            </div>
+            {outgoingLinks.length > 0 && (
+              <div className="space-y-1">
+                {outgoingLinks.map((l, idx) => (
+                  <button
+                    key={`${l.target!.kind}:${l.target!.id}:${idx}`}
+                    type="button"
+                    onClick={() => openEntityLink(l.target!.kind, l.target!.id)}
+                    className="flex w-full items-center gap-2 rounded-md bg-card px-2 py-1 text-left hover:bg-accent cursor-pointer"
+                  >
+                    <span className="size-2 shrink-0 rounded-full" style={{ background: l.target!.color }} />
+                    <span className="shrink-0 font-medium">{l.target!.label}</span>
+                    <span className="truncate text-[0.7rem] text-muted-foreground">· {l.lineText}</span>
+                    <span className="ml-auto shrink-0 rounded bg-muted px-1 py-0.5 text-[0.6rem] capitalize text-muted-foreground">{l.target!.kind}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            {backlinks.length > 0 && (
+              <div className="space-y-1 border-t pt-1.5">
+                <p className="text-[0.68rem] font-medium text-muted-foreground">Referenced by other notes</p>
+                {backlinks.map((b, idx) => (
+                  <button
+                    key={`${b.note.id}:${idx}`}
+                    type="button"
+                    onClick={() => navigate('notes', b.note.id)}
+                    className="flex w-full items-center gap-2 rounded-md bg-card px-2 py-1 text-left hover:bg-accent cursor-pointer"
+                  >
+                    <FileText className="size-3 shrink-0 text-muted-foreground" />
+                    <span className="shrink-0 font-medium">{b.note.title || 'Untitled'}</span>
+                    <span className="truncate text-[0.7rem] text-muted-foreground">· {b.lineText}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </Card>
   );
