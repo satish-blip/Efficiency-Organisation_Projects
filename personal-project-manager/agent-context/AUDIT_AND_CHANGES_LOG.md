@@ -59,3 +59,8 @@ A full security, malware/supply-chain, data-leak, architecture, and scaling audi
 5. **Orbits Layout Upgrades:** Added `Project | Goal | Urgency` color-coding selector with live legend, plus dynamic dot/label/sun/goal-ring sizing based on item count.
 6. **Timeline & Calendar Filters, Year Zoom, Scrollbar Fix, Legend & Fullscreen:** Added Goals/Projects/Status/Search/Time-period filters to `TimelinePage`, Goals/Status/Search to `CalendarPage`, Goals to `TaskFilterBar`, and Search/Category/Timeline to `GoalsPage`. Added `'year'` zoom + Zoom In/Out buttons, `BOTTOM_PAD = 28` scrollbar clearance, visual Legend bar, and `<FullscreenWrap>` on Timeline, Calendar, Orbits, and Analytics.
 7. **Global Shortcuts & Confirmation Toasts:** Added `src/store/history.ts` (`Ctrl/⌘Z` Undo, `Ctrl/⌘Y` / `⇧⌘Z` Redo), `src/store/clipboard.ts` (`Ctrl/⌘C` & `Ctrl/⌘V` for tasks & projects), `Ctrl/⌘S` Snapshot, and `shortcutToasts` setting (default on, toggleable in Settings).
+
+### Seamless Updates & Zero-Data-Loss Migration (v1.1.0)
+- Added signed Tauri v2 in-app updater (`tauri-plugin-updater` + `TAURI_SIGNING_PRIVATE_KEY` secret + `latest.json` manifest for `darwin-aarch64`, `darwin-x86_64`, `darwin-universal`, and `windows-x86_64`).
+- Added `UpdateDialog` and dedicated **Settings › Updates** section supporting Desktop one-click **Backup & Update now** (writes verified pre-update disk backup before downloading/installing/restarting), Web/PWA **Backup & Reload**, and Standalone HTML 2-step safe update.
+- Added legacy `SS.app` / `SS` detection (`check_legacy_app` / `remove_legacy_app`) and autostart login-item refresh on upgrade so existing `SS` v1.0.0 users transition cleanly to **Sundials and Sticks** v1.1.0 without losing data.

@@ -184,6 +184,75 @@ export function openReleasePage(url: string): Promise<void> {
   return invoke('open_release_page', { url });
 }
 
+export const STANDALONE_DOWNLOAD_URL =
+  'https://satish-blip.github.io/Efficiency-Organisation_Projects/personal-project-manager/download/orbit-standalone.html';
+
+export function directInstallerUrl(): string {
+  const base = 'https://github.com/satish-blip/Efficiency-Organisation_Projects/releases/latest/download';
+  if (desktopOS === 'mac') return `${base}/SS-mac.dmg`;
+  if (desktopOS === 'windows') return `${base}/SS-windows-setup.exe`;
+  return 'https://github.com/satish-blip/Efficiency-Organisation_Projects/releases/latest';
+}
+
+export interface DesktopUpdateInfo {
+  version: string;
+  currentVersion: string;
+  notes: string;
+  pubDate: string | null;
+  url: string;
+  canAutoInstall: boolean;
+}
+
+export interface UpdateProgress {
+  stage: 'idle' | 'checking' | 'downloading' | 'installing' | 'restarting' | 'error';
+  downloaded: number;
+  total: number | null;
+  error: string | null;
+}
+
+export interface LegacyAppInfo {
+  exists: boolean;
+  path: string | null;
+  canAutoRemove: boolean;
+}
+
+interface NativeUpdateInfo {
+  version: string;
+  currentVersion: string;
+  notes: string | null;
+  pubDate: string | null;
+}
+
+export function checkNativeUpdater(): Promise<NativeUpdateInfo | null> {
+  return isDesktop ? invoke<NativeUpdateInfo | null>('check_app_update') : Promise.resolve(null);
+}
+
+export function installNativeUpdate(): Promise<void> {
+  return invoke<void>('install_app_update');
+}
+
+export function getUpdateProgress(): Promise<UpdateProgress> {
+  return invoke<UpdateProgress>('get_update_progress');
+}
+
+export function checkLegacyApp(): Promise<LegacyAppInfo> {
+  return isDesktop
+    ? invoke<LegacyAppInfo>('check_legacy_app').catch(() => ({ exists: false, path: null, canAutoRemove: false }))
+    : Promise.resolve({ exists: false, path: null, canAutoRemove: false });
+}
+
+export function removeLegacyApp(): Promise<string> {
+  return invoke<string>('remove_legacy_app');
+}
+
+export function writePreUpdateBackup(targetVersion: string, json: string): Promise<string> {
+  return invoke<string>('save_backup', {
+    kind: 'pre-update',
+    label: `from-${APP_VERSION}-to-${targetVersion}`,
+    json,
+  });
+}
+
 const RELEASES_API = 'https://api.github.com/repos/satish-blip/Efficiency-Organisation_Projects/releases?per_page=20';
 
 /** Compare dotted versions: 1 when a is newer than b. */
@@ -197,16 +266,52 @@ export function compareVersions(a: string, b: string): number {
   return 0;
 }
 
-/** The newest desktop release (tag `SS-v1.2.3`, or `orbit-v1.2.3` from before the rename) when it is newer than this app, else null. */
-export async function checkForUpdate(): Promise<{ version: string; url: string } | null> {
-  if (!isDesktop) return null;
+/**
+ * Check for a newer release.
+ * On desktop: tries the signed Tauri updater first (`canAutoInstall: true`), then falls back to
+ * GitHub Releases API (`canAutoInstall: false`).
+ * On standalone HTML: pass `{ includeWeb: true }` from an explicit user click.
+ */
+export async function checkForUpdate(opts?: { includeWeb?: boolean }): Promise<DesktopUpdateInfo | null> {
+  if (!isDesktop && !opts?.includeWeb) return null;
+  if (isDesktop) {
+    try {
+      const native = await checkNativeUpdater();
+      if (native && compareVersions(native.version, APP_VERSION) > 0) {
+        return {
+          version: native.version,
+          currentVersion: native.currentVersion || APP_VERSION,
+          notes: native.notes ?? '',
+          pubDate: native.pubDate ?? null,
+          url: directInstallerUrl(),
+          canAutoInstall: true,
+        };
+      }
+    } catch {
+      /* Fall back to GitHub Releases API if latest.json is not published yet or offline. */
+    }
+  }
   try {
     const res = await fetch(RELEASES_API, { headers: { Accept: 'application/vnd.github+json' } });
     if (!res.ok) return null;
-    const releases = (await res.json()) as { tag_name: string; html_url: string; draft: boolean; prerelease: boolean }[];
+    const releases = (await res.json()) as {
+      tag_name: string;
+      html_url: string;
+      body?: string;
+      published_at?: string;
+      draft: boolean;
+      prerelease: boolean;
+    }[];
     const newest = releases
       .filter((r) => !r.draft && !r.prerelease && /^(SS|orbit)-v\d/.test(r.tag_name))
-      .map((r) => ({ version: r.tag_name.replace(/^(SS|orbit)-v/, ''), url: r.html_url }))
+      .map((r) => ({
+        version: r.tag_name.replace(/^(SS|orbit)-v/, ''),
+        currentVersion: APP_VERSION,
+        notes: r.body ?? '',
+        pubDate: r.published_at ?? null,
+        url: isDesktop ? directInstallerUrl() : r.html_url,
+        canAutoInstall: false,
+      }))
       .sort((a, b) => compareVersions(b.version, a.version))[0];
     return newest && compareVersions(newest.version, APP_VERSION) > 0 ? newest : null;
   } catch {

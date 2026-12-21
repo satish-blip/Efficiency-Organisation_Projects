@@ -20,8 +20,10 @@ use std::io::Write;
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Mutex;
 use std::time::SystemTime;
 use tauri::{AppHandle, Manager};
+use tauri_plugin_updater::UpdaterExt;
 
 #[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
@@ -315,6 +317,229 @@ fn open_release_page(url: String) -> Result<(), String> {
     r.map(|_| ()).map_err(|e| e.to_string())
 }
 
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AppUpdateInfo {
+    version: String,
+    current_version: String,
+    notes: Option<String>,
+    pub_date: Option<String>,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct UpdateProgress {
+    stage: String,
+    downloaded: u64,
+    total: Option<u64>,
+    error: Option<String>,
+}
+
+impl Default for UpdateProgress {
+    fn default() -> Self {
+        Self {
+            stage: "idle".into(),
+            downloaded: 0,
+            total: None,
+            error: None,
+        }
+    }
+}
+
+#[derive(Default)]
+struct UpdateState(Mutex<UpdateProgress>);
+
+impl UpdateState {
+    fn set(&self, next: UpdateProgress) {
+        if let Ok(mut guard) = self.0.lock() {
+            *guard = next;
+        }
+    }
+}
+
+#[tauri::command]
+async fn check_app_update(app: AppHandle) -> Result<Option<AppUpdateInfo>, String> {
+    let updater = app.updater().map_err(|e| e.to_string())?;
+    let maybe = updater.check().await.map_err(|e| e.to_string())?;
+    Ok(maybe.map(|u| AppUpdateInfo {
+        version: u.version,
+        current_version: u.current_version,
+        notes: u.body,
+        pub_date: u.date.map(|d| d.to_string()),
+    }))
+}
+
+#[tauri::command]
+fn get_update_progress(state: tauri::State<'_, UpdateState>) -> UpdateProgress {
+    state.0.lock().map(|g| g.clone()).unwrap_or_default()
+}
+
+#[tauri::command]
+async fn install_app_update(app: AppHandle, state: tauri::State<'_, UpdateState>) -> Result<(), String> {
+    state.set(UpdateProgress {
+        stage: "checking".into(),
+        downloaded: 0,
+        total: None,
+        error: None,
+    });
+    let updater = match app.updater() {
+        Ok(u) => u,
+        Err(e) => {
+            let msg = e.to_string();
+            state.set(UpdateProgress { stage: "error".into(), downloaded: 0, total: None, error: Some(msg.clone()) });
+            return Err(msg);
+        }
+    };
+    let update = match updater.check().await {
+        Ok(Some(u)) => u,
+        Ok(None) => {
+            state.set(UpdateProgress::default());
+            return Err("Already up to date".into());
+        }
+        Err(e) => {
+            let msg = e.to_string();
+            state.set(UpdateProgress { stage: "error".into(), downloaded: 0, total: None, error: Some(msg.clone()) });
+            return Err(msg);
+        }
+    };
+
+    let progress_app = app.clone();
+    let finish_app = app.clone();
+    let mut downloaded: u64 = 0;
+
+    let res = update
+        .download_and_install(
+            move |chunk_len, content_len| {
+                downloaded = downloaded.saturating_add(chunk_len as u64);
+                let st = progress_app.state::<UpdateState>();
+                st.set(UpdateProgress {
+                    stage: "downloading".into(),
+                    downloaded,
+                    total: content_len,
+                    error: None,
+                });
+            },
+            move || {
+                let st = finish_app.state::<UpdateState>();
+                let lock = st.0.lock();
+                if let Ok(mut guard) = lock {
+                    guard.stage = "installing".into();
+                }
+            },
+        )
+        .await;
+
+    match res {
+        Ok(()) => {
+            state.set(UpdateProgress {
+                stage: "restarting".into(),
+                downloaded: 0,
+                total: None,
+                error: None,
+            });
+            app.restart();
+        }
+        Err(e) => {
+            let msg = e.to_string();
+            state.set(UpdateProgress {
+                stage: "error".into(),
+                downloaded: 0,
+                total: None,
+                error: Some(msg.clone()),
+            });
+            Err(msg)
+        }
+    }
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LegacyAppInfo {
+    exists: bool,
+    path: Option<String>,
+    can_auto_remove: bool,
+}
+
+fn is_legacy_mac_bundle_distinct(current_exe: &std::path::Path, legacy_bundle: &std::path::Path) -> bool {
+    !current_exe.starts_with(legacy_bundle)
+}
+
+#[tauri::command]
+fn check_legacy_app() -> LegacyAppInfo {
+    #[cfg(target_os = "macos")]
+    {
+        let legacy = PathBuf::from("/Applications/SS.app");
+        let cur = std::env::current_exe().unwrap_or_default();
+        if legacy.exists() && is_legacy_mac_bundle_distinct(&cur, &legacy) {
+            return LegacyAppInfo {
+                exists: true,
+                path: Some(legacy.to_string_lossy().into_owned()),
+                can_auto_remove: true,
+            };
+        }
+    }
+    #[cfg(target_os = "windows")]
+    {
+        if let Ok(local) = std::env::var("LOCALAPPDATA") {
+            let legacy = PathBuf::from(local).join("SS").join("SS.exe");
+            if legacy.exists() {
+                return LegacyAppInfo {
+                    exists: true,
+                    path: Some(legacy.to_string_lossy().into_owned()),
+                    can_auto_remove: false,
+                };
+            }
+        }
+    }
+    LegacyAppInfo {
+        exists: false,
+        path: None,
+        can_auto_remove: false,
+    }
+}
+
+#[tauri::command]
+fn remove_legacy_app() -> Result<String, String> {
+    #[cfg(target_os = "macos")]
+    {
+        let legacy = PathBuf::from("/Applications/SS.app");
+        let cur = std::env::current_exe().unwrap_or_default();
+        if !legacy.exists() {
+            return Ok("already_removed".into());
+        }
+        if !is_legacy_mac_bundle_distinct(&cur, &legacy) {
+            return Err("Cannot remove the currently running app".into());
+        }
+        if let Ok(home) = std::env::var("HOME") {
+            let trash = PathBuf::from(home).join(".Trash");
+            let mut dest = trash.join("SS.app");
+            if dest.exists() {
+                let ts = SystemTime::now()
+                    .duration_since(SystemTime::UNIX_EPOCH)
+                    .map(|d| d.as_secs())
+                    .unwrap_or(0);
+                dest = trash.join(format!("SS-old-{ts}.app"));
+            }
+            if fs::rename(&legacy, &dest).is_ok() {
+                return Ok("trashed".into());
+            }
+        }
+        let _ = reveal(&legacy);
+        return Ok("opened_finder".into());
+    }
+    #[cfg(target_os = "windows")]
+    {
+        let _ = Command::new("cmd")
+            .args(["/C", "start", "ms-settings:appsfeatures"])
+            .spawn();
+        return Ok("opened_settings".into());
+    }
+    #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
+    {
+        Ok("unsupported".into())
+    }
+}
+
 /// Passed when Orbit opens at login: start with the window hidden, so it only runs reminders.
 const HIDDEN_ARG: &str = "--hidden";
 
@@ -326,7 +551,9 @@ pub fn run() {
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             Some(vec![HIDDEN_ARG]),
         ))
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(reminders::Reminders::default())
+        .manage(UpdateState::default())
         .setup(|app| {
             reminders::start(app.handle());
             if std::env::args().any(|a| a == HIDDEN_ARG) {
@@ -360,6 +587,11 @@ pub fn run() {
             open_backup_folder,
             save_download,
             open_release_page,
+            check_app_update,
+            get_update_progress,
+            install_app_update,
+            check_legacy_app,
+            remove_legacy_app,
             reminders::schedule_reminders,
             reminders::notify_now
         ])
@@ -434,5 +666,25 @@ mod tests {
         assert!(is_valid_backup_json(r#"{"app":"orbit","projects":[],"tasks":[]}"#).is_ok());
         assert!(is_valid_backup_json(r#"{"app":"other","projects":[]}"#).is_err());
         assert!(is_valid_backup_json("not json").is_err());
+    }
+
+    #[test]
+    fn update_progress_defaults_and_serializes() {
+        let p = UpdateProgress::default();
+        assert_eq!(p.stage, "idle");
+        assert_eq!(p.downloaded, 0);
+        assert!(p.total.is_none());
+        assert!(p.error.is_none());
+        let json = serde_json::to_string(&p).unwrap();
+        assert!(json.contains("\"stage\":\"idle\""));
+    }
+
+    #[test]
+    fn legacy_mac_bundle_guard_never_matches_self() {
+        let legacy = PathBuf::from("/Applications/SS.app");
+        let self_exe = PathBuf::from("/Applications/SS.app/Contents/MacOS/SS");
+        let new_exe = PathBuf::from("/Applications/Sundials and Sticks.app/Contents/MacOS/Sundials and Sticks");
+        assert!(!is_legacy_mac_bundle_distinct(&self_exe, &legacy));
+        assert!(is_legacy_mac_bundle_distinct(&new_exe, &legacy));
     }
 }
