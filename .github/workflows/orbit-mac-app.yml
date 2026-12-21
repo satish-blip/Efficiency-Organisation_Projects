@@ -2,7 +2,8 @@
 # a Mac .dmg on a GitHub Mac and a Windows installer on a GitHub Windows machine.
 #
 #  - On a pull request that touches the app: builds both and attaches them to the run (Artifacts).
-#  - On a tag `orbit-vX.Y.Z` (pushed, or made by publishing a release on GitHub's Releases page):
+#  - On a release tag `SS-vX.Y.Z` (older releases used `orbit-vX.Y.Z`), pushed or made by publishing a
+#    release on GitHub's Releases page:
 #    also adds both files to that GitHub Release, creating it if needed. The tag must match
 #    "version" in personal-project-manager/package.json, or the build stops.
 #  - Run it by hand from the Actions tab (Run workflow).
@@ -17,7 +18,15 @@ name: SS desktop apps
 on:
   workflow_dispatch:
   push:
-    tags: ['orbit-v*']
+    tags: ['SS-v*', 'orbit-v*']
+  release:
+    types: [published]
+
+# Publishing a release can start this twice (the release, and its new tag): run them one after
+# the other; the second just replaces the files with identical ones.
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: false
   pull_request:
     paths:
       - 'personal-project-manager/**'
@@ -65,11 +74,12 @@ jobs:
           workspaces: personal-project-manager/desktop/src-tauri
 
       - name: Tag matches the app version
-        if: startsWith(github.ref, 'refs/tags/orbit-v')
+        if: startsWith(github.ref, 'refs/tags/SS-v') || startsWith(github.ref, 'refs/tags/orbit-v')
         run: |
-          want="orbit-v$(node -p "require('./package.json').version")"
-          if [ "$GITHUB_REF_NAME" != "$want" ]; then
-            echo "Tag $GITHUB_REF_NAME does not match package.json ($want)"; exit 1
+          want="$(node -p "require('./package.json').version")"
+          got="${GITHUB_REF_NAME#SS-v}"; got="${got#orbit-v}"
+          if [ "$got" != "$want" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match package.json version $want"; exit 1
           fi
 
       - name: Build SS's single-file web app
@@ -103,7 +113,7 @@ jobs:
           retention-days: 14
 
   release:
-    if: startsWith(github.ref, 'refs/tags/orbit-v')
+    if: startsWith(github.ref, 'refs/tags/SS-v') || startsWith(github.ref, 'refs/tags/orbit-v')
     needs: build
     runs-on: ubuntu-latest
     steps:
@@ -124,6 +134,6 @@ jobs:
             gh release upload "$GITHUB_REF_NAME" files/* --clobber
           else
             gh release create "$GITHUB_REF_NAME" files/* \
-              --title "SS – Sundials and Sticks ${GITHUB_REF_NAME#orbit-v}" \
+              --title "SS – Sundials and Sticks $(v="${GITHUB_REF_NAME#SS-v}"; echo "${v#orbit-v}")" \
               --notes "Mac: download SS-mac.dmg, open it and drag SS into Applications (replace the old one when asked). Windows: download SS-windows-setup.exe and run it (an update installs over the old one). Your data stays either way: it lives outside the app, and a copy is saved before the new version first opens."
           fi
