@@ -62,7 +62,7 @@ const KEY = 'orbit:settings';
 export const DEFAULT_SETTINGS: Settings = {
   theme: 'system',
   design: 'classic',
-  layout: 'classic',
+  layout: 'bento',
   favoriteDesigns: [],
   favoriteLayouts: [],
   sidebarCollapsed: false,
@@ -104,7 +104,7 @@ export function readDesign(): string {
 function load(): Settings {
   try {
     const saved = { ...DEFAULT_SETTINGS, ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>), design: readDesign() };
-    return { ...saved, layout: isLayout(saved.layout) ? saved.layout : 'classic' };
+    return { ...saved, layout: isLayout(saved.layout) ? saved.layout : DEFAULT_SETTINGS.layout };
   } catch {
     return DEFAULT_SETTINGS;
   }

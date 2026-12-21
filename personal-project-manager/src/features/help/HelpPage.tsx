@@ -842,7 +842,7 @@ const faqFor = (ex: Examples): { q: string; a: ReactNode }[] => [
   },
   {
     q: 'Can I change how Orbit looks?',
-    a: 'Yes. In Settings → Appearance, pick a Layout (Classic, Bento, Orbits or Dock) and a Design theme for the colours. Any layout works with any theme, and every layout groups the pages into the same sections (Plan, Work, Personal, Look back). Tap the star to keep your favourites at the top.',
+    a: 'Yes. In Settings → Appearance, pick a Layout (Classic, Bento, Orbits or Dock) and a Design theme for the colours. Any layout works with any theme, and every layout groups the pages into the same sections (Plan, Work, Personal, Look back). A new workspace starts with the Bento layout and the Classic theme. Tap the star to keep your favourites at the top.',
   },
 ];
 
