@@ -1,32 +1,42 @@
-# Orbit for Mac
+# SS (formerly Orbit) for Mac and Windows
 
-Orbit as a real Mac app: its own icon in the Dock and Applications, its own window, works offline.
-It is a small [Tauri](https://tauri.app) shell (about 10 MB) around the exact same single file as
+SS as a real desktop app: its own icon, its own window, works offline. It is a small
+[Tauri](https://tauri.app) shell (about 10 MB) around the exact same single file as
 `download/orbit-standalone.html`, so every feature of the web app is in it.
 
 ## Get it
 
-1. Open the repository's [Releases](https://github.com/satish-blip/Efficiency-Organisation_Projects/releases)
-   and download the newest `Orbit-x.y.z-mac.dmg`.
-2. Open the .dmg and drag **Orbit** into **Applications**.
-3. The first time only: the app is not signed with a paid Apple Developer ID, so macOS asks.
-   Open Orbit, press **Done**, then go to **System Settings › Privacy & Security** and press
+Each release has two fixed download links (the website's buttons use them):
+
+- Mac: https://github.com/satish-blip/Efficiency-Organisation_Projects/releases/latest/download/SS-mac.dmg
+- Windows: https://github.com/satish-blip/Efficiency-Organisation_Projects/releases/latest/download/SS-windows-setup.exe
+
+**Mac** (Apple Silicon and Intel, macOS 11+)
+1. Open the .dmg and drag **SS** into **Applications**.
+2. The first time only: the app is not signed with a paid Apple Developer ID, so macOS asks.
+   Open SS, press **Done**, then go to **System Settings › Privacy & Security** and press
    **Open Anyway**. After that it opens like any other app.
 
-Moving from the website? In the website, **Settings › Download backup**, then in the Mac app,
+**Windows** (10 and 11)
+1. Run `SS-windows-setup.exe`. It installs for your user only, so it needs no admin rights. If
+   Windows' Edge WebView2 is missing, the installer fetches it.
+2. The first time only: the installer is not code-signed, so SmartScreen may say "Windows protected
+   your PC". Press **More info › Run anyway**.
+
+Moving from the website? In the website, **Settings › Download backup**, then in the app,
 **Settings › Import file**. The website and the app keep separate data (browsers keep
 each site's data apart), so this one-time move is needed.
 
 ## How an update keeps every piece of data
 
-Orbit never stores data inside the app itself. Replacing `Orbit.app` with a newer one only swaps
-the program; the data sits elsewhere and is read again by the new version.
+SS never stores data inside the app itself. Replacing `SS.app` (or running a newer Windows installer, which
+installs over the old one) only swaps the program; the data sits elsewhere and is read again by the new version.
 
 | Layer | Where | What protects it |
 |---|---|---|
-| 1. Live data | The app's web storage (IndexedDB), `~/Library/WebKit/io.github.satishblip.orbit/` | macOS keys it to the app's **identifier**, which never changes, so a new version opens the same data. |
+| 1. Live data | The app's web storage (IndexedDB). Mac: `~/Library/WebKit/io.github.satishblip.orbit/`. Windows: `%LOCALAPPDATA%\io.github.satishblip.orbit\EBWebView` | The system keys it to the app's **identifier**, which never changes, so a new version opens the same data. |
 | 2. Snapshots | The same storage (LocalStorage): latest + 5 hourly | Written a few seconds after every change. An empty database at start is refilled from them. |
-| 3. Daily files on disk | `~/Library/Application Support/io.github.satishblip.orbit/Backups/orbit-backup-YYYY-MM-DD.json` | Written after every change, one file a day, 30 kept. Plain JSON, outside the web storage. If the web storage is ever empty at start, the newest file is restored automatically. |
+| 3. Daily files on disk | Mac: `~/Library/Application Support/io.github.satishblip.orbit/Backups/`. Windows: `%APPDATA%\io.github.satishblip.orbit\Backups\`. Files `orbit-backup-YYYY-MM-DD.json` | Written after every change, one file a day, 30 kept. Plain JSON, outside the web storage. If the web storage is ever empty at start, the newest file is restored automatically. |
 | 4. Before-update copy | Same folder, `orbit-before-update-from-A-to-B.json` (20 kept) | The first time a new version starts, before it opens the database, it saves the last snapshot the old version wrote. |
 | 5. Your own copy | Settings › Download backup (goes to Downloads) | Any time, by hand. Put it in iCloud Drive for an off-Mac copy. |
 
@@ -56,10 +66,11 @@ These keep the promise "an update never loses data". The PR checklist should tic
 
 1. Raise `version` in `personal-project-manager/package.json` (for example 1.0.0 → 1.1.0) and
    rebuild the web app (`npm run build:all`) as usual. Merge.
-2. Tag the merge: `git tag orbit-v1.1.0 && git push origin orbit-v1.1.0`
-   (or create the release in GitHub with that tag).
+2. Either on GitHub: **Releases › Draft a new release**, type the tag `orbit-v1.1.0` (it is created
+   on publish, from `main`), give it a title and press **Publish release**. Or in a terminal:
+   `git tag orbit-v1.1.0 origin/main && git push origin orbit-v1.1.0`.
 3. The **Orbit Mac app** workflow builds a universal .dmg (Apple Silicon and Intel) and attaches it to
-   a GitHub Release. Within a day every installed Orbit offers it.
+   a GitHub Release (or adds it to the one you published; give it about 15 minutes). Within a day every installed Orbit offers it.
 
 Every pull request that touches Orbit also builds the app; the .dmg is under the run's **Artifacts**
 for trying before a release.
@@ -92,6 +103,10 @@ with the window closed.
 - **Settings › Notifications › Open SS when I log in** starts it quietly in the background at
   login, so reminders come even if you never open it that day.
 - Clicking a notification brings SS to the front; it doesn't jump to the task yet.
+- **Windows:** reminders come while SS is open or minimised. Closing the window quits it, so keep it
+  minimised, or turn on **Open SS when I log in** (it then starts minimised in the taskbar).
+  Uninstalling from Windows Settings asks whether to delete app data: leave that unticked to keep
+  your data; updates never ask.
 
 ## Not in the app yet
 

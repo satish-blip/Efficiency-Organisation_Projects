@@ -38,7 +38,7 @@ import { toast } from '@/store/toast';
 import { useWorkspace } from '@/hooks/useData';
 import type { BackupFile } from '@/types/models';
 import { useMinimalisticMode } from '@/lib/minimalMode';
-import { isDesktop, loginItem, listNativeBackups, nativeBackupSavedAt, openBackupFolder, readNativeBackup, writeNativeBackup, type NativeBackupFile } from '@/lib/desktop';
+import { desktopOS, fileManager, isDesktop, thisDevice, loginItem, listNativeBackups, nativeBackupSavedAt, openBackupFolder, readNativeBackup, writeNativeBackup, type NativeBackupFile } from '@/lib/desktop';
 import { chooseBackupFolder, listFolderFiles, readFolderFile, resumeFolderBackup, stopFolderBackup, useFolderBackup, writeFolderBackup, type FolderFile } from '@/lib/folderBackup';
 import { restoreTeamOSLocal, undoTeamOSRestore } from '@/lib/teamos';
 
@@ -157,7 +157,11 @@ function LoginItemRow() {
     void loginItem.isEnabled().then(setOn, () => setOn(false));
   }, []);
   return (
-    <Row label="Open SS when I log in" hint="SS starts quietly in the background, so reminders and the briefing arrive even if you haven't opened it. Closing the window keeps it running; ⌘Q quits.">
+    <Row label="Open SS when I log in" hint={
+        desktopOS === 'mac'
+          ? "SS starts quietly in the background, so reminders and the briefing arrive even if you haven't opened it. Closing the window keeps it running; ⌘Q quits."
+          : "SS opens minimised when you sign in, so reminders and the briefing arrive even if you haven't opened it. Keep it open or minimised: closing the window quits it."
+      }>
       <Switch
         aria-label="Open SS when I log in"
         checked={!!on}
@@ -178,14 +182,14 @@ function MacBackupRow() {
   const [savedAt, setSavedAt] = useState(nativeBackupSavedAt());
   return (
     <Row
-      label="Backups on this Mac"
-      hint={`Saved to a folder on this Mac after every change (one file a day, the last 30 kept), plus a copy before every update${savedAt ? ` · last saved ${Date.now() - Date.parse(savedAt) < 60_000 ? 'just now' : timeAgo(savedAt)}` : ''}. Updating or reinstalling SS never touches them.`}
+      label={`Backups on ${thisDevice}`}
+      hint={`Saved to a folder on ${thisDevice} after every change (one file a day, the last 30 kept), plus a copy before every update${savedAt ? ` · last saved ${Date.now() - Date.parse(savedAt) < 60_000 ? 'just now' : timeAgo(savedAt)}` : ''}. Updating or reinstalling SS never touches them.`}
     >
       <Button variant="outline" size="sm" onClick={() => void writeNativeBackup(exportBackup).then((ok) => (ok ? (setSavedAt(nativeBackupSavedAt()), toast('Backed up', { tone: 'success' })) : toast('Could not save the backup', { tone: 'error' })))}>
         <Cloud /> Back up now
       </Button>
       <Button variant="outline" size="sm" onClick={() => void openBackupFolder()}>
-        <FolderOpen /> Show in Finder
+        <FolderOpen /> Show in {fileManager}
       </Button>
     </Row>
   );
@@ -419,14 +423,14 @@ export function SettingsPage() {
 
       <Section icon={<Bell />} title="Notifications" description={
           isDesktop
-            ? 'Mac notifications for task and project reminders, the morning briefing and focus sessions. They come even with the window closed, while SS is running. Nothing leaves your device.'
+            ? desktopOS === 'mac' ? 'Mac notifications for task and project reminders, the morning briefing and focus sessions. They come even with the window closed, while SS is running. Nothing leaves your device.' : 'Notifications on this PC for task and project reminders, the morning briefing and focus sessions. They come while SS is open, also minimised. Nothing leaves your device.'
             : 'Notifications on this computer for task and project reminders, the morning briefing and focus sessions. They show while SS is open in a tab or installed as an app (it can sit minimised). Nothing leaves your device.'
         }>
         <Row
           label="Enable notifications"
           hint={
             isDesktop
-              ? 'Mac notifications. If none appear, allow SS in System Settings › Notifications.'
+              ? desktopOS === 'mac' ? 'Mac notifications. If none appear, allow SS in System Settings › Notifications.' : 'If none appear, check Settings › System › Notifications on this PC.'
               : notificationsSupported()
                 ? `Browser permission: ${notificationPermission()}`
                 : 'Not supported in this browser'
@@ -463,7 +467,7 @@ export function SettingsPage() {
 
       <Section icon={<Database />} title="Data & backups" description={
           isDesktop
-            ? 'Every backup and restore point is here: planner, Team mode, Wellness and Team OS. The Mac app also saves a backup file to disk after every change and before every update.'
+            ? 'Every backup and restore point is here: planner, Team mode, Wellness and Team OS. The desktop app also saves a backup file to disk after every change and before every update.'
             : 'Every backup and restore point is here: planner, Team mode, Wellness and Team OS on this device. Your data lives only in this browser, so keep a copy outside it: a backup folder, or a JSON backup now and then.'
         }>
         <FolderBackupRow />
@@ -562,7 +566,7 @@ export function SettingsPage() {
           </Row>
         )}
         <p className="text-[0.7rem] text-muted-foreground">
-          SS {__APP_VERSION__} · {isDesktop ? 'Mac app' : __STANDALONE__ ? 'standalone build' : 'web build'} · storage: {usingMemoryFallback ? 'LocalStorage compatibility mode' : 'IndexedDB'}
+          SS {__APP_VERSION__} · {isDesktop ? (desktopOS === 'mac' ? 'Mac app' : desktopOS === 'windows' ? 'Windows app' : 'desktop app') : __STANDALONE__ ? 'standalone build' : 'web build'} · storage: {usingMemoryFallback ? 'LocalStorage compatibility mode' : 'IndexedDB'}
         </p>
       </Section>
 
@@ -662,7 +666,7 @@ function RestorePoints({ snapshots, onRestore }: { snapshots: ReturnType<typeof 
     ...macFiles.map((f) => ({
       key: `mac:${f.name}`,
       at: new Date(f.modified),
-      where: 'This Mac',
+      where: thisDevice[0].toUpperCase() + thisDevice.slice(1),
       what: f.kind === 'pre-update' ? 'Before an update' : 'Daily backup',
       restore: async () => {
         const data: unknown = await readNativeBackup(f.name).then((t) => JSON.parse(t) as unknown, () => null);

@@ -20,12 +20,18 @@ export const APP_VERSION = __APP_VERSION__;
 type Invoke = <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
 const internals = () => (window as unknown as { __TAURI_INTERNALS__?: { invoke: Invoke } }).__TAURI_INTERNALS__;
 
-/** True inside the Mac app. */
+/** True inside the desktop app (Mac or Windows). */
 export const isDesktop = typeof window !== 'undefined' && !!internals();
+
+/** Which desktop: wording such as "this Mac" / "this PC", Finder / File Explorer, ⌘Q. */
+export const desktopOS: 'mac' | 'windows' | 'other' =
+  typeof navigator === 'undefined' ? 'other' : /Mac/.test(navigator.platform) ? 'mac' : /Win/.test(navigator.platform) ? 'windows' : 'other';
+export const thisDevice = desktopOS === 'mac' ? 'this Mac' : desktopOS === 'windows' ? 'this PC' : 'this computer';
+export const fileManager = desktopOS === 'mac' ? 'Finder' : desktopOS === 'windows' ? 'File Explorer' : 'your files';
 
 function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   const t = internals();
-  if (!t) return Promise.reject(new Error('Not running in the Mac app'));
+  if (!t) return Promise.reject(new Error('Not running in the desktop app'));
   return t.invoke<T>(cmd, args);
 }
 
@@ -174,7 +180,7 @@ export function compareVersions(a: string, b: string): number {
   return 0;
 }
 
-/** The newest Mac release (tag `orbit-v1.2.3`) when it is newer than this app, else null. */
+/** The newest desktop release (tag `orbit-v1.2.3`) when it is newer than this app, else null. */
 export async function checkForUpdate(): Promise<{ version: string; url: string } | null> {
   if (!isDesktop) return null;
   try {
