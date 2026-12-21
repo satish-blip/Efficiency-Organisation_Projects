@@ -1,12 +1,18 @@
-# Builds SS – Sundials and Sticks' Mac app (formerly Orbit) (personal-project-manager/desktop) on a GitHub Mac.
+# Builds SS – Sundials and Sticks (formerly Orbit) as desktop apps (personal-project-manager/desktop):
+# a Mac .dmg on a GitHub Mac and a Windows installer on a GitHub Windows machine.
 #
-#  - On a pull request that touches the app: builds it and attaches SS.dmg to the run (Artifacts).
-#  - On a tag `orbit-vX.Y.Z`: also publishes a GitHub Release with the .dmg. The tag must match
+#  - On a pull request that touches the app: builds both and attaches them to the run (Artifacts).
+#  - On a tag `orbit-vX.Y.Z` (pushed, or made by publishing a release on GitHub's Releases page):
+#    also adds both files to that GitHub Release, creating it if needed. The tag must match
 #    "version" in personal-project-manager/package.json, or the build stops.
 #  - Run it by hand from the Actions tab (Run workflow).
 #
+# Each release carries the files twice: with the version in the name, and under a fixed name
+# (SS-mac.dmg, SS-windows-setup.exe) so the website's Download buttons can always point at
+# releases/latest/download/<fixed name>.
+#
 # GitHub Pages is served from main and is not touched by this workflow.
-name: SS Mac app
+name: SS desktop apps
 
 on:
   workflow_dispatch:
@@ -21,10 +27,23 @@ permissions:
   contents: write
 
 jobs:
-  mac:
-    runs-on: macos-latest
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            name: mac
+            rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
+            tauri-args: --target universal-apple-darwin
+          - os: windows-latest
+            name: windows
+            rust-targets: x86_64-pc-windows-msvc
+            tauri-args: --bundles nsis
+    runs-on: ${{ matrix.os }}
     defaults:
       run:
+        shell: bash
         working-directory: personal-project-manager
     steps:
       - uses: actions/checkout@v4
@@ -39,7 +58,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-apple-darwin,x86_64-apple-darwin
+          targets: ${{ matrix.rust-targets }}
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -58,37 +77,53 @@ jobs:
           npm ci
           npm run build:standalone
 
-      - name: Build the Mac app (Apple Silicon and Intel)
+      - name: Build the ${{ matrix.name }} app
         working-directory: personal-project-manager/desktop
         run: |
           npm ci
-          npm run build -- --target universal-apple-darwin
+          npm run build -- ${{ matrix.tauri-args }}
 
-      - name: Name the disk image
-        id: dmg
+      - name: Name the files
         run: |
           v=$(node -p "require('./package.json').version")
-          src=$(ls desktop/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg | head -1)
-          mkdir -p out && cp "$src" "out/SS-$v-mac.dmg"
-          echo "file=personal-project-manager/out/SS-$v-mac.dmg" >> "$GITHUB_OUTPUT"
+          mkdir -p out
+          if [ "${{ matrix.name }}" = mac ]; then
+            src=$(ls desktop/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg | head -1)
+            cp "$src" "out/SS-$v-mac.dmg"; cp "$src" out/SS-mac.dmg
+          else
+            src=$(ls desktop/src-tauri/target/release/bundle/nsis/*-setup.exe | head -1)
+            cp "$src" "out/SS-$v-windows-setup.exe"; cp "$src" out/SS-windows-setup.exe
+          fi
+          ls -l out
 
       - uses: actions/upload-artifact@v4
         with:
-          name: SS-mac
-          path: ${{ steps.dmg.outputs.file }}
+          name: SS-${{ matrix.name }}
+          path: personal-project-manager/out/*
           retention-days: 14
 
+  release:
+    if: startsWith(github.ref, 'refs/tags/orbit-v')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          merge-multiple: true
+
       - name: Publish the release
-        if: startsWith(github.ref, 'refs/tags/orbit-v')
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         # The release may already exist (made on GitHub's Releases page, which also creates the tag):
-        # then only the .dmg is added to it.
+        # then the files are added to it.
         run: |
+          ls -l files
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" "../${{ steps.dmg.outputs.file }}" --clobber
+            gh release upload "$GITHUB_REF_NAME" files/* --clobber
           else
-            gh release create "$GITHUB_REF_NAME" "../${{ steps.dmg.outputs.file }}" \
-              --title "SS – Sundials and Sticks ${GITHUB_REF_NAME#orbit-v} for Mac" \
-              --notes "Download the .dmg, open it and drag SS into Applications (replace the old one when asked; if you still have the old Orbit app, you can delete it once SS opens with your data). Your data stays: it lives outside the app, and a copy is saved before the new version first opens."
+            gh release create "$GITHUB_REF_NAME" files/* \
+              --title "SS – Sundials and Sticks ${GITHUB_REF_NAME#orbit-v}" \
+              --notes "Mac: download SS-mac.dmg, open it and drag SS into Applications (replace the old one when asked). Windows: download SS-windows-setup.exe and run it (an update installs over the old one). Your data stays either way: it lives outside the app, and a copy is saved before the new version first opens."
           fi
