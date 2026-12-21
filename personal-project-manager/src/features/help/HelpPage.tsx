@@ -925,7 +925,7 @@ function TeamModeGuide() {
               </div>
             </div>
           </div>
-          <p className="mt-3 text-[0.75rem] text-muted-foreground">Drag a card onto another person to change who they report to. A manager’s card adds up their whole team.</p>
+          <p className="mt-3 text-[0.75rem] text-muted-foreground">Drag a card onto another person to change who they report to. A manager’s card adds up their whole team. Team → Flowchart draws the same team as boxes and lines you can zoom, fold and turn sideways.</p>
         </Panel>
         <Panel>
           <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Who does what (RACI)</p>
@@ -951,6 +951,26 @@ function TeamModeGuide() {
           </li>
         ))}
       </ol>
+      <Panel className="mt-4">
+        <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Needs input from someone</p>
+        <div className="grid gap-3 sm:grid-cols-[1fr_auto_1fr] sm:items-center">
+          <div className="rounded-lg border bg-card p-3 text-[0.78rem]">
+            <p className="font-semibold">Report 1 <span className="font-normal text-muted-foreground">· project note</span></p>
+            <p className="mt-1 font-mono text-[0.72rem]">
+              - [ ] <span className="orbit-mention">@Asha</span> confirm the March claims figures
+            </p>
+          </div>
+          <span className="text-center text-muted-foreground" aria-hidden>→</span>
+          <div className="rounded-lg border border-amber-500/30 bg-amber-500/[0.06] p-3 text-[0.78rem]">
+            <p className="font-semibold">To ask Asha</p>
+            <p className="mt-1">☐ confirm the March claims figures</p>
+            <p className="text-[0.68rem] text-muted-foreground">Report 1 · Q4 Reserving Review</p>
+          </div>
+        </div>
+        <p className="mt-3 text-[0.75rem] text-muted-foreground">
+          In any project, task, goal or person note, press <b>Needs input</b> (or type @ and their name on a line). It shows on their Team page, in your notes about them, on their flowchart box and on the project. Tick it when they answer, here or there.
+        </p>
+      </Panel>
       <div className="mt-3 flex flex-wrap gap-2">
         {on ? <TryIt onClick={() => navigate('team')}>Open Team</TryIt> : <TryIt onClick={() => updateSettings({ teamMode: true })}>Switch on Team mode</TryIt>}
         <span className="self-center text-[0.75rem] text-muted-foreground">Team data goes back out as a Team OS backup or straight into Team OS on this device. Personal projects never do.</span>

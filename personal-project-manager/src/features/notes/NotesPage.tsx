@@ -21,9 +21,19 @@ import type { Note, NoteType } from '@/types/models';
 import { LinkPicker, type NoteLink } from './LinkPicker';
 import { cn, formatDate, timeAgo } from '@/lib/utils';
 import { toast } from '@/store/toast';
+import { appendLine, askLine } from '@/lib/asks';
+import { AskButton, AskList, useAsks } from './Asks';
+import { Avatar } from '@/features/team/ui';
 
 export function NotesPage({ noteId }: { noteId: string | null }) {
   const { notes, projectById, tasks, goals } = useWorkspace();
+  const { on: teamOn, team, asks } = useAsks();
+  /** Per note: the people it still waits on. */
+  const waitingOn = useMemo(() => {
+    const m = new Map<string, string[]>();
+    for (const a of asks) if (!a.done) m.set(a.noteId, [...new Set([...(m.get(a.noteId) ?? []), a.personId])]);
+    return m;
+  }, [asks]);
   const taskTitle = useMemo(() => new Map(tasks.map((t) => [t.id, t.title])), [tasks]);
   const [query, setQuery] = useState('');
   const [type, setType] = useState<NoteType | 'all'>('all');
@@ -75,6 +85,7 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
                 { value: 'project', label: 'Project' },
                 { value: 'goal', label: 'Goal' },
                 { value: 'task', label: 'Task' },
+                ...(teamOn ? [{ value: 'person' as const, label: 'People' }] : []),
                 { value: 'personal', label: 'Personal' },
               ]}
             />
@@ -86,6 +97,8 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
               const c = checklistStats(n.content);
               const p = n.projectId ? projectById.get(n.projectId) : undefined;
               const goal = !p && n.goalId ? goals.find((g) => g.id === n.goalId) : undefined;
+              const who = teamOn && n.personId ? team.personById.get(n.personId) : undefined;
+              const waits = teamOn ? waitingOn.get(n.id) ?? [] : [];
               return (
                 <button key={n.id} {...draggableProps({ kind: 'note', id: n.id, label: n.title || 'Untitled' })} onClick={() => navigate('notes', n.id)} className={cn('mb-0.5 block w-full rounded-lg px-3 py-2.5 text-left transition-colors cursor-pointer', n.id === noteId ? 'bg-accent' : 'hover:bg-accent/50')}>
                   <div className="flex items-center gap-1.5">
@@ -108,6 +121,11 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
                         <ProjectDot color={goal.color} /> <span className="truncate">{goal.title}</span>
                       </span>
                     )}
+                    {who && (
+                      <span className="inline-flex min-w-0 items-center gap-1">
+                        <Avatar name={who.name} size="sm" className="size-3.5 text-[0.4rem]" /> <span className="truncate">{who.name}</span>
+                      </span>
+                    )}
                     {n.taskId && taskTitle.has(n.taskId) && (
                       <span className="inline-flex min-w-0 items-center gap-1">
                         <ListTodo className="size-3 shrink-0" /> <span className="truncate">{taskTitle.get(n.taskId)}</span>
@@ -119,6 +137,11 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
                       </span>
                     )}
                   </div>
+                  {waits.length > 0 && (
+                    <div className="mt-1 truncate text-[0.65rem] text-amber-700 dark:text-amber-400" title="Still waiting on their input">
+                      Needs input from {waits.map((id) => team.nameOf(id).split(' ')[0]).join(', ')}
+                    </div>
+                  )}
                 </button>
               );
             })}
@@ -139,6 +162,7 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
 
 function NoteEditor({ note }: { note: Note }) {
   const { tasks, tags } = useWorkspace();
+  const { on: teamOn, team, people, asks } = useAsks();
   const [draft, setDraft] = useState(note);
   const [saved, setSaved] = useState(true);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -165,8 +189,8 @@ function NoteEditor({ note }: { note: Note }) {
 
   /** Link the note to a project, goal or task; its type follows from what it is linked to. */
   const setLink = (l: NoteLink) => {
-    const type: NoteType = l.taskId ? 'task' : l.projectId ? 'project' : l.goalId ? 'goal' : 'personal';
-    set({ projectId: l.projectId, goalId: l.goalId, taskId: l.taskId, type });
+    const type: NoteType = l.personId ? 'person' : l.taskId ? 'task' : l.projectId ? 'project' : l.goalId ? 'goal' : 'personal';
+    set({ projectId: l.projectId, goalId: l.goalId, taskId: l.taskId, personId: l.personId ?? null, type });
   };
   const link = (projectId: string | null, taskId: string | null) => {
     const task = taskId ? tasks.find((t) => t.id === taskId) : undefined;
@@ -179,6 +203,8 @@ function NoteEditor({ note }: { note: Note }) {
     onDrop: (item) => (item.kind === 'project' ? link(item.id, null) : item.kind === 'goal' ? setLink({ projectId: null, goalId: item.id, taskId: null }) : link(draft.projectId, item.id)),
   });
 
+  const about = teamOn && draft.personId ? team.personById.get(draft.personId) : undefined;
+
   return (
     <Card className="flex min-w-0 flex-col overflow-hidden lg:h-[calc(100dvh-190px)]">
       <div {...drop.props} data-drop-note-link className={cn('flex flex-wrap items-center gap-2 border-b px-4 py-2.5 transition-colors', drop.active && 'bg-primary/[0.04]', drop.over && 'bg-primary/10 outline-2 -outline-offset-2 outline-dashed outline-primary')}>
@@ -186,8 +212,9 @@ function NoteEditor({ note }: { note: Note }) {
           ← Notes
         </button>
         <span className="text-[0.7rem] text-muted-foreground">About</span>
-        <LinkPicker value={{ projectId: draft.projectId, goalId: draft.goalId ?? null, taskId: draft.taskId }} onChange={setLink} />
+        <LinkPicker value={{ projectId: draft.projectId, goalId: draft.goalId ?? null, taskId: draft.taskId, personId: draft.personId ?? null }} onChange={setLink} />
         <span className="ml-auto text-[0.68rem] text-muted-foreground">{saved ? 'Saved' : 'Saving…'}</span>
+        {teamOn && <AskButton onAsk={(name, q) => set({ content: appendLine(latest.current.content, askLine(name, q)) })} />}
         <Button variant="ghost" size="icon-sm" onClick={() => set({ pinned: !draft.pinned })} aria-label={draft.pinned ? 'Unpin' : 'Pin'}>
           {draft.pinned ? <PinOff /> : <Pin />}
         </Button>
@@ -213,9 +240,28 @@ function NoteEditor({ note }: { note: Note }) {
         <p className="text-[0.7rem] text-muted-foreground">
           {NOTE_TYPE_LABEL[draft.type]} · created {formatDate(note.createdAt)} · edited {timeAgo(draft.updatedAt)}
         </p>
+        {about && <PersonAsks personId={about.id} name={about.name} asks={asks.filter((a) => a.personId === about.id && a.noteId !== note.id)} />}
         <TagInput value={draft.tags} onChange={(t) => set({ tags: t })} suggestions={tags} className="max-w-md" />
-        <MarkdownEditor value={draft.content} onChange={(content) => set({ content })} minHeight={380} defaultMode={draft.content ? 'preview' : 'write'} title={draft.title} />
+        <MarkdownEditor value={draft.content} onChange={(content) => set({ content })} minHeight={380} defaultMode={draft.content ? 'preview' : 'write'} title={draft.title} people={people} />
       </div>
     </Card>
+  );
+}
+
+/** In a person's note: what other notes are waiting on them for, so it is all in one place when you talk. */
+function PersonAsks({ personId, name, asks }: { personId: string; name: string; asks: import('@/lib/asks').Ask[] }) {
+  const open = asks.filter((a) => !a.done);
+  const done = asks.length - open.length;
+  return (
+    <div className="rounded-lg border border-amber-500/30 bg-amber-500/[0.06] p-3" data-person-asks>
+      <div className="mb-1.5 flex items-center gap-2">
+        <h2 className="flex-1 text-[0.8rem] font-semibold">To ask {name.split(' ')[0]} · from other notes</h2>
+        <button onClick={() => navigate('team', personId)} className="text-[0.7rem] text-primary hover:underline cursor-pointer">
+          {name.split(' ')[0]}'s page
+        </button>
+      </div>
+      <AskList asks={open} empty={`Nothing waiting on ${name.split(' ')[0]}. In any note, press Needs input or type @${name} on a line.`} />
+      {done > 0 && <p className="mt-1 px-1.5 text-[0.68rem] text-muted-foreground">{done} answered</p>}
+    </div>
   );
 }

@@ -5,6 +5,7 @@ import { Tooltip } from '@/components/ui/tooltip';
 import { renderMarkdown, toggleTaskItem } from '@/lib/markdown';
 import { cn, readFileAsDataURL } from '@/lib/utils';
 import { toast } from '@/store/toast';
+import { highlightMentions } from '@/lib/asks';
 
 type Mode = 'write' | 'preview' | 'split';
 
@@ -19,6 +20,7 @@ export function MarkdownEditor({
   defaultMode = 'write',
   className,
   title,
+  people,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -27,11 +29,17 @@ export function MarkdownEditor({
   className?: string;
   /** The page already shows this title: a first-line "# heading" repeating it is left out of the preview. */
   title?: string;
+  /** Team members: their @mentions are highlighted in the preview. */
+  people?: { id: string; name: string }[];
 }) {
   const [mode, setMode] = useState<Mode>(defaultMode);
   const ref = useRef<HTMLTextAreaElement>(null);
   const imageInput = useRef<HTMLInputElement>(null);
-  const html = useMemo(() => (mode === 'write' ? '' : renderMarkdown(withoutRepeatedTitle(value, title) || '*Nothing to preview yet.*')), [value, mode, title]);
+  const html = useMemo(() => {
+    if (mode === 'write') return '';
+    const out = renderMarkdown(withoutRepeatedTitle(value, title) || '*Nothing to preview yet.*');
+    return people?.length ? highlightMentions(out, people) : out;
+  }, [value, mode, title, people]);
 
   const wrap = (before: string, after = before, placeholder = 'text') => {
     const ta = ref.current;

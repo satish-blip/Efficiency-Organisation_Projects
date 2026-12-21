@@ -1,5 +1,5 @@
 /**
- * What a note is about, in one picker: a project, a goal or a task. Projects and goals open to show
+ * What a note is about, in one picker: a project, a goal, a task or (in Team mode) a person. Projects and goals open to show
  * their tasks for a quick pick; tasks with neither sit under Unattached. Typing filters everything.
  */
 import { useMemo, useState } from 'react';
@@ -8,12 +8,17 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { ProjectDot } from '@/components/common/badges';
 import { useWorkspace } from '@/hooks/useData';
 import { cn } from '@/lib/utils';
+import { useTeam } from '@/hooks/useTeam';
+import { useSettings } from '@/store/settings';
+import { Avatar } from '@/features/team/ui';
 import type { Task } from '@/types/models';
 
 export interface NoteLink {
   projectId: string | null;
   goalId: string | null;
   taskId: string | null;
+  /** A person on the team (Team mode). */
+  personId?: string | null;
 }
 
 interface Group {
@@ -30,6 +35,9 @@ export function LinkPicker({ value, onChange }: { value: NoteLink; onChange: (l:
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const teamOn = useSettings((s) => s.teamMode);
+  const team = useTeam();
+  const people = teamOn ? team.people.filter((p) => !q.trim() || p.name.toLowerCase().includes(q.trim().toLowerCase())) : [];
 
   const groups = useMemo(() => {
     const live = tasks.filter((t) => t.status !== 'done' || t.id === value.taskId);
@@ -55,7 +63,8 @@ export function LinkPicker({ value, onChange }: { value: NoteLink; onChange: (l:
   const project = value.projectId ? projectById.get(value.projectId) : undefined;
   const goal = value.goalId ? goals.find((g) => g.id === value.goalId) : undefined;
   const task = value.taskId ? taskById.get(value.taskId) : undefined;
-  const current = task ? task.title : project ? project.name : goal ? `Goal · ${goal.title}` : 'Personal note (no link)';
+  const person = value.personId ? team.personById.get(value.personId) : undefined;
+  const current = person ? person.name : task ? task.title : project ? project.name : goal ? `Goal · ${goal.title}` : 'Personal note (no link)';
   const color = project?.color ?? goal?.color;
 
   const pick = (l: NoteLink) => {
@@ -76,7 +85,7 @@ export function LinkPicker({ value, onChange }: { value: NoteLink; onChange: (l:
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button className="inline-flex h-7 min-w-0 max-w-72 items-center gap-1.5 rounded-md border bg-background px-2 text-xs hover:bg-accent cursor-pointer" aria-label={`Linked to: ${current}. Change`}>
-          <Link2 className="size-3.5 shrink-0 text-muted-foreground" />
+          {person ? <Avatar name={person.name} size="sm" className="size-4 text-[0.45rem]" /> : <Link2 className="size-3.5 shrink-0 text-muted-foreground" />}
           {color && <ProjectDot color={color} />}
           <span className="truncate">{task && (project || goal) ? `${project?.name ?? goal?.title} › ${task.title}` : current}</span>
           <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
@@ -85,10 +94,10 @@ export function LinkPicker({ value, onChange }: { value: NoteLink; onChange: (l:
       <PopoverContent align="start" className="w-[min(92vw,360px)] p-1.5">
         <div className="relative mb-1">
           <Search className="pointer-events-none absolute left-2 top-2 size-3.5 text-muted-foreground" />
-          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a project, goal or task" aria-label="Find a project, goal or task" className="h-8 w-full rounded-md border bg-background pl-7 pr-2 text-xs outline-none focus:ring-2 focus:ring-primary/20" />
+          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={teamOn ? 'Find a project, goal, task or person' : 'Find a project, goal or task'} aria-label="Find a project, goal or task" className="h-8 w-full rounded-md border bg-background pl-7 pr-2 text-xs outline-none focus:ring-2 focus:ring-primary/20" />
         </div>
         <div className="max-h-[50dvh] overflow-y-auto" role="listbox" aria-label="Link the note to">
-          <button className={cn(row, !project && !goal && !task && 'font-medium text-primary')} onClick={() => pick({ projectId: null, goalId: null, taskId: null })}>
+          <button className={cn(row, !project && !goal && !task && !person && 'font-medium text-primary')} onClick={() => pick({ projectId: null, goalId: null, taskId: null })}>
             Personal note (no link)
           </button>
           {groups.map((g) => {
@@ -115,7 +124,18 @@ export function LinkPicker({ value, onChange }: { value: NoteLink; onChange: (l:
               </div>
             );
           })}
-          {groups.length === 0 && <p className="px-2 py-3 text-center text-xs text-muted-foreground">Nothing matches.</p>}
+          {people.length > 0 && (
+            <div className="mt-1 border-t pt-1">
+              <p className="px-2 py-1 text-[0.65rem] font-medium uppercase tracking-wide text-muted-foreground">People</p>
+              {people.map((p) => (
+                <button key={p.id} className={cn(row, p.id === value.personId && 'font-medium text-primary')} onClick={() => pick({ projectId: null, goalId: null, taskId: null, personId: p.id })}>
+                  <Avatar name={p.name} size="sm" className="size-5 text-[0.5rem]" />
+                  <span className="flex-1 truncate">{p.name}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          {groups.length === 0 && people.length === 0 && <p className="px-2 py-3 text-center text-xs text-muted-foreground">Nothing matches.</p>}
         </div>
       </PopoverContent>
     </Popover>

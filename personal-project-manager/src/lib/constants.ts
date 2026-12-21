@@ -43,6 +43,7 @@ export const NOTE_TYPE_LABEL: Record<NoteType, string> = {
   project: 'Project note',
   goal: 'Goal note',
   task: 'Task note',
+  person: 'Person note',
   personal: 'Personal note',
 };
 
