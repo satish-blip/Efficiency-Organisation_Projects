@@ -6,6 +6,7 @@
  *  - LocalStorage: automatic rolling snapshots (latest + up to 5 dated copies), written a few
  *    seconds after any change. Used to restore data and to hydrate the in-memory fallback.
  *  - Folder: the same moment, a daily JSON file in a folder the person picked (lib/folderBackup).
+ *  - Mac app: the same moment, a daily JSON file on the Mac's disk (lib/desktop).
  */
 import { liveQuery } from 'dexie';
 import { db, EXTRA_TABLES, SCHEMA_VERSION, usingMemoryFallback } from './database';
@@ -17,6 +18,7 @@ import { downloadFile, nowISO, parseTags, toISODate } from '@/lib/utils';
 import { getSettings } from '@/store/settings';
 import { format } from 'date-fns';
 import { noteBackupDownloaded, writeFolderBackup, writeFolderRestorePoint } from '@/lib/folderBackup';
+import { writeNativeBackup } from '@/lib/desktop';
 
 const LATEST_KEY = 'orbit:backup:latest';
 const SNAPSHOTS_KEY = 'orbit:backup:snapshots';
@@ -191,6 +193,15 @@ export interface SnapshotInfo {
   tasks: number;
 }
 
+/** The latest snapshot exactly as stored, for the copy kept before an update. */
+export function readLatestSnapshotRaw(): string | null {
+  try {
+    return localStorage.getItem(LATEST_KEY);
+  } catch {
+    return null;
+  }
+}
+
 export function readLatestSnapshot(): BackupFile | null {
   try {
     const raw = localStorage.getItem(LATEST_KEY);
@@ -284,6 +295,7 @@ export function startAutoBackup(): () => void {
         void writeSnapshot();
         // Also to the chosen backup folder, if there is one (see lib/folderBackup).
         void writeFolderBackup(exportBackup);
+        void writeNativeBackup(exportBackup);
       }, 2500);
     },
   });
@@ -291,6 +303,7 @@ export function startAutoBackup(): () => void {
     if (document.visibilityState !== 'hidden') return;
     void writeSnapshot();
     void writeFolderBackup(exportBackup);
+    void writeNativeBackup(exportBackup);
   };
   document.addEventListener('visibilitychange', onHide);
   return () => {
