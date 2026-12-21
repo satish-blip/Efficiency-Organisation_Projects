@@ -75,7 +75,7 @@ export function TaskFilterBar({
       toast('View saved', { description: name, tone: 'success' });
       setViewName('');
     } catch {
-      toast('Could not save the view', { tone: 'error', description: 'This browser is not letting Orbit store data.' });
+      toast('Could not save the view', { tone: 'error', description: 'This browser is not letting SS store data.' });
     }
   };
   const set = (patch: Partial<TaskFilter>) => onFilter({ ...filter, ...patch });

@@ -117,8 +117,8 @@ export function Sidebar({ mobile = false }: { mobile?: boolean }) {
         <Logo />
         {!collapsed && (
           <div className="flex-1 leading-tight">
-            <div className="text-[0.9rem] font-semibold tracking-tight">Orbit</div>
-            <div className="text-[0.65rem] text-muted-foreground">Personal workspace</div>
+            <div className="text-[0.9rem] font-semibold tracking-tight">SS</div>
+            <div className="text-[0.65rem] text-muted-foreground">Sundials and Sticks</div>
           </div>
         )}
         {!mobile && !collapsed && (

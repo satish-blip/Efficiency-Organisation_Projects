@@ -82,7 +82,7 @@ function similarity(a: string, b: string): number {
   return total ? (2 * hit) / total : 0;
 }
 
-/** The closest foods to a phrase Orbit did not recognise. */
+/** The closest foods to a phrase SS did not recognise. */
 export function suggestFoods(phrase: string, mine: MyFood[] = [], n = 3): Food[] {
   const p = norm(phrase);
   const best = new Map<string, { food: Food; score: number }>();

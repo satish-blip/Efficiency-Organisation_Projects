@@ -105,7 +105,7 @@ export function ProjectCell({ task, projects, projectById }: { task: Task; proje
 export function DateCell({ task }: { task: Task }) {
   const d = daysUntil(task.dueDate);
   const late = task.status !== 'done' && d !== null && d < 0;
-  // Shows "16 Dec" like the rest of Orbit; the native picker opens on click (its own text is hidden because it follows the browser locale).
+  // Shows "16 Dec" like the rest of SS; the native picker opens on click (its own text is hidden because it follows the browser locale).
   return (
     <label className={cn('relative flex h-full w-full items-center px-2 text-[0.78rem] tabular-nums hover:bg-accent/60 focus-within:bg-accent/60 cursor-pointer', late && 'text-red-600 dark:text-red-400 font-medium', !task.dueDate && 'text-muted-foreground')}>
       <span className="pointer-events-none">{task.dueDate ? shortDate(task.dueDate) : 'No date'}</span>

@@ -1,5 +1,5 @@
 /**
- * Moving a team between Team OS and Orbit.
+ * Moving a team between Team OS and SS.
  *
  *  - In: the Team OS data saved in this browser (same site, key `teamos-lite-v1`), a Team OS backup
  *    (.json), an Employees sheet (.csv), or pasted lines/rows.
@@ -105,7 +105,7 @@ export interface ImportPlan {
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
- * Plan merging Team OS data into Orbit. Ids in the file are mapped to existing Orbit ids by name,
+ * Plan merging Team OS data into SS. Ids in the file are mapped to existing SS ids by name,
  * so the same team imported twice changes nothing the second time.
  */
 export async function planTeamImport(src: TeamOSData): Promise<ImportPlan> {
@@ -386,10 +386,10 @@ export function peopleFromText(text: string): TeamOSData {
   return d;
 }
 
-/** Plan an import from existing Orbit people only; names in the list that match current people keep their links. */
+/** Plan an import from existing SS people only; names in the list that match current people keep their links. */
 export async function planPeopleText(text: string): Promise<ImportPlan> {
   const d = peopleFromText(text);
-  // Managers that already exist in Orbit but are only named in the list keep their current details.
+  // Managers that already exist in SS but are only named in the list keep their current details.
   const existing = await db.people.toArray();
   for (const p of d.people) {
     const ex = existing.find((x) => key(x.name) === key(p.name));
@@ -460,7 +460,7 @@ export async function buildTeamOSExport(): Promise<TeamOSData> {
       return { ...a, done: t ? t.status === 'done' : a.done };
     }),
   }));
-  d.audit = [{ at: nowISO(), what: 'Exported from Orbit' }];
+  d.audit = [{ at: nowISO(), what: 'Exported from SS' }];
   return d;
 }
 
@@ -475,7 +475,7 @@ export async function sendToTeamOSLocal(): Promise<number> {
     } catch {
       snaps = [];
     }
-    snaps.unshift({ at: nowISO(), label: 'Before Orbit export', data: prev });
+    snaps.unshift({ at: nowISO(), label: 'Before SS export', data: prev });
     localStorage.setItem(TEAMOS_SNAPS, JSON.stringify(snaps.slice(0, 10)));
   }
   let base: Record<string, unknown> = {};
@@ -521,7 +521,7 @@ export function restoreTeamOSLocal(data: unknown): string | null {
     } catch {
       snaps = [];
     }
-    snaps.unshift({ at: nowISO(), label: 'Before restore from Orbit', data: prev });
+    snaps.unshift({ at: nowISO(), label: 'Before restore from SS', data: prev });
     localStorage.setItem(TEAMOS_SNAPS, JSON.stringify(snaps.slice(0, 12)));
   }
   localStorage.setItem(TEAMOS_KEY, JSON.stringify(data));

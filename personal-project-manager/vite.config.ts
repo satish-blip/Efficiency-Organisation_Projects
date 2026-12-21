@@ -1,5 +1,5 @@
 /**
- * Orbit build configuration.
+ * SS (Sundials and Sticks) build configuration.
  *
  * Three modes share one source tree:
  *  - development (`npm run dev`): hot-reloading dev server.
@@ -32,8 +32,8 @@ export default defineConfig(({ mode }) => {
         injectRegister: false,
         includeAssets: ['icon.svg', 'apple-touch-icon.png'],
         manifest: {
-          name: 'Orbit: Personal Project & Goal Manager',
-          short_name: 'Orbit',
+          name: 'SS – Sundials and Sticks',
+          short_name: 'SS',
           description: 'Offline-first projects, tasks, goals, notes and time tracking for one professional.',
           theme_color: '#5b5bd6',
           background_color: '#0b0b0f',

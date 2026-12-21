@@ -1,7 +1,7 @@
 /**
  * Priority is one field the user sets: Critical, High, Medium or Low (new tasks start Medium).
  *
- * Older versions of Orbit worked it out from Importance × Impact × Urgency (1–125). That score is
+ * Older versions of SS worked it out from Importance × Impact × Urgency (1–125). That score is
  * gone: it rated most work High or Critical, so it did not separate anything. Tasks keep the
  * priority they had, and the old rating fields stay in the data only so old backups still load.
  */
