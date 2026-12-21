@@ -1,0 +1,165 @@
+/**
+ * Orbit as a Mac app (the Tauri shell in `desktop/`).
+ *
+ * The same web build runs inside the app. When it does, these helpers talk to the small Rust side
+ * (desktop/src-tauri/src/lib.rs) so that:
+ *  - a backup file is written to the Mac's disk after every change (one a day, 30 kept), outside
+ *    the app's web storage, so no update, reinstall or storage reset can lose the data;
+ *  - a "before update" backup is written the first time a new version starts;
+ *  - exports (JSON, CSV) are saved to the Downloads folder, since the app has no browser download bar;
+ *  - the app can say when a newer version is on GitHub.
+ *
+ * In a normal browser every helper here does nothing, so the web and standalone builds are unchanged.
+ */
+import { format } from 'date-fns';
+import type { BackupFile } from '@/types/models';
+
+declare const __APP_VERSION__: string;
+export const APP_VERSION = __APP_VERSION__;
+
+type Invoke = <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
+const internals = () => (window as unknown as { __TAURI_INTERNALS__?: { invoke: Invoke } }).__TAURI_INTERNALS__;
+
+/** True inside the Mac app. */
+export const isDesktop = typeof window !== 'undefined' && !!internals();
+
+function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  const t = internals();
+  if (!t) return Promise.reject(new Error('Not running in the Mac app'));
+  return t.invoke<T>(cmd, args);
+}
+
+const VERSION_KEY = 'orbit:app-version';
+const PRE_UPDATE_KEY = 'orbit:backup:pre-update';
+const NATIVE_SAVED_KEY = 'orbit:native-backup:savedAt';
+
+/**
+ * Run once at start, before the database opens. If this is a new version, keep a copy of the
+ * last snapshot the previous version wrote: in LocalStorage (web and app) and, in the app, as a file
+ * on disk. Returns the previous version when it changed.
+ */
+export async function keepPreUpdateCopy(latestSnapshotJSON: string | null): Promise<string | null> {
+  let previous: string | null = null;
+  try {
+    previous = localStorage.getItem(VERSION_KEY);
+  } catch {
+    return null;
+  }
+  if (previous === APP_VERSION) return null;
+  if (previous && latestSnapshotJSON) {
+    try {
+      localStorage.setItem(PRE_UPDATE_KEY, latestSnapshotJSON);
+    } catch {
+      /* quota: the file copy below still runs */
+    }
+    if (isDesktop) {
+      await invoke('save_backup', { kind: 'pre-update', label: `from-${previous}-to-${APP_VERSION}`, json: latestSnapshotJSON }).catch(() => undefined);
+    }
+  }
+  return previous;
+}
+
+/** Record that this version has started cleanly (call after the database opened). */
+export function markVersionStarted(): void {
+  try {
+    localStorage.setItem(VERSION_KEY, APP_VERSION);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** The daily backup file on the Mac's disk. No-op in a browser. */
+export async function writeNativeBackup(backup: () => Promise<unknown>): Promise<boolean> {
+  if (!isDesktop) return false;
+  try {
+    const json = JSON.stringify(await backup());
+    await invoke('save_backup', { kind: 'daily', label: format(new Date(), 'yyyy-MM-dd'), json });
+    localStorage.setItem(NATIVE_SAVED_KEY, new Date().toISOString());
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function nativeBackupSavedAt(): string | null {
+  try {
+    return localStorage.getItem(NATIVE_SAVED_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export interface NativeBackupFile {
+  name: string;
+  kind: 'daily' | 'pre-update';
+  modified: string;
+  bytes: number;
+}
+
+export function listNativeBackups(): Promise<NativeBackupFile[]> {
+  return isDesktop ? invoke<NativeBackupFile[]>('list_backups') : Promise.resolve([]);
+}
+
+export function readNativeBackup(name: string): Promise<string> {
+  return invoke<string>('read_backup', { name });
+}
+
+/** The newest backup file on disk that holds data (daily or pre-update), parsed; null outside the app. */
+export async function newestNativeBackup(): Promise<{ name: string; backup: BackupFile } | null> {
+  if (!isDesktop) return null;
+  try {
+    for (const f of await listNativeBackups()) {
+      const parsed = JSON.parse(await readNativeBackup(f.name)) as BackupFile;
+      if (parsed?.app === 'orbit' && (parsed.projects?.length || parsed.tasks?.length)) return { name: f.name, backup: parsed };
+    }
+  } catch {
+    /* fall through: nothing usable */
+  }
+  return null;
+}
+
+/** Show the backups folder in Finder. */
+export function openBackupFolder(): Promise<void> {
+  return invoke('open_backup_folder');
+}
+
+/** Save an export to ~/Downloads and show it in Finder. Returns the saved path. */
+export async function saveToDownloads(filename: string, content: string | Blob): Promise<string> {
+  const text = typeof content === 'string' ? content : await content.text();
+  return invoke<string>('save_download', { filename, content: text });
+}
+
+/** Open a GitHub page in the default browser (the Rust side only allows this repository's pages). */
+export function openReleasePage(url: string): Promise<void> {
+  return invoke('open_release_page', { url });
+}
+
+const RELEASES_API = 'https://api.github.com/repos/satish-blip/Efficiency-Organisation_Projects/releases?per_page=20';
+
+/** Compare dotted versions: 1 when a is newer than b. */
+export function compareVersions(a: string, b: string): number {
+  const pa = a.split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = b.split('.').map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (d) return d > 0 ? 1 : -1;
+  }
+  return 0;
+}
+
+/** The newest Mac release (tag `orbit-v1.2.3`) when it is newer than this app, else null. */
+export async function checkForUpdate(): Promise<{ version: string; url: string } | null> {
+  if (!isDesktop) return null;
+  try {
+    const res = await fetch(RELEASES_API, { headers: { Accept: 'application/vnd.github+json' } });
+    if (!res.ok) return null;
+    const releases = (await res.json()) as { tag_name: string; html_url: string; draft: boolean; prerelease: boolean }[];
+    const newest = releases
+      .filter((r) => !r.draft && !r.prerelease && r.tag_name.startsWith('orbit-v'))
+      .map((r) => ({ version: r.tag_name.slice('orbit-v'.length), url: r.html_url }))
+      .sort((a, b) => compareVersions(b.version, a.version))[0];
+    return newest && compareVersions(newest.version, APP_VERSION) > 0 ? newest : null;
+  } catch {
+    return null;
+  }
+}

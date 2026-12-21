@@ -13,6 +13,10 @@ import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 import { fileURLToPath, URL } from 'node:url';
+import { readFileSync } from 'node:fs';
+
+/** One version for the web app and the Mac app (desktop/src-tauri/tauri.conf.json reads the same file). */
+const APP_VERSION = (JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }).version;
 
 export default defineConfig(({ mode }) => {
   const standalone = mode === 'standalone';
@@ -70,7 +74,7 @@ export default defineConfig(({ mode }) => {
     base: './',
     publicDir: standalone ? false : 'public',
     plugins,
-    define: { __STANDALONE__: JSON.stringify(standalone), __APP_VERSION__: JSON.stringify('1.0.0') },
+    define: { __STANDALONE__: JSON.stringify(standalone), __APP_VERSION__: JSON.stringify(APP_VERSION) },
     resolve: {
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url)),

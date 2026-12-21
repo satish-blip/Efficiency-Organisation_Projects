@@ -4,7 +4,8 @@ import './index.css';
 import App from './App';
 import { DataProvider } from '@/hooks/useData';
 import { db, initDatabase } from '@/db/database';
-import { downloadJSONBackup, exportBackup, importBackup, readLatestSnapshot, startAutoBackup, writeSnapshot } from '@/db/backup';
+import { downloadJSONBackup, exportBackup, importBackup, readLatestSnapshot, readLatestSnapshotRaw, startAutoBackup, writeSnapshot } from '@/db/backup';
+import { APP_VERSION, checkForUpdate, isDesktop, keepPreUpdateCopy, markVersionStarted, newestNativeBackup, openReleasePage, writeNativeBackup } from '@/lib/desktop';
 import { backupNudgeDue, initFolderBackup, resumeFolderBackup } from '@/lib/folderBackup';
 import { seedSampleData } from '@/db/seed';
 import { applyDesign, applyTheme, getSettings, readDesign, settingsStore, updateSettings } from '@/store/settings';
@@ -32,14 +33,26 @@ async function bootstrap() {
     if (link) link.href = `data:image/svg+xml,${encodeURIComponent(iconSvg)}`;
   }
 
+  // A new version: keep the last snapshot the previous version wrote before anything else runs.
+  const updatedFrom = await keepPreUpdateCopy(readLatestSnapshotRaw());
+
   await initDatabase();
+  let restoredFromMac: string | null = null;
 
   // First run (or the in-memory fallback): restore the LocalStorage backup, else seed samples.
   const empty = (await db.projects.count()) === 0 && (await db.tasks.count()) === 0;
   if (empty) {
     const snapshot = readLatestSnapshot();
+    const fromMac = !snapshot ? await newestNativeBackup() : null;
     if (snapshot && (snapshot.projects.length || snapshot.tasks.length)) {
       await importBackup(snapshot, 'replace');
+    } else if (fromMac) {
+      // The Mac app's own storage was emptied (a reset, or a changed app identifier): the newest
+      // backup file on disk brings everything back.
+      await importBackup(fromMac.backup, 'replace');
+      updateSettings({ seeded: true });
+      await writeSnapshot(true);
+      restoredFromMac = fromMac.name;
     } else if (!getSettings().seeded) {
       await seedSampleData();
       updateSettings({ seeded: true, sampleData: true });
@@ -47,6 +60,9 @@ async function bootstrap() {
     }
   }
   startAutoBackup();
+  markVersionStarted();
+  // The Mac app: a file on disk as soon as it starts (never an empty one over a good one), then after every change.
+  if ((await db.projects.count()) + (await db.tasks.count()) > 0) void writeNativeBackup(exportBackup);
 
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
@@ -72,7 +88,7 @@ async function bootstrap() {
         duration: 0,
         action: { label: 'Allow', onClick: () => void resumeFolderBackup(exportBackup).then((ok) => ok && toast('Backing up to your folder again', { tone: 'success' })) },
       });
-    } else if (backupNudgeDue()) {
+    } else if (!isDesktop && backupNudgeDue()) {
       toast('Time for a backup', {
         description: 'Your tasks live only in this browser. Download a copy, or pick a backup folder in Settings.',
         duration: 0,
@@ -84,6 +100,25 @@ async function bootstrap() {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') void checkRecurring();
   });
+
+  if (isDesktop) {
+    if (restoredFromMac) toast('Your data was restored', { description: `From the backup on this Mac (${restoredFromMac}).`, tone: 'success', duration: 0 });
+    if (updatedFrom) {
+      toast(`Orbit updated to ${APP_VERSION}`, { description: 'All your data came across. A copy from before the update is in Settings › Backups on this Mac.', tone: 'success' });
+    }
+    // A newer Mac release on GitHub: say so once a day at most, never install on its own.
+    const askUpdate = async () => {
+      const next = await checkForUpdate();
+      if (!next) return;
+      toast(`Orbit ${next.version} is available`, {
+        description: 'Download it, then drag it into Applications to replace this one. Your data stays.',
+        duration: 0,
+        action: { label: 'Download', onClick: () => void openReleasePage(next.url) },
+      });
+    };
+    void askUpdate();
+    setInterval(() => void askUpdate(), 24 * 60 * 60 * 1000);
+  }
 
   if (!__STANDALONE__ && 'serviceWorker' in navigator && location.protocol.startsWith('http') && import.meta.env.PROD) {
     const { registerSW } = await import('virtual:pwa-register');

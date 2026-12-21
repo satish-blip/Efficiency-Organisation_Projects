@@ -44,6 +44,7 @@ Everything you enter stays in your browser (IndexedDB). There is no backend and 
 | **Search & commands** | Global search across projects, tasks, notes and goals; command palette (`Ctrl/⌘ K`), quick add with natural syntax, keyboard shortcuts |
 | **Data** | IndexedDB storage, automatic LocalStorage snapshots, JSON and CSV import/export, restore points |
 | **PWA** | Installable, works offline, app icons, local notifications, mobile-friendly, light and dark mode |
+| **Mac app** | Orbit as a real Mac app, with backup files on disk and a copy before every update: see [desktop/](desktop/README.md) |
 
 ## Quick start
 
@@ -67,6 +68,7 @@ long-term goal and your first projects (typed or from templates) in one step.
 | `npm run build:standalone` | One self-contained HTML file into `download/orbit-standalone.html` |
 | `npm run build:all` | Both builds |
 | `npm run preview -- --mode pages` | Serve the `app/` build locally |
+| `cd desktop && npm run build` | The Mac app (.dmg), on a Mac: see [desktop/README.md](desktop/README.md) |
 
 ## Documentation
 
@@ -75,6 +77,7 @@ long-term goal and your first projects (typed or from templates) in one step.
 - [Architecture: folder structure, component hierarchy and database schema](docs/architecture.md)
 - [User guide: shortcuts, quick add, prioritisation and metrics](docs/user-guide.md)
 - [Screens: what each view shows](docs/screens.md)
+- [Mac app: install, updates without data loss, releases](desktop/README.md)
 - [Roadmap](docs/roadmap.md)
 
 ## Tech stack

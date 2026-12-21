@@ -38,6 +38,7 @@ import { toast } from '@/store/toast';
 import { useWorkspace } from '@/hooks/useData';
 import type { BackupFile } from '@/types/models';
 import { useMinimalisticMode } from '@/lib/minimalMode';
+import { isDesktop, listNativeBackups, nativeBackupSavedAt, openBackupFolder, readNativeBackup, writeNativeBackup, type NativeBackupFile } from '@/lib/desktop';
 import { chooseBackupFolder, listFolderFiles, readFolderFile, resumeFolderBackup, stopFolderBackup, useFolderBackup, writeFolderBackup, type FolderFile } from '@/lib/folderBackup';
 import { restoreTeamOSLocal, undoTeamOSRestore } from '@/lib/teamos';
 
@@ -149,10 +150,29 @@ function LayoutPicker() {
   );
 }
 
+/** The Mac app writes its own backup files to disk; this row only shows where and when. */
+function MacBackupRow() {
+  const [savedAt, setSavedAt] = useState(nativeBackupSavedAt());
+  return (
+    <Row
+      label="Backups on this Mac"
+      hint={`Saved to a folder on this Mac after every change (one file a day, the last 30 kept), plus a copy before every update${savedAt ? ` · last saved ${Date.now() - Date.parse(savedAt) < 60_000 ? 'just now' : timeAgo(savedAt)}` : ''}. Updating or reinstalling Orbit never touches them.`}
+    >
+      <Button variant="outline" size="sm" onClick={() => void writeNativeBackup(exportBackup).then((ok) => (ok ? (setSavedAt(nativeBackupSavedAt()), toast('Backed up', { tone: 'success' })) : toast('Could not save the backup', { tone: 'error' })))}>
+        <Cloud /> Back up now
+      </Button>
+      <Button variant="outline" size="sm" onClick={() => void openBackupFolder()}>
+        <FolderOpen /> Show in Finder
+      </Button>
+    </Row>
+  );
+}
+
 /** Automatic daily backup file in a folder the person picks; a cloud-synced folder puts it in the cloud. */
 function FolderBackupRow() {
   const f = useFolderBackup();
   const backup = () => exportBackup();
+  if (isDesktop) return <MacBackupRow />;
   if (f.status === 'unsupported') {
     return (
       <Row label="Backup folder" hint="This browser can't save to a folder (Chrome and Edge on a computer can). Download a JSON backup now and then: Orbit reminds you once a week.">
@@ -404,7 +424,11 @@ export function SettingsPage() {
         </Row>
       </Section>
 
-      <Section icon={<Database />} title="Data & backups" description="Every backup and restore point is here: planner, Team mode, Wellness and Team OS on this device. Your data lives only in this browser, so keep a copy outside it: a backup folder, or a JSON backup now and then.">
+      <Section icon={<Database />} title="Data & backups" description={
+          isDesktop
+            ? 'Every backup and restore point is here: planner, Team mode, Wellness and Team OS. The Mac app also saves a backup file to disk after every change and before every update.'
+            : 'Every backup and restore point is here: planner, Team mode, Wellness and Team OS on this device. Your data lives only in this browser, so keep a copy outside it: a backup folder, or a JSON backup now and then.'
+        }>
         <FolderBackupRow />
         <div className="grid grid-cols-2 gap-2 rounded-lg border bg-muted/30 p-3 text-xs sm:grid-cols-5">
           {[
@@ -501,7 +525,7 @@ export function SettingsPage() {
           </Row>
         )}
         <p className="text-[0.7rem] text-muted-foreground">
-          Orbit {__APP_VERSION__} · {__STANDALONE__ ? 'standalone build' : 'web build'} · storage: {usingMemoryFallback ? 'LocalStorage compatibility mode' : 'IndexedDB'}
+          Orbit {__APP_VERSION__} · {isDesktop ? 'Mac app' : __STANDALONE__ ? 'standalone build' : 'web build'} · storage: {usingMemoryFallback ? 'LocalStorage compatibility mode' : 'IndexedDB'}
         </p>
       </Section>
 
@@ -561,7 +585,11 @@ export function SettingsPage() {
 function RestorePoints({ snapshots, onRestore }: { snapshots: ReturnType<typeof listSnapshots>; onRestore: (b: BackupFile) => void }) {
   const folder = useFolderBackup();
   const [files, setFiles] = useState<FolderFile[]>([]);
+  const [macFiles, setMacFiles] = useState<NativeBackupFile[]>([]);
   const [all, setAll] = useState(false);
+  useEffect(() => {
+    if (isDesktop) void listNativeBackups().then(setMacFiles, () => setMacFiles([]));
+  }, [snapshots.length]);
   const savedAt = folder.status === 'on' ? folder.savedAt : null;
   useEffect(() => {
     if (folder.status === 'on') void listFolderFiles().then(setFiles);
@@ -591,6 +619,17 @@ function RestorePoints({ snapshots, onRestore }: { snapshots: ReturnType<typeof 
           const prev = restoreTeamOSLocal(data.data);
           toast('Team OS restored on this device', { description: 'Its previous data is kept as a Team OS snapshot.', action: { label: 'Undo', onClick: () => undoTeamOSRestore(prev) } });
         } else if (isBackupFile(data)) onRestore(data);
+        else toast('That file is not an Orbit backup', { tone: 'error' });
+      },
+    })),
+    ...macFiles.map((f) => ({
+      key: `mac:${f.name}`,
+      at: new Date(f.modified),
+      where: 'This Mac',
+      what: f.kind === 'pre-update' ? 'Before an update' : 'Daily backup',
+      restore: async () => {
+        const data: unknown = await readNativeBackup(f.name).then((t) => JSON.parse(t) as unknown, () => null);
+        if (isBackupFile(data)) onRestore(data);
         else toast('That file is not an Orbit backup', { tone: 'error' });
       },
     })),
