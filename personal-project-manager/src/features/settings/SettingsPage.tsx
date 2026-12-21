@@ -31,14 +31,14 @@ import {
   writeSnapshot,
 } from '@/db/backup';
 import { seedSampleData } from '@/db/seed';
-import { notificationsSupported, requestNotificationPermission, testNotification } from '@/lib/notifications';
+import { notificationPermission, notificationsSupported, requestNotificationPermission, testNotification } from '@/lib/notifications';
 import { useInstallPrompt } from '@/hooks/useInstallPrompt';
 import { formatDate, readFileAsText, timeAgo } from '@/lib/utils';
 import { toast } from '@/store/toast';
 import { useWorkspace } from '@/hooks/useData';
 import type { BackupFile } from '@/types/models';
 import { useMinimalisticMode } from '@/lib/minimalMode';
-import { isDesktop, listNativeBackups, nativeBackupSavedAt, openBackupFolder, readNativeBackup, writeNativeBackup, type NativeBackupFile } from '@/lib/desktop';
+import { isDesktop, loginItem, listNativeBackups, nativeBackupSavedAt, openBackupFolder, readNativeBackup, writeNativeBackup, type NativeBackupFile } from '@/lib/desktop';
 import { chooseBackupFolder, listFolderFiles, readFolderFile, resumeFolderBackup, stopFolderBackup, useFolderBackup, writeFolderBackup, type FolderFile } from '@/lib/folderBackup';
 import { restoreTeamOSLocal, undoTeamOSRestore } from '@/lib/teamos';
 
@@ -147,6 +147,29 @@ function LayoutPicker() {
       options={LAYOUTS.map((l) => ({ id: l.id, name: l.name, tagline: l.tagline, details: l.details, preview: <LayoutPicture id={l.id} /> }))}
       footer="Every layout works with every design theme, light or dark. Minimalistic Mode always uses the Classic layout."
     />
+  );
+}
+
+/** Mac app: open Orbit (hidden) at login, so reminders come even before it is opened by hand. */
+function LoginItemRow() {
+  const [on, setOn] = useState<boolean | null>(null);
+  useEffect(() => {
+    void loginItem.isEnabled().then(setOn, () => setOn(false));
+  }, []);
+  return (
+    <Row label="Open SS when I log in" hint="SS starts quietly in the background, so reminders and the briefing arrive even if you haven't opened it. Closing the window keeps it running; ⌘Q quits.">
+      <Switch
+        aria-label="Open SS when I log in"
+        checked={!!on}
+        disabled={on === null}
+        onCheckedChange={(next) =>
+          void loginItem.set(next).then(
+            () => setOn(next),
+            () => toast('Could not change that', { tone: 'error', description: 'Add SS in System Settings › General › Login Items instead.' }),
+          )
+        }
+      />
+    </Row>
   );
 }
 
@@ -394,8 +417,21 @@ export function SettingsPage() {
         </Row>
       </Section>
 
-      <Section icon={<Bell />} title="Notifications" description="Notifications on this computer for task and project reminders, the morning briefing and focus sessions. They show while SS is open in a tab or installed as an app (it can sit minimised). Nothing leaves your device.">
-        <Row label="Enable notifications" hint={notificationsSupported() ? `Browser permission: ${Notification.permission}` : 'Not supported in this browser'}>
+      <Section icon={<Bell />} title="Notifications" description={
+          isDesktop
+            ? 'Mac notifications for task and project reminders, the morning briefing and focus sessions. They come even with the window closed, while SS is running. Nothing leaves your device.'
+            : 'Notifications on this computer for task and project reminders, the morning briefing and focus sessions. They show while SS is open in a tab or installed as an app (it can sit minimised). Nothing leaves your device.'
+        }>
+        <Row
+          label="Enable notifications"
+          hint={
+            isDesktop
+              ? 'Mac notifications. If none appear, allow SS in System Settings › Notifications.'
+              : notificationsSupported()
+                ? `Browser permission: ${notificationPermission()}`
+                : 'Not supported in this browser'
+          }
+        >
           <Switch
             aria-label="Enable notifications"
             checked={s.notifications}
@@ -415,6 +451,7 @@ export function SettingsPage() {
             Test
           </Button>
         </Row>
+        {isDesktop && <LoginItemRow />}
         <Row label="Morning briefing" hint="A notification with today's plan at this time. Click it to open the Briefing.">
           <Switch checked={s.briefingNotify} onCheckedChange={(c) => updateSettings({ briefingNotify: c })} aria-label="Morning briefing notification" />
           <Input type="time" value={s.briefingTime} onChange={(e) => e.target.value && updateSettings({ briefingTime: e.target.value })} className="w-28" aria-label="Briefing time" />

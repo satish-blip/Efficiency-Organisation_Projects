@@ -78,10 +78,23 @@ npm ci && npm run build      # → src-tauri/target/release/bundle/dmg/Orbit_x.y
 npm run dev                  # run it without packaging
 ```
 
+## Reminders and notifications
+
+Task and project reminders, the morning briefing and focus-timer alerts are real Mac notifications.
+The app shows them itself (`src-tauri/src/reminders.rs`): SS hands it the list of upcoming
+reminders whenever something changes, and it checks every 10 seconds, so they come on time even
+with the window closed.
+
+- Turn them on in **Settings › Notifications**. The first one makes macOS ask once; if nothing
+  appears, allow SS in **System Settings › Notifications**.
+- Closing the window (red button) keeps SS running in the Dock; click the Dock icon to bring it
+  back. **⌘Q** quits, and then reminders stop until SS opens again (any that came due show then).
+- **Settings › Notifications › Open SS when I log in** starts it quietly in the background at
+  login, so reminders come even if you never open it that day.
+- Clicking a notification brings SS to the front; it doesn't jump to the task yet.
+
 ## Not in the app yet
 
-- **Notifications.** Reminders and the morning briefing use the browser's notifications, which the
-  app's window does not have. A native notification plugin can be added next.
 - **Automatic install of updates.** Possible with Tauri's updater, but it needs a signing key kept as
   a GitHub secret. The download-and-replace flow above is safe without it.
 - **Signed with an Apple Developer ID** ($99 a year). Removes the one-time "Open Anyway" step.
