@@ -192,16 +192,15 @@ jobs:
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" files/* --clobber
           else
-            cat <<'NOTES' > release-notes.md
-            Your data stays automatically: it lives outside the app under the same storage identifier, and a pre-update backup is saved before the new version opens.
-
-            **Upgrading from SS v1.0.0 to Sundials and Sticks:**
-            - **Mac:** Download `SS-mac.dmg`, open it and drag **Sundials and Sticks** into **Applications**. When you open it, all your data is already there and the app will offer a one-click button to move the old `SS.app` to Trash.
-            - **Windows:** Download `SS-windows-setup.exe` and run it. All your data is already in **Sundials and Sticks**; you can safely uninstall the old `SS` entry in Windows Settings › Installed Apps (leave app data unchecked).
-
-            **Future updates (v1.1.0+):** Click **Backup & Update now** directly inside Settings › Updates (or the update banner) for one-click signed in-place updates.
-            NOTES
-            sed -i 's/^            //' release-notes.md
+            printf '%s\n' \
+              "Your data stays automatically: it lives outside the app under the same storage identifier, and a pre-update backup is saved before the new version opens." \
+              "" \
+              "**Updating from v1.1.0+:** Click **Settings › Updates › Check for updates → Backup & Update now** for one-click signed in-place updates." \
+              "" \
+              "**Manual install:**" \
+              "- **Mac:** Download \`SS-mac.dmg\`, open it and drag **Sundials and Sticks** into **Applications**." \
+              "- **Windows:** Download \`SS-windows-setup.exe\` and run it." \
+              > release-notes.md
             gh release create "$GITHUB_REF_NAME" files/* \
               --title "Sundials and Sticks $(v="${GITHUB_REF_NAME#SS-v}"; echo "${v#orbit-v}")" \
               --notes-file release-notes.md
