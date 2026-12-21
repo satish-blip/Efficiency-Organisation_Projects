@@ -118,6 +118,33 @@ export async function newestNativeBackup(): Promise<{ name: string; backup: Back
   return null;
 }
 
+/* ------------------------------------------------------------- notifications and reminders */
+
+export interface ScheduledReminder {
+  /** Unique per reminder and time: a reminder shows once per key. */
+  key: string;
+  /** Milliseconds since 1970. */
+  at: number;
+  title: string;
+  body: string;
+}
+
+/** Hand the app the full list of upcoming reminders; it shows them even with the window closed. */
+export function scheduleReminders(items: ScheduledReminder[]): Promise<void> {
+  return isDesktop ? invoke<void>('schedule_reminders', { items }).catch(() => undefined) : Promise.resolve();
+}
+
+/** A Mac notification right now. */
+export function notifyNow(title: string, body: string): Promise<void> {
+  return invoke('notify_now', { title, body });
+}
+
+/** "Open Orbit when I log in" (it opens hidden, just to keep reminders coming). */
+export const loginItem = {
+  isEnabled: () => invoke<boolean>('plugin:autostart|is_enabled'),
+  set: (on: boolean) => invoke<void>(on ? 'plugin:autostart|enable' : 'plugin:autostart|disable'),
+};
+
 /** Show the backups folder in Finder. */
 export function openBackupFolder(): Promise<void> {
   return invoke('open_backup_folder');

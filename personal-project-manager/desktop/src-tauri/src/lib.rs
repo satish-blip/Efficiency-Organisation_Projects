@@ -12,6 +12,8 @@
 //! NEVER change `identifier` in tauri.conf.json: it names both folders above, so a new identifier
 //! would start an empty Orbit (the old data would still be on disk, but the app would not see it).
 
+mod reminders;
+
 use serde::Serialize;
 use std::fs;
 use std::io::Write;
@@ -216,19 +218,63 @@ fn open_release_page(url: String) -> Result<(), String> {
     r.map(|_| ()).map_err(|e| e.to_string())
 }
 
+/// Passed when Orbit opens at login: start with the window hidden, so it only runs reminders.
+const HIDDEN_ARG: &str = "--hidden";
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            Some(vec![HIDDEN_ARG]),
+        ))
+        .manage(reminders::Reminders::default())
+        .setup(|app| {
+            reminders::start(app.handle());
+            if std::env::args().any(|a| a == HIDDEN_ARG) {
+                if let Some(w) = app.get_webview_window("main") {
+                    let _ = w.hide();
+                }
+            }
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            // On a Mac, the red close button hides Orbit instead of quitting, like Mail or Calendar,
+            // so reminders keep coming. ⌘Q (Orbit › Quit) quits.
+            #[cfg(target_os = "macos")]
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let _ = window.hide();
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = (window, event);
+        })
         .invoke_handler(tauri::generate_handler![
             save_backup,
             list_backups,
             read_backup,
             open_backup_folder,
             save_download,
-            open_release_page
+            open_release_page,
+            reminders::schedule_reminders,
+            reminders::notify_now
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Orbit");
+        .build(tauri::generate_context!())
+        .expect("error while starting Orbit");
+
+    app.run(|handle, event| {
+        // Clicking Orbit in the Dock (or a notification) brings the hidden window back.
+        #[cfg(target_os = "macos")]
+        if let tauri::RunEvent::Reopen { .. } = event {
+            if let Some(w) = handle.get_webview_window("main") {
+                let _ = w.show();
+                let _ = w.set_focus();
+            }
+        }
+        #[cfg(not(target_os = "macos"))]
+        let _ = (handle, event);
+    });
 }
 
 #[cfg(test)]

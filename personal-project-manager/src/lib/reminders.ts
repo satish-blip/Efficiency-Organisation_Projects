@@ -3,7 +3,8 @@ import { addDays, addHours, format, setHours, setMinutes, startOfDay } from 'dat
 import { useWorkspace } from '@/hooks/useData';
 import { navigate } from '@/hooks/useRoute';
 import { buildBriefing, briefingSummary } from '@/lib/briefing';
-import { notificationsSupported, notify, requestNotificationPermission } from '@/lib/notifications';
+import { notificationPermission, notificationsSupported, notify, requestNotificationPermission } from '@/lib/notifications';
+import { isDesktop, scheduleReminders, type ScheduledReminder } from '@/lib/desktop';
 import { parseDate } from '@/lib/utils';
 import { getSettings, updateSettings } from '@/store/settings';
 import { toast } from '@/store/toast';
@@ -15,6 +16,10 @@ import type { Project, Task } from '@/types/models';
  * Orbit). They are checked every 20 seconds while Orbit is open in a tab or as an installed app;
  * a reminder that came due while Orbit was closed shows the next time it opens. The morning
  * briefing notification works the same way.
+ *
+ * In the Mac app the app itself shows the notifications (desktop/src-tauri/src/reminders.rs):
+ * Orbit hands it the upcoming list, so they arrive on time even with the window closed. The
+ * in-app messages still come from here.
  */
 
 const FIRED_KEY = 'orbit:reminders-fired';
@@ -60,7 +65,7 @@ export function reminderPresets(due: string | null | undefined, now = new Date()
 /** Turn notifications on when someone sets their first reminder (asks the browser once). */
 export async function ensureNotifications(): Promise<boolean> {
   if (!notificationsSupported()) return false;
-  if (getSettings().notifications && Notification.permission === 'granted') return true;
+  if (getSettings().notifications && notificationPermission() === 'granted') return true;
   const p = await requestNotificationPermission();
   if (p === 'granted') {
     updateSettings({ notifications: true });
@@ -72,6 +77,38 @@ export async function ensureNotifications(): Promise<boolean> {
 
 function due(items: { reminderAt?: string | null; id: string }[], now: string, fired: Record<string, true>) {
   return items.filter((i) => i.reminderAt && i.reminderAt <= now && !fired[`${i.id}@${i.reminderAt}`]);
+}
+
+/** Keys match the web side's fired list, so a reminder is never shown twice. */
+const reminderKey = (x: { id: string; reminderAt?: string | null }) => `${x.id}@${x.reminderAt}`;
+
+/**
+ * Everything the Mac app should show from now on: reminders not shown yet (and ones that just
+ * came due, which the app de-duplicates itself), and the briefing for today and tomorrow.
+ */
+export function upcoming(tasks: Task[], projects: Project[], progress: Parameters<typeof buildBriefing>[2], now: Date): ScheduledReminder[] {
+  const s = getSettings();
+  if (!s.notifications) return [];
+  const fired = readFired();
+  const recent = localStamp(new Date(now.getTime() - 10 * 60_000));
+  const keep = (x: { id: string; reminderAt?: string | null }) => !!x.reminderAt && (!fired[reminderKey(x)] || x.reminderAt >= recent);
+  const at = (stamp: string) => parseDate(stamp)?.getTime() ?? new Date(stamp).getTime();
+  const out: ScheduledReminder[] = [
+    ...tasks
+      .filter((x) => x.status !== 'done' && keep(x))
+      .map((x) => ({ key: reminderKey(x), at: at(x.reminderAt!), title: `Reminder: ${x.title}`, body: 'Task in Orbit' })),
+    ...projects
+      .filter((x) => !['completed', 'cancelled'].includes(x.status) && keep(x))
+      .map((x) => ({ key: reminderKey(x), at: at(x.reminderAt!), title: `Reminder: ${x.name}`, body: 'Project in Orbit' })),
+  ].filter((r) => Number.isFinite(r.at));
+  if (s.briefingNotify) {
+    const [h, m] = s.briefingTime.split(':').map(Number);
+    for (const day of [now, addDays(now, 1)]) {
+      const when = setMinutes(setHours(startOfDay(day), h || 0), m || 0);
+      out.push({ key: `briefing@${format(day, 'yyyy-MM-dd')}`, at: when.getTime(), title: 'Your day in Orbit', body: briefingSummary(buildBriefing(tasks, projects, progress, s.dailyHours, when)) });
+    }
+  }
+  return out;
 }
 
 export function useReminders() {
@@ -88,11 +125,11 @@ export function useReminders() {
         markFired([...t, ...p].map((x) => `${x.id}@${x.reminderAt}`));
         const all = [...t.map((x) => ({ title: x.title, open: () => openTask(x.id), kind: 'Task' })), ...p.map((x) => ({ title: x.name, open: () => navigate('projects', x.id), kind: 'Project' }))];
         if (all.length > 3) {
-          void notify(`${all.length} reminders`, all.map((a) => a.title).slice(0, 4).join(' · '), 'orbit-reminders', () => navigate('briefing'));
+          if (!isDesktop) void notify(`${all.length} reminders`, all.map((a) => a.title).slice(0, 4).join(' · '), 'orbit-reminders', () => navigate('briefing'));
           toast(`${all.length} reminders`, { description: all.map((a) => a.title).slice(0, 3).join(' · '), action: { label: 'Briefing', onClick: () => navigate('briefing') } });
         } else
           for (const a of all) {
-            void notify(`Reminder: ${a.title}`, `${a.kind} in Orbit · click to open`, `orbit-${a.title}`, a.open);
+            if (!isDesktop) void notify(`Reminder: ${a.title}`, `${a.kind} in Orbit · click to open`, `orbit-${a.title}`, a.open);
             toast(`Reminder: ${a.title}`, { description: a.kind, action: { label: 'Open', onClick: a.open } });
           }
       }
@@ -108,8 +145,9 @@ export function useReminders() {
       }
       if (s.briefingNotify && format(now, 'HH:mm') >= s.briefingTime && !shownToday) {
         const b = buildBriefing(tasks, projects, progress, s.dailyHours, now);
-        void notify('Your day in Orbit', briefingSummary(b), 'orbit-briefing', () => navigate('briefing'));
+        if (!isDesktop) void notify('Your day in Orbit', briefingSummary(b), 'orbit-briefing', () => navigate('briefing'));
       }
+      if (isDesktop) void scheduleReminders(upcoming(tasks, projects, progress, now));
     };
     check();
     const id = setInterval(check, 20_000);

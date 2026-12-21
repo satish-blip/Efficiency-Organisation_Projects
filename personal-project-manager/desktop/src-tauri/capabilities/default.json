@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "What Orbit's window may use. Orbit's own commands (backups, downloads) are in src/lib.rs.",
+  "description": "What Orbit's window may use. Orbit's own commands (backups, downloads, reminders) are in src/lib.rs and src/reminders.rs; the autostart ones back Settings' \"Open Orbit when I log in\".",
   "windows": ["main"],
-  "permissions": ["core:default"]
+  "permissions": ["core:default", "autostart:allow-enable", "autostart:allow-disable", "autostart:allow-is-enabled"]
 }
