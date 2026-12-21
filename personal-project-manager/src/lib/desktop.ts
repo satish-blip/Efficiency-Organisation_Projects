@@ -180,7 +180,7 @@ export function compareVersions(a: string, b: string): number {
   return 0;
 }
 
-/** The newest desktop release (tag `orbit-v1.2.3`) when it is newer than this app, else null. */
+/** The newest desktop release (tag `SS-v1.2.3`, or `orbit-v1.2.3` from before the rename) when it is newer than this app, else null. */
 export async function checkForUpdate(): Promise<{ version: string; url: string } | null> {
   if (!isDesktop) return null;
   try {
@@ -188,8 +188,8 @@ export async function checkForUpdate(): Promise<{ version: string; url: string }
     if (!res.ok) return null;
     const releases = (await res.json()) as { tag_name: string; html_url: string; draft: boolean; prerelease: boolean }[];
     const newest = releases
-      .filter((r) => !r.draft && !r.prerelease && r.tag_name.startsWith('orbit-v'))
-      .map((r) => ({ version: r.tag_name.slice('orbit-v'.length), url: r.html_url }))
+      .filter((r) => !r.draft && !r.prerelease && /^(SS|orbit)-v\d/.test(r.tag_name))
+      .map((r) => ({ version: r.tag_name.replace(/^(SS|orbit)-v/, ''), url: r.html_url }))
       .sort((a, b) => compareVersions(b.version, a.version))[0];
     return newest && compareVersions(newest.version, APP_VERSION) > 0 ? newest : null;
   } catch {
