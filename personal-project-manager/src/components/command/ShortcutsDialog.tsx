@@ -6,6 +6,11 @@ import { modKey } from '@/lib/utils';
 
 const GENERAL: [string, string[]][] = [
   ['Command palette & search', [modKey, 'K']],
+  ['Undo last change', [modKey, 'Z']],
+  ['Redo', [modKey, 'Y']],
+  ['Copy selected / hovered task or project', [modKey, 'C']],
+  ['Paste copied task or project', [modKey, 'V']],
+  ['Save snapshot now', [modKey, 'S']],
   ['Search', ['/']],
   ['Quick add task', ['N']],
   ['Keyboard shortcuts', ['?']],

@@ -9,12 +9,16 @@ import { Crosshair, Newspaper, Sun } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
+import { Segmented } from '@/components/ui/tabs';
+import { FullscreenWrap } from '@/components/common/FullscreenWrap';
 import { QuickCaptureBar } from '@/components/common/QuickCaptureBar';
 import { useWorkspace } from '@/hooks/useData';
+import { usePersistentState } from '@/hooks/usePersistentState';
 import { navigate } from '@/hooks/useRoute';
 import { useSettings } from '@/store/settings';
 import { openTask } from '@/store/ui';
 import { startPomodoro } from '@/store/timer';
+import { PRIORITY_META, resolveTaskColor } from '@/lib/constants';
 import { dashboardStats, goalProgress, isActiveProject, isOverdue } from '@/lib/metrics';
 import { sortTasks } from '@/lib/filters';
 import { cn, daysUntil, parseDate } from '@/lib/utils';
@@ -36,7 +40,7 @@ function useHome() {
     return [...sorted].sort((a, b) => Number(isOverdue(b)) - Number(isOverdue(a))).slice(0, 6);
   }, [open, projects]);
   const goalList = useMemo(
-    () => [...goals].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.title.localeCompare(b.title)).map((g) => ({ goal: g, value: goalProgress(g, projects, progress, tasks) })),
+    () => goals.map((g) => ({ goal: g, value: goalProgress(g, projects, progress, tasks) })),
     [goals, projects, progress, tasks],
   );
   return { ...ws, owner, weekStartsOn, stats, open, upNext, goalList };
@@ -224,8 +228,19 @@ function ringOf(t: Task): number | null {
   return null;
 }
 
-function OrbitMap({ tasks }: { tasks: Task[] }) {
-  const { projectById } = useWorkspace();
+type OrbitColorMode = 'project' | 'goal' | 'urgency';
+
+function OrbitMap({ tasks, colorBy, fullscreen }: { tasks: Task[]; colorBy: OrbitColorMode; fullscreen?: boolean }) {
+  const { projectById, goals } = useWorkspace();
+  const goalById = useMemo(() => new Map(goals.map((g) => [g.id, g])), [goals]);
+  const goalByProject = useMemo(() => {
+    const m = new Map<string, Goal>();
+    for (const g of goals) {
+      for (const pid of g.projectIds) if (!m.has(pid)) m.set(pid, g);
+    }
+    return m;
+  }, [goals]);
+
   const c = 300;
   const groups = RINGS.map((_, i) =>
     sortTasks(
@@ -234,72 +249,139 @@ function OrbitMap({ tasks }: { tasks: Task[] }) {
       [],
     ).sort((a, b) => Number(isOverdue(b)) - Number(isOverdue(a))),
   );
-  const short = (s: string) => (s.length > 16 ? `${s.slice(0, 15).trimEnd()}…` : s);
+
+  const visibleItems = groups.flatMap((list, ri) => list.slice(0, RINGS[ri].slots.length));
+  const totalShown = visibleItems.length;
+  // Scale dots, labels, and sun dynamically: larger when there are fewer tasks, compact when busy.
+  const density = totalShown <= 4 ? 'sparse' : totalShown <= 10 ? 'medium' : 'dense';
+  const sunR = density === 'sparse' ? 54 : density === 'medium' ? 50 : 46;
+  const fontSize = density === 'sparse' ? 16 : density === 'medium' ? 14.5 : 13;
+  const maxLabel = density === 'sparse' ? 22 : density === 'medium' ? 18 : 15;
+  const short = (s: string) => (s.length > maxLabel ? `${s.slice(0, maxLabel - 1).trimEnd()}…` : s);
+
+  const colorInfo = (t: Task): { color: string; label: string } => {
+    if (colorBy === 'urgency') {
+      if (isOverdue(t)) return { color: '#e5484d', label: 'Overdue' };
+      const meta = PRIORITY_META[t.priority];
+      return { color: meta.color, label: meta.label };
+    }
+    if (colorBy === 'goal') {
+      const g = (t.goalId && goalById.get(t.goalId)) || (t.projectId && goalByProject.get(t.projectId)) || undefined;
+      return g ? { color: g.color, label: g.title } : { color: '#8b8d98', label: 'No goal' };
+    }
+    const p = t.projectId ? projectById.get(t.projectId) : undefined;
+    const g = !p && t.goalId ? goalById.get(t.goalId) : undefined;
+    return {
+      color: resolveTaskColor(t, projectById, goalById),
+      label: p?.name ?? (g ? `Goal · ${g.title}` : 'Unassigned'),
+    };
+  };
+
+  const legend = useMemo(() => {
+    if (colorBy === 'urgency') {
+      return [
+        { label: 'Overdue / Critical', color: '#e5484d' },
+        { label: 'High', color: PRIORITY_META.high.color },
+        { label: 'Medium', color: PRIORITY_META.medium.color },
+        { label: 'Low', color: PRIORITY_META.low.color },
+      ];
+    }
+    const seen = new Map<string, string>();
+    for (const t of visibleItems) {
+      const info = colorInfo(t);
+      if (!seen.has(info.label)) seen.set(info.label, info.color);
+    }
+    return Array.from(seen.entries()).map(([label, color]) => ({ label, color }));
+  }, [colorBy, visibleItems, projectById, goalById, goalByProject]);
+
   return (
-    <svg viewBox="-130 0 860 600" className="block h-auto w-full max-w-[780px]" role="group" aria-label="Your work as orbits: overdue and today on the inner ring, this week in the middle, later this month on the outside">
-      {RINGS.map((ring, ri) => {
-        const more = groups[ri].length - ring.slots.length;
-        return (
-          <g key={ring.r} aria-hidden>
-            <circle cx={c} cy={c} r={ring.r} fill="none" stroke="var(--border)" strokeWidth="1.5" />
-            <text x={c} y={c - ring.r - 8} textAnchor="middle" fontSize="13" fill="var(--muted-foreground)">
-              {ring.label}
-              {more > 0 ? ` (+${more} more)` : ''}
-            </text>
-          </g>
-        );
-      })}
-      <g aria-hidden>
-        <circle cx={c} cy={c} r="50" fill="var(--primary)" />
-        <text x={c} y={c - 3} textAnchor="middle" fontSize="15" fontWeight="600" fill="var(--primary-foreground)">
-          Today
-        </text>
-        <text x={c} y={c + 16} textAnchor="middle" fontSize="13" fill="var(--primary-foreground)">
-          {format(new Date(), 'd MMM')}
-        </text>
-      </g>
-      {groups.map((list, ri) =>
-        list.slice(0, RINGS[ri].slots.length).map((t, i) => {
-          const a = (RINGS[ri].slots[i] * Math.PI) / 180;
-          const x = c + RINGS[ri].r * Math.cos(a);
-          const y = c + RINGS[ri].r * Math.sin(a);
-          const rad = ri === 0 ? 10 : 8;
-          const right = Math.cos(a) >= -0.01;
-          const od = isOverdue(t);
-          const color = (t.projectId ? projectById.get(t.projectId)?.color : undefined) ?? 'var(--muted-foreground)';
+    <div className="flex w-full flex-col items-center gap-3">
+      <svg
+        viewBox="-130 0 860 600"
+        className={cn('block h-auto w-full', fullscreen ? 'max-w-[960px]' : 'max-w-[780px]')}
+        role="group"
+        aria-label="Your work as orbits: overdue and today on the inner ring, this week in the middle, later this month on the outside"
+      >
+        {RINGS.map((ring, ri) => {
+          const more = groups[ri].length - ring.slots.length;
           return (
-            <g
-              key={t.id}
-              role="button"
-              tabIndex={0}
-              aria-label={`${t.title}${od ? ', overdue' : ''}. Open`}
-              className="cursor-pointer outline-none [&:focus-visible_circle.dot]:stroke-[var(--ring)] [&:focus-visible_circle.dot]:[stroke-width:3] [&:hover_text]:underline"
-              onClick={() => openTask(t.id)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  openTask(t.id);
-                }
-              }}
-            >
-              <title>{t.title}</title>
-              {od && <circle cx={x} cy={y} r={rad + 5} fill="none" stroke="var(--destructive)" strokeWidth="2" />}
-              <circle className="dot" cx={x} cy={y} r={rad} fill={color} />
-              <text x={right ? x + rad + 9 : x - rad - 9} y={y + 5} textAnchor={right ? 'start' : 'end'} fontSize="15" fill="currentColor">
-                {short(t.title)}
+            <g key={ring.r} aria-hidden>
+              <circle cx={c} cy={c} r={ring.r} fill="none" stroke="var(--border)" strokeWidth="1.5" />
+              <text x={c} y={c - ring.r - 8} textAnchor="middle" fontSize="13" fill="var(--muted-foreground)">
+                {ring.label}
+                {more > 0 ? ` (+${more} more)` : ''}
               </text>
             </g>
           );
-        }),
+        })}
+        <g aria-hidden>
+          <circle cx={c} cy={c} r={sunR} fill="var(--primary)" />
+          <text x={c} y={c - 3} textAnchor="middle" fontSize="15" fontWeight="600" fill="var(--primary-foreground)">
+            Today
+          </text>
+          <text x={c} y={c + 16} textAnchor="middle" fontSize="13" fill="var(--primary-foreground)">
+            {format(new Date(), 'd MMM')}
+          </text>
+        </g>
+        {groups.map((list, ri) =>
+          list.slice(0, RINGS[ri].slots.length).map((t, i) => {
+            const a = (RINGS[ri].slots[i] * Math.PI) / 180;
+            const x = c + RINGS[ri].r * Math.cos(a);
+            const y = c + RINGS[ri].r * Math.sin(a);
+            const rad = density === 'sparse' ? (ri === 0 ? 15 : 13) : density === 'medium' ? (ri === 0 ? 12 : 10) : ri === 0 ? 9.5 : 8;
+            const right = Math.cos(a) >= -0.01;
+            const od = isOverdue(t);
+            const { color, label } = colorInfo(t);
+            return (
+              <g
+                key={t.id}
+                role="button"
+                tabIndex={0}
+                aria-label={`${t.title} (${label})${od ? ', overdue' : ''}. Open`}
+                className="cursor-pointer outline-none [&:focus-visible_circle.dot]:stroke-[var(--ring)] [&:focus-visible_circle.dot]:[stroke-width:3] [&:hover_text]:underline"
+                onClick={() => openTask(t.id)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    openTask(t.id);
+                  }
+                }}
+              >
+                <title>{`${t.title} · ${label}`}</title>
+                {od && <circle cx={x} cy={y} r={rad + 5} fill="none" stroke="var(--destructive)" strokeWidth="2" />}
+                <circle className="dot" cx={x} cy={y} r={rad} fill={color} />
+                <text x={right ? x + rad + 9 : x - rad - 9} y={y + 5} textAnchor={right ? 'start' : 'end'} fontSize={fontSize} fill="currentColor">
+                  {short(t.title)}
+                </text>
+              </g>
+            );
+          }),
+        )}
+      </svg>
+      {legend.length > 0 && (
+        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 px-2 text-[0.72rem] text-muted-foreground">
+          {legend.map((item) => (
+            <span key={item.label} className="inline-flex items-center gap-1.5">
+              <span className="size-2.5 shrink-0 rounded-full" style={{ background: item.color }} />
+              <span className="max-w-[150px] truncate">{item.label}</span>
+            </span>
+          ))}
+          <span className="inline-flex items-center gap-1.5">
+            <span className="size-2.5 shrink-0 rounded-full border-2 border-destructive" />
+            Overdue
+          </span>
+        </div>
       )}
-    </svg>
+    </div>
   );
 }
 
 export function OrbitsHome() {
   const { owner, open, upNext, goalList, stats } = useHome();
+  const [colorBy, setColorBy] = usePersistentState<OrbitColorMode>('orbits-color-by', 'project');
   const close = open.filter((t) => ringOf(t) === 0).length;
   const headline = close ? `${close} ${close === 1 ? 'thing is' : 'things are'} close to the sun, ${owner}.` : `Clear skies today, ${owner}.`;
+  const goalRingSize = goalList.length <= 2 ? 48 : 38;
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -320,13 +402,32 @@ export function OrbitsHome() {
         </div>
       </div>
       <div className="grid gap-5 xl:grid-cols-[1.45fr_1fr] xl:items-start">
-        <section aria-label="Your month in orbit" className="order-2 xl:order-none flex flex-col items-center gap-1 rounded-[1.75rem] bg-card p-5 shadow-[var(--shadow-soft)] ring-1 ring-border/60">
-          <div className="self-start">
-            <h2 className="text-sm font-semibold">Your month in orbit</h2>
-            <p className="text-[0.78rem] text-muted-foreground">The closer a dot, the sooner it is due. Ringed dots are overdue. Select a dot to open it.</p>
-          </div>
-          <OrbitMap tasks={open} />
-        </section>
+        <FullscreenWrap title="Your month in orbit" className="order-2 xl:order-none">
+          {({ fullscreen, toggleButton }) => (
+            <section aria-label="Your month in orbit" className={cn('flex flex-col items-center gap-2 rounded-[1.75rem] bg-card p-5 shadow-[var(--shadow-soft)] ring-1 ring-border/60', fullscreen && 'flex-1 justify-center')}>
+              <div className="flex w-full flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-semibold">Your month in orbit</h2>
+                  <p className="text-[0.78rem] text-muted-foreground">The closer a dot, the sooner it is due. Ringed dots are overdue. Select a dot to open it.</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 no-print">
+                  <Segmented
+                    size="sm"
+                    value={colorBy}
+                    onChange={setColorBy}
+                    options={[
+                      { value: 'project', label: 'Project' },
+                      { value: 'goal', label: 'Goal' },
+                      { value: 'urgency', label: 'Urgency' },
+                    ]}
+                  />
+                  {!fullscreen && toggleButton}
+                </div>
+              </div>
+              <OrbitMap tasks={open} colorBy={colorBy} fullscreen={fullscreen} />
+            </section>
+          )}
+        </FullscreenWrap>
         <div className="order-1 min-w-0 space-y-4 xl:order-none">
           <QuickCaptureBar className="no-print rounded-full px-4 py-3" />
           <Card className="rounded-[1.25rem]">
@@ -352,7 +453,7 @@ export function OrbitsHome() {
               {goalList.length === 0 && <p className="text-xs text-muted-foreground">No goals yet.</p>}
               {goalList.map(({ goal: g, value: v }) => (
                 <button key={g.id} onClick={() => navigate('goals', g.id)} className="group flex w-full items-center gap-3 text-left cursor-pointer">
-                  <svg width="38" height="38" viewBox="0 0 36 36" aria-hidden className="shrink-0">
+                  <svg width={goalRingSize} height={goalRingSize} viewBox="0 0 36 36" aria-hidden className="shrink-0">
                     <circle cx="18" cy="18" r="14" fill="none" stroke="var(--muted)" strokeWidth="4" />
                     <circle cx="18" cy="18" r="14" fill="none" stroke={g.color || 'var(--primary)'} strokeWidth="4" strokeLinecap="round" strokeDasharray={`${(v / 100) * 88} 88`} transform="rotate(-90 18 18)" />
                   </svg>

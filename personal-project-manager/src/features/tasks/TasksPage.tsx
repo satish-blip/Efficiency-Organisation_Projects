@@ -22,7 +22,7 @@ import { subtreeIds } from '@/lib/team';
  * New tasks come from the capture bar here or the top bar's New task button.
  */
 export function TasksPage() {
-  const { tasks, projects } = useWorkspace();
+  const { tasks, projects, goals } = useWorkspace();
   const route = useRoute();
   const [view, setView] = usePersistentState<'table' | 'kanban'>('tasks-view', 'table');
   const layoutParam = route.query.get('layout');
@@ -61,8 +61,8 @@ export function TasksPage() {
     return new Set<string | null>([who]);
   }, [teamMode, who, team]);
   const visible = useMemo(
-    () => sortTasks(applyTaskFilter(tasks, filter, projects).filter((t) => !whoIds || whoIds.has(t.assigneeId ?? null)), sort, projects),
-    [tasks, filter, sort, projects, whoIds],
+    () => sortTasks(applyTaskFilter(tasks, filter, projects, goals).filter((t) => !whoIds || whoIds.has(t.assigneeId ?? null)), sort, projects),
+    [tasks, filter, sort, projects, goals, whoIds],
   );
   const effectiveGroup: GroupBy = !teamMode && groupBy === 'assignee' ? 'project' : groupBy;
   const open = visible.filter((t) => t.status !== 'done');

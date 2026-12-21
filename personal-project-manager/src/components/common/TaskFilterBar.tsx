@@ -13,6 +13,7 @@ import {
   Search,
   SlidersHorizontal,
   Sparkles,
+  Target,
   Trash2,
   X,
 } from 'lucide-react';
@@ -64,7 +65,7 @@ export function TaskFilterBar({
   onSort: (s: TaskSort) => void;
   hideSort?: boolean;
 }) {
-  const { projects, tags, savedViews } = useWorkspace();
+  const { projects, goals, tags, savedViews } = useWorkspace();
   const [viewName, setViewName] = useState('');
   // Saved views live in the database (and in backups), so they are there after a reload.
   const saveCurrentView = async () => {
@@ -130,6 +131,23 @@ export function TaskFilterBar({
         selected={filter.projectIds}
         onChange={(projectIds) => set({ projectIds })}
       />
+      {goals.length > 0 && (
+        <MultiSelect
+          label="Goal"
+          icon={<Target />}
+          options={goals.map((g) => ({
+            value: g.id,
+            label: (
+              <span className="inline-flex items-center gap-2">
+                <ProjectDot color={g.color} />
+                {g.title}
+              </span>
+            ),
+          }))}
+          selected={filter.goalIds ?? []}
+          onChange={(goalIds) => set({ goalIds })}
+        />
+      )}
       {!showMore && (
         <button type="button" onClick={() => setMore(true)} className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[0.75rem] font-medium text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer">
           <SlidersHorizontal className="size-3.5" /> More filters

@@ -37,6 +37,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   // Bento and Dock put the menu along the top; Minimalistic Mode keeps the calm sidebar.
   const topNav = !minimal && usesTopNav(layout);
   const dock = topNav && layout === 'dock';
+  useEffect(() => {
+    document.documentElement.setAttribute('data-layout', minimal ? 'classic' : layout);
+  }, [layout, minimal]);
   useGlobalShortcuts();
   useReminders();
   useQuickPeopleSync();

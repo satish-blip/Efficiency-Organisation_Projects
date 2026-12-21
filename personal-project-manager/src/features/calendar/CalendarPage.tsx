@@ -7,10 +7,12 @@ import interactionPlugin, { Draggable, type DropArg } from '@fullcalendar/intera
 import type { EventClickArg, EventDropArg, EventInput } from '@fullcalendar/core';
 import { addDays, format } from 'date-fns';
 import type { EventResizeDoneArg } from '@fullcalendar/interaction';
-import type { Task } from '@/types/models';
-import { Calendar as CalendarIcon, Folder, GripVertical, PanelRight } from 'lucide-react';
+import { TASK_STATUSES, type Task, type TaskStatus } from '@/types/models';
+import { Calendar as CalendarIcon, CircleDot, Folder, GripVertical, PanelRight, Search, Target, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/tabs';
+import { FullscreenWrap } from '@/components/common/FullscreenWrap';
 import { isOverdue } from '@/lib/metrics';
 import { setTaskDueOn } from '@/lib/dropActions';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -24,20 +26,36 @@ import { navigate } from '@/hooks/useRoute';
 import { announceMove, moveProject, updateProject, updateTask } from '@/db/repository';
 import { openQuickAdd, openTask } from '@/store/ui';
 import { useSettings } from '@/store/settings';
-import { PRIORITY_META } from '@/lib/constants';
+import { PRIORITY_META, resolveTaskColor, TASK_STATUS_META } from '@/lib/constants';
 import { cn, parseDate, slotMinutes, toISODate } from '@/lib/utils';
 
 /** Calendar with month, week, day and agenda views of tasks, deadlines and milestones. */
 export default function CalendarPage() {
-  const { tasks, projects, projectById } = useWorkspace();
+  const { tasks, projects, goals, projectById } = useWorkspace();
+  const goalById = useMemo(() => new Map(goals.map((g) => [g.id, g])), [goals]);
   const weekStartsOn = useSettings((s) => s.weekStartsOn);
+  const [search, setSearch] = useState('');
+  const [goalIds, setGoalIds] = usePersistentState<string[]>('calendar-goals', []);
   const [projectIds, setProjectIds] = usePersistentState<string[]>('calendar-projects', []);
+  const [statuses, setStatuses] = usePersistentState<TaskStatus[]>('calendar-statuses', []);
   const [showSpans, setShowSpans] = usePersistentState('calendar-spans', false);
   const [showDone, setShowDone] = usePersistentState('calendar-done', true);
   const [visibleRange, setVisibleRange] = useState<{ start: string; end: string } | null>(null);
   const ref = useRef<FullCalendar>(null);
+  const calWrapRef = useRef<HTMLDivElement>(null);
   const trayRef = useRef<HTMLDivElement>(null);
   const [trayTab, setTrayTab] = usePersistentState<'none' | 'overdue'>('calendar-tray', 'none');
+
+  // Keep FullCalendar sized cleanly across layout switches (Classic/Bento/Orbits/Dock) and fullscreen.
+  useEffect(() => {
+    const el = calWrapRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => {
+      ref.current?.getApi().updateSize();
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   // Tasks waiting for a date, to drag onto a day (or a time in week and day views).
   const [trayPref, setTrayPref] = usePersistentState('calendar-tray-open', true);
@@ -75,15 +93,26 @@ export default function CalendarPage() {
     if (!arg.allDay) await updateTask(id, { scheduledAt: format(arg.date, "yyyy-MM-dd'T'HH:mm") });
   };
 
+  const goalProjectIds = useMemo(() => {
+    if (!goalIds.length) return null;
+    const set = new Set<string>();
+    for (const g of goals) if (goalIds.includes(g.id)) g.projectIds.forEach((pid) => set.add(pid));
+    return set;
+  }, [goals, goalIds]);
+
   const events = useMemo<EventInput[]>(() => {
+    const q = search.trim().toLowerCase();
     const inScope = (pid: string | null) => !projectIds.length || projectIds.includes(pid ?? 'none');
+    const inGoalScope = (t: Task) => !goalIds.length || (t.goalId && goalIds.includes(t.goalId)) || (t.projectId && goalProjectIds?.has(t.projectId));
     const inWindow = (start: string, end: string) => !visibleRange || (end >= visibleRange.start && start <= visibleRange.end);
     const out: EventInput[] = [];
     tasks.forEach((t) => {
-      if (!t.dueDate || !inScope(t.projectId) || (!showDone && t.status === 'done')) return;
+      if (!t.dueDate || !inScope(t.projectId) || !inGoalScope(t) || (!showDone && t.status === 'done')) return;
+      if (statuses.length && !statuses.includes(t.status)) return;
+      if (q && !`${t.title} ${t.description} ${t.tags.join(' ')}`.toLowerCase().includes(q)) return;
       const spanStart = showSpans && t.startDate && t.startDate < t.dueDate ? t.startDate : t.dueDate;
       if (!inWindow(spanStart, t.dueDate)) return;
-      const color = t.milestone ? '#d4a017' : (t.projectId && projectById.get(t.projectId)?.color) || '#8b8d98';
+      const color = t.milestone ? '#d4a017' : resolveTaskColor(t, projectById, goalById);
       out.push({
         id: `task:${t.id}`,
         title: `${t.milestone ? '◆ ' : ''}${t.status === 'done' ? '✓ ' : ''}${t.title}`,
@@ -100,10 +129,12 @@ export default function CalendarPage() {
     });
     // Time slots planned on Today show at their time in the week and day views.
     tasks.forEach((t) => {
-      if (!t.scheduledAt || !inScope(t.projectId) || (!showDone && t.status === 'done')) return;
+      if (!t.scheduledAt || !inScope(t.projectId) || !inGoalScope(t) || (!showDone && t.status === 'done')) return;
+      if (statuses.length && !statuses.includes(t.status)) return;
+      if (q && !`${t.title} ${t.description} ${t.tags.join(' ')}`.toLowerCase().includes(q)) return;
       const day = t.scheduledAt.slice(0, 10);
       if (!inWindow(day, day)) return;
-      const color = (t.projectId && projectById.get(t.projectId)?.color) || '#6e56cf';
+      const color = resolveTaskColor(t, projectById, goalById);
       const start = new Date(`${t.scheduledAt}:00`);
       out.push({
         id: `slot:${t.id}`,
@@ -136,7 +167,7 @@ export default function CalendarPage() {
       });
     });
     return out;
-  }, [tasks, projects, projectById, projectIds, showSpans, showDone, visibleRange]);
+  }, [tasks, projects, projectById, goalById, projectIds, goalIds, goalProjectIds, statuses, search, showSpans, showDone, visibleRange]);
 
   const onClick = (arg: EventClickArg) => {
     const { kind, id } = arg.event.extendedProps as { kind: string; id: string };
@@ -187,10 +218,28 @@ export default function CalendarPage() {
     }
   };
 
+  const activeFilters = (search.trim() ? 1 : 0) + (goalIds.length ? 1 : 0) + (projectIds.length ? 1 : 0) + (statuses.length ? 1 : 0);
+
   return (
     <div>
       <PageHeader icon={<CalendarIcon />} title="Calendar" description="Tasks, deadlines, milestones and Today's time slots · drag to move, drag an edge to change dates or length, click a day or time to add" />
-      <div className="mb-3 flex flex-wrap items-center gap-3">
+      <FullscreenWrap title="Calendar" onToggle={() => setTimeout(() => ref.current?.getApi().updateSize(), 50)}>
+        {({ fullscreen, toggleButton }) => (
+          <>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Filter tasks…" className="h-7 w-40 pl-7 text-xs" aria-label="Filter calendar" />
+        </div>
+        {goals.length > 0 && (
+          <MultiSelect
+            label="Goals"
+            icon={<Target />}
+            options={goals.map((g) => ({ value: g.id, label: <span className="inline-flex items-center gap-2"><ProjectDot color={g.color} />{g.title}</span> }))}
+            selected={goalIds}
+            onChange={setGoalIds}
+          />
+        )}
         <MultiSelect
           label="Projects"
           icon={<Folder />}
@@ -198,13 +247,19 @@ export default function CalendarPage() {
           selected={projectIds}
           onChange={setProjectIds}
         />
+        <MultiSelect label="Status" icon={<CircleDot />} options={TASK_STATUSES.map((s) => ({ value: s, label: TASK_STATUS_META[s].label }))} selected={statuses} onChange={setStatuses} />
+        {activeFilters > 0 && (
+          <Button variant="ghost" size="sm" className="h-7" onClick={() => { setSearch(''); setGoalIds([]); setProjectIds([]); setStatuses([]); }}>
+            <X /> Clear {activeFilters}
+          </Button>
+        )}
         <label htmlFor="cal-spans" className="flex items-center gap-2 text-xs text-muted-foreground">
           <Switch id="cal-spans" checked={showSpans} onCheckedChange={setShowSpans} /> Show start → due spans
         </label>
         <label htmlFor="cal-done" className="flex items-center gap-2 text-xs text-muted-foreground">
           <Switch id="cal-done" checked={showDone} onCheckedChange={setShowDone} /> Show completed
         </label>
-        {toSchedule > 0 && (
+        {toSchedule > 0 && !fullscreen && (
           <Button variant={showTray ? 'secondary' : 'outline'} size="sm" onClick={() => setTrayPref(!trayPref)} aria-expanded={showTray}>
             <PanelRight /> To schedule <span className="tabular-nums text-muted-foreground">{toSchedule}</span>
           </Button>
@@ -213,10 +268,12 @@ export default function CalendarPage() {
           <span>◆ Milestone</span>
           <span>⚑ Project deadline</span>
           <span>✓ Done</span>
+          {!fullscreen && toggleButton}
         </span>
       </div>
-      <div className={cn('grid gap-3', showTray && 'xl:grid-cols-[1fr_250px]')}>
+      <div className={cn('grid gap-3', showTray && !fullscreen && 'xl:grid-cols-[1fr_250px]')}>
       <Card className="min-w-0 p-3 sm:p-4">
+        <div ref={calWrapRef}>
         <FullCalendar
           ref={ref}
           plugins={[dayGridPlugin, timeGridPlugin, listPlugin, interactionPlugin]}
@@ -240,8 +297,9 @@ export default function CalendarPage() {
           droppable
           drop={(a) => void onExternalDrop(a)}
         />
+        </div>
       </Card>
-      {showTray && (
+      {showTray && !fullscreen && (
       <Card className="flex flex-col p-3 xl:max-h-[calc(100dvh-220px)]" data-calendar-tray>
         <p className="mb-2 text-[0.8rem] font-semibold">To schedule</p>
         <Segmented size="sm" value={tab} onChange={setTrayTab} options={[{ value: 'none', label: `No date ${counts.none}` }, { value: 'overdue', label: `Overdue ${counts.overdue}` }]} />
@@ -269,6 +327,9 @@ export default function CalendarPage() {
       </Card>
       )}
       </div>
+          </>
+        )}
+      </FullscreenWrap>
     </div>
   );
 }

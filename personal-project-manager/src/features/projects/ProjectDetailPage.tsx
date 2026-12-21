@@ -1,6 +1,6 @@
 import { AskList, useAsks } from '@/features/notes/Asks';
 import { openCopyProject } from '@/components/forms/CopyProjectDialog';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, CalendarDays, CalendarPlus, Copy, ListTodo, Repeat, Clock, GanttChartSquare, KanbanSquare, NotebookPen, Pencil, Plus, Table2, Target } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -17,6 +17,7 @@ import { navigate } from '@/hooks/useRoute';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { openProject, openQuickAdd } from '@/store/ui';
 import { newNote, saveNote, updateProject } from '@/db/repository';
+import { setActiveSelection } from '@/store/clipboard';
 import { FREQUENCY_LABEL, createNextPeriod, nextCreationDate, nextPeriodStart, seriesName } from '@/lib/projectRecurrence';
 import { toast } from '@/store/toast';
 import { DEFAULT_SORT, sortTasks } from '@/lib/filters';
@@ -35,6 +36,18 @@ export function ProjectDetailPage({ id }: { id: string }) {
   const teamMode = useSettings((s) => s.teamMode);
   const [sort, setSort] = usePersistentState<TaskSort>('project-sort', DEFAULT_SORT);
   const project = projectById.get(id);
+  const [renaming, setRenaming] = useState(false);
+  const [nameDraft, setNameDraft] = useState(project?.name ?? '');
+  useEffect(() => {
+    setNameDraft(project?.name ?? '');
+    if (project) setActiveSelection({ kind: 'project', id: project.id, label: project.name });
+  }, [project?.id, project?.name]);
+  const commitRename = () => {
+    setRenaming(false);
+    const trimmed = nameDraft.trim();
+    if (project && trimmed && trimmed !== project.name) void updateProject(project.id, { name: trimmed });
+    else setNameDraft(project?.name ?? '');
+  };
   const own = useMemo(() => tasks.filter((t) => t.projectId === id), [tasks, id]);
   const sorted = useMemo(() => sortTasks(own, sort, projects), [own, sort, projects]);
 
@@ -73,7 +86,40 @@ export function ProjectDetailPage({ id }: { id: string }) {
             <span className="mt-1 h-9 w-1.5 shrink-0 rounded-full" style={{ background: project.color }} />
             <div className="min-w-0">
               <p className="text-[0.7rem] font-medium uppercase tracking-wider text-muted-foreground">{project.category}</p>
-              <h1 className="text-2xl font-semibold tracking-tight">{project.name}</h1>
+              {renaming ? (
+                <input
+                  autoFocus
+                  value={nameDraft}
+                  onChange={(e) => setNameDraft(e.target.value)}
+                  onBlur={commitRename}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') commitRename();
+                    if (e.key === 'Escape') {
+                      setNameDraft(project.name);
+                      setRenaming(false);
+                    }
+                  }}
+                  className="w-full max-w-lg rounded bg-background px-1.5 text-2xl font-semibold tracking-tight outline-none ring-1 ring-primary"
+                  aria-label="Rename project"
+                />
+              ) : (
+                <h1
+                  onDoubleClick={() => setRenaming(true)}
+                  title="Double-click to rename project"
+                  className="group/h1 inline-flex items-center gap-2 text-2xl font-semibold tracking-tight cursor-text"
+                >
+                  {project.name}
+                  <button
+                    type="button"
+                    onClick={() => setRenaming(true)}
+                    className="rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-foreground group-hover/h1:opacity-100 focus:opacity-100 cursor-pointer"
+                    aria-label="Rename project"
+                    title="Rename project"
+                  >
+                    <Pencil className="size-3.5" />
+                  </button>
+                </h1>
+              )}
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <ProjectStatusBadge status={project.status} />
                 <PriorityBadge priority={project.priority} />

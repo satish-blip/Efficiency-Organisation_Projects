@@ -15,13 +15,14 @@ import {
 } from '@dnd-kit/core';
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { CheckSquare, Clock, Link2, Paperclip, Plus } from 'lucide-react';
+import { CheckSquare, Clock, Link2, Paperclip, Pencil, Plus } from 'lucide-react';
 import { DueLabel, PriorityBadge, ProjectDot, TagList, TaskMarkers } from '@/components/common/badges';
 import { Progress } from '@/components/ui/progress';
 import { useWorkspace } from '@/hooks/useData';
 import { db } from '@/db/database';
 import { updateTask } from '@/db/repository';
 import { openQuickAdd, openTask } from '@/store/ui';
+import { setActiveSelection } from '@/store/clipboard';
 import { TASK_STATUS_META } from '@/lib/constants';
 import { checklistStats } from '@/lib/markdown';
 import { TASK_STATUSES, type Task, type TaskStatus } from '@/types/models';
@@ -43,8 +44,19 @@ function TaskCard({ task, overlay }: { task: Task; overlay?: boolean }) {
   const hideProject = useContext(HideProject);
   const p = task.projectId && !hideProject ? projectById.get(task.projectId) : undefined;
   const checks = checklistStats(task.notes);
+  const [editing, setEditing] = useState(false);
+  const [titleDraft, setTitleDraft] = useState(task.title);
+  useEffect(() => setTitleDraft(task.title), [task.title]);
+  const commitTitle = () => {
+    setEditing(false);
+    const trimmed = titleDraft.trim();
+    if (trimmed && trimmed !== task.title) void updateTask(task.id, { title: trimmed });
+    else setTitleDraft(task.title);
+  };
   return (
     <div
+      onMouseEnter={() => !overlay && setActiveSelection({ kind: 'tasks', ids: [task.id], label: task.title })}
+      style={task.color ? { borderLeftWidth: 3, borderLeftColor: task.color } : undefined}
       className={cn(
         // min-w-0 + overflow-wrap:anywhere: a long URL or unbroken word wraps inside the card instead of
         // stretching the column across the board.
@@ -55,11 +67,42 @@ function TaskCard({ task, overlay }: { task: Task; overlay?: boolean }) {
       <div className="mb-1.5 flex items-center gap-1.5">
         <PriorityBadge priority={task.priority} task={overlay ? undefined : task} />
         <TaskMarkers task={task} />
-        <span className="ml-auto">
+        <span className="ml-auto flex items-center gap-1">
           <DueLabel task={task} className="text-[0.7rem]" />
+          {!overlay && !editing && (
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); setEditing(true); }}
+              className="rounded p-0.5 text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-foreground group-hover:opacity-100 cursor-pointer"
+              aria-label={`Rename ${task.title}`}
+              title="Rename task"
+            >
+              <Pencil className="size-3" />
+            </button>
+          )}
         </span>
       </div>
-      <p className={cn('break-words text-[0.82rem] font-medium leading-snug [overflow-wrap:anywhere]', task.status === 'done' && 'text-muted-foreground line-through decoration-muted-foreground/40')}>{task.title}</p>
+      {editing ? (
+        <input
+          autoFocus
+          value={titleDraft}
+          onClick={(e) => e.stopPropagation()}
+          onChange={(e) => setTitleDraft(e.target.value)}
+          onBlur={commitTitle}
+          onKeyDown={(e) => {
+            e.stopPropagation();
+            if (e.key === 'Enter') commitTitle();
+            if (e.key === 'Escape') {
+              setTitleDraft(task.title);
+              setEditing(false);
+            }
+          }}
+          className="w-full rounded bg-background px-1 text-[0.82rem] font-medium outline-none ring-1 ring-primary"
+          aria-label="Rename task"
+        />
+      ) : (
+        <p className={cn('break-words text-[0.82rem] font-medium leading-snug [overflow-wrap:anywhere]', task.status === 'done' && 'text-muted-foreground line-through decoration-muted-foreground/40')}>{task.title}</p>
+      )}
       {p && (
         <p className="mt-1 flex items-center gap-1.5 text-[0.7rem] text-muted-foreground">
           <ProjectDot color={p.color} /> <span className="truncate">{p.name}</span>

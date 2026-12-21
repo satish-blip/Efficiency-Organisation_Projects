@@ -47,3 +47,15 @@ A full security, malware/supply-chain, data-leak, architecture, and scaling audi
    - Replaced all `O(P×T)`, `O(E×P)`, and `O(D×T)` loops in `metrics.ts` and `briefing.ts` with single-pass `Map`/bucket algorithms; decoupled `scheduleReminders()` from the 20-second reminder tick in `reminders.ts`; split `useMemo` slices in `DataProvider`.
    - Optimized `excerpt()` and `checklistStats()` in `markdown.ts` to skip large base64 payloads.
    - Added viewport-conditional row rendering + progressive scroll windowing to `TaskTable.tsx`, scroll windowing to `NotesPage.tsx`, vertical row virtualization to `GanttChart.tsx`, and visible-range event filtering to `CalendarPage.tsx`.
+
+---
+
+## 2026-12-21 (v1.1.0) — UX, Visuals, Shortcuts, Calendar CSP Fix & App Name
+
+1. **Installed Name (`Sundials and Sticks`):** Updated `productName` & window title in `tauri.conf.json`, PWA manifest in `vite.config.ts`, and `index.html` to `Sundials and Sticks` while keeping `identifier: "io.github.satishblip.orbit"` unchanged. Hardened `.github/workflows/orbit-mac-app.yml` glob handling for spaces in installer filenames.
+2. **Calendar Rendering Fix (All Layouts including Dock):** Added `"dangerousDisableAssetCspModification": ["style-src"]` in `tauri.conf.json` so Tauri v2's compile-time CSP hash injection does not block FullCalendar v6's dynamic `<style data-fullcalendar>` stylesheet; added `ResizeObserver` `updateSize()` in `CalendarPage.tsx` and Dock toast clearance (`html[data-layout='dock'] .orbit-toasts`).
+3. **Category Auto-Colors & Task Color Overrides:** Added `CATEGORY_COLORS`, `categoryColor()`, and `resolveTaskColor()` in `constants.ts`; added optional `Task.color` and auto-category color selection with manual override in `GoalDialog`, `GoalQuickEdit`, `ProjectDialog`, and `TaskDialog`.
+4. **Goal Reordering & Inline Renaming:** Added `Goal.order` + `reorderGoals()` with drag-and-drop and Move Up/Down buttons in `GoalsPage`; added inline renaming for goals, projects (`ProjectsPage`, `ProjectDetailPage`), and tasks (`GoalTasks`, `KanbanBoard`, `TaskTable`).
+5. **Orbits Layout Upgrades:** Added `Project | Goal | Urgency` color-coding selector with live legend, plus dynamic dot/label/sun/goal-ring sizing based on item count.
+6. **Timeline & Calendar Filters, Year Zoom, Scrollbar Fix, Legend & Fullscreen:** Added Goals/Projects/Status/Search/Time-period filters to `TimelinePage`, Goals/Status/Search to `CalendarPage`, Goals to `TaskFilterBar`, and Search/Category/Timeline to `GoalsPage`. Added `'year'` zoom + Zoom In/Out buttons, `BOTTOM_PAD = 28` scrollbar clearance, visual Legend bar, and `<FullscreenWrap>` on Timeline, Calendar, Orbits, and Analytics.
+7. **Global Shortcuts & Confirmation Toasts:** Added `src/store/history.ts` (`Ctrl/⌘Z` Undo, `Ctrl/⌘Y` / `⇧⌘Z` Redo), `src/store/clipboard.ts` (`Ctrl/⌘C` & `Ctrl/⌘V` for tasks & projects), `Ctrl/⌘S` Snapshot, and `shortcutToasts` setting (default on, toggleable in Settings).

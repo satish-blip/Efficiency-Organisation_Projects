@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { NativeSelect } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/tabs';
 import { Progress, Ring } from '@/components/ui/progress';
+import { FullscreenWrap } from '@/components/common/FullscreenWrap';
 import { useWorkspace } from '@/hooks/useData';
 import { useSettings } from '@/store/settings';
 import { burndown, completedPerWeek, dashboardStats, inInterval, lastWeeks, priorityDistribution, timeByCategory, velocityPerWeek } from '@/lib/metrics';
@@ -66,6 +67,8 @@ export function Trends() {
   const progressList = (projectId ? projects.filter((p) => p.id === projectId) : projects.filter((p) => p.status !== 'cancelled')).map((p) => ({ p, v: progress.get(p.id) ?? 0 })).sort((a, b) => b.v - a.v);
 
   return (
+    <FullscreenWrap title="Trends & Analytics">
+      {({ fullscreen, toggleButton }) => (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
@@ -83,6 +86,7 @@ export function Trends() {
                 { value: '26', label: '26w' },
               ]}
             />
+            {!fullscreen && toggleButton}
         </div>
       </div>
 
@@ -265,5 +269,7 @@ export function Trends() {
         </Card>
       </div>
     </div>
+      )}
+    </FullscreenWrap>
   );
 }

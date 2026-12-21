@@ -62,6 +62,8 @@ export interface Settings {
   remoteFonts: boolean;
   /** Check GitHub Releases once a day for newer desktop versions. */
   autoCheckUpdates: boolean;
+  /** Show a brief bottom-right toast whenever a keyboard shortcut is applied. */
+  shortcutToasts: boolean;
 }
 
 const KEY = 'orbit:settings';
@@ -99,6 +101,7 @@ export const DEFAULT_SETTINGS: Settings = {
   weightKg: 0,
   remoteFonts: !(isDesktop || (typeof __STANDALONE__ !== 'undefined' && __STANDALONE__)),
   autoCheckUpdates: true,
+  shortcutToasts: true,
 };
 
 export function readDesign(): string {

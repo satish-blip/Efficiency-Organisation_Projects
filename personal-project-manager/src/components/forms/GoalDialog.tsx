@@ -10,7 +10,7 @@ import { useWorkspace } from '@/hooks/useData';
 import { uiStore, useUI } from '@/store/ui';
 import { db } from '@/db/database';
 import { deleteGoal, newGoal, saveGoal } from '@/db/repository';
-import { PROJECT_COLORS } from '@/lib/constants';
+import { categoryColor, PROJECT_COLORS } from '@/lib/constants';
 import { PROJECT_CATEGORIES, type Goal, type ProjectCategory } from '@/types/models';
 import { cn } from '@/lib/utils';
 import { toast } from '@/store/toast';
@@ -28,7 +28,9 @@ export function GoalDialog() {
 function GoalEditor({ id, onClose }: { id: string | null; onClose: () => void }) {
   const { projects } = useWorkspace();
   const [draft, setDraft] = useState<Goal | null>(null);
+  const [colorTouched, setColorTouched] = useState(!!id);
   useEffect(() => {
+    setColorTouched(!!id);
     void (async () => setDraft((id ? await db.goals.get(id) : undefined) ?? newGoal({ title: '' })))();
   }, [id]);
   if (!draft) return <DialogContent aria-describedby={undefined}><DialogTitle className="sr-only">Loading</DialogTitle></DialogContent>;
@@ -47,7 +49,11 @@ function GoalEditor({ id, onClose }: { id: string | null; onClose: () => void })
           <Textarea value={draft.description} onChange={(e) => set({ description: e.target.value })} rows={2} />
         </Field>
         <Field label="Category">
-          <NativeSelect value={draft.category} onChange={(v: ProjectCategory) => set({ category: v })} options={PROJECT_CATEGORIES.map((c) => ({ value: c, label: c }))} />
+          <NativeSelect
+            value={draft.category}
+            onChange={(v: ProjectCategory) => set({ category: v, ...(!colorTouched ? { color: categoryColor(v) } : {}) })}
+            options={PROJECT_CATEGORIES.map((c) => ({ value: c, label: c }))}
+          />
         </Field>
         <Field label="Timeline" className="sm:col-span-2" hint={draft.ongoing ? 'A lifelong goal, such as reading: no end date. Its tasks have no dates until you give them one.' : undefined}>
           <div className="flex flex-wrap items-center gap-2">
@@ -80,11 +86,33 @@ function GoalEditor({ id, onClose }: { id: string | null; onClose: () => void })
             onChange={(projectIds) => set({ projectIds })}
           />
         </Field>
-        <Field label="Colour" className="sm:col-span-2">
-          <div className="flex flex-wrap gap-1.5">
+        <Field label="Colour" className="sm:col-span-2" hint={!colorTouched ? `Auto-selected from ${draft.category}. Pick any swatch to override.` : undefined}>
+          <div className="flex flex-wrap items-center gap-1.5">
             {PROJECT_COLORS.map((c) => (
-              <button key={c} onClick={() => set({ color: c })} className={cn('size-6 rounded-md ring-offset-2 ring-offset-popover cursor-pointer', draft.color === c && 'ring-2 ring-foreground/60')} style={{ background: c }} aria-label={`Colour ${c}`} />
+              <button
+                key={c}
+                type="button"
+                onClick={() => {
+                  setColorTouched(true);
+                  set({ color: c });
+                }}
+                className={cn('size-6 rounded-md ring-offset-2 ring-offset-popover cursor-pointer', draft.color === c && 'ring-2 ring-foreground/60')}
+                style={{ background: c }}
+                aria-label={`Colour ${c}`}
+              />
             ))}
+            {colorTouched && (
+              <button
+                type="button"
+                onClick={() => {
+                  setColorTouched(false);
+                  set({ color: categoryColor(draft.category) });
+                }}
+                className="ml-1 rounded px-1.5 py-0.5 text-[0.7rem] text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
+              >
+                Reset to category
+              </button>
+            )}
           </div>
         </Field>
       </div>
