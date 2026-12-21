@@ -1,6 +1,6 @@
 import { useDropTarget } from '@/lib/drag';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Bell, Cloud, Database, FolderOpen, HeartPulse, Network, SlidersHorizontal, Download, HardDrive, History, Laptop, Monitor, Moon, Palette, RotateCcw, Settings, Smartphone, Sparkles, Sun, Timer, Trash2, Upload, User } from 'lucide-react';
+import { Bell, Cloud, Database, FolderOpen, HeartPulse, Network, RefreshCw, ShieldCheck, SlidersHorizontal, Download, HardDrive, History, Laptop, Monitor, Moon, Palette, RotateCcw, Settings, Smartphone, Sparkles, Sun, Timer, Trash2, Upload, User } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -38,7 +38,8 @@ import { toast } from '@/store/toast';
 import { useWorkspace } from '@/hooks/useData';
 import type { BackupFile } from '@/types/models';
 import { useMinimalisticMode } from '@/lib/minimalMode';
-import { clearNativeBackups, desktopOS, fileManager, isDesktop, thisDevice, loginItem, listNativeBackups, nativeBackupSavedAt, openBackupFolder, readNativeBackup, writeNativeBackup, type NativeBackupFile } from '@/lib/desktop';
+import { clearNativeBackups, desktopOS, fileManager, isDesktop, thisDevice, loginItem, listNativeBackups, nativeBackupSavedAt, openBackupFolder, openReleasePage, readNativeBackup, removeLegacyApp, STANDALONE_DOWNLOAD_URL, writeNativeBackup, type NativeBackupFile } from '@/lib/desktop';
+import { checkUpdatesNow, openUpdateDialog, runBackupAndInstallUpdate, updaterStore, useUpdater } from '@/store/updater';
 import { chooseBackupFolder, listFolderFiles, readFolderFile, resumeFolderBackup, stopFolderBackup, useFolderBackup, writeFolderBackup, type FolderFile } from '@/lib/folderBackup';
 import { restoreTeamOSLocal, undoTeamOSRestore } from '@/lib/teamos';
 
@@ -463,11 +464,6 @@ export function SettingsPage() {
           </Button>
         </Row>
         {isDesktop && <LoginItemRow />}
-        {isDesktop && (
-          <Row label="Check for desktop updates" hint="Checks GitHub Releases once a day and shows a Download button when a newer version is out. Turn off for a strictly offline desktop app.">
-            <Switch checked={s.autoCheckUpdates} onCheckedChange={(autoCheckUpdates) => updateSettings({ autoCheckUpdates })} aria-label="Check for desktop updates" />
-          </Row>
-        )}
         <Row label="Morning briefing" hint="A notification with today's plan at this time. Click it to open the Briefing.">
           <Switch checked={s.briefingNotify} onCheckedChange={(c) => updateSettings({ briefingNotify: c })} aria-label="Morning briefing notification" />
           <Input type="time" value={s.briefingTime} onChange={(e) => e.target.value && updateSettings({ briefingTime: e.target.value })} className="w-28" aria-label="Briefing time" />
@@ -565,20 +561,22 @@ export function SettingsPage() {
         </Row>
       </Section>
 
-      <Section icon={<Smartphone />} title="Install app" description="Install SS as an app for offline use, its own window and a home-screen icon.">
+      <UpdatesSection />
+
+      <Section icon={<Smartphone />} title="Install app" description="Install Sundials and Sticks as an app for offline use, its own window and a home-screen icon.">
         {__STANDALONE__ ? (
           <p className="text-xs text-muted-foreground">You are using the standalone offline file. To install as an app, open the hosted version and use Install.</p>
         ) : install.installed ? (
-          <p className="text-xs text-emerald-600 dark:text-emerald-400">SS is running as an installed app.</p>
+          <p className="text-xs text-emerald-600 dark:text-emerald-400">Sundials and Sticks is running as an installed app.</p>
         ) : (
-          <Row label="Install SS" hint={install.available ? 'Your browser supports one-click install.' : 'Use your browser menu: Install app (Chrome/Edge) or Share → Add to Home Screen (Safari).'}>
+          <Row label="Install Sundials and Sticks" hint={install.available ? 'Your browser supports one-click install.' : 'Use your browser menu: Install app (Chrome/Edge) or Share → Add to Home Screen (Safari).'}>
             <Button size="sm" disabled={!install.available} onClick={() => void install.install()}>
               <Laptop /> Install
             </Button>
           </Row>
         )}
         <p className="text-[0.7rem] text-muted-foreground">
-          SS {__APP_VERSION__} · {isDesktop ? (desktopOS === 'mac' ? 'Mac app' : desktopOS === 'windows' ? 'Windows app' : 'desktop app') : __STANDALONE__ ? 'standalone build' : 'web build'} · storage: {usingMemoryFallback ? 'LocalStorage compatibility mode' : 'IndexedDB'}
+          Sundials and Sticks {__APP_VERSION__} · {isDesktop ? (desktopOS === 'mac' ? 'Mac app' : desktopOS === 'windows' ? 'Windows app' : 'desktop app') : __STANDALONE__ ? 'standalone build' : 'web build'} · storage: {usingMemoryFallback ? 'LocalStorage compatibility mode' : 'IndexedDB'}
         </p>
       </Section>
 
@@ -644,6 +642,176 @@ export function SettingsPage() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+/** Dedicated Updates section for Desktop, Web/PWA, and Standalone HTML with zero-data-loss guarantees. */
+function UpdatesSection() {
+  const s = useSettings((x) => x);
+  const status = useUpdater((x) => x.status);
+  const update = useUpdater((x) => x.update);
+  const legacyApp = useUpdater((x) => x.legacyApp);
+  const pwaNeedRefresh = useUpdater((x) => x.pwaNeedRefresh);
+  const pwaApply = useUpdater((x) => x.pwaApply);
+  const [removingLegacy, setRemovingLegacy] = useState(false);
+
+  const checking = status === 'checking';
+  const busy = status === 'backing-up' || status === 'downloading' || status === 'installing';
+  const runtimeLabel = isDesktop
+    ? desktopOS === 'mac'
+      ? 'Mac desktop app'
+      : desktopOS === 'windows'
+        ? 'Windows desktop app'
+        : 'Desktop app'
+    : __STANDALONE__
+      ? 'Standalone offline HTML'
+      : 'Web / PWA app';
+
+  const statusText =
+    checking
+      ? 'Checking for updates…'
+      : status === 'available' && update
+        ? `Version ${update.version} is available.`
+        : pwaNeedRefresh
+          ? 'A newer web version is ready to reload.'
+          : status === 'up-to-date'
+            ? `You are on the latest version (v${__APP_VERSION__}).`
+            : `Current version: v${__APP_VERSION__} (${runtimeLabel}).`;
+
+  return (
+    <Section
+      icon={<RefreshCw />}
+      title="Updates"
+      description="Update Sundials and Sticks without losing any data. A safety backup is always saved before updating."
+    >
+      <Row label={`Sundials and Sticks v${__APP_VERSION__}`} hint={statusText}>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={checking || busy}
+          onClick={() =>
+            void checkUpdatesNow(true).then((next) => {
+              if (next) toast(`Version ${next.version} is available`, { tone: 'success' });
+              else if (updaterStore.get().pwaNeedRefresh) toast('A newer version is ready to reload', { tone: 'success' });
+              else toast(`You are up to date (v${__APP_VERSION__})`, { tone: 'success' });
+            })
+          }
+        >
+          <RefreshCw className={checking ? 'animate-spin' : undefined} />
+          {checking ? 'Checking…' : 'Check for updates'}
+        </Button>
+      </Row>
+
+      {isDesktop && (
+        <Row
+          label="Check for updates automatically"
+          hint="Checks once a day and notifies you when a newer version is ready. Turn off for a strictly offline desktop app."
+        >
+          <Switch
+            checked={s.autoCheckUpdates}
+            onCheckedChange={(autoCheckUpdates) => updateSettings({ autoCheckUpdates })}
+            aria-label="Check for updates automatically"
+          />
+        </Row>
+      )}
+
+      {isDesktop && update && (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-primary/30 bg-primary/5 p-3 text-xs">
+          <ShieldCheck className="size-4 shrink-0 text-primary" />
+          <div className="min-w-0 flex-1">
+            <p className="font-medium">Version {update.version} is ready</p>
+            <p className="text-[0.72rem] text-muted-foreground">
+              Saves a pre-update backup to disk, installs the signed update in place, and restarts automatically.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={() => void openReleasePage(update.url)}>
+              <Download /> Installer
+            </Button>
+            {update.canAutoInstall ? (
+              <Button size="sm" disabled={busy} onClick={() => { openUpdateDialog(); void runBackupAndInstallUpdate(); }}>
+                <RefreshCw className={busy ? 'animate-spin' : undefined} /> Backup &amp; Update now
+              </Button>
+            ) : (
+              <Button size="sm" onClick={openUpdateDialog}>
+                Update details
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {!isDesktop && !__STANDALONE__ && pwaNeedRefresh && pwaApply && (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-primary/30 bg-primary/5 p-3 text-xs">
+          <ShieldCheck className="size-4 shrink-0 text-primary" />
+          <div className="min-w-0 flex-1">
+            <p className="font-medium">New version ready</p>
+            <p className="text-[0.72rem] text-muted-foreground">Saves a snapshot and reloads into the latest version. Your data stays untouched.</p>
+          </div>
+          <Button size="sm" onClick={() => void pwaApply()}>
+            <RefreshCw /> Backup &amp; Reload
+          </Button>
+        </div>
+      )}
+
+      {!isDesktop && __STANDALONE__ && update && (
+        <div className="space-y-2 rounded-lg border border-primary/30 bg-primary/5 p-3 text-xs">
+          <div className="flex items-center gap-2 font-medium">
+            <ShieldCheck className="size-4 text-primary" />
+            <span>Safe update to v{update.version} (Standalone HTML)</span>
+          </div>
+          <p className="text-[0.72rem] text-muted-foreground">
+            1. Save a safety JSON backup. 2. Download the latest HTML file and replace your old file in the same folder (or drop the backup JSON into Import above if the new file opens empty).
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" size="sm" onClick={() => void downloadJSONBackup()}>
+              <Download /> 1. Save backup JSON
+            </Button>
+            <Button size="sm" onClick={() => window.open(STANDALONE_DOWNLOAD_URL, '_blank', 'noopener,noreferrer')}>
+              <Download /> 2. Download latest HTML
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {isDesktop && legacyApp?.exists && (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-muted/40 p-3 text-xs">
+          <div className="min-w-0 flex-1">
+            <p className="font-medium">Old SS app detected</p>
+            <p className="text-[0.72rem] text-muted-foreground">
+              {legacyApp.canAutoRemove
+                ? 'All your data is already safely in Sundials and Sticks. You can move the old SS.app to Trash so you do not open it by mistake.'
+                : 'All your data is already safely in Sundials and Sticks. You can uninstall the old SS entry in Windows Settings › Installed Apps (leave app data unchecked).'}
+            </p>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={removingLegacy}
+            onClick={async () => {
+              setRemovingLegacy(true);
+              try {
+                const res = await removeLegacyApp();
+                if (res === 'trashed' || res === 'already_removed') {
+                  updaterStore.set({ legacyApp: { exists: false, path: null, canAutoRemove: false } });
+                  toast('Old SS.app moved to Trash', { tone: 'success' });
+                } else if (res === 'opened_finder') {
+                  toast('Opened Applications in Finder', { description: 'Drag SS.app to Trash to finish cleanup.' });
+                } else if (res === 'opened_settings') {
+                  toast('Opened Installed Apps', { description: 'Uninstall old SS and leave app data unchecked.' });
+                }
+              } catch (e) {
+                toast('Could not remove old SS app', { tone: 'error', description: e instanceof Error ? e.message : String(e) });
+              } finally {
+                setRemovingLegacy(false);
+              }
+            }}
+          >
+            {legacyApp.canAutoRemove ? 'Move old SS.app to Trash' : 'Open Installed Apps'}
+          </Button>
+        </div>
+      )}
+    </Section>
   );
 }
 

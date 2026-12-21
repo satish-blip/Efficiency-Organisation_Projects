@@ -110,6 +110,4 @@ with the window closed.
 
 ## Not in the app yet
 
-- **Automatic install of updates.** Possible with Tauri's updater, but it needs a signing key kept as
-  a GitHub secret. The download-and-replace flow above is safe without it.
-- **Signed with an Apple Developer ID** ($99 a year). Removes the one-time "Open Anyway" step.
+- **Signed with an Apple Developer ID** ($99 a year). Removes the one-time "Open Anyway" step on first install. (Subsequent updates use the built-in signed Tauri updater and install in place automatically after saving a pre-update backup.)

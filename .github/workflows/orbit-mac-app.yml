@@ -94,9 +94,15 @@ jobs:
 
       - name: Build the ${{ matrix.name }} app
         working-directory: personal-project-manager/desktop
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: |
           npm ci
-          npm run build -- ${{ matrix.tauri-args }}
+          extra=""
+          if [ -n "${TAURI_SIGNING_PRIVATE_KEY:-}" ]; then
+            extra="--config src-tauri/tauri.updater.conf.json"
+          fi
+          npm run build -- ${{ matrix.tauri-args }} $extra
 
       - name: Name the files
         run: |
@@ -107,10 +113,20 @@ jobs:
             files=(desktop/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg)
             src="${files[0]}"
             cp "$src" "out/SS-$v-mac.dmg"; cp "$src" out/SS-mac.dmg
+            tarballs=(desktop/src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz)
+            if [ ${#tarballs[@]} -gt 0 ]; then
+              cp "${tarballs[0]}" out/SS-mac-updater.app.tar.gz
+              if [ -f "${tarballs[0]}.sig" ]; then
+                cp "${tarballs[0]}.sig" out/SS-mac-updater.app.tar.gz.sig
+              fi
+            fi
           else
             files=(desktop/src-tauri/target/release/bundle/nsis/*-setup.exe)
             src="${files[0]}"
             cp "$src" "out/SS-$v-windows-setup.exe"; cp "$src" out/SS-windows-setup.exe
+            if [ -f "${src}.sig" ]; then
+              cp "${src}.sig" out/SS-windows-setup.exe.sig
+            fi
           fi
           ls -l out
 
@@ -132,6 +148,39 @@ jobs:
           path: files
           merge-multiple: true
 
+      - name: Generate updater manifest (latest.json)
+        run: |
+          node -e '
+            const fs = require("fs");
+            const tag = process.env.GITHUB_REF_NAME;
+            const version = tag.replace(/^(SS|orbit)-v/, "");
+            const repo = process.env.GITHUB_REPOSITORY;
+            const base = `https://github.com/${repo}/releases/download/${tag}`;
+            const macSigPath = "files/SS-mac-updater.app.tar.gz.sig";
+            const winSigPath = "files/SS-windows-setup.exe.sig";
+            if (!fs.existsSync(macSigPath) || !fs.existsSync(winSigPath)) {
+              console.log("Updater signatures not present; skipping latest.json");
+              process.exit(0);
+            }
+            const macSig = fs.readFileSync(macSigPath, "utf8").trim();
+            const winSig = fs.readFileSync(winSigPath, "utf8").trim();
+            const macEntry = { signature: macSig, url: `${base}/SS-mac-updater.app.tar.gz` };
+            const winEntry = { signature: winSig, url: `${base}/SS-windows-setup.exe` };
+            const manifest = {
+              version,
+              notes: `Sundials and Sticks ${version}: seamless signed update. All your data stays intact and a pre-update backup is saved automatically.`,
+              pub_date: new Date().toISOString(),
+              platforms: {
+                "darwin-aarch64": macEntry,
+                "darwin-x86_64": macEntry,
+                "darwin-universal": macEntry,
+                "windows-x86_64": winEntry,
+              },
+            };
+            fs.writeFileSync("files/latest.json", JSON.stringify(manifest, null, 2));
+            console.log("Generated files/latest.json for", version);
+          '
+
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -144,6 +193,12 @@ jobs:
             gh release upload "$GITHUB_REF_NAME" files/* --clobber
           else
             gh release create "$GITHUB_REF_NAME" files/* \
-              --title "SS – Sundials and Sticks $(v="${GITHUB_REF_NAME#SS-v}"; echo "${v#orbit-v}")" \
-              --notes "Mac: download SS-mac.dmg, open it and drag SS into Applications (replace the old one when asked). Windows: download SS-windows-setup.exe and run it (an update installs over the old one). Your data stays either way: it lives outside the app, and a copy is saved before the new version first opens."
+              --title "Sundials and Sticks $(v="${GITHUB_REF_NAME#SS-v}"; echo "${v#orbit-v}")" \
+              --notes "Your data stays automatically: it lives outside the app under the same storage identifier, and a pre-update backup is saved before the new version opens.
+
+**Upgrading from SS v1.0.0 to Sundials and Sticks:**
+- **Mac:** Download \`SS-mac.dmg\`, open it and drag **Sundials and Sticks** into **Applications**. When you open it, all your data is already there and the app will offer a one-click button to move the old \`SS.app\` to Trash.
+- **Windows:** Download \`SS-windows-setup.exe\` and run it. All your data is already in **Sundials and Sticks**; you can safely uninstall the old \`SS\` entry in Windows Settings › Installed Apps (leave app data unchecked).
+
+**Future updates (v1.1.0+):** Click **Backup & Update now** directly inside Settings › Updates (or the update banner) for one-click signed in-place updates."
           fi

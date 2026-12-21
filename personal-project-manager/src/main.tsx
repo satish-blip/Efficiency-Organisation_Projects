@@ -5,7 +5,8 @@ import App from './App';
 import { DataProvider } from '@/hooks/useData';
 import { db, initDatabase } from '@/db/database';
 import { downloadJSONBackup, exportBackup, importBackup, readLatestSnapshot, readLatestSnapshotRaw, startAutoBackup, writeSnapshot } from '@/db/backup';
-import { APP_VERSION, checkForUpdate, isDesktop, keepPreUpdateCopy, markVersionStarted, newestNativeBackup, newestNativeBackupRaw, thisDevice, desktopOS, openReleasePage, writeNativeBackup } from '@/lib/desktop';
+import { APP_VERSION, checkLegacyApp, isDesktop, keepPreUpdateCopy, loginItem, markVersionStarted, newestNativeBackup, newestNativeBackupRaw, removeLegacyApp, thisDevice, writeNativeBackup } from '@/lib/desktop';
+import { checkUpdatesNow, openUpdateDialog, updaterStore } from '@/store/updater';
 import { backupNudgeDue, initFolderBackup, resumeFolderBackup } from '@/lib/folderBackup';
 import { seedSampleData } from '@/db/seed';
 import { applyDesign, applyTheme, getSettings, readDesign, settingsStore, updateSettings } from '@/store/settings';
@@ -106,17 +107,52 @@ async function bootstrap() {
   if (isDesktop) {
     if (restoredFromMac) toast('Your data was restored', { description: `From the backup on ${thisDevice} (${restoredFromMac}).`, tone: 'success', duration: 0 });
     if (updatedFrom) {
-      toast(`SS updated to ${APP_VERSION}`, { description: `All your data came across. A copy from before the update is in Settings › Backups on ${thisDevice}.`, tone: 'success' });
+      toast(`Sundials and Sticks updated to ${APP_VERSION}`, { description: `All your data came across. A copy from before the update is in Settings › Backups on ${thisDevice}.`, tone: 'success' });
+      // Re-register autostart after an upgrade (e.g., SS → Sundials and Sticks) so login items point to the new bundle.
+      void loginItem
+        .isEnabled()
+        .then((on) => (on ? loginItem.set(false).then(() => loginItem.set(true)) : undefined))
+        .catch(() => undefined);
     }
-    // A newer desktop release on GitHub: say so once a day at most, never install on its own (can be disabled in Settings).
+    // Detect leftover old SS.app / SS install after renaming to Sundials and Sticks.
+    void checkLegacyApp().then((legacy) => {
+      updaterStore.set({ legacyApp: legacy });
+      const dismissKey = `orbit:legacy-dismissed:${APP_VERSION}`;
+      if (legacy.exists && !localStorage.getItem(dismissKey)) {
+        try {
+          localStorage.setItem(dismissKey, '1');
+        } catch {
+          /* ignore */
+        }
+        toast('All your data is now in Sundials and Sticks', {
+          description: legacy.canAutoRemove
+            ? 'The old SS.app is still in Applications. Move it to Trash so you do not open it by mistake.'
+            : 'The old SS app is still installed. You can remove it in Settings › Updates (keep app data unchecked).',
+          duration: 0,
+          action: {
+            label: legacy.canAutoRemove ? 'Move SS.app to Trash' : 'Open Installed Apps',
+            onClick: () =>
+              void removeLegacyApp().then((res) => {
+                if (res === 'trashed' || res === 'already_removed') {
+                  updaterStore.set({ legacyApp: { exists: false, path: null, canAutoRemove: false } });
+                  toast('Old SS.app moved to Trash', { tone: 'success' });
+                }
+              }),
+          },
+        });
+      }
+    });
+    // A newer desktop release on GitHub: check once a day at most, never install on its own (can be disabled in Settings).
     const askUpdate = async () => {
       if (!getSettings().autoCheckUpdates) return;
-      const next = await checkForUpdate();
+      const next = await checkUpdatesNow(false);
       if (!next) return;
-      toast(`SS ${next.version} is available`, {
-        description: desktopOS === 'mac' ? 'Download it, then drag it into Applications to replace this one. Your data stays.' : 'Download the installer and run it: it updates this one in place. Your data stays.',
+      toast(`Sundials and Sticks ${next.version} is available`, {
+        description: next.canAutoInstall
+          ? 'Saves a backup automatically, installs in place, and restarts. Your data stays.'
+          : 'A newer installer is ready. Your data stays.',
         duration: 0,
-        action: { label: 'Download', onClick: () => void openReleasePage(next.url) },
+        action: { label: 'Update now', onClick: openUpdateDialog },
       });
     };
     void askUpdate();
@@ -125,24 +161,38 @@ async function bootstrap() {
 
   if (!__STANDALONE__ && 'serviceWorker' in navigator && location.protocol.startsWith('http') && import.meta.env.PROD) {
     const { registerSW } = await import('virtual:pwa-register');
-    // A new deploy waits (it never reloads under someone mid-edit); SS says so and offers Reload.
+    let swReg: ServiceWorkerRegistration | undefined;
+    // A new deploy waits (it never reloads under someone mid-edit); Sundials and Sticks says so and offers Reload.
     // It also checks for one every hour and whenever the tab comes back into view.
     const updateSW = registerSW({
       immediate: true,
       onNeedRefresh() {
-        toast('New version of SS available', {
-          description: 'Reload to start using it. Your data stays as it is.',
+        const apply = async () => {
+          await writeSnapshot(true);
+          await updateSW(true);
+        };
+        updaterStore.set({ pwaNeedRefresh: true, status: 'available', pwaApply: apply });
+        toast('New version of Sundials and Sticks available', {
+          description: 'Saves a snapshot and reloads into the latest version. Your data stays as it is.',
           duration: 0,
-          action: { label: 'Reload', onClick: () => void updateSW(true) },
+          action: { label: 'Backup & Reload', onClick: () => void apply() },
         });
       },
       onRegisteredSW(_url, reg) {
+        swReg = reg;
         if (!reg) return;
         const check = () => void reg.update().catch(() => undefined);
         setInterval(check, 60 * 60 * 1000);
         document.addEventListener('visibilitychange', () => {
           if (document.visibilityState === 'visible') check();
         });
+      },
+    });
+    updaterStore.set({
+      pwaCheck: async () => {
+        if (!swReg) return 'unsupported';
+        await swReg.update().catch(() => undefined);
+        return swReg.waiting || updaterStore.get().pwaNeedRefresh ? 'available' : 'up-to-date';
       },
     });
   }
