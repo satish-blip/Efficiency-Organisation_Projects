@@ -1,6 +1,6 @@
 # Installation guide
 
-There are three ways to use Orbit. None needs a server or an account.
+There are three ways to use SS. None needs a server or an account.
 
 ## 1. Use the hosted app (recommended)
 
@@ -9,7 +9,7 @@ Open https://satish-blip.github.io/Efficiency-Organisation_Projects/personal-pro
 To install it as an app (own window, dock/taskbar icon, works offline):
 
 - **Chrome / Edge (Windows, macOS, Linux, ChromeOS):** click the install icon in the address bar,
-  or **Settings → Install app → Install** inside Orbit.
+  or **Settings → Install app → Install** inside SS.
 - **Android (Chrome):** menu → **Install app**.
 - **iPhone / iPad (Safari):** Share → **Add to Home Screen**.
 
@@ -25,7 +25,7 @@ Notes:
 - Data is stored per browser and per file location. If you move the file, the browser treats it as
   a new app: export a JSON backup first and import it after moving.
 - Chrome, Edge and Firefox store data in IndexedDB for local files. If a browser blocks IndexedDB
-  for local files, Orbit switches to *compatibility storage* (shown in the top bar) and keeps your
+  for local files, SS switches to *compatibility storage* (shown in the top bar) and keeps your
   data in LocalStorage snapshots instead, so it still persists between sessions.
 - The single file does not register a service worker and cannot be installed as a PWA; use the
   hosted app for that.

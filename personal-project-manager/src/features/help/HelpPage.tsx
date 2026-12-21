@@ -33,7 +33,7 @@ import { usePersistentState } from '@/hooks/usePersistentState';
 import { Segmented } from '@/components/ui/tabs';
 
 /**
- * Help!: a plain-language guide to Orbit, drawn with the app's own colours so it fits every
+ * Help!: a plain-language guide to SS, drawn with the app's own colours so it fits every
  * design theme and dark mode. The pictures are made from HTML and SVG (no images to load), and
  * each "Try it" button opens the real thing.
  *
@@ -253,9 +253,9 @@ function Hero({ flavour, onFlavour }: { flavour: Flavour; onFlavour: (f: Flavour
           <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">
             <LifeBuoy className="size-3.5" /> Help!
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">How Orbit works, in plain words</h1>
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">How SS works, in plain words</h1>
           <p className="mt-2 text-sm text-muted-foreground sm:text-[0.95rem]">
-            Orbit keeps your plans in three layers. <b className="text-amber-600 dark:text-amber-400">Goals</b> say why. <b className="text-primary">Projects</b> say what.{' '}
+            SS keeps your plans in three layers. <b className="text-amber-600 dark:text-amber-400">Goals</b> say why. <b className="text-primary">Projects</b> say what.{' '}
             <b className="text-emerald-600 dark:text-emerald-400">Tasks</b> are the next small step. Everything else in the app is a different way to look at those three.
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-2 no-print">
@@ -392,7 +392,7 @@ function BigPicture() {
 function ProgressFlow() {
   const ex = useEx();
   return (
-    <Section id="progress" n={2} title="How progress adds up" intro="You only ever tick off tasks. Orbit works out the rest for you, all the way up to the goal.">
+    <Section id="progress" n={2} title="How progress adds up" intro="You only ever tick off tasks. SS works out the rest for you, all the way up to the goal.">
       <Panel>
         <div className="grid items-center gap-4 md:grid-cols-[1fr_auto_1fr_auto_1fr]">
           <div className="space-y-1.5">
@@ -524,7 +524,7 @@ function FiveSteps() {
     },
   ];
   return (
-    <Section id="start" n={3} title="Start in 5 steps" intro="New to Orbit? Do these once, in order. After that, steps 3 to 5 are your everyday loop.">
+    <Section id="start" n={3} title="Start in 5 steps" intro="New to SS? Do these once, in order. After that, steps 3 to 5 are your everyday loop.">
       <ol className="relative grid gap-3 md:grid-cols-5">
         <div aria-hidden className="absolute left-[1.2rem] top-4 bottom-4 w-px bg-border md:left-6 md:right-6 md:top-[1.2rem] md:bottom-auto md:h-px md:w-auto" />
         {steps.map((s, i) => (
@@ -639,7 +639,7 @@ function GoodDay() {
     { time: 'Weekly', icon: <LineChart className="size-4" />, title: 'Review', text: 'See what you finished and what slipped.', go: 'review', tone: 'text-violet-500 bg-violet-500/10' },
   ];
   return (
-    <Section id="day" n={6} title="A good day in Orbit" intro="A simple rhythm that works well. Use as much or as little of it as you like.">
+    <Section id="day" n={6} title="A good day in SS" intro="A simple rhythm that works well. Use as much or as little of it as you like.">
       <Panel>
         <ol className="relative grid gap-4 md:grid-cols-5">
           <div aria-hidden className="absolute left-5 top-5 bottom-5 w-0.5 rounded bg-gradient-to-b from-amber-500/40 via-primary/40 to-violet-500/40 md:left-8 md:right-8 md:top-5 md:bottom-auto md:h-0.5 md:w-auto md:bg-gradient-to-r" />
@@ -802,7 +802,7 @@ function PageMap() {
 const faqFor = (ex: Examples): { q: string; a: ReactNode }[] => [
   {
     q: 'Where is my data kept?',
-    a: 'Only in this browser, on this device. Nothing is sent anywhere, so clearing the browser\'s site data deletes it. To keep it safe, go to Settings → Data & backups → Backup folder and pick a folder (a OneDrive or Google Drive folder keeps it in the cloud too). Orbit then saves a copy there after every change. In Safari, Firefox and on phones, download a JSON backup instead: Orbit reminds you once a week.',
+    a: 'Only in this browser, on this device. Nothing is sent anywhere, so clearing the browser\'s site data deletes it. To keep it safe, go to Settings → Data & backups → Backup folder and pick a folder (a OneDrive or Google Drive folder keeps it in the cloud too). SS then saves a copy there after every change. In Safari, Firefox and on phones, download a JSON backup instead: SS reminds you once a week.',
   },
   {
     q: 'Where are my backups and restore points?',
@@ -830,7 +830,7 @@ const faqFor = (ex: Examples): { q: string; a: ReactNode }[] => [
   },
   {
     q: 'Why did I not get a reminder?',
-    a: 'Reminders show only while Orbit is open in a tab, or installed as an app (it can sit minimised). Turn them on in Settings → Notifications.',
+    a: 'Reminders show only while SS is open in a tab, or installed as an app (it can sit minimised). Turn them on in Settings → Notifications.',
   },
   {
     q: 'Where did critical path and repeating projects go?',
@@ -841,7 +841,7 @@ const faqFor = (ex: Examples): { q: string; a: ReactNode }[] => [
     a: 'Press Alt+M, or turn on Minimalistic mode in Settings. It hides extras and shows only what you need right now.',
   },
   {
-    q: 'Can I change how Orbit looks?',
+    q: 'Can I change how SS looks?',
     a: 'Yes. In Settings → Appearance, pick a Layout (Classic, Bento, Orbits or Dock) and a Design theme for the colours. Any layout works with any theme. Tap the star to keep your favourites at the top.',
   },
 ];
@@ -988,7 +988,7 @@ function WellnessGuide() {
     { food: 'Green salad', amt: '1 bowl · 150 g', kcal: 33, p: 1.5 },
   ];
   return (
-    <Section id="wellness" n={10} title="Wellness: meals and moving" intro="Type what you ate the way you would say it. Orbit works out approximate calories and macros offline, from a built-in table that leads with North Indian food.">
+    <Section id="wellness" n={10} title="Wellness: meals and moving" intro="Type what you ate the way you would say it. SS works out approximate calories and macros offline, from a built-in table that leads with North Indian food.">
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel>
           <div className="mb-3 rounded-lg border bg-background px-3 py-2 font-mono text-[0.8rem]">2 rotis, dal, 1 cup rice, salad</div>
@@ -1003,7 +1003,7 @@ function WellnessGuide() {
             ))}
           </ul>
           <p className="mt-2 text-[0.8rem] font-medium">About 626 kcal · 22 g protein</p>
-          <p className="mt-1 text-[0.72rem] text-muted-foreground">Green dot: clear amount. Amber: one serving assumed. Red: not known yet; pick the closest food once and Orbit remembers it.</p>
+          <p className="mt-1 text-[0.72rem] text-muted-foreground">Green dot: clear amount. Amber: one serving assumed. Red: not known yet; pick the closest food once and SS remembers it.</p>
         </Panel>
         <Panel>
           <div className="mb-3 rounded-lg border bg-background px-3 py-2 font-mono text-[0.8rem]">brisk walk 40 · gym 45 strength · 8000 steps</div>

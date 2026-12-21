@@ -248,7 +248,7 @@ export function BriefingPage() {
 
       <p className="flex flex-wrap items-center gap-1.5 text-[0.72rem] text-muted-foreground">
         <AlarmClock className="size-3.5" />
-        {s.briefingNotify && s.notifications ? `This briefing arrives as a notification at ${s.briefingTime} each day while Orbit is open.` : 'Turn on the morning notification in Settings to get this briefing on your computer each day.'}
+        {s.briefingNotify && s.notifications ? `This briefing arrives as a notification at ${s.briefingTime} each day while SS is open.` : 'Turn on the morning notification in Settings to get this briefing on your computer each day.'}
         <button onClick={() => navigate('settings')} className="text-primary hover:underline cursor-pointer">
           Settings
         </button>

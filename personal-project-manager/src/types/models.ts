@@ -1,5 +1,5 @@
 /**
- * Domain model for Orbit. Every entity is persisted in IndexedDB (see `db/database.ts`).
+ * Domain model for SS. Every entity is persisted in IndexedDB (see `db/database.ts`).
  * Dates without time are stored as ISO `yyyy-MM-dd` strings; timestamps as full ISO strings.
  */
 
@@ -51,7 +51,7 @@ export type ProjectFrequency = (typeof PROJECT_FREQUENCIES)[number];
 
 /**
  * A repeating project. Only the newest project of a series carries this; when its next period
- * starts, Orbit creates the next project (named `baseName · period`) with the tasks copied and
+ * starts, SS creates the next project (named `baseName · period`) with the tasks copied and
  * their dates moved forward one period, then hands the schedule over to it.
  */
 export interface ProjectRecurrence {
@@ -161,7 +161,7 @@ export interface Task {
   assigneeId?: ID | null;
   /** Team mode: Accountable override, Consulted and Informed. */
   raci?: TaskRaci | null;
-  /** Team OS status when it has no exact Orbit match (blocked, waiting). */
+  /** Team OS status when it has no exact SS match (blocked, waiting). */
   teamosStatus?: string | null;
   /** Sort order inside a Kanban column. */
   order: number;

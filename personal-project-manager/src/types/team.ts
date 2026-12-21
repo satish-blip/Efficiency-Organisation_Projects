@@ -1,6 +1,6 @@
 /**
  * Team mode data. Field names follow Team OS (team-management-system/web) on purpose, so a team
- * moves between the two apps without conversion: Orbit can import a Team OS backup, change it and
+ * moves between the two apps without conversion: SS can import a Team OS backup, change it and
  * export it back. Team OS is not an HR system and neither is this: no IDs, pay or contact details.
  */
 import type { ID, ISODate } from './models';
@@ -50,7 +50,7 @@ export interface Feedback {
   follow_up_actions: string;
   follow_up_status: FollowUpStatus;
   project_id: ID | null;
-  /** Orbit task made from the follow-up action (Orbit only). */
+  /** SS task made from the follow-up action (SS only). */
   taskId?: ID | null;
 }
 
@@ -62,7 +62,7 @@ export interface ActionItem {
   owner_id: ID | null;
   due_date: ISODate | null;
   done: boolean;
-  /** Orbit task made from this action item (Orbit only). */
+  /** SS task made from this action item (SS only). */
   taskId?: ID | null;
 }
 
@@ -95,6 +95,6 @@ export interface ProjectTeam {
   client?: string;
   members?: { employee_id: ID; role?: string; allocation_pct?: number }[];
   milestones?: { name: string; due_date: ISODate | null; status: string }[];
-  /** Team OS status when it has no exact Orbit match. */
+  /** Team OS status when it has no exact SS match. */
   teamosStatus?: string;
 }

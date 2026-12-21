@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Orbit: an offline-first personal project, task, goal and work management platform.",
+  "description": "SS – Sundials and Sticks: an offline-first personal project, task, goal and work management platform.",
   "license": "MIT",
   "scripts": {
     "dev": "vite",

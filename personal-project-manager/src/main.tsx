@@ -84,7 +84,7 @@ async function bootstrap() {
   void initFolderBackup().then((f) => {
     if (f.status === 'paused') {
       toast('Backups to your folder are paused', {
-        description: `Allow Orbit to keep saving to “${f.folder}”.`,
+        description: `Allow SS to keep saving to “${f.folder}”.`,
         duration: 0,
         action: { label: 'Allow', onClick: () => void resumeFolderBackup(exportBackup).then((ok) => ok && toast('Backing up to your folder again', { tone: 'success' })) },
       });
@@ -104,13 +104,13 @@ async function bootstrap() {
   if (isDesktop) {
     if (restoredFromMac) toast('Your data was restored', { description: `From the backup on this Mac (${restoredFromMac}).`, tone: 'success', duration: 0 });
     if (updatedFrom) {
-      toast(`Orbit updated to ${APP_VERSION}`, { description: 'All your data came across. A copy from before the update is in Settings › Backups on this Mac.', tone: 'success' });
+      toast(`SS updated to ${APP_VERSION}`, { description: 'All your data came across. A copy from before the update is in Settings › Backups on this Mac.', tone: 'success' });
     }
     // A newer Mac release on GitHub: say so once a day at most, never install on its own.
     const askUpdate = async () => {
       const next = await checkForUpdate();
       if (!next) return;
-      toast(`Orbit ${next.version} is available`, {
+      toast(`SS ${next.version} is available`, {
         description: 'Download it, then drag it into Applications to replace this one. Your data stays.',
         duration: 0,
         action: { label: 'Download', onClick: () => void openReleasePage(next.url) },
@@ -122,12 +122,12 @@ async function bootstrap() {
 
   if (!__STANDALONE__ && 'serviceWorker' in navigator && location.protocol.startsWith('http') && import.meta.env.PROD) {
     const { registerSW } = await import('virtual:pwa-register');
-    // A new deploy waits (it never reloads under someone mid-edit); Orbit says so and offers Reload.
+    // A new deploy waits (it never reloads under someone mid-edit); SS says so and offers Reload.
     // It also checks for one every hour and whenever the tab comes back into view.
     const updateSW = registerSW({
       immediate: true,
       onNeedRefresh() {
-        toast('New version of Orbit available', {
+        toast('New version of SS available', {
           description: 'Reload to start using it. Your data stays as it is.',
           duration: 0,
           action: { label: 'Reload', onClick: () => void updateSW(true) },

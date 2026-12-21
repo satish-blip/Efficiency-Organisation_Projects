@@ -12,8 +12,8 @@ import type { Project, Task } from '@/types/models';
 
 /**
  * Reminders for tasks and projects, shown as notifications on the computer (and as a message in
- * Orbit). They are checked every 20 seconds while Orbit is open in a tab or as an installed app;
- * a reminder that came due while Orbit was closed shows the next time it opens. The morning
+ * SS). They are checked every 20 seconds while SS is open in a tab or as an installed app;
+ * a reminder that came due while SS was closed shows the next time it opens. The morning
  * briefing notification works the same way.
  */
 
@@ -66,7 +66,7 @@ export async function ensureNotifications(): Promise<boolean> {
     updateSettings({ notifications: true });
     return true;
   }
-  toast('Reminders will show inside Orbit only', { description: 'Allow notifications for this site in your browser to get them on your computer.' });
+  toast('Reminders will show inside SS only', { description: 'Allow notifications for this site in your browser to get them on your computer.' });
   return false;
 }
 
@@ -92,7 +92,7 @@ export function useReminders() {
           toast(`${all.length} reminders`, { description: all.map((a) => a.title).slice(0, 3).join(' · '), action: { label: 'Briefing', onClick: () => navigate('briefing') } });
         } else
           for (const a of all) {
-            void notify(`Reminder: ${a.title}`, `${a.kind} in Orbit · click to open`, `orbit-${a.title}`, a.open);
+            void notify(`Reminder: ${a.title}`, `${a.kind} in SS · click to open`, `orbit-${a.title}`, a.open);
             toast(`Reminder: ${a.title}`, { description: a.kind, action: { label: 'Open', onClick: a.open } });
           }
       }
@@ -108,7 +108,7 @@ export function useReminders() {
       }
       if (s.briefingNotify && format(now, 'HH:mm') >= s.briefingTime && !shownToday) {
         const b = buildBriefing(tasks, projects, progress, s.dailyHours, now);
-        void notify('Your day in Orbit', briefingSummary(b), 'orbit-briefing', () => navigate('briefing'));
+        void notify('Your day in SS', briefingSummary(b), 'orbit-briefing', () => navigate('briefing'));
       }
     };
     check();

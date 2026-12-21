@@ -48,7 +48,7 @@
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 /* An inline disclosure (in a toolbar): sits after the primary action and opens downward. */
 :root[data-minimalistic-mode=true] .eo-adv.eo-adv-inline{order:2;width:auto;flex-basis:auto}
-/* ---- Orbit: Minimalistic Mode layout ---- */
+/* ---- SS: Minimalistic Mode layout ---- */
 :root[data-minimalistic-mode=true] body{background:var(--background)}
 /* Reading views get one calm column; boards, tables, calendar and timeline keep their width. */
 :root[data-minimalistic-mode=true] main>[data-route=dashboard],:root[data-minimalistic-mode=true] main>[data-route=settings],:root[data-minimalistic-mode=true] main>[data-route=goals],:root[data-minimalistic-mode=true] main>[data-route=reports]{max-width:960px;padding-top:2.25rem;padding-bottom:5rem}

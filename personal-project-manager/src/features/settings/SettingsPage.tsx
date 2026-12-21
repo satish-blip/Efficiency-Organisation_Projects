@@ -156,7 +156,7 @@ function MacBackupRow() {
   return (
     <Row
       label="Backups on this Mac"
-      hint={`Saved to a folder on this Mac after every change (one file a day, the last 30 kept), plus a copy before every update${savedAt ? ` · last saved ${Date.now() - Date.parse(savedAt) < 60_000 ? 'just now' : timeAgo(savedAt)}` : ''}. Updating or reinstalling Orbit never touches them.`}
+      hint={`Saved to a folder on this Mac after every change (one file a day, the last 30 kept), plus a copy before every update${savedAt ? ` · last saved ${Date.now() - Date.parse(savedAt) < 60_000 ? 'just now' : timeAgo(savedAt)}` : ''}. Updating or reinstalling SS never touches them.`}
     >
       <Button variant="outline" size="sm" onClick={() => void writeNativeBackup(exportBackup).then((ok) => (ok ? (setSavedAt(nativeBackupSavedAt()), toast('Backed up', { tone: 'success' })) : toast('Could not save the backup', { tone: 'error' })))}>
         <Cloud /> Back up now
@@ -175,7 +175,7 @@ function FolderBackupRow() {
   if (isDesktop) return <MacBackupRow />;
   if (f.status === 'unsupported') {
     return (
-      <Row label="Backup folder" hint="This browser can't save to a folder (Chrome and Edge on a computer can). Download a JSON backup now and then: Orbit reminds you once a week.">
+      <Row label="Backup folder" hint="This browser can't save to a folder (Chrome and Edge on a computer can). Download a JSON backup now and then: SS reminds you once a week.">
         <Button variant="outline" size="sm" onClick={() => void downloadJSONBackup()}>
           <Download /> Download backup
         </Button>
@@ -275,7 +275,7 @@ export function SettingsPage() {
         toast(`Imported ${r.count} ${r.kind}`, { tone: 'success' });
       } else {
         const parsed: unknown = JSON.parse(text);
-        if (!isBackupFile(parsed)) throw new Error('This JSON file is not an Orbit backup.');
+        if (!isBackupFile(parsed)) throw new Error('This JSON file is not an SS backup.');
         setPending(parsed);
       }
     } catch (e) {
@@ -305,7 +305,7 @@ export function SettingsPage() {
         </div>
         <div>
           <p className="text-[0.82rem] font-medium">Design theme</p>
-          <p className="mb-2 text-[0.72rem] text-muted-foreground">Colours and type. Classic is Orbit's original look. Your choice is shared with the other tools on this site in this browser.</p>
+          <p className="mb-2 text-[0.72rem] text-muted-foreground">Colours and type. Classic is SS's original look. Your choice is shared with the other tools on this site in this browser.</p>
           <DesignPicker value={s.design} onChange={(design) => updateSettings({ design })} all={s.advanced} />
         </div>
         <Row label="Light or dark">
@@ -362,7 +362,7 @@ export function SettingsPage() {
       <Section
         icon={<SlidersHorizontal />}
         title="Advanced planning"
-        description="Tools for bigger, scheduled projects. Off by default to keep Orbit calm; anything you set up with them keeps working either way."
+        description="Tools for bigger, scheduled projects. Off by default to keep SS calm; anything you set up with them keeps working either way."
       >
         <Row label="Use advanced planning" hint="Shows the critical path on the Timeline, lets dependent work move together, adds repeating projects and “starts after” links to the project form, and lists every design theme.">
           <Switch checked={s.advanced} onCheckedChange={(advanced) => updateSettings({ advanced })} aria-label="Use advanced planning" />
@@ -394,7 +394,7 @@ export function SettingsPage() {
         </Row>
       </Section>
 
-      <Section icon={<Bell />} title="Notifications" description="Notifications on this computer for task and project reminders, the morning briefing and focus sessions. They show while Orbit is open in a tab or installed as an app (it can sit minimised). Nothing leaves your device.">
+      <Section icon={<Bell />} title="Notifications" description="Notifications on this computer for task and project reminders, the morning briefing and focus sessions. They show while SS is open in a tab or installed as an app (it can sit minimised). Nothing leaves your device.">
         <Row label="Enable notifications" hint={notificationsSupported() ? `Browser permission: ${Notification.permission}` : 'Not supported in this browser'}>
           <Switch
             aria-label="Enable notifications"
@@ -456,7 +456,7 @@ export function SettingsPage() {
           </Button>
         </Row>
         <div {...importDrop.props} data-drop-files className={cn('rounded-lg transition-colors', importDrop.over && 'bg-primary/5 outline-2 outline-dashed outline-primary')}>
-        <Row label="Import" hint="Orbit JSON backup, or a CSV with a title column (tasks) or name column (projects). You can also drop the file here.">
+        <Row label="Import" hint="SS JSON backup, or a CSV with a title column (tasks) or name column (projects). You can also drop the file here.">
           <input ref={fileRef} type="file" accept=".json,.csv,application/json,text/csv" className="hidden" onChange={(e) => void onFile(e.target.files?.[0])} />
           <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()}>
             <Upload /> Import file
@@ -512,20 +512,20 @@ export function SettingsPage() {
         </Row>
       </Section>
 
-      <Section icon={<Smartphone />} title="Install app" description="Install Orbit as an app for offline use, its own window and a home-screen icon.">
+      <Section icon={<Smartphone />} title="Install app" description="Install SS as an app for offline use, its own window and a home-screen icon.">
         {__STANDALONE__ ? (
           <p className="text-xs text-muted-foreground">You are using the standalone offline file. To install as an app, open the hosted version and use Install.</p>
         ) : install.installed ? (
-          <p className="text-xs text-emerald-600 dark:text-emerald-400">Orbit is running as an installed app.</p>
+          <p className="text-xs text-emerald-600 dark:text-emerald-400">SS is running as an installed app.</p>
         ) : (
-          <Row label="Install Orbit" hint={install.available ? 'Your browser supports one-click install.' : 'Use your browser menu: Install app (Chrome/Edge) or Share → Add to Home Screen (Safari).'}>
+          <Row label="Install SS" hint={install.available ? 'Your browser supports one-click install.' : 'Use your browser menu: Install app (Chrome/Edge) or Share → Add to Home Screen (Safari).'}>
             <Button size="sm" disabled={!install.available} onClick={() => void install.install()}>
               <Laptop /> Install
             </Button>
           </Row>
         )}
         <p className="text-[0.7rem] text-muted-foreground">
-          Orbit {__APP_VERSION__} · {isDesktop ? 'Mac app' : __STANDALONE__ ? 'standalone build' : 'web build'} · storage: {usingMemoryFallback ? 'LocalStorage compatibility mode' : 'IndexedDB'}
+          SS {__APP_VERSION__} · {isDesktop ? 'Mac app' : __STANDALONE__ ? 'standalone build' : 'web build'} · storage: {usingMemoryFallback ? 'LocalStorage compatibility mode' : 'IndexedDB'}
         </p>
       </Section>
 
@@ -619,7 +619,7 @@ function RestorePoints({ snapshots, onRestore }: { snapshots: ReturnType<typeof 
           const prev = restoreTeamOSLocal(data.data);
           toast('Team OS restored on this device', { description: 'Its previous data is kept as a Team OS snapshot.', action: { label: 'Undo', onClick: () => undoTeamOSRestore(prev) } });
         } else if (isBackupFile(data)) onRestore(data);
-        else toast('That file is not an Orbit backup', { tone: 'error' });
+        else toast('That file is not an SS backup', { tone: 'error' });
       },
     })),
     ...macFiles.map((f) => ({
@@ -630,7 +630,7 @@ function RestorePoints({ snapshots, onRestore }: { snapshots: ReturnType<typeof 
       restore: async () => {
         const data: unknown = await readNativeBackup(f.name).then((t) => JSON.parse(t) as unknown, () => null);
         if (isBackupFile(data)) onRestore(data);
-        else toast('That file is not an Orbit backup', { tone: 'error' });
+        else toast('That file is not an SS backup', { tone: 'error' });
       },
     })),
   ].sort((a, b) => b.at.getTime() - a.at.getTime());

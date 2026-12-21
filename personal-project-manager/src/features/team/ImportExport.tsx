@@ -157,7 +157,7 @@ export function ImportExport({ hasPeople }: { hasPeople: boolean }) {
         <h2 className="flex items-center gap-2 text-sm font-semibold">
           <Send className="size-4" /> Send the team out
         </h2>
-        <p className="text-[0.72rem] text-muted-foreground">Exports people, the org chart, team projects and their tasks, feedback and meetings. Personal projects and Wellness never leave Orbit.</p>
+        <p className="text-[0.72rem] text-muted-foreground">Exports people, the org chart, team projects and their tasks, feedback and meetings. Personal projects and Wellness never leave SS.</p>
         <div className="flex flex-wrap gap-2">
           <Button disabled={!hasPeople} onClick={async () => downloadFile(exportFileName(), JSON.stringify(await buildTeamOSExport(), null, 1))}>
             <Download /> Team OS backup (.json)
