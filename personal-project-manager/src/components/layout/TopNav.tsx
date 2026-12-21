@@ -1,26 +1,90 @@
 /**
  * The menu along the top, for the Bento and Dock layouts (no sidebar). Pages show as pills on wide
- * screens; on narrower ones the menu button opens the usual sidebar as a drawer.
- * The Dock layout shows only the main pages here: the rest sit in the dock at the bottom.
+ * screens, in the same sections as the sidebar (Home · Plan · Work · Personal · Look back), with a
+ * divider and the section name between groups. Today and Projects carry their sub-pages in a small
+ * menu, as they do in the sidebar. On narrower screens the menu button opens the sidebar as a drawer.
+ * The Dock layout shows Home, Plan and Work here; Personal and Look back sit in the dock at the bottom.
  */
-import { LifeBuoy, Menu, Moon, Plus, Search, Settings, Sun } from 'lucide-react';
+import { ChevronDown, LifeBuoy, Menu, Moon, Plus, Search, Settings, Sun } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tooltip } from '@/components/ui/tooltip';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { ProjectDot } from '@/components/common/badges';
 import { TimerWidget } from '@/components/timer/TimerWidget';
 import { toggleTheme } from '@/hooks/useShortcuts';
 import { navigate, useRoute } from '@/hooks/useRoute';
-import { openQuickAdd, uiStore } from '@/store/ui';
+import { useWorkspace } from '@/hooks/useData';
+import { openProject, openQuickAdd, uiStore } from '@/store/ui';
+import { isActiveProject } from '@/lib/metrics';
 import { cn } from '@/lib/utils';
 import { Logo } from './Logo';
-import { useNavItems } from './nav';
+import { BRIEFING_ITEM, DOCK_BAR_SECTIONS, FOCUS_ITEM, FOOT_ITEMS, groupNav, useNavItems, type NavItem } from './nav';
 
-/** Pages on the Dock layout's top tabs; the others are in the dock. */
-export const DOCK_TABS = new Set(['dashboard', 'today', 'tasks', 'projects', 'goals', 'notes']);
-const FOOT = new Set(['settings', 'help']);
+const pill = (on: boolean) =>
+  cn(
+    'h-8 shrink-0 rounded-full text-[0.82rem] font-medium transition-colors cursor-pointer',
+    on ? 'bg-card text-foreground shadow-[var(--shadow-soft)] ring-1 ring-border' : 'text-muted-foreground hover:text-foreground',
+  );
+
+/** Today and Projects open a small menu with their sub-pages, like the sidebar's fold-outs. */
+function PagePill({ item }: { item: NavItem }) {
+  const route = useRoute();
+  const { projects, progress } = useWorkspace();
+  const hasSubs = item.name === 'today' || item.name === 'projects';
+  const subActive = item.name === 'today' && (route.name === 'briefing' || route.name === 'focus');
+  const on = route.name === item.name || subActive;
+  if (!hasSubs)
+    return (
+      <button onClick={() => navigate(item.name)} aria-current={on ? 'page' : undefined} title={`${item.label} (${item.shortcut})`} className={cn(pill(on), 'px-2.5 xl:px-3')}>
+        {item.label}
+      </button>
+    );
+  const active = projects.filter(isActiveProject).slice(0, 8);
+  return (
+    <span className={cn(pill(on), 'flex items-center')}>
+      <button onClick={() => navigate(item.name)} aria-current={route.name === item.name ? 'page' : undefined} title={`${item.label} (${item.shortcut})`} className="h-full rounded-l-full pl-2.5 pr-1 cursor-pointer xl:pl-3">
+        {item.label}
+      </button>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button aria-label={`${item.label} sub-pages`} title="Show more" className="flex h-full items-center rounded-r-full pl-0.5 pr-2 opacity-70 hover:opacity-100 cursor-pointer">
+            <ChevronDown className="size-3.5" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="min-w-[13rem]">
+          {item.name === 'today' ? (
+            [BRIEFING_ITEM, FOCUS_ITEM].map((i) => (
+              <DropdownMenuItem key={i.name} onSelect={() => navigate(i.name)} className={cn(route.name === i.name && 'bg-accent')}>
+                <i.icon /> <span className="flex-1">{i.label}</span>
+                <span className="text-[0.65rem] text-muted-foreground">{i.shortcut}</span>
+              </DropdownMenuItem>
+            ))
+          ) : (
+            <>
+              <DropdownMenuLabel>Active projects</DropdownMenuLabel>
+              {active.length === 0 && <div className="px-2 py-1.5 text-[0.78rem] text-muted-foreground">No active projects</div>}
+              {active.map((p) => (
+                <DropdownMenuItem key={p.id} onSelect={() => navigate('projects', p.id)} className={cn(route.name === 'projects' && route.param === p.id && 'bg-accent')}>
+                  <ProjectDot color={p.color} />
+                  <span className="flex-1 truncate">{p.name}</span>
+                  <span className="text-[0.65rem] tabular-nums text-muted-foreground">{progress.get(p.id) ?? 0}%</span>
+                </DropdownMenuItem>
+              ))}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => openProject(null)}>
+                <Plus /> New project
+              </DropdownMenuItem>
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </span>
+  );
+}
 
 export function TopNav({ dock = false }: { dock?: boolean }) {
   const route = useRoute();
-  const items = useNavItems().filter((i) => !FOOT.has(i.name) && (!dock || DOCK_TABS.has(i.name)));
+  const groups = groupNav(useNavItems().filter((i) => !FOOT_ITEMS.has(i.name))).filter((g) => !dock || !DOCK_BAR_SECTIONS.has(g.section.id));
   return (
     <header className="glass sticky top-0 z-30 flex h-14 items-center gap-2 border-b px-3 sm:px-5">
       <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => uiStore.set({ mobileNavOpen: true })} aria-label="Open navigation">
@@ -28,26 +92,22 @@ export function TopNav({ dock = false }: { dock?: boolean }) {
       </Button>
       <button onClick={() => navigate('dashboard')} className="flex shrink-0 items-center gap-2 rounded-lg pr-1 cursor-pointer" aria-label="Orbit home">
         <Logo size={28} />
-        <span className="hidden text-[0.95rem] font-semibold tracking-tight sm:inline">Orbit</span>
+        <span className="hidden text-[0.95rem] font-semibold tracking-tight sm:inline lg:max-xl:hidden">Orbit</span>
       </button>
       <nav aria-label="Pages" className={cn('hidden min-w-0 items-center gap-0.5 overflow-x-auto rounded-full bg-muted p-1 lg:flex', dock ? 'mx-auto' : 'ml-3')}>
-        {items.map((i) => {
-          const on = route.name === i.name;
-          return (
-            <button
-              key={i.name}
-              onClick={() => navigate(i.name)}
-              aria-current={on ? 'page' : undefined}
-              title={`${i.label} (${i.shortcut})`}
-              className={cn(
-                'h-8 shrink-0 rounded-full px-3 text-[0.82rem] font-medium transition-colors cursor-pointer',
-                on ? 'bg-card text-foreground shadow-[var(--shadow-soft)] ring-1 ring-border' : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              {i.label}
-            </button>
-          );
-        })}
+        {groups.map(({ section, items }, gi) => (
+          <div key={section.id} role="group" aria-label={section.label || 'Start'} className="flex shrink-0 items-center gap-0.5">
+            {gi > 0 && <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-border" />}
+            {section.label && (
+              <span aria-hidden className="hidden shrink-0 select-none px-1.5 text-[0.62rem] font-semibold uppercase tracking-wider text-muted-foreground/70 2xl:inline">
+                {section.label}
+              </span>
+            )}
+            {items.map((i) => (
+              <PagePill key={i.name} item={i} />
+            ))}
+          </div>
+        ))}
       </nav>
       <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
         <Tooltip content="Search (Ctrl K)">
@@ -65,7 +125,7 @@ export function TopNav({ dock = false }: { dock?: boolean }) {
         {!dock && (
           <>
             <Tooltip content="Help!">
-              <Button variant="ghost" size="icon" className={cn('max-sm:hidden', route.name === 'help' && 'bg-accent text-foreground')} onClick={() => navigate('help')} aria-label="Help" aria-current={route.name === 'help' ? 'page' : undefined}>
+              <Button variant="ghost" size="icon" className={cn('max-sm:hidden lg:max-xl:hidden', route.name === 'help' && 'bg-accent text-foreground')} onClick={() => navigate('help')} aria-label="Help" aria-current={route.name === 'help' ? 'page' : undefined}>
                 <LifeBuoy />
               </Button>
             </Tooltip>
@@ -76,8 +136,8 @@ export function TopNav({ dock = false }: { dock?: boolean }) {
             </Tooltip>
           </>
         )}
-        <Button onClick={() => openQuickAdd()} className="gap-1 rounded-full max-sm:size-8 max-sm:px-0" aria-label="New task">
-          <Plus /> <span className="hidden sm:inline">New task</span>
+        <Button onClick={() => openQuickAdd()} className="gap-1 rounded-full max-sm:size-8 max-sm:px-0 lg:max-xl:size-9 lg:max-xl:px-0" aria-label="New task">
+          <Plus /> <span className="hidden sm:inline lg:max-xl:hidden">New task</span>
         </Button>
       </div>
     </header>
