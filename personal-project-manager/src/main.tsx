@@ -5,7 +5,7 @@ import App from './App';
 import { DataProvider } from '@/hooks/useData';
 import { db, initDatabase } from '@/db/database';
 import { downloadJSONBackup, exportBackup, importBackup, readLatestSnapshot, readLatestSnapshotRaw, startAutoBackup, writeSnapshot } from '@/db/backup';
-import { APP_VERSION, checkForUpdate, isDesktop, keepPreUpdateCopy, markVersionStarted, newestNativeBackup, openReleasePage, writeNativeBackup } from '@/lib/desktop';
+import { APP_VERSION, checkForUpdate, isDesktop, keepPreUpdateCopy, markVersionStarted, newestNativeBackup, thisDevice, desktopOS, openReleasePage, writeNativeBackup } from '@/lib/desktop';
 import { backupNudgeDue, initFolderBackup, resumeFolderBackup } from '@/lib/folderBackup';
 import { seedSampleData } from '@/db/seed';
 import { applyDesign, applyTheme, getSettings, readDesign, settingsStore, updateSettings } from '@/store/settings';
@@ -102,16 +102,16 @@ async function bootstrap() {
   });
 
   if (isDesktop) {
-    if (restoredFromMac) toast('Your data was restored', { description: `From the backup on this Mac (${restoredFromMac}).`, tone: 'success', duration: 0 });
+    if (restoredFromMac) toast('Your data was restored', { description: `From the backup on ${thisDevice} (${restoredFromMac}).`, tone: 'success', duration: 0 });
     if (updatedFrom) {
-      toast(`SS updated to ${APP_VERSION}`, { description: 'All your data came across. A copy from before the update is in Settings › Backups on this Mac.', tone: 'success' });
+      toast(`SS updated to ${APP_VERSION}`, { description: `All your data came across. A copy from before the update is in Settings › Backups on ${thisDevice}.`, tone: 'success' });
     }
     // A newer Mac release on GitHub: say so once a day at most, never install on its own.
     const askUpdate = async () => {
       const next = await checkForUpdate();
       if (!next) return;
       toast(`SS ${next.version} is available`, {
-        description: 'Download it, then drag it into Applications to replace this one. Your data stays.',
+        description: desktopOS === 'mac' ? 'Download it, then drag it into Applications to replace this one. Your data stays.' : 'Download the installer and run it: it updates this one in place. Your data stays.',
         duration: 0,
         action: { label: 'Download', onClick: () => void openReleasePage(next.url) },
       });

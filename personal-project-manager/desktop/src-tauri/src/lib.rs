@@ -167,7 +167,7 @@ fn reveal(path: &PathBuf) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     let r = Command::new("open").arg("-R").arg(path).spawn();
     #[cfg(target_os = "windows")]
-    let r = Command::new("explorer").arg("/select,").arg(path).spawn();
+    let r = Command::new("explorer").arg(format!("/select,{}", path.display())).spawn();
     #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
     let r = Command::new("xdg-open").arg(path.parent().unwrap_or(path)).spawn();
     r.map(|_| ()).map_err(|e| e.to_string())
@@ -234,7 +234,12 @@ pub fn run() {
             reminders::start(app.handle());
             if std::env::args().any(|a| a == HIDDEN_ARG) {
                 if let Some(w) = app.get_webview_window("main") {
+                    // On a Mac it hides (the Dock icon brings it back). Windows has no Dock to
+                    // reopen a hidden window from, so there it starts minimised in the taskbar.
+                    #[cfg(target_os = "macos")]
                     let _ = w.hide();
+                    #[cfg(not(target_os = "macos"))]
+                    let _ = w.minimize();
                 }
             }
             Ok(())
