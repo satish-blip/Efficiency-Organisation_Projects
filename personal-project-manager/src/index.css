@@ -141,6 +141,7 @@
 .prose-orbit th { @apply bg-muted font-medium; }
 .prose-orbit img { @apply my-3 max-w-full rounded-lg border; }
 .prose-orbit hr { @apply my-6; }
+.orbit-mention { @apply rounded bg-amber-500/15 px-1 font-medium text-amber-800 dark:text-amber-300; }
 
 /* FullCalendar theming. */
 .fc {

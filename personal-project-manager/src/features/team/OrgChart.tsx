@@ -17,6 +17,7 @@ import { draggableProps, useDragging, useDropTarget } from '@/lib/drag';
 import { updateSettings } from '@/store/settings';
 import type { Project } from '@/types/models';
 import { assignTask, moveUnder } from './assign';
+import { useAsks } from '@/features/notes/Asks';
 import type { Person } from '@/types/team';
 import { Avatar, LoadBar } from './ui';
 import { RELATIONSHIPS } from '@/types/team';
@@ -26,6 +27,7 @@ export function OrgChart({ team, onAdd }: { team: TeamData; onAdd: (managerId: s
   const [query, setQuery] = useState('');
   const [mine, setMine] = useState(false);
   const today = todayISO();
+  const { openByPerson } = useAsks();
   const byManager = useMemo(() => reportsByManager(team.people), [team.people]);
   // A short first view: the top two levels are open; deeper teams open with one click.
   const defaultClosed = useMemo(() => {
@@ -93,7 +95,7 @@ export function OrgChart({ team, onAdd }: { team: TeamData; onAdd: (managerId: s
     if (n.has(id)) n.delete(id);
     else n.add(id);
     return n;
-  }), onAdd, projectById };
+  }), onAdd, projectById, asks: openByPerson };
 
   return (
     <div className="space-y-3">
@@ -132,11 +134,14 @@ interface CardCtx {
   toggle: (id: string) => void;
   onAdd: (managerId: string | null) => void;
   projectById: Map<string, Project>;
+  /** Open questions waiting on each person in notes. */
+  asks: Map<string, number>;
 }
 
 function OrgNode({ p, ctx }: { p: Person; ctx: CardCtx }) {
   const { team, byManager, own, rollup, q, matches, visibleIds, closed, toggle, onAdd, projectById } = ctx;
   const dragging = useDragging();
+  const asks = ctx.asks.get(p.id) ?? 0;
   // A person dropped here now reports to this card; a task dropped here is assigned to them.
   const drop = useDropTarget({
     accept: ['person', 'task'],
@@ -187,6 +192,7 @@ function OrgNode({ p, ctx }: { p: Person; ctx: CardCtx }) {
           <div className="truncate text-[0.72rem] text-muted-foreground">{p.job_title || 'No title'}</div>
           <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
             <LoadBar open={s.open} overdue={s.overdue} />
+            {asks > 0 && <span className="rounded-full bg-amber-500/15 px-1.5 py-px text-[0.62rem] font-medium text-amber-800 dark:text-amber-300">{asks} to ask</span>}
             {r && (
               <span className="text-[0.68rem] text-muted-foreground">
                 Team of {r.size} · {r.open} open{r.overdue > 0 && <span className="text-red-700 dark:text-red-400"> · {r.overdue} late</span>}

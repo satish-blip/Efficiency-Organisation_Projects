@@ -1,3 +1,4 @@
+import { AskList, useAsks } from '@/features/notes/Asks';
 import { openCopyProject } from '@/components/forms/CopyProjectDialog';
 import { useMemo } from 'react';
 import { ArrowLeft, CalendarDays, CalendarPlus, Copy, ListTodo, Repeat, Clock, GanttChartSquare, KanbanSquare, NotebookPen, Pencil, Plus, Table2, Target } from 'lucide-react';
@@ -26,6 +27,7 @@ import { ProjectRaci } from '@/features/team/ProjectRaci';
 import { useSettings } from '@/store/settings';
 import { Users } from 'lucide-react';
 import type { TaskSort } from '@/types/models';
+
 
 export function ProjectDetailPage({ id }: { id: string }) {
   const { projectById, tasks, progress, notes, goals, projects } = useWorkspace();
@@ -252,6 +254,7 @@ export function ProjectDetailPage({ id }: { id: string }) {
       {(tab === 'board' || (tab === 'raci' && !(teamMode && project.team))) && <KanbanBoard tasks={own} hideProject />}
       {tab === 'table' && <TaskTable tasks={sorted} sort={sort} onSort={setSort} groupBy="status" />}
       {tab === 'timeline' && <GanttChart tasks={own} groupByProject projects={[project]} />}
+      {tab === 'notes' && <ProjectAsks noteIds={new Set(projectNotes.map((n) => n.id))} />}
       {tab === 'notes' && (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           <button
@@ -285,5 +288,18 @@ export function ProjectDetailPage({ id }: { id: string }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** Team mode: questions in this project's notes that are still waiting on someone. */
+function ProjectAsks({ noteIds }: { noteIds: Set<string> }) {
+  const { asks } = useAsks();
+  const open = asks.filter((a) => !a.done && noteIds.has(a.noteId));
+  if (!open.length) return null;
+  return (
+    <Card className="p-4" data-project-asks>
+      <h2 className="mb-2 text-sm font-semibold">Waiting on input ({open.length})</h2>
+      <AskList asks={open} showPerson />
+    </Card>
   );
 }
