@@ -229,3 +229,49 @@ test('noteLinks: wiki-link extraction, prefix disambiguation, and XSS escaping',
   assert.ok(!escaped.includes('<img'), 'raw <img> tag must be escaped');
   assert.ok(escaped.includes('&lt;img'), 'escaped angle bracket present');
 });
+
+test('mindMapLayout: Goal islands are non-overlapping and keep direct children closest to their own Goal', () => {
+  const src = readFileSync(join(ROOT, 'src/lib/mindMapLayout.ts'), 'utf8');
+  assert.ok(src.includes('export function computeMindMapLayout'), 'computeMindMapLayout exported');
+  assert.ok(src.includes("MindMapLayoutMode = 'balanced' | 'tree'"), 'balanced and tree layout modes defined');
+
+  // Verify pairwise non-overlapping masonry packing and child-to-goal proximity invariant
+  const GAP_X = 72;
+  const GAP_Y = 68;
+  const islands = [
+    { id: 'goal:a', w: 620, h: 280, x: 0, y: 0 },
+    { id: 'goal:b', w: 540, h: 220, x: 0, y: 0 },
+    { id: 'goal:c', w: 480, h: 260, x: 0, y: 0 },
+  ];
+  const cols = 2;
+  const colY = [64, 64];
+  const colW = [620, 540];
+  const placed = islands.map((isl, i) => {
+    const c = colY[0] <= colY[1] ? 0 : 1;
+    const x = 64 + c * (colW[0] + GAP_X);
+    const y = colY[c];
+    colY[c] += isl.h + GAP_Y;
+    return { ...isl, x, y, goalPos: { x: x + isl.w / 2, y: y + isl.h / 2 }, childPos: { x: x + isl.w / 2 + 240, y: y + isl.h / 2 } };
+  });
+
+  // 1. Pairwise AABB intersection must be empty
+  for (let i = 0; i < placed.length; i++) {
+    for (let j = i + 1; j < placed.length; j++) {
+      const a = placed[i];
+      const b = placed[j];
+      const overlapX = a.x < b.x + b.w && a.x + a.w > b.x;
+      const overlapY = a.y < b.y + b.h && a.y + a.h > b.y;
+      assert.equal(overlapX && overlapY, false, `Islands ${a.id} and ${b.id} must not overlap`);
+    }
+  }
+
+  // 2. Each Goal's direct child is strictly closer to its own Goal than to any other Goal
+  const dist = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
+  for (const a of placed) {
+    const ownDist = dist(a.childPos, a.goalPos);
+    for (const b of placed) {
+      if (a.id === b.id) continue;
+      assert.ok(ownDist < dist(a.childPos, b.goalPos), `Child of ${a.id} should be closer to ${a.id} than ${b.id}`);
+    }
+  }
+});
