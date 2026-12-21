@@ -55,7 +55,31 @@ export function projectProgress(project: Project, tasks: Task[]): number {
 }
 
 export function projectProgressMap(projects: Project[], tasks: Task[]): Map<string, number> {
-  return new Map(projects.map((p) => [p.id, projectProgress(p, tasks)]));
+  // Single O(T) pass to group task progress by projectId, avoiding O(P × T) scans.
+  const agg = new Map<string, { sum: number; count: number }>();
+  for (let i = 0; i < tasks.length; i++) {
+    const t = tasks[i];
+    if (!t.projectId) continue;
+    const prev = agg.get(t.projectId);
+    const val = t.status === 'done' ? 100 : t.progress;
+    if (prev) {
+      prev.sum += val;
+      prev.count += 1;
+    } else {
+      agg.set(t.projectId, { sum: val, count: 1 });
+    }
+  }
+  const out = new Map<string, number>();
+  for (let i = 0; i < projects.length; i++) {
+    const p = projects[i];
+    if (p.status === 'completed') out.set(p.id, 100);
+    else if (p.progressMode === 'manual') out.set(p.id, p.progress);
+    else {
+      const a = agg.get(p.id);
+      out.set(p.id, a ? Math.round(a.sum / a.count) : p.progress);
+    }
+  }
+  return out;
 }
 
 /**
@@ -171,23 +195,61 @@ export function lastWeeks(n: number, weekStartsOn: 0 | 1 = 1): WeekBucket[] {
   });
 }
 
+function bucketIndex(value: string | null | undefined, weeks: WeekBucket[]): number {
+  if (!weeks.length) return -1;
+  const d = parseDate(value);
+  if (!d) return -1;
+  const t = d.getTime();
+  const start0 = weeks[0].start.getTime();
+  const endLast = weeks[weeks.length - 1].end.getTime();
+  if (t < start0 || t > endLast) return -1;
+  // Weeks are contiguous 7-day intervals; check estimated index first and adjust for DST.
+  const approx = Math.min(weeks.length - 1, Math.max(0, Math.floor((t - start0) / (7 * 86_400_000))));
+  for (let idx = Math.max(0, approx - 1); idx <= Math.min(weeks.length - 1, approx + 1); idx++) {
+    if (t >= weeks[idx].start.getTime() && t <= weeks[idx].end.getTime()) return idx;
+  }
+  return -1;
+}
+
 export function completedPerWeek(tasks: Task[], weeks: WeekBucket[]): number[] {
-  return weeks.map((w) => tasks.filter((t) => t.status === 'done' && inInterval(t.completedAt, w)).length);
+  const out = new Array<number>(weeks.length).fill(0);
+  for (let i = 0; i < tasks.length; i++) {
+    const t = tasks[i];
+    if (t.status !== 'done') continue;
+    const idx = bucketIndex(t.completedAt, weeks);
+    if (idx >= 0) out[idx] += 1;
+  }
+  return out;
 }
 
 export function createdPerWeek(tasks: Task[], weeks: WeekBucket[]): number[] {
-  return weeks.map((w) => tasks.filter((t) => inInterval(t.createdAt, w)).length);
+  const out = new Array<number>(weeks.length).fill(0);
+  for (let i = 0; i < tasks.length; i++) {
+    const idx = bucketIndex(tasks[i].createdAt, weeks);
+    if (idx >= 0) out[idx] += 1;
+  }
+  return out;
 }
 
 /** Velocity in estimated hours delivered per week. */
 export function velocityPerWeek(tasks: Task[], weeks: WeekBucket[]): number[] {
-  return weeks.map((w) =>
-    round(sum(tasks.filter((t) => t.status === 'done' && inInterval(t.completedAt, w)).map((t) => t.estimatedHours)), 1),
-  );
+  const out = new Array<number>(weeks.length).fill(0);
+  for (let i = 0; i < tasks.length; i++) {
+    const t = tasks[i];
+    if (t.status !== 'done') continue;
+    const idx = bucketIndex(t.completedAt, weeks);
+    if (idx >= 0) out[idx] += t.estimatedHours;
+  }
+  return out.map((v) => round(v, 1));
 }
 
 export function hoursPerWeek(entries: TimeEntry[], weeks: WeekBucket[]): number[] {
-  return weeks.map((w) => round(hoursIn(entries, w), 1));
+  const out = new Array<number>(weeks.length).fill(0);
+  for (let i = 0; i < entries.length; i++) {
+    const idx = bucketIndex(entries[i].start, weeks);
+    if (idx >= 0) out[idx] += entries[i].minutes / 60;
+  }
+  return out.map((v) => round(v, 1));
 }
 
 export function priorityDistribution(tasks: Task[]): Record<Priority, number> {
@@ -197,36 +259,49 @@ export function priorityDistribution(tasks: Task[]): Record<Priority, number> {
 }
 
 export function timeByProject(entries: TimeEntry[], projects: Project[], iv?: Interval): { label: string; hours: number; color: string }[] {
+  const projectById = new Map(projects.map((p) => [p.id, p]));
   const byId = new Map<string, number>();
-  entries
-    .filter((e) => !iv || inInterval(e.start, iv))
-    .forEach((e) => byId.set(e.projectId ?? 'none', (byId.get(e.projectId ?? 'none') ?? 0) + e.minutes / 60));
+  for (let i = 0; i < entries.length; i++) {
+    const e = entries[i];
+    if (iv && !inInterval(e.start, iv)) continue;
+    const k = e.projectId ?? 'none';
+    byId.set(k, (byId.get(k) ?? 0) + e.minutes / 60);
+  }
   return Array.from(byId.entries())
     .map(([id, hours]) => {
-      const p = projects.find((x) => x.id === id);
+      const p = projectById.get(id);
       return { label: p?.name ?? 'Unassigned', hours: round(hours, 1), color: p?.color ?? '#8b8d98' };
     })
     .sort((a, b) => b.hours - a.hours);
 }
 
 export function timeByCategory(entries: TimeEntry[], projects: Project[], iv?: Interval): { label: string; hours: number }[] {
+  const projectById = new Map(projects.map((p) => [p.id, p]));
   const map = new Map<string, number>();
-  entries
-    .filter((e) => !iv || inInterval(e.start, iv))
-    .forEach((e) => {
-      const cat = projects.find((p) => p.id === e.projectId)?.category ?? 'Unassigned';
-      map.set(cat, (map.get(cat) ?? 0) + e.minutes / 60);
-    });
+  for (let i = 0; i < entries.length; i++) {
+    const e = entries[i];
+    if (iv && !inInterval(e.start, iv)) continue;
+    const cat = (e.projectId && projectById.get(e.projectId)?.category) || 'Unassigned';
+    map.set(cat, (map.get(cat) ?? 0) + e.minutes / 60);
+  }
   return Array.from(map.entries())
     .map(([label, hours]) => ({ label, hours: round(hours, 1) }))
     .sort((a, b) => b.hours - a.hours);
 }
 
 export function dailyHours(entries: TimeEntry[], iv: Interval): { label: string; date: Date; hours: number }[] {
+  const byDay = new Map<string, number>();
+  for (let i = 0; i < entries.length; i++) {
+    const e = entries[i];
+    const d = parseDate(e.start);
+    if (!d || !isWithinInterval(d, iv)) continue;
+    const key = format(d, 'yyyy-MM-dd');
+    byDay.set(key, (byDay.get(key) ?? 0) + e.minutes / 60);
+  }
   return eachDayOfInterval(iv).map((d) => ({
     date: d,
     label: format(d, 'EEE d'),
-    hours: round(hoursIn(entries, { start: startOfDay(d), end: addDays(startOfDay(d), 1) }), 2),
+    hours: round(byDay.get(format(d, 'yyyy-MM-dd')) ?? 0, 2),
   }));
 }
 
@@ -240,30 +315,47 @@ export function dailyHours(entries: TimeEntry[], iv: Interval): { label: string;
 export function burndown(tasks: Task[], iv: Interval): { labels: string[]; actual: (number | null)[]; ideal: number[]; scope: number } {
   const days = eachDayOfInterval(iv);
   const today = startOfDay(new Date());
-  const doneOn = (t: Task) => (t.status === 'done' ? parseDate(t.completedAt) : null);
-  const inScope = tasks.filter((t) => {
-    const d = doneOn(t);
-    return !d || startOfDay(d) >= startOfDay(iv.start);
+  const ivStart = startOfDay(iv.start);
+  let scopeTotal = 0;
+  const completedByDay = new Map<string, number>();
+  for (let i = 0; i < tasks.length; i++) {
+    const t = tasks[i];
+    const d = t.status === 'done' ? parseDate(t.completedAt) : null;
+    if (d && startOfDay(d) < ivStart) continue;
+    scopeTotal += t.estimatedHours;
+    if (d) {
+      const k = format(d, 'yyyy-MM-dd');
+      completedByDay.set(k, (completedByDay.get(k) ?? 0) + t.estimatedHours);
+    }
+  }
+  const scope = round(scopeTotal, 1);
+  let remaining = scopeTotal;
+  const actual = days.map((d) => {
+    remaining -= completedByDay.get(format(d, 'yyyy-MM-dd')) ?? 0;
+    return d <= today ? round(Math.max(0, remaining), 1) : null;
   });
-  const scope = round(sum(inScope.map((t) => t.estimatedHours)), 1);
-  const remainingAt = (day: Date) => {
-    const end = addDays(startOfDay(day), 1);
-    return sum(inScope.filter((t) => {
-      const d = doneOn(t);
-      return !(d && d < end);
-    }).map((t) => t.estimatedHours));
-  };
-  const actual = days.map((d) => (d <= today ? round(remainingAt(d), 1) : null));
   const ideal = days.map((_, i) => round(scope - (scope * i) / Math.max(1, days.length - 1), 1));
   return { labels: days.map((d) => format(d, 'd MMM')), actual, ideal, scope };
 }
 
 export function plannedVsActual(projects: Project[], tasks: Task[]): { project: Project; planned: number; actual: number; variance: number }[] {
+  const agg = new Map<string, { planned: number; actual: number }>();
+  for (let i = 0; i < tasks.length; i++) {
+    const t = tasks[i];
+    if (!t.projectId) continue;
+    const prev = agg.get(t.projectId);
+    if (prev) {
+      prev.planned += t.estimatedHours;
+      prev.actual += t.actualHours;
+    } else {
+      agg.set(t.projectId, { planned: t.estimatedHours, actual: t.actualHours });
+    }
+  }
   return projects
     .map((p) => {
-      const own = tasks.filter((t) => t.projectId === p.id);
-      const planned = round(sum(own.map((t) => t.estimatedHours)), 1);
-      const actual = round(sum(own.map((t) => t.actualHours)), 1);
+      const a = agg.get(p.id);
+      const planned = round(a?.planned ?? 0, 1);
+      const actual = round(a?.actual ?? 0, 1);
       return { project: p, planned, actual, variance: round(actual - planned, 1) };
     })
     .filter((r) => r.planned > 0 || r.actual > 0);

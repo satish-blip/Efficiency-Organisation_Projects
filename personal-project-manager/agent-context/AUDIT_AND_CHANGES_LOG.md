@@ -1,0 +1,49 @@
+# Security, Privacy & Scaling Audit Log
+
+## 2026-12-21 — Full Desktop Security, Privacy & Scaling Hardening
+
+### Audit Summary
+A full security, malware/supply-chain, data-leak, architecture, and scaling audit was conducted on the macOS and Windows Tauri v2 desktop builds (`personal-project-manager/` + `.github/workflows/orbit-mac-app.yml`).
+
+- **Malware & Supply Chain:** Clean. All 518 root npm packages, 12 desktop npm packages, and 437 Cargo crates resolved from official registries (`npmjs.org` / `crates.io`). Full OSV.dev scan of all 966 transitive dependencies found **0 runtime CVEs** affecting macOS or Windows (4 moderate npm advisories were dev-only `glob`/`minimatch`; 3 Rust notices were Linux D-Bus `zvariant`/`zbus_names`). All 25 URLs in `download/orbit-standalone.html` were verified benign.
+- **CI Release Pipeline:** Found broken YAML in `.github/workflows/orbit-mac-app.yml` (`pull_request:` indented under `concurrency:` instead of `on:`), which caused runs `50775586903`, `50775489014`, and `50775288785` to fail with 0 jobs and left release `SS-v1.0.0` with 0 attached installers.
+
+### Baseline Scaling Benchmarks (Apple JavaScriptCore `jsc`, Before Fixes)
+
+| Data Tier | Backup JSON | `localStorage` (5 MB) | `projectProgressMap` | `buildBriefing` `atRisk` (1×; ran 2×/20s) | `timeByCategory` | `burndown` (60d) | `notesExcerpt` |
+|---|---:|---|---:|---:|---:|---:|---:|
+| Tier 1 (20P / 500T / 100N / 500E) | 0.65 MB | Barely (6 copies = 3.9 MB) | 0 ms | 1 ms | 0 ms | 1 ms | 2 ms |
+| Tier 2 (100P / 2.5kT / 500N + 5×1 MB img) | 9.99 MB | **Failed silently** | 1 ms | 12 ms | 0 ms | 2 ms | 8 ms |
+| Tier 3 (300P / 10kT / 1.5kN + 10 img + 5 PDFs) | 51.25 MB | **Failed silently** | 9 ms | **122 ms** (244 ms / 20s) | 4 ms | 3 ms | 23 ms |
+| Tier 4 (500P / 20kT / 2kN / 20kE, text-only) | 20.79 MB | **Failed silently** | 24 ms | **432 ms** (864 ms / 20s) | 12 ms | 7 ms | 22 ms |
+
+### Changes Applied
+
+1. **CI & Supply Chain (`.github/workflows/orbit-mac-app.yml`)**
+   - Moved `pull_request:` under `on:` so PR builds trigger properly.
+   - Scoped `permissions: contents: write` to the `release` job only (`contents: read` at workflow level).
+   - Pinned all 6 GitHub Actions to full commit SHAs.
+   - Added `cargo test --manifest-path desktop/src-tauri/Cargo.toml` to the `build` job.
+
+2. **Desktop & WebView Security (`tauri.conf.json`, `lib.rs`, `asks.ts`, `attachments.ts`, `TaskDialog.tsx`, `backup.ts`)**
+   - Enabled a strict Tauri CSP in `tauri.conf.json` (replacing `"csp": null`).
+   - Added `src/lib/attachments.ts` to sanitize `task.attachments[].url` on both `importBackup()` and render, blocking `javascript:`, `vbscript:`, `data:text/html`, `data:image/svg+xml`, and JS MIME types.
+   - Restricted `save_download` in `lib.rs` to `.json`, `.csv`, `.md`, `.txt` extensions.
+   - Restricted `read_backup` to `orbit-backup-*.json` and `orbit-before-update-*.json` prefixes.
+   - Hardened `open_release_page` with strict character allowlist and `..` path-traversal rejection.
+   - Rewrote `highlightMentions()` in `src/lib/asks.ts` to walk DOM text nodes (with a quote-aware HTML tokenizer fallback for non-DOM environments) instead of post-DOMPurify regex mutation.
+
+3. **Privacy & Data Retention (`settings.ts`, `desktop.ts`, `main.tsx`, `SettingsPage.tsx`, `lib.rs`)**
+   - Added `remoteFonts` setting (defaults to `false` on desktop/standalone so non-Classic themes do not phone home to Google Fonts unless opted in).
+   - Added `autoCheckUpdates` setting (allows disabling daily GitHub release checks).
+   - Added `clear_backups` Rust command and an explicit checkbox in Settings → "Delete all data?" on desktop to optionally wipe on-disk `Backups/` and `reminders-shown.json`.
+   - Set `0600` owner-only permissions on Unix backup files in `write_atomic`.
+
+4. **Scaling & Performance (`lib.rs`, `database.ts`, `blobs.ts`, `backup.ts`, `metrics.ts`, `briefing.ts`, `reminders.ts`, `useData.tsx`, `markdown.ts`, `TaskTable.tsx`, `NotesPage.tsx`, `GanttChart.tsx`, `CalendarPage.tsx`)**
+   - Converted `save_backup`, `list_backups`, `read_backup`, `save_download`, and `clear_backups` to `async fn` using `tauri::async_runtime::spawn_blocking`.
+   - Replaced full `serde_json::Value` DOM parsing in `save_backup` with lightweight `BackupHeader { app: String }` deserialization and unique temp filenames in `write_atomic`.
+   - Deduplicated `startAutoBackup()` to export & stringify once per debounce cycle; skipped `localStorage` snapshots on desktop above 2 MB; fell back to `newestNativeBackupRaw()` for `keepPreUpdateCopy()`.
+   - Added Dexie v3 `blobs` table (`src/db/blobs.ts`) so newly pasted note images and task attachments are stored out-of-line as `orbit-blob://<id>` references (v1/v2 inline `data:` URLs remain fully supported).
+   - Replaced all `O(P×T)`, `O(E×P)`, and `O(D×T)` loops in `metrics.ts` and `briefing.ts` with single-pass `Map`/bucket algorithms; decoupled `scheduleReminders()` from the 20-second reminder tick in `reminders.ts`; split `useMemo` slices in `DataProvider`.
+   - Optimized `excerpt()` and `checklistStats()` in `markdown.ts` to skip large base64 payloads.
+   - Added viewport-conditional row rendering + progressive scroll windowing to `TaskTable.tsx`, scroll windowing to `NotesPage.tsx`, vertical row virtualization to `GanttChart.tsx`, and visible-range event filtering to `CalendarPage.tsx`.

@@ -19,6 +19,8 @@ import { excerpt } from '@/lib/markdown';
 import { PRIORITY_META, TASK_STATUS_META } from '@/lib/constants';
 import { PRIORITIES, TASK_STATUSES, type Attachment, type Priority, type RecurrenceFrequency, type Task, type TaskStatus } from '@/types/models';
 import { findLoop, upstreamOf } from '@/lib/dependencies';
+import { downloadAttachment, isSafeFileUrl, isSafeLinkUrl } from '@/lib/attachments';
+import { saveBlob } from '@/db/blobs';
 import { MAX_ESTIMATE_HOURS, formatDate, formatHours, modKey, parseDate, readFileAsDataURL, round, toISODate, uid } from '@/lib/utils';
 import { addDays } from 'date-fns';
 import { startTracking } from '@/store/timer';
@@ -162,7 +164,10 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
         toast(`${f.name} is larger than 5 MB`, { tone: 'error', description: 'Attach a link to large files instead.' });
         continue;
       }
-      next.push({ id: uid(), name: f.name, type: f.type || 'application/octet-stream', size: f.size, url: await readFileAsDataURL(f) });
+      const dataUrl = await readFileAsDataURL(f);
+      const mime = f.type || 'application/octet-stream';
+      const ref = await saveBlob(dataUrl, mime, f.size);
+      next.push({ id: uid(), name: f.name, type: mime, size: f.size, url: ref });
     }
     set({ attachments: [...draft.attachments, ...next] });
   };
@@ -363,9 +368,25 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
                 {draft.attachments.map((a) => (
                   <div key={a.id} className="flex items-center gap-2 rounded-md border bg-muted/40 px-2 py-1.5 text-xs">
                     {a.type === 'link' ? <Link2 className="size-3.5 text-muted-foreground" /> : <FileText className="size-3.5 text-muted-foreground" />}
-                    <a href={a.url} target="_blank" rel="noreferrer" download={a.type === 'link' ? undefined : a.name} className="flex-1 truncate hover:underline">
-                      {a.name}
-                    </a>
+                    {a.type === 'link' ? (
+                      isSafeLinkUrl(a.url) ? (
+                        <a href={a.url} target="_blank" rel="noreferrer noopener" className="flex-1 truncate hover:underline">
+                          {a.name}
+                        </a>
+                      ) : (
+                        <span className="flex-1 truncate text-muted-foreground" title="Blocked unsafe link">
+                          {a.name}
+                        </span>
+                      )
+                    ) : isSafeFileUrl(a.url) ? (
+                      <button type="button" onClick={() => void downloadAttachment(a)} className="flex-1 truncate text-left hover:underline cursor-pointer">
+                        {a.name}
+                      </button>
+                    ) : (
+                      <span className="flex-1 truncate text-muted-foreground" title="Blocked unsafe attachment">
+                        {a.name}
+                      </span>
+                    )}
                     {a.type !== 'link' && <span className="text-muted-foreground">{Math.max(1, Math.round(a.size / 1024))} KB</span>}
                     {a.type === 'link' && <ExternalLink className="size-3 text-muted-foreground" />}
                     <button onClick={() => set({ attachments: draft.attachments.filter((x) => x.id !== a.id) })} className="text-muted-foreground hover:text-destructive cursor-pointer" aria-label={`Remove ${a.name}`}>

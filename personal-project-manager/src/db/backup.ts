@@ -18,26 +18,40 @@ import { downloadFile, nowISO, parseTags, toISODate } from '@/lib/utils';
 import { getSettings } from '@/store/settings';
 import { format } from 'date-fns';
 import { noteBackupDownloaded, writeFolderBackup, writeFolderRestorePoint } from '@/lib/folderBackup';
-import { writeNativeBackup } from '@/lib/desktop';
+import { isDesktop, writeNativeBackup } from '@/lib/desktop';
+import { sanitizeTaskAttachments } from '@/lib/attachments';
 
 const LATEST_KEY = 'orbit:backup:latest';
 const SNAPSHOTS_KEY = 'orbit:backup:snapshots';
 
 export async function exportBackup(): Promise<BackupFile> {
-  const [projects, tasks, goals, notes, timeEntries, savedViews] = await Promise.all([
+  const [projects, tasks, goals, notes, timeEntries, savedViews, blobs] = await Promise.all([
     db.projects.toArray(),
     db.tasks.toArray(),
     db.goals.toArray(),
     db.notes.toArray(),
     db.timeEntries.toArray(),
     db.savedViews.toArray(),
+    db.blobs.toArray(),
   ]);
   const extra: Record<string, unknown[]> = {};
   for (const name of EXTRA_TABLES) {
     const rows = await db.table(name).toArray();
     if (rows.length) extra[name] = rows;
   }
-  return { app: 'orbit', schemaVersion: SCHEMA_VERSION, exportedAt: nowISO(), projects, tasks, goals, notes, timeEntries, savedViews, ...extra };
+  return {
+    app: 'orbit',
+    schemaVersion: SCHEMA_VERSION,
+    exportedAt: nowISO(),
+    projects,
+    tasks,
+    goals,
+    notes,
+    timeEntries,
+    savedViews,
+    ...(blobs.length ? { blobs } : {}),
+    ...extra,
+  };
 }
 
 export function isBackupFile(x: unknown): x is BackupFile {
@@ -48,16 +62,26 @@ export function isBackupFile(x: unknown): x is BackupFile {
 /** Restore a backup. 'replace' wipes current data first; 'merge' upserts by id. */
 export async function importBackup(b: BackupFile, mode: 'replace' | 'merge'): Promise<void> {
   const extra = EXTRA_TABLES.map((n) => db.table(n));
-  await db.transaction('rw', [db.projects, db.tasks, db.goals, db.notes, db.timeEntries, db.savedViews, ...extra], async () => {
+  await db.transaction('rw', [db.projects, db.tasks, db.goals, db.notes, db.timeEntries, db.savedViews, db.blobs, ...extra], async () => {
     if (mode === 'replace') {
-      await Promise.all([db.projects.clear(), db.tasks.clear(), db.goals.clear(), db.notes.clear(), db.timeEntries.clear(), db.savedViews.clear(), ...extra.map((t) => t.clear())]);
+      await Promise.all([
+        db.projects.clear(),
+        db.tasks.clear(),
+        db.goals.clear(),
+        db.notes.clear(),
+        db.timeEntries.clear(),
+        db.savedViews.clear(),
+        db.blobs.clear(),
+        ...extra.map((t) => t.clear()),
+      ]);
     }
     for (const name of EXTRA_TABLES) {
       const rows = (b as unknown as Record<string, unknown[] | undefined>)[name];
       if (Array.isArray(rows) && rows.length) await db.table(name).bulkPut(rows);
     }
+    if (Array.isArray(b.blobs) && b.blobs.length) await db.blobs.bulkPut(b.blobs);
     await db.projects.bulkPut(b.projects ?? []);
-    await db.tasks.bulkPut((b.tasks ?? []).map((t) => newTask(t)));
+    await db.tasks.bulkPut((b.tasks ?? []).map((t) => sanitizeTaskAttachments(newTask(t))));
     await db.goals.bulkPut(b.goals ?? []);
     await db.notes.bulkPut(b.notes ?? []);
     await db.timeEntries.bulkPut(b.timeEntries ?? []);
@@ -231,10 +255,12 @@ export function readSnapshot(key: string): BackupFile | null {
 }
 
 /** Write the latest snapshot, and a dated copy at most once per hour (keeps 5). */
-export async function writeSnapshot(force = false): Promise<SnapshotInfo | null> {
+export async function writeSnapshot(force = false, prebuilt?: { backup: BackupFile; json: string }): Promise<SnapshotInfo | null> {
   if (!force && !getSettings().autoBackup && !usingMemoryFallback) return null;
-  const b = await exportBackup();
-  const json = JSON.stringify(b);
+  const b = prebuilt?.backup ?? (await exportBackup());
+  const json = prebuilt?.json ?? JSON.stringify(b);
+  // Desktop already writes unlimited daily backups to disk; avoid guaranteed 5 MB LocalStorage quota failures.
+  if (isDesktop && !usingMemoryFallback && json.length > 2_000_000) return null;
   try {
     localStorage.setItem(LATEST_KEY, json);
     const list = listSnapshots();
@@ -268,21 +294,27 @@ export function lastBackupTime(): string | null {
 export function startAutoBackup(): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let first = true;
+  const runAll = async () => {
+    const backup = await exportBackup();
+    const json = JSON.stringify(backup);
+    await Promise.all([
+      writeSnapshot(false, { backup, json }),
+      writeFolderBackup(backup),
+      writeNativeBackup(json),
+    ]);
+  };
   const sub = liveQuery(() =>
     Promise.all([
       db.projects.count(),
-      db.tasks.toCollection().primaryKeys(),
+      db.tasks.count(),
       db.tasks.orderBy('updatedAt').last(),
       db.projects.orderBy('updatedAt').last(),
       db.notes.orderBy('updatedAt').last(),
       db.goals.count(),
       db.timeEntries.count(),
       db.savedViews.count(),
-      ...EXTRA_TABLES.map((n) => db.table(n).toCollection().primaryKeys()),
-      db.people.toArray(),
-      db.feedback.toArray(),
-      db.meetings.toArray(),
-      db.foods.toArray(),
+      db.blobs.count(),
+      ...EXTRA_TABLES.map((n) => db.table(n).count()),
     ]),
   ).subscribe({
     next: () => {
@@ -292,18 +324,13 @@ export function startAutoBackup(): () => void {
       }
       clearTimeout(timer);
       timer = setTimeout(() => {
-        void writeSnapshot();
-        // Also to the chosen backup folder, if there is one (see lib/folderBackup).
-        void writeFolderBackup(exportBackup);
-        void writeNativeBackup(exportBackup);
+        void runAll();
       }, 2500);
     },
   });
   const onHide = () => {
     if (document.visibilityState !== 'hidden') return;
-    void writeSnapshot();
-    void writeFolderBackup(exportBackup);
-    void writeNativeBackup(exportBackup);
+    void runAll();
   };
   document.addEventListener('visibilitychange', onHide);
   return () => {
@@ -315,8 +342,17 @@ export function startAutoBackup(): () => void {
 
 export async function clearAllData(): Promise<void> {
   const extra = EXTRA_TABLES.map((n) => db.table(n));
-  await db.transaction('rw', [db.projects, db.tasks, db.goals, db.notes, db.timeEntries, db.savedViews, ...extra], async () => {
-    await Promise.all([db.projects.clear(), db.tasks.clear(), db.goals.clear(), db.notes.clear(), db.timeEntries.clear(), db.savedViews.clear(), ...extra.map((t) => t.clear())]);
+  await db.transaction('rw', [db.projects, db.tasks, db.goals, db.notes, db.timeEntries, db.savedViews, db.blobs, ...extra], async () => {
+    await Promise.all([
+      db.projects.clear(),
+      db.tasks.clear(),
+      db.goals.clear(),
+      db.notes.clear(),
+      db.timeEntries.clear(),
+      db.savedViews.clear(),
+      db.blobs.clear(),
+      ...extra.map((t) => t.clear()),
+    ]);
   });
 }
 

@@ -110,12 +110,106 @@ export function appendLine(content: string, line: string): string {
   return body ? `${body}\n${line}\n` : `${line}\n`;
 }
 
-/** Wraps @mentions in rendered note HTML so they stand out (text nodes only, never inside tags). */
+const SKIP_MENTION_TAGS = new Set(['CODE', 'PRE', 'A', 'SCRIPT', 'STYLE']);
+
+/**
+ * Wraps @mentions in rendered note HTML so they stand out.
+ * Walks DOM text nodes when available (never mutating HTML tags or attributes), with a
+ * quote-aware HTML tokenizer fallback for non-DOM environments.
+ */
 export function highlightMentions(html: string, people: Who[]): string {
   const re = mentionRegex(people);
-  if (!re) return html;
-  return html.replace(/>([^<]+)</g, (whole, text: string) => {
-    if (!text.includes('@')) return whole;
-    return `>${text.replace(re, (m: string, name: string) => m.replace(`@${name}`, `<span class="orbit-mention">@${name}</span>`))}<`;
-  });
+  if (!re || !html.includes('@')) return html;
+
+  if (typeof document !== 'undefined') {
+    const tpl = document.createElement('template');
+    tpl.innerHTML = html;
+    const walker = document.createTreeWalker(tpl.content, NodeFilter.SHOW_TEXT);
+    const nodes: Text[] = [];
+    let cur = walker.nextNode();
+    while (cur) {
+      let skip = false;
+      let parent = cur.parentElement;
+      while (parent) {
+        if (SKIP_MENTION_TAGS.has(parent.tagName)) {
+          skip = true;
+          break;
+        }
+        parent = parent.parentElement;
+      }
+      if (!skip && cur.nodeValue?.includes('@')) nodes.push(cur as Text);
+      cur = walker.nextNode();
+    }
+    for (const node of nodes) {
+      const text = node.nodeValue ?? '';
+      re.lastIndex = 0;
+      const frag = document.createDocumentFragment();
+      let last = 0;
+      let match: RegExpExecArray | null;
+      while ((match = re.exec(text)) !== null) {
+        const full = match[0];
+        const name = match[1];
+        const atOffset = full.lastIndexOf(`@${name}`);
+        const mentionStart = match.index + atOffset;
+        if (mentionStart > last) frag.appendChild(document.createTextNode(text.slice(last, mentionStart)));
+        const span = document.createElement('span');
+        span.className = 'orbit-mention';
+        span.textContent = `@${name}`;
+        frag.appendChild(span);
+        last = mentionStart + 1 + name.length;
+      }
+      if (last === 0) continue;
+      if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
+      node.parentNode?.replaceChild(frag, node);
+    }
+    return tpl.innerHTML;
+  }
+
+  // Pure-JS quote-aware tokenizer fallback (for Node tests without DOM).
+  let out = '';
+  let i = 0;
+  let skipDepth = 0;
+  const replaceText = (segment: string): string => {
+    if (!segment.includes('@') || skipDepth > 0) return segment;
+    re.lastIndex = 0;
+    return segment.replace(re, (m: string, name: string) => {
+      const idx = m.lastIndexOf(`@${name}`);
+      return `${m.slice(0, idx)}<span class="orbit-mention">@${name}</span>${m.slice(idx + 1 + name.length)}`;
+    });
+  };
+  while (i < html.length) {
+    const lt = html.indexOf('<', i);
+    if (lt === -1) {
+      out += replaceText(html.slice(i));
+      break;
+    }
+    if (lt > i) out += replaceText(html.slice(i, lt));
+    // Scan tag respecting single/double-quoted attribute values so `>` inside attributes is ignored.
+    let j = lt + 1;
+    let quote: string | null = null;
+    while (j < html.length) {
+      const ch = html[j];
+      if (quote) {
+        if (ch === quote) quote = null;
+      } else if (ch === '"' || ch === "'") {
+        quote = ch;
+      } else if (ch === '>') {
+        j += 1;
+        break;
+      }
+      j += 1;
+    }
+    const tag = html.slice(lt, j);
+    const mTag = /^<\s*(\/)?\s*([a-zA-Z0-9]+)/.exec(tag);
+    if (mTag) {
+      const name = mTag[2].toUpperCase();
+      if (SKIP_MENTION_TAGS.has(name)) {
+        if (mTag[1]) skipDepth = Math.max(0, skipDepth - 1);
+        else if (!tag.endsWith('/>')) skipDepth += 1;
+      }
+    }
+    out += tag;
+    i = j;
+  }
+  return out;
 }

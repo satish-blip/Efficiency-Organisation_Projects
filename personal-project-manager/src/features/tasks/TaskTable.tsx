@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { addDays, nextMonday } from 'date-fns';
 import { ArrowDown, ArrowUp, CalendarDays, Check, ChevronDown, ChevronRight, CircleDot, Columns3, Copy, Flag, Folder, GripVertical, Link2, Maximize2, Plus, Trash2, X } from 'lucide-react';
@@ -74,12 +74,27 @@ async function reschedule(ids: string[], due: (t: Task) => string | null, label:
   toast(`Rescheduled ${pluralize(before.length, 'task')}`, { tone: 'success', description: label, action: { label: 'Undo', onClick: () => void db.tasks.bulkPut(before) } });
 }
 
+const GROUP_PAGE_SIZE = 100;
+
+function useIsDesktopViewport(): boolean {
+  const [desktop, setDesktop] = useState(() => (typeof window === 'undefined' ? true : window.matchMedia('(min-width: 640px)').matches));
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 640px)');
+    const onChange = () => setDesktop(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+  return desktop;
+}
+
 export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sort: TaskSort; onSort: (s: TaskSort) => void; groupBy: GroupBy }) {
+  const isDesktopView = useIsDesktopViewport();
   const { projects, projectById, taskById, goals } = useWorkspace();
   const goalById = useMemo(() => new Map(goals.map((g) => [g.id, g])), [goals]);
   const [visible, setVisible] = usePersistentState<ColumnId[]>('table-columns', DEFAULT_VISIBLE);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const [groupLimits, setGroupLimits] = useState<Record<string, number>>({});
   // The group header already names the project, so the column would only repeat it.
   const teamMode = useSettings((s) => s.teamMode);
   const team = useTeam();
@@ -253,37 +268,52 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
                     </span>
                   </div>
                 )}
-                <AnimatePresence initial={false}>
-                  {!isCollapsed && (
-                    <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.18 }} className="overflow-hidden">
-                      {g.tasks.map((t) => (
+                {!isCollapsed && (() => {
+                  const limit = groupLimits[g.key] ?? GROUP_PAGE_SIZE;
+                  const shownTasks = g.tasks.length > limit ? g.tasks.slice(0, limit) : g.tasks;
+                  const remaining = g.tasks.length - shownTasks.length;
+                  const rowsNode = (
+                    <>
+                      {shownTasks.map((t) => (
                         <div key={t.id}>
-                        <MobileTaskRow task={t} color={g.color} />
-                        <div data-drag-preview className={cn('group grid h-10 max-sm:hidden items-stretch border-b bg-card text-sm transition-colors hover:bg-accent/30', selected.has(t.id) && 'bg-primary/5')} style={{ gridTemplateColumns: template }}>
-                          <div className="relative flex items-center justify-center gap-0.5">
-                            <span className="absolute inset-y-0 left-0 w-[3px]" style={{ background: g.color }} />
-                            <span {...draggableProps({ kind: 'task', id: t.id, label: t.title })} className="cursor-grab rounded p-0.5 text-muted-foreground/40 hover:bg-accent hover:text-foreground active:cursor-grabbing" role="img" aria-label={`Drag ${t.title}`} title="Drag to another group, a project in the sidebar, or the dock">
-                              <GripVertical className="size-3.5" />
-                            </span>
-                            <Checkbox checked={selected.has(t.id)} onCheckedChange={() => toggle(t.id)} aria-label={`Select ${t.title}`} />
-                          </div>
-                          <div className="flex min-w-0 items-center gap-1.5 border-r pr-2">
-                            <TitleCell task={t} onOpen={() => openTask(t.id)} />
-                            <TaskMarkers task={t} />
-                            {t.dependencies.length > 0 && <span className="shrink-0 rounded bg-muted px-1 text-[0.65rem] text-muted-foreground" title="Dependencies">⛓ {t.dependencies.length}</span>}
-                            <button onClick={() => openTask(t.id)} className="shrink-0 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-foreground group-hover:opacity-100 group-focus-within:opacity-100 focus:opacity-100 cursor-pointer" aria-label={`Open ${t.title}`} title="Open all details">
-                              <Maximize2 className="size-3.5" />
-                            </button>
-                          </div>
-                          {cols.map((c) => (
-                            <div key={c.id} className="min-w-0 border-r">
-                              {cell(c, t)}
+                          {!isDesktopView ? (
+                            <MobileTaskRow task={t} color={g.color} />
+                          ) : (
+                            <div data-drag-preview className={cn('group grid h-10 items-stretch border-b bg-card text-sm transition-colors hover:bg-accent/30', selected.has(t.id) && 'bg-primary/5')} style={{ gridTemplateColumns: template }}>
+                              <div className="relative flex items-center justify-center gap-0.5">
+                                <span className="absolute inset-y-0 left-0 w-[3px]" style={{ background: g.color }} />
+                                <span {...draggableProps({ kind: 'task', id: t.id, label: t.title })} className="cursor-grab rounded p-0.5 text-muted-foreground/40 hover:bg-accent hover:text-foreground active:cursor-grabbing" role="img" aria-label={`Drag ${t.title}`} title="Drag to another group, a project in the sidebar, or the dock">
+                                  <GripVertical className="size-3.5" />
+                                </span>
+                                <Checkbox checked={selected.has(t.id)} onCheckedChange={() => toggle(t.id)} aria-label={`Select ${t.title}`} />
+                              </div>
+                              <div className="flex min-w-0 items-center gap-1.5 border-r pr-2">
+                                <TitleCell task={t} onOpen={() => openTask(t.id)} />
+                                <TaskMarkers task={t} />
+                                {t.dependencies.length > 0 && <span className="shrink-0 rounded bg-muted px-1 text-[0.65rem] text-muted-foreground" title="Dependencies">⛓ {t.dependencies.length}</span>}
+                                <button onClick={() => openTask(t.id)} className="shrink-0 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-foreground group-hover:opacity-100 group-focus-within:opacity-100 focus:opacity-100 cursor-pointer" aria-label={`Open ${t.title}`} title="Open all details">
+                                  <Maximize2 className="size-3.5" />
+                                </button>
+                              </div>
+                              {cols.map((c) => (
+                                <div key={c.id} className="min-w-0 border-r">
+                                  {cell(c, t)}
+                                </div>
+                              ))}
+                              <div aria-hidden />
                             </div>
-                          ))}
-                          <div aria-hidden />
-                        </div>
+                          )}
                         </div>
                       ))}
+                      {remaining > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setGroupLimits((m) => ({ ...m, [g.key]: limit + GROUP_PAGE_SIZE }))}
+                          className="flex h-9 w-full items-center justify-center gap-1.5 border-b bg-muted/20 px-4 text-xs font-medium text-primary transition-colors hover:bg-accent/40 cursor-pointer"
+                        >
+                          Show {Math.min(GROUP_PAGE_SIZE, remaining)} more ({remaining} remaining)
+                        </button>
+                      )}
                       {/* Add right where the tasks are: the new task lands in this group. */}
                       <button
                         onClick={() => openQuickAdd({ ...g.defaults })}
@@ -291,9 +321,15 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
                       >
                         <Plus className="size-3.5" /> Add task{groupBy === 'project' && g.key !== 'none' ? ` to ${g.label.replace(/^Goal · /, '')}` : ''}
                       </button>
+                    </>
+                  );
+                  if (g.tasks.length > 50) return <div>{rowsNode}</div>;
+                  return (
+                    <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.18 }} className="overflow-hidden">
+                      {rowsNode}
                     </motion.div>
-                  )}
-                </AnimatePresence>
+                  );
+                })()}
               </GroupDrop>
             );
           })}

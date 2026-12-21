@@ -90,7 +90,19 @@ export function GanttChart({
     else await addTaskDependency(target, l.id);
   };
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [scrollTop, setScrollTop] = useState(0);
+  const [viewportH, setViewportH] = useState(600);
   const px = PX_PER_DAY[zoom];
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    setViewportH(el.clientHeight || 600);
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => setViewportH(el.clientHeight || 600));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   const scheduled = useMemo(() => tasks.filter((t) => t.dueDate || t.startDate), [tasks]);
   // Critical path per project, over remaining (open) work.
@@ -175,6 +187,9 @@ export function GanttChart({
         : eachMonthOfInterval({ start: rangeStart, end: rangeEnd }).map((d) => ({ d, days: differenceInCalendarDays(endOfMonth(d), d) + 1, label: format(d, zoom === 'quarter' ? 'MMM' : 'MMM'), weekend: false }));
 
   const rowIndex = new Map(rows.map((r, i) => [r.id, i]));
+  const visibleStart = Math.max(0, Math.floor((scrollTop - HEADER) / ROW) - 8);
+  const visibleEnd = Math.min(rows.length, Math.ceil((scrollTop + viewportH) / ROW) + 8);
+  const visibleRows = rows.slice(visibleStart, visibleEnd);
 
   const onPointerDown = (e: React.PointerEvent, id: string, mode: 'move' | 'resize' | 'start', project = false) => {
     e.stopPropagation();
@@ -278,7 +293,7 @@ export function GanttChart({
       </div>
 
       <div className="overflow-hidden rounded-xl border bg-card shadow-[var(--shadow-soft)]">
-        <div ref={scrollRef} className="relative max-h-[calc(100dvh-260px)] min-h-[300px] overflow-auto" onPointerMove={onPointerMove} onPointerUp={() => void onPointerUp()}>
+        <div ref={scrollRef} onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)} className="relative max-h-[calc(100dvh-260px)] min-h-[300px] overflow-auto" onPointerMove={onPointerMove} onPointerUp={() => void onPointerUp()}>
           <div className="relative" style={{ width: LEFT + width, height: HEADER + rows.length * ROW }}>
             {/* Header */}
             <div className="sticky top-0 z-20 flex" style={{ height: HEADER }}>
@@ -325,6 +340,7 @@ export function GanttChart({
                     const fromIdx = rowIndex.get(dep);
                     const toIdx = rowIndex.get(r.id);
                     if (fromIdx === undefined || toIdx === undefined) return null;
+                    if ((fromIdx < visibleStart && toIdx < visibleStart) || (fromIdx >= visibleEnd && toIdx >= visibleEnd)) return null;
                     const from = barGeom(rows[fromIdx]);
                     const to = barGeom(r);
                     const x1 = from.left + from.width;
@@ -340,8 +356,9 @@ export function GanttChart({
               </svg>
             )}
 
-            {/* Rows */}
-            {rows.map((r, i) => {
+            {/* Rows (vertically virtualized) */}
+            {visibleRows.map((r, offset) => {
+              const i = visibleStart + offset;
               const top = HEADER + i * ROW;
               const g = r.start && r.end ? barGeom(r) : null;
               const t = r.task;

@@ -10,8 +10,8 @@ marked.setOptions({ gfm: true, breaks: false });
 
 /** Links may go to web pages, mail, or a place in the page; never data:, javascript: or other schemes. */
 const SAFE_HREF = /^(?:https?:|mailto:|#|\/|\.{0,2}\/)/i;
-/** Only pictures stored inside the note load. Remote images would tell their server who read the note and when. */
-const SAFE_IMG = /^data:image\/(?:png|jpe?g|gif|webp|avif);base64,/i;
+/** Only pictures stored inside the note (inline data: or out-of-line orbit-blob://) load. Remote images would tell their server who read the note and when. */
+const SAFE_IMG = /^(?:data:image\/(?:png|jpe?g|gif|webp|avif);base64,|orbit-blob:\/\/[a-z0-9-]+$)/i;
 
 DOMPurify.addHook('afterSanitizeAttributes', (node) => {
   if (node.tagName === 'A') {
@@ -60,15 +60,32 @@ export function toggleTaskItem(source: string, n: number): string {
   });
 }
 
-/** Count open and done checklist items. */
+/** Count open and done checklist items (skips huge inline base64 lines). */
 export function checklistStats(source: string): { done: number; total: number } {
-  const all = source.match(/^\s*(?:[-*+]|\d+\.)\s+\[( |x|X)\]/gm) ?? [];
-  return { total: all.length, done: all.filter((x) => /\[(x|X)\]/.test(x)).length };
+  if (!source.includes('[')) return { done: 0, total: 0 };
+  let total = 0;
+  let done = 0;
+  const lines = source.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (line.length > 2000 && line.includes('data:image/')) continue;
+    const m = /^\s*(?:[-*+]|\d+\.)\s+\[( |x|X)\]/.exec(line);
+    if (m) {
+      total += 1;
+      if (m[1] !== ' ') done += 1;
+    }
+  }
+  return { total, done };
 }
 
-/** Plain-text excerpt for search results and cards. */
+/** Plain-text excerpt for search results and cards (fast even when notes contain large inline base64 images). */
 export function excerpt(source: string, length = 140): string {
-  return source
+  // Strip inline base64 images cheaply before regex work, and cap scanned prefix.
+  const stripped = source.includes('data:image/')
+    ? source.replace(/!\[[^\]]*\]\(data:image\/[^)]+\)/g, ' ')
+    : source;
+  return stripped
+    .slice(0, Math.max(length * 6, 800))
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')

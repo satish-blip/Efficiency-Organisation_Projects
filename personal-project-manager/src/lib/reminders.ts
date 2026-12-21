@@ -113,14 +113,24 @@ export function upcoming(tasks: Task[], projects: Project[], progress: Parameter
 
 export function useReminders() {
   const { tasks, projects, progress, loaded } = useWorkspace();
+
+  // Sync the desktop reminder schedule only when data changes (not on every 20-second tick).
+  useEffect(() => {
+    if (!loaded || !isDesktop) return;
+    void scheduleReminders(upcoming(tasks, projects, progress, new Date()));
+  }, [tasks, projects, progress, loaded]);
+
   useEffect(() => {
     if (!loaded) return;
+    const remindedTasks = tasks.filter((x) => x.status !== 'done' && !!x.reminderAt);
+    const remindedProjects = projects.filter((x) => !['completed', 'cancelled'].includes(x.status) && !!x.reminderAt);
+    let lastDay = format(new Date(), 'yyyy-MM-dd');
     const check = () => {
       const now = new Date();
       const stamp = localStamp(now);
       const fired = readFired();
-      const t = due(tasks.filter((x) => x.status !== 'done'), stamp, fired) as Task[];
-      const p = due(projects.filter((x) => !['completed', 'cancelled'].includes(x.status)), stamp, fired) as Project[];
+      const t = due(remindedTasks, stamp, fired) as Task[];
+      const p = due(remindedProjects, stamp, fired) as Project[];
       if (t.length || p.length) {
         markFired([...t, ...p].map((x) => `${x.id}@${x.reminderAt}`));
         const all = [...t.map((x) => ({ title: x.title, open: () => openTask(x.id), kind: 'Task' })), ...p.map((x) => ({ title: x.name, open: () => navigate('projects', x.id), kind: 'Project' }))];
@@ -136,6 +146,10 @@ export function useReminders() {
       // The morning briefing, once a day at the chosen time.
       const s = getSettings();
       const today = format(now, 'yyyy-MM-dd');
+      if (today !== lastDay) {
+        lastDay = today;
+        if (isDesktop) void scheduleReminders(upcoming(tasks, projects, progress, now));
+      }
       let shownToday = false;
       try {
         shownToday = localStorage.getItem(BRIEFING_KEY) === today;
@@ -147,7 +161,6 @@ export function useReminders() {
         const b = buildBriefing(tasks, projects, progress, s.dailyHours, now);
         if (!isDesktop) void notify('Your day in SS', briefingSummary(b), 'orbit-briefing', () => navigate('briefing'));
       }
-      if (isDesktop) void scheduleReminders(upcoming(tasks, projects, progress, now));
     };
     check();
     const id = setInterval(check, 20_000);

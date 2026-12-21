@@ -2,6 +2,9 @@
 import { createStore, useStore } from './createStore';
 import { DESIGN_STORAGE_KEY, DESIGN_THEMES } from '@/lib/designThemes';
 import { isLayout, type LayoutId } from '@/lib/layouts';
+import { isDesktop } from '@/lib/desktop';
+
+declare const __STANDALONE__: boolean;
 
 export type ThemePreference = 'light' | 'dark' | 'system';
 
@@ -55,6 +58,10 @@ export interface Settings {
   activeMinutesTarget: number;
   /** Body weight in kg, only used to estimate calories burned (0 = not set). */
   weightKg: number;
+  /** Allow loading remote Google Fonts for non-Classic themes (off by default on desktop/standalone for privacy). */
+  remoteFonts: boolean;
+  /** Check GitHub Releases once a day for newer desktop versions. */
+  autoCheckUpdates: boolean;
 }
 
 const KEY = 'orbit:settings';
@@ -90,6 +97,8 @@ export const DEFAULT_SETTINGS: Settings = {
   proteinTarget: 0,
   activeMinutesTarget: 150,
   weightKg: 0,
+  remoteFonts: !(isDesktop || (typeof __STANDALONE__ !== 'undefined' && __STANDALONE__)),
+  autoCheckUpdates: true,
 };
 
 export function readDesign(): string {
@@ -141,7 +150,7 @@ export function applyTheme(pref: ThemePreference): void {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#111113' : '#ffffff');
 }
 
-/** Apply a design theme: sets <html data-design> and loads the theme's web fonts once. */
+/** Apply a design theme: sets <html data-design> and optionally loads the theme's web fonts. */
 export function applyDesign(id: string): void {
   const root = document.documentElement;
   const theme = DESIGN_THEMES.find((t) => t.id === id);
@@ -150,6 +159,10 @@ export function applyDesign(id: string): void {
     return;
   }
   root.setAttribute('data-design', theme.id);
+  if (!getSettings().remoteFonts) {
+    document.querySelectorAll('link[id^="eo-font-"]').forEach((el) => el.remove());
+    return;
+  }
   if (theme.fonts && !document.getElementById(`eo-font-${theme.id}`)) {
     const link = document.createElement('link');
     link.id = `eo-font-${theme.id}`;

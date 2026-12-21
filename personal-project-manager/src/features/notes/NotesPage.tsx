@@ -37,6 +37,8 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
   const taskTitle = useMemo(() => new Map(tasks.map((t) => [t.id, t.title])), [tasks]);
   const [query, setQuery] = useState('');
   const [type, setType] = useState<NoteType | 'all'>('all');
+  const [noteLimit, setNoteLimit] = useState(60);
+  const loadMoreRef = useRef<HTMLDivElement>(null);
 
   const list = useMemo(() => {
     const q = query.toLowerCase();
@@ -44,6 +46,22 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
       .filter((n) => (type === 'all' || n.type === type) && (!q || `${n.title} ${n.content} ${n.tags.join(' ')}`.toLowerCase().includes(q)))
       .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt.localeCompare(a.updatedAt));
   }, [notes, query, type]);
+
+  useEffect(() => {
+    setNoteLimit(60);
+  }, [query, type]);
+
+  const shownNotes = list.length > noteLimit ? list.slice(0, noteLimit) : list;
+
+  useEffect(() => {
+    const el = loadMoreRef.current;
+    if (!el || shownNotes.length >= list.length || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) setNoteLimit((n) => n + 60);
+    }, { rootMargin: '200px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [shownNotes.length, list.length]);
 
   useEffect(() => {
     if (!noteId && list.length && window.matchMedia('(min-width: 1024px)').matches) navigate('notes', list[0].id);
@@ -93,7 +111,7 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
           <div className="flex-1 overflow-y-auto p-1.5">
             <AddRow label="New note" onClick={() => void create()} className="mb-0.5 rounded-lg px-3" />
             {list.length === 0 && <p className="p-4 text-center text-xs text-muted-foreground">No notes found.</p>}
-            {list.map((n) => {
+            {shownNotes.map((n) => {
               const c = checklistStats(n.content);
               const p = n.projectId ? projectById.get(n.projectId) : undefined;
               const goal = !p && n.goalId ? goals.find((g) => g.id === n.goalId) : undefined;
@@ -145,6 +163,13 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
                 </button>
               );
             })}
+            {shownNotes.length < list.length && (
+              <div ref={loadMoreRef} className="p-2 text-center">
+                <button type="button" onClick={() => setNoteLimit((n) => n + 60)} className="text-xs font-medium text-primary hover:underline cursor-pointer">
+                  Load more ({list.length - shownNotes.length} remaining)
+                </button>
+              </div>
+            )}
           </div>
         </Card>
 

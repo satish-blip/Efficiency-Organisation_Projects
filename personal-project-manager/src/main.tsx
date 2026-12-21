@@ -5,7 +5,7 @@ import App from './App';
 import { DataProvider } from '@/hooks/useData';
 import { db, initDatabase } from '@/db/database';
 import { downloadJSONBackup, exportBackup, importBackup, readLatestSnapshot, readLatestSnapshotRaw, startAutoBackup, writeSnapshot } from '@/db/backup';
-import { APP_VERSION, checkForUpdate, isDesktop, keepPreUpdateCopy, markVersionStarted, newestNativeBackup, thisDevice, desktopOS, openReleasePage, writeNativeBackup } from '@/lib/desktop';
+import { APP_VERSION, checkForUpdate, isDesktop, keepPreUpdateCopy, markVersionStarted, newestNativeBackup, newestNativeBackupRaw, thisDevice, desktopOS, openReleasePage, writeNativeBackup } from '@/lib/desktop';
 import { backupNudgeDue, initFolderBackup, resumeFolderBackup } from '@/lib/folderBackup';
 import { seedSampleData } from '@/db/seed';
 import { applyDesign, applyTheme, getSettings, readDesign, settingsStore, updateSettings } from '@/store/settings';
@@ -34,7 +34,9 @@ async function bootstrap() {
   }
 
   // A new version: keep the last snapshot the previous version wrote before anything else runs.
-  const updatedFrom = await keepPreUpdateCopy(readLatestSnapshotRaw());
+  // On desktop, fall back to the newest disk backup when LocalStorage exceeded its 5 MB quota.
+  const preUpdateSource = (isDesktop ? await newestNativeBackupRaw() : null) ?? readLatestSnapshotRaw();
+  const updatedFrom = await keepPreUpdateCopy(preUpdateSource);
 
   await initDatabase();
   let restoredFromMac: string | null = null;
@@ -106,8 +108,9 @@ async function bootstrap() {
     if (updatedFrom) {
       toast(`SS updated to ${APP_VERSION}`, { description: `All your data came across. A copy from before the update is in Settings › Backups on ${thisDevice}.`, tone: 'success' });
     }
-    // A newer Mac release on GitHub: say so once a day at most, never install on its own.
+    // A newer desktop release on GitHub: say so once a day at most, never install on its own (can be disabled in Settings).
     const askUpdate = async () => {
+      if (!getSettings().autoCheckUpdates) return;
       const next = await checkForUpdate();
       if (!next) return;
       toast(`SS ${next.version} is available`, {

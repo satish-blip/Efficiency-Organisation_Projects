@@ -33,24 +33,37 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const timeEntries = useLiveQuery(() => db.timeEntries.toArray(), []);
   const savedViews = useLiveQuery(() => db.savedViews.toArray(), []);
 
-  const value = useMemo<Workspace>(() => {
-    const p = projects ?? [];
-    const t = tasks ?? [];
-    return {
+  const sortedProjects = useMemo(() => [...(projects ?? [])].sort((a, b) => a.name.localeCompare(b.name)), [projects]);
+  const taskList = useMemo(() => tasks ?? [], [tasks]);
+  const projectById = useMemo(() => new Map(sortedProjects.map((x) => [x.id, x])), [sortedProjects]);
+  const taskById = useMemo(() => new Map(taskList.map((x) => [x.id, x])), [taskList]);
+  const progress = useMemo(() => projectProgressMap(sortedProjects, taskList), [sortedProjects, taskList]);
+  const tags = useMemo(
+    () => Array.from(new Set([...taskList.flatMap((x) => x.tags), ...sortedProjects.flatMap((x) => x.tags)])).sort(),
+    [sortedProjects, taskList],
+  );
+  const owners = useMemo(
+    () => Array.from(new Set([...taskList.map((x) => x.owner), ...sortedProjects.map((x) => x.owner)].filter(Boolean))).sort(),
+    [sortedProjects, taskList],
+  );
+
+  const value = useMemo<Workspace>(
+    () => ({
       loaded: !!(projects && tasks && goals && notes && timeEntries && savedViews),
-      projects: [...p].sort((a, b) => a.name.localeCompare(b.name)),
-      tasks: t,
+      projects: sortedProjects,
+      tasks: taskList,
       goals: goals ?? [],
       notes: notes ?? [],
       timeEntries: timeEntries ?? [],
       savedViews: savedViews ?? [],
-      projectById: new Map(p.map((x) => [x.id, x])),
-      taskById: new Map(t.map((x) => [x.id, x])),
-      progress: projectProgressMap(p, t),
-      tags: Array.from(new Set([...t.flatMap((x) => x.tags), ...p.flatMap((x) => x.tags)])).sort(),
-      owners: Array.from(new Set([...t.map((x) => x.owner), ...p.map((x) => x.owner)].filter(Boolean))).sort(),
-    };
-  }, [projects, tasks, goals, notes, timeEntries, savedViews]);
+      projectById,
+      taskById,
+      progress,
+      tags,
+      owners,
+    }),
+    [projects, tasks, goals, notes, timeEntries, savedViews, sortedProjects, taskList, projectById, taskById, progress, tags, owners],
+  );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -127,14 +127,20 @@ export function buildBriefing(tasks: Task[], projects: Project[], progress: Map<
   }
   upcoming.sort((a, b) => a.date.getTime() - b.date.getTime());
 
+  // Single O(T_open) pass to count overdue Critical/High tasks per project instead of O(P × T_open).
+  const overdueUrgentByProject = new Map<string, number>();
+  for (let i = 0; i < open.length; i++) {
+    const t = open[i];
+    if (!t.projectId || (t.priority !== 'critical' && t.priority !== 'high')) continue;
+    const d = parseDate(t.dueDate);
+    if (d && d < today) overdueUrgentByProject.set(t.projectId, (overdueUrgentByProject.get(t.projectId) ?? 0) + 1);
+  }
+
   const atRisk: Briefing['atRisk'] = [];
   for (const p of projects) {
     if (!isActiveProject(p)) continue;
     const actual = progress.get(p.id) ?? 0;
-    const overdueUrgent = open.filter((t) => {
-      const d = parseDate(t.dueDate);
-      return t.projectId === p.id && (t.priority === 'critical' || t.priority === 'high') && !!d && d < today;
-    }).length;
+    const overdueUrgent = overdueUrgentByProject.get(p.id) ?? 0;
     const s = parseDate(p.startDate);
     const e = parseDate(p.endDate);
     let expected: number | null = null;

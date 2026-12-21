@@ -38,7 +38,7 @@ import { toast } from '@/store/toast';
 import { useWorkspace } from '@/hooks/useData';
 import type { BackupFile } from '@/types/models';
 import { useMinimalisticMode } from '@/lib/minimalMode';
-import { desktopOS, fileManager, isDesktop, thisDevice, loginItem, listNativeBackups, nativeBackupSavedAt, openBackupFolder, readNativeBackup, writeNativeBackup, type NativeBackupFile } from '@/lib/desktop';
+import { clearNativeBackups, desktopOS, fileManager, isDesktop, thisDevice, loginItem, listNativeBackups, nativeBackupSavedAt, openBackupFolder, readNativeBackup, writeNativeBackup, type NativeBackupFile } from '@/lib/desktop';
 import { chooseBackupFolder, listFolderFiles, readFolderFile, resumeFolderBackup, stopFolderBackup, useFolderBackup, writeFolderBackup, type FolderFile } from '@/lib/folderBackup';
 import { restoreTeamOSLocal, undoTeamOSRestore } from '@/lib/teamos';
 
@@ -278,6 +278,7 @@ export function SettingsPage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<BackupFile | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [alsoClearDiskBackups, setAlsoClearDiskBackups] = useState(false);
   const [snapshots, setSnapshots] = useState(listSnapshots());
   const [storage, setStorage] = useState<{ usage: number; quota: number; persisted: boolean } | null>(null);
   const install = useInstallPrompt();
@@ -335,6 +336,9 @@ export function SettingsPage() {
           <p className="mb-2 text-[0.72rem] text-muted-foreground">Colours and type. Classic is SS's original look. Your choice is shared with the other tools on this site in this browser.</p>
           <DesignPicker value={s.design} onChange={(design) => updateSettings({ design })} all={s.advanced} />
         </div>
+        <Row label="Load theme web fonts" hint="Non-Classic themes can fetch fonts from Google Fonts. Off by default in the desktop and standalone apps so nothing leaves your device.">
+          <Switch checked={s.remoteFonts} onCheckedChange={(remoteFonts) => updateSettings({ remoteFonts })} aria-label="Load theme web fonts" />
+        </Row>
         <Row label="Light or dark">
           <Segmented<ThemePreference>
             value={s.theme}
@@ -456,6 +460,11 @@ export function SettingsPage() {
           </Button>
         </Row>
         {isDesktop && <LoginItemRow />}
+        {isDesktop && (
+          <Row label="Check for desktop updates" hint="Checks GitHub Releases once a day and shows a Download button when a newer version is out. Turn off for a strictly offline desktop app.">
+            <Switch checked={s.autoCheckUpdates} onCheckedChange={(autoCheckUpdates) => updateSettings({ autoCheckUpdates })} aria-label="Check for desktop updates" />
+          </Row>
+        )}
         <Row label="Morning briefing" hint="A notification with today's plan at this time. Click it to open the Briefing.">
           <Switch checked={s.briefingNotify} onCheckedChange={(c) => updateSettings({ briefingNotify: c })} aria-label="Morning briefing notification" />
           <Input type="time" value={s.briefingTime} onChange={(e) => e.target.value && updateSettings({ briefingTime: e.target.value })} className="w-28" aria-label="Briefing time" />
@@ -593,12 +602,23 @@ export function SettingsPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={confirmClear} onOpenChange={setConfirmClear}>
+      <Dialog open={confirmClear} onOpenChange={(o) => { setConfirmClear(o); if (!o) setAlsoClearDiskBackups(false); }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Delete all data?</DialogTitle>
             <DialogDescription>A snapshot is saved first, so you can restore it from Data & backups.</DialogDescription>
           </DialogHeader>
+          {isDesktop && (
+            <label className="flex items-start gap-2.5 px-5 pb-3 text-xs text-muted-foreground cursor-pointer">
+              <input
+                type="checkbox"
+                checked={alsoClearDiskBackups}
+                onChange={(e) => setAlsoClearDiskBackups(e.target.checked)}
+                className="mt-0.5 accent-[var(--destructive)]"
+              />
+              <span>Also delete all backup files saved on {thisDevice} (cannot be undone; prevents deleted data from being restored later).</span>
+            </label>
+          )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setConfirmClear(false)}>
               Cancel
@@ -607,10 +627,12 @@ export function SettingsPage() {
               variant="destructive"
               onClick={async () => {
                 await startFresh();
+                if (isDesktop && alsoClearDiskBackups) await clearNativeBackups();
                 updateSettings({ sampleData: false });
                 setSnapshots(listSnapshots());
                 setConfirmClear(false);
-                toast('All data deleted', { description: 'A snapshot was kept in backups.' });
+                setAlsoClearDiskBackups(false);
+                toast('All data deleted', { description: alsoClearDiskBackups ? `Local data and backup files on ${thisDevice} were removed.` : 'A snapshot was kept in backups.' });
               }}
             >
               Delete everything

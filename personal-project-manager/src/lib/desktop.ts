@@ -74,17 +74,22 @@ export function markVersionStarted(): void {
   }
 }
 
-/** The daily backup file on the Mac's disk. No-op in a browser. */
-export async function writeNativeBackup(backup: () => Promise<unknown>): Promise<boolean> {
+/** The daily backup file on the device's disk. Accepts a backup factory or pre-serialised JSON. No-op in a browser. */
+export async function writeNativeBackup(backup: (() => Promise<unknown>) | string): Promise<boolean> {
   if (!isDesktop) return false;
   try {
-    const json = JSON.stringify(await backup());
+    const json = typeof backup === 'string' ? backup : JSON.stringify(await backup());
     await invoke('save_backup', { kind: 'daily', label: format(new Date(), 'yyyy-MM-dd'), json });
     localStorage.setItem(NATIVE_SAVED_KEY, new Date().toISOString());
     return true;
   } catch {
     return false;
   }
+}
+
+/** Delete all on-disk backup files and shown-reminder state. No-op in a browser. */
+export function clearNativeBackups(): Promise<number> {
+  return isDesktop ? invoke<number>('clear_backups') : Promise.resolve(0);
 }
 
 export function nativeBackupSavedAt(): string | null {
@@ -108,6 +113,18 @@ export function listNativeBackups(): Promise<NativeBackupFile[]> {
 
 export function readNativeBackup(name: string): Promise<string> {
   return invoke<string>('read_backup', { name });
+}
+
+/** Raw JSON string of the newest backup file on disk, for pre-update copies when LocalStorage is full. */
+export async function newestNativeBackupRaw(): Promise<string | null> {
+  if (!isDesktop) return null;
+  try {
+    const files = await listNativeBackups();
+    if (!files.length) return null;
+    return await readNativeBackup(files[0].name);
+  } catch {
+    return null;
+  }
 }
 
 /** The newest backup file on disk that holds data (daily or pre-update), parsed; null outside the app. */

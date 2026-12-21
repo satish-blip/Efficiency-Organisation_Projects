@@ -132,7 +132,7 @@ export async function stopFolderBackup(): Promise<void> {
 }
 
 /** Write today's file and prune old ones. Does nothing unless a folder is set and allowed. */
-export async function writeFolderBackup(backup: () => Promise<unknown>): Promise<boolean> {
+export async function writeFolderBackup(backup: (() => Promise<unknown>) | unknown): Promise<boolean> {
   if (!handle || (state.status !== 'on' && state.status !== 'error')) return false;
   try {
     if ((await handle.queryPermission({ mode: 'readwrite' })) !== 'granted') {
@@ -140,7 +140,8 @@ export async function writeFolderBackup(backup: () => Promise<unknown>): Promise
       return false;
     }
     const day = format(new Date(), 'yyyy-MM-dd');
-    await writeFile(handle, `${PREFIX}${day}.json`, JSON.stringify(await backup(), null, 2));
+    const data = typeof backup === 'function' ? await (backup as () => Promise<unknown>)() : backup;
+    await writeFile(handle, `${PREFIX}${day}.json`, JSON.stringify(data, null, 2));
     // Team OS keeps its data in this browser too: its copy goes in the same folder.
     const teamos = readTeamOS();
     if (teamos) await writeFile(handle, `${TEAMOS_PREFIX}${day}.json`, teamos);
