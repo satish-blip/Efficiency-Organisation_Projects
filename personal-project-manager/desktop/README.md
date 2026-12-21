@@ -56,10 +56,11 @@ These keep the promise "an update never loses data". The PR checklist should tic
 
 1. Raise `version` in `personal-project-manager/package.json` (for example 1.0.0 → 1.1.0) and
    rebuild the web app (`npm run build:all`) as usual. Merge.
-2. Tag the merge: `git tag orbit-v1.1.0 && git push origin orbit-v1.1.0`
-   (or create the release in GitHub with that tag).
+2. Either on GitHub: **Releases › Draft a new release**, type the tag `orbit-v1.1.0` (it is created
+   on publish, from `main`), give it a title and press **Publish release**. Or in a terminal:
+   `git tag orbit-v1.1.0 origin/main && git push origin orbit-v1.1.0`.
 3. The **Orbit Mac app** workflow builds a universal .dmg (Apple Silicon and Intel) and attaches it to
-   a GitHub Release. Within a day every installed Orbit offers it.
+   a GitHub Release (or adds it to the one you published; give it about 15 minutes). Within a day every installed Orbit offers it.
 
 Every pull request that touches Orbit also builds the app; the .dmg is under the run's **Artifacts**
 for trying before a release.

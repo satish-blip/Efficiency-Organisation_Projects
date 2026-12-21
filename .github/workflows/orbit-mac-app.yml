@@ -82,7 +82,13 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/orbit-v')
         env:
           GH_TOKEN: ${{ github.token }}
+        # The release may already exist (made on GitHub's Releases page, which also creates the tag):
+        # then only the .dmg is added to it.
         run: |
-          gh release create "$GITHUB_REF_NAME" "../${{ steps.dmg.outputs.file }}" \
-            --title "SS – Sundials and Sticks ${GITHUB_REF_NAME#orbit-v} for Mac" \
-            --notes "Download the .dmg, open it and drag SS into Applications (replace the old one when asked; if you still have the old Orbit app, you can delete it once SS opens with your data). Your data stays: it lives outside the app, and a copy is saved before the new version first opens."
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "../${{ steps.dmg.outputs.file }}" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "../${{ steps.dmg.outputs.file }}" \
+              --title "SS – Sundials and Sticks ${GITHUB_REF_NAME#orbit-v} for Mac" \
+              --notes "Download the .dmg, open it and drag SS into Applications (replace the old one when asked; if you still have the old Orbit app, you can delete it once SS opens with your data). Your data stays: it lives outside the app, and a copy is saved before the new version first opens."
+          fi
