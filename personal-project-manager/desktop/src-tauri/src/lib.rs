@@ -421,7 +421,8 @@ async fn install_app_update(app: AppHandle, state: tauri::State<'_, UpdateState>
             },
             move || {
                 let st = finish_app.state::<UpdateState>();
-                if let Ok(mut guard) = st.0.lock() {
+                let lock = st.0.lock();
+                if let Ok(mut guard) = lock {
                     guard.stage = "installing".into();
                 }
             },
