@@ -7,8 +7,10 @@ import { toggleTheme } from '@/hooks/useShortcuts';
 import { openQuickAdd, uiStore } from '@/store/ui';
 import { modKey } from '@/lib/utils';
 import { usingMemoryFallback } from '@/db/database';
+import { useMinimalisticMode } from '@/lib/minimalMode';
 
 export function Topbar() {
+  const [minimal, setMinimal] = useMinimalisticMode();
   return (
     <header className="glass sticky top-0 z-30 flex h-14 items-center gap-2 border-b px-3 sm:px-5">
       <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => uiStore.set({ mobileNavOpen: true })} aria-label="Open navigation">
@@ -32,6 +34,19 @@ export function Topbar() {
       )}
       <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
         <TimerWidget />
+        <Tooltip content="Minimalistic Mode (Alt+M)">
+          <button
+            type="button"
+            className="eo-mm-toggle !min-h-8 !text-xs"
+            data-eo-minimal-toggle
+            aria-pressed={minimal}
+            aria-label="Minimalistic Mode"
+            onClick={() => setMinimal(!minimal)}
+          >
+            <span className="eo-mm-l">Minimal</span>
+            <span className="eo-mm-s">{minimal ? 'On' : 'Off'}</span>
+          </button>
+        </Tooltip>
         <Tooltip content="Light / dark (Shift D)">
           <Button variant="ghost" size="icon" onClick={toggleTheme} aria-label="Toggle theme">
             <Sun className="hidden dark:block" />

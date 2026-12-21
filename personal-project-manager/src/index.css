@@ -108,6 +108,17 @@
   }
   ::selection { background: color-mix(in srgb, var(--primary) 25%, transparent); }
   :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  input[type='date'],
+  input[type='time'] {
+    display: inline-flex;
+    align-items: center;
+    line-height: normal;
+  }
+  input[type='date']::-webkit-date-and-time-value,
+  input[type='time']::-webkit-date-and-time-value {
+    margin: auto 0;
+    text-align: left;
+  }
   input[type='date']::-webkit-calendar-picker-indicator { opacity: 0.5; cursor: pointer; }
   .dark input[type='date']::-webkit-calendar-picker-indicator { filter: invert(1); }
 }

@@ -64,6 +64,12 @@ export interface Settings {
   autoCheckUpdates: boolean;
   /** Show a brief bottom-right toast whenever a keyboard shortcut is applied. */
   shortcutToasts: boolean;
+  /** Minimum future horizon (in years) displayed on the Timeline Gantt view. */
+  timelineHorizonYears: number;
+  /** Relative weight (f1, 0–100) of estimated time on Orbit dot size. */
+  orbitTimeWeight: number;
+  /** Relative weight (f2, 0–100) of criticality/urgency on Orbit dot size. */
+  orbitCriticalityWeight: number;
 }
 
 const KEY = 'orbit:settings';
@@ -102,6 +108,9 @@ export const DEFAULT_SETTINGS: Settings = {
   remoteFonts: !(isDesktop || (typeof __STANDALONE__ !== 'undefined' && __STANDALONE__)),
   autoCheckUpdates: true,
   shortcutToasts: true,
+  timelineHorizonYears: 2,
+  orbitTimeWeight: 50,
+  orbitCriticalityWeight: 50,
 };
 
 export function readDesign(): string {

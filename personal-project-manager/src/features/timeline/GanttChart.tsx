@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { addDays, differenceInCalendarDays, eachDayOfInterval, eachMonthOfInterval, eachQuarterOfInterval, eachWeekOfInterval, eachYearOfInterval, endOfMonth, endOfQuarter, endOfYear, format, max as maxDate, min as minDate, startOfDay, startOfMonth } from 'date-fns';
+import { addDays, addYears, differenceInCalendarDays, eachDayOfInterval, eachMonthOfInterval, eachQuarterOfInterval, eachWeekOfInterval, eachYearOfInterval, endOfMonth, endOfQuarter, endOfYear, format, max as maxDate, min as minDate, startOfDay, startOfMonth } from 'date-fns';
 import { ChevronDown, ChevronRight, Crosshair, GitBranch, Route, ZoomIn, ZoomOut } from 'lucide-react';
 import { Segmented } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
@@ -51,17 +51,21 @@ export function GanttChart({
   tasks,
   groupByProject = false,
   projects: projectRows,
+  goals: goalRows,
   projectsOnly = false,
 }: {
   tasks: Task[];
   groupByProject?: boolean;
   /** Projects to show as summary rows even when none of their tasks has dates (grouped mode). */
   projects?: Project[];
+  /** Goals to show as summary rows even when they have no tasks or no scheduled tasks. */
+  goals?: Goal[];
   /** Show only the project summary bars, not their tasks. */
   projectsOnly?: boolean;
 }) {
   const { projectById, progress, goals } = useWorkspace();
   const goalById = useMemo(() => new Map(goals.map((g) => [g.id, g])), [goals]);
+  const horizonYears = useSettings((x) => x.timelineHorizonYears) || 2;
   const [zoom, setZoom] = usePersistentState<Zoom>('gantt-zoom', 'week');
   const [showDeps, setShowDeps] = usePersistentState('gantt-deps', true);
   const advanced = useSettings((x) => x.advanced);
@@ -133,18 +137,29 @@ export function GanttChart({
     if (!groupByProject) return sorted.map((t) => taskRow(t, 0));
     const out: Row[] = [];
     const groups = new Map<string, Task[]>();
-    // Every requested project gets a row, even before any of its tasks has a date.
+    // Every requested project and goal gets a row, even before any of its tasks has a date.
     (projectRows ?? []).forEach((p) => groups.set(p.id, []));
+    (goalRows ?? []).forEach((g) => {
+      const key = `goal:${g.id}`;
+      if (!groups.has(key)) groups.set(key, []);
+    });
     const groupOf = (t: Task) => t.projectId ?? (t.goalId && goalById.has(t.goalId) ? `goal:${t.goalId}` : 'none');
     sorted.forEach((t) => groups.set(groupOf(t), [...(groups.get(groupOf(t)) ?? []), t]));
+    const todayDate = startOfDay(new Date());
     const summary = Array.from(groups.entries()).map(([pid, list]) => {
       const goal = pid.startsWith('goal:') ? goalById.get(pid.slice(5)) : undefined;
       if (goal) {
         const starts = list.map((t) => span(t)[0]);
         const ends = list.map((t) => span(t)[1]);
-        const start = parseDate(goal.startDate) ?? (starts.length ? minDate(starts) : null);
+        const fallbackStart = parseDate(goal.startDate) ?? parseDate(goal.createdAt) ?? (starts.length ? minDate(starts) : todayDate);
+        const target = parseDate(goal.targetDate);
+        const start = goal.ongoing
+          ? parseDate(goal.startDate) ?? (starts.length ? minDate(starts) : fallbackStart)
+          : parseDate(goal.startDate) ?? (starts.length ? minDate(starts) : target ?? fallbackStart);
         // An ongoing goal runs on past today and its last task; its bar fades out there.
-        const end = goal.ongoing ? addDays(maxDate([...ends, startOfDay(new Date()), ...(start ? [start] : [])]), 45) : parseDate(goal.targetDate) ?? (ends.length ? maxDate(ends) : start);
+        const end = goal.ongoing
+          ? addDays(maxDate([...ends, todayDate, ...(start ? [start] : [])]), 90)
+          : target ?? (ends.length ? maxDate(ends) : start);
         const row: Row = { kind: 'project', id: pid, label: goal.ongoing ? `${goal.title} · ongoing` : goal.title, color: goal.color, start, end: start && end && end < start ? start : end, goal, ongoing: !!goal.ongoing, depth: 0 };
         return { row, list };
       }
@@ -165,12 +180,13 @@ export function GanttChart({
         if (!projectsOnly && !collapsed.has(row.id)) list.forEach((t) => out.push(taskRow(t, 1)));
       });
     return out;
-  }, [scheduled, groupByProject, projectById, goalById, collapsed, projectRows, projectsOnly]);
+  }, [scheduled, groupByProject, projectById, goalById, collapsed, projectRows, goalRows, projectsOnly]);
 
   const today = startOfDay(new Date());
   const allDates = rows.flatMap((r) => [r.start, r.end]).filter((d): d is Date => !!d);
+  const minHorizonEnd = endOfMonth(addYears(today, horizonYears));
   const rangeStart = startOfMonth(addDays(minDate([...allDates, today]), -7));
-  const rangeEnd = endOfMonth(addDays(maxDate([...allDates, today]), 14));
+  const rangeEnd = endOfMonth(maxDate([addDays(maxDate([...allDates, today]), 14), minHorizonEnd]));
   const totalDays = differenceInCalendarDays(rangeEnd, rangeStart) + 1;
   const width = totalDays * px;
   const x = (d: Date) => differenceInCalendarDays(d, rangeStart) * px;

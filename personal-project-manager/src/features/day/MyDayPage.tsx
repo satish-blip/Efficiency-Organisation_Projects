@@ -5,8 +5,10 @@ import {
   Brain,
   Briefcase,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   CircleDot,
   Clock,
   Code2,
@@ -41,7 +43,7 @@ import { updateTask } from '@/db/repository';
 import { isOverdue } from '@/lib/metrics';
 import { PRIORITY_RANK } from '@/lib/priority';
 import { cn, formatHours, parseDate, pluralize, toISODate } from '@/lib/utils';
-import { draggableProps, endDrag, TASK_MIME } from '@/lib/drag';
+import { draggableProps, droppedItem, endDrag, getDragging, TASK_MIME } from '@/lib/drag';
 import { atOf, clampStart, clock, END_HOUR, findFreeSlot, lengthOf, MIN_MINUTES, minutesOf, snap, SNAP, START_HOUR } from '@/lib/dayPlan';
 import { openQuickAdd, openTask } from '@/store/ui';
 import { pomodoroStore, startPomodoro } from '@/store/timer';
@@ -115,6 +117,8 @@ export function MyDayPage() {
   const [minimal] = useMinimalisticMode();
   const [day, setDay] = useState(() => toISODate(new Date()));
   const [trayTab, setTrayTab] = usePersistentState<'day' | 'all'>('myday-tray', 'day');
+  const [trayOrder, setTrayOrder] = usePersistentState<string[]>('myday-tray-order', []);
+  const [trayOverId, setTrayOverId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   /** Phones show one panel at a time: the schedule, or the tasks still to place. */
   const [phonePanel, setPhonePanel] = useState<'schedule' | 'tray'>('schedule');
@@ -148,8 +152,41 @@ export function MyDayPage() {
       trayTab === 'day'
         ? open.filter((t) => t.dueDate === day || (today && (isOverdue(t) || t.status === 'in_progress')))
         : open.filter((t) => !q || t.title.toLowerCase().includes(q));
-    return list.sort((a, b) => PRIORITY_RANK[b.priority] - PRIORITY_RANK[a.priority] || (a.dueDate ?? '9').localeCompare(b.dueDate ?? '9')).slice(0, trayTab === 'all' ? 40 : 100);
-  }, [tasks, day, today, trayTab, query]);
+    const orderIdx = new Map(trayOrder.map((id, i) => [id, i]));
+    return list
+      .sort((a, b) => {
+        const ai = orderIdx.get(a.id);
+        const bi = orderIdx.get(b.id);
+        if (ai !== undefined && bi !== undefined) return ai - bi;
+        if (ai !== undefined) return -1;
+        if (bi !== undefined) return 1;
+        return PRIORITY_RANK[b.priority] - PRIORITY_RANK[a.priority] || (a.dueDate ?? '9').localeCompare(b.dueDate ?? '9');
+      })
+      .slice(0, trayTab === 'all' ? 40 : 100);
+  }, [tasks, day, today, trayTab, query, trayOrder]);
+
+  const reorderTray = (fromId: string, toId: string) => {
+    if (fromId === toId) return;
+    const ids = tray.map((t) => t.id);
+    const fromIdx = ids.indexOf(fromId);
+    const toIdx = ids.indexOf(toId);
+    if (fromIdx === -1 || toIdx === -1) return;
+    const next = [...ids];
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+    setTrayOrder(next);
+  };
+
+  const moveTrayBy = (id: string, delta: -1 | 1) => {
+    const ids = tray.map((t) => t.id);
+    const idx = ids.indexOf(id);
+    const target = idx + delta;
+    if (idx === -1 || target < 0 || target >= ids.length) return;
+    const next = [...ids];
+    const [moved] = next.splice(idx, 1);
+    next.splice(target, 0, moved);
+    setTrayOrder(next);
+  };
 
   const plannedMinutes = scheduled.filter((t) => t.status !== 'done').reduce((s, t) => s + lengthOf(t), 0);
   const doneCount = scheduled.filter((t) => t.status === 'done').length;
@@ -206,16 +243,22 @@ export function MyDayPage() {
     await updateTask(d.id, { scheduledMinutes: minutes });
   };
 
-  /* Native drag from the tray onto the day. */
+  /* Native drag from the tray onto the day (with dragStore fallback for WKWebView / Safari). */
   const onDragOver = (e: React.DragEvent) => {
-    if (!e.dataTransfer.types.includes(TASK_MIME)) return;
+    const active = getDragging();
+    const isTask = active?.kind === 'task' || Array.from(e.dataTransfer.types).includes(TASK_MIME);
+    if (!isTask) return;
     e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
     setHover(clampStart(snap(minutesAtY(e.clientY)), MIN_MINUTES));
   };
   const onDrop = (e: React.DragEvent) => {
-    const id = e.dataTransfer.getData(TASK_MIME);
+    e.preventDefault();
+    const id = e.dataTransfer.getData(TASK_MIME) || droppedItem(e)?.id;
     setHover(null);
-    const task = tasks.find((t) => t.id === id);
+    setTrayOverId(null);
+    endDrag();
+    const task = id ? tasks.find((t) => t.id === id) : undefined;
     if (task) void schedule(task, minutesAtY(e.clientY));
   };
 
@@ -254,7 +297,7 @@ export function MyDayPage() {
             <Button variant="outline" size="icon-sm" onClick={() => go(1)} aria-label="Next day">
               <ChevronRight />
             </Button>
-            <Input type="date" value={day} onChange={(e) => e.target.value && setDay(e.target.value)} className="hidden h-8 w-[9.5rem] text-xs sm:block" aria-label="Pick a day" />
+            <Input type="date" value={day} onChange={(e) => e.target.value && setDay(e.target.value)} className="hidden h-8 w-[9.5rem] items-center text-xs sm:inline-flex" aria-label="Pick a day" />
           </div>
         }
       />
@@ -295,18 +338,40 @@ export function MyDayPage() {
           </div>
           <div className="flex-1 space-y-1.5 overflow-y-auto p-2" data-tray="true">
             {tray.length === 0 && <p className="p-4 text-center text-xs text-muted-foreground">{trayTab === 'day' ? 'Nothing waiting. Switch to All open to pull in more.' : 'No matching tasks.'}</p>}
-            {tray.map((t) => {
+            {tray.map((t, idx) => {
               const p = t.projectId ? projectById.get(t.projectId) : undefined;
               const Icon = p ? CATEGORY_ICON[p.category] : CircleDot;
               return (
                 <div
                   key={t.id}
                   {...draggableProps({ kind: 'task', id: t.id, label: t.title })}
+                  onDragOver={(e) => {
+                    const active = getDragging();
+                    if (active?.kind !== 'task' || active.id === t.id) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setTrayOverId(t.id);
+                  }}
+                  onDragLeave={() => setTrayOverId((cur) => (cur === t.id ? null : cur))}
+                  onDrop={(e) => {
+                    const item = droppedItem(e);
+                    setTrayOverId(null);
+                    if (item?.kind === 'task' && item.id !== t.id) {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      reorderTray(item.id, t.id);
+                      endDrag();
+                    }
+                  }}
                   onDragEnd={() => {
                     setHover(null);
+                    setTrayOverId(null);
                     endDrag();
                   }}
-                  className="group flex cursor-grab items-center gap-2 rounded-lg border bg-card p-2 shadow-[var(--shadow-soft)] transition-all hover:-translate-y-px hover:shadow-[var(--shadow-float)] active:cursor-grabbing"
+                  className={cn(
+                    'group flex cursor-grab items-center gap-1.5 rounded-lg border bg-card p-2 shadow-[var(--shadow-soft)] transition-all hover:-translate-y-px hover:shadow-[var(--shadow-float)] active:cursor-grabbing',
+                    trayOverId === t.id && 'ring-2 ring-primary/50',
+                  )}
                 >
                   <GripVertical className="size-3.5 shrink-0 text-muted-foreground/50" />
                   <span className="flex size-7 shrink-0 items-center justify-center rounded-md" style={{ background: `${p?.color ?? '#8b8d98'}1f`, color: p?.color ?? '#8b8d98' }}>
@@ -319,6 +384,28 @@ export function MyDayPage() {
                       {isOverdue(t) && <span className="text-red-600 dark:text-red-400">overdue</span>}
                     </span>
                   </button>
+                  <div className="flex shrink-0 flex-col opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                    <button
+                      type="button"
+                      disabled={idx === 0}
+                      onClick={(e) => { e.stopPropagation(); moveTrayBy(t.id, -1); }}
+                      className="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-30 cursor-pointer"
+                      aria-label={`Move ${t.title} up`}
+                      title="Move up"
+                    >
+                      <ChevronUp className="size-3" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={idx === tray.length - 1}
+                      onClick={(e) => { e.stopPropagation(); moveTrayBy(t.id, 1); }}
+                      className="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-30 cursor-pointer"
+                      aria-label={`Move ${t.title} down`}
+                      title="Move down"
+                    >
+                      <ChevronDown className="size-3" />
+                    </button>
+                  </div>
                   <span className="size-2 shrink-0 rounded-full" style={{ background: PRIORITY_META[t.priority].color }} title={`${PRIORITY_META[t.priority].label} priority`} />
                   <button onClick={() => placeNext(t)} className="rounded-md p-1 text-primary hover:bg-primary/10 cursor-pointer" aria-label={`Place ${t.title} in the next free slot`} title="Next free slot">
                     <Plus className="size-4" />
@@ -434,6 +521,22 @@ export function MyDayPage() {
                         </div>
                         {compact && <span className="shrink-0 text-[0.65rem] tabular-nums text-muted-foreground">{clock(s)}</span>}
                         <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100" onPointerDown={(e) => e.stopPropagation()}>
+                          <button
+                            onClick={() => void schedule(t, s - 30, false)}
+                            className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
+                            aria-label={`Move ${t.title} 30 minutes earlier`}
+                            title="Move 30m earlier"
+                          >
+                            <ChevronUp className="size-3.5" />
+                          </button>
+                          <button
+                            onClick={() => void schedule(t, s + 30, false)}
+                            className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
+                            aria-label={`Move ${t.title} 30 minutes later`}
+                            title="Move 30m later"
+                          >
+                            <ChevronDown className="size-3.5" />
+                          </button>
                           <button
                             onClick={async () => {
                               await updateTask(t.id, { status: done ? 'todo' : 'done' });

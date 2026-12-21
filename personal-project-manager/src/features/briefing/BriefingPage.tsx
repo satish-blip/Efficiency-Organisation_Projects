@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { format } from 'date-fns';
-import { AlarmClock, Bell, CalendarCheck2, CalendarClock, Check, Hourglass, Newspaper, PauseCircle, Play, TrendingDown } from 'lucide-react';
+import { AlarmClock, Bell, CalendarCheck2, CalendarClock, Check, ChevronDown, ChevronUp, GripVertical, Hourglass, Newspaper, PauseCircle, Play, TrendingDown } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { PriorityBadge, ProjectDot, ProjectStatusBadge } from '@/components/common/badges';
 import { Button } from '@/components/ui/button';
@@ -10,7 +10,8 @@ import { useWorkspace } from '@/hooks/useData';
 import { navigate } from '@/hooks/useRoute';
 import { updateTask } from '@/db/repository';
 import { buildBriefing, type PlanItem } from '@/lib/briefing';
-import { draggableProps } from '@/lib/drag';
+import { draggableProps, droppedItem, endDrag, getDragging } from '@/lib/drag';
+import { usePersistentState } from '@/hooks/usePersistentState';
 import { planManyToday } from '@/lib/dropActions';
 import { cn, formatHours, pluralize } from '@/lib/utils';
 import { useSettings } from '@/store/settings';
@@ -23,12 +24,54 @@ function greeting(d: Date): string {
   return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
 }
 
-function PlanRow({ item, index }: { item: PlanItem; index: number }) {
+function PlanRow({
+  item,
+  index,
+  total,
+  over,
+  onDragOverRow,
+  onDragLeaveRow,
+  onDropRow,
+  onMove,
+}: {
+  item: PlanItem;
+  index: number;
+  total?: number;
+  over?: boolean;
+  onDragOverRow?: () => void;
+  onDragLeaveRow?: () => void;
+  onDropRow?: (fromId: string) => void;
+  onMove?: (delta: -1 | 1) => void;
+}) {
   const { projectById } = useWorkspace();
   const t = item.task;
   const p = t.projectId ? projectById.get(t.projectId) : undefined;
   return (
-    <li {...draggableProps({ kind: 'task', id: t.id, label: t.title })} className="group flex cursor-grab items-center gap-3 px-4 py-2.5 hover:bg-accent/40 active:cursor-grabbing">
+    <li
+      {...draggableProps({ kind: 'task', id: t.id, label: t.title })}
+      onDragOver={(e) => {
+        if (!onDropRow) return;
+        const active = getDragging();
+        if (active?.kind !== 'task' || active.id === t.id) return;
+        e.preventDefault();
+        onDragOverRow?.();
+      }}
+      onDragLeave={() => onDragLeaveRow?.()}
+      onDrop={(e) => {
+        if (!onDropRow) return;
+        const d = droppedItem(e);
+        if (d?.kind === 'task' && d.id !== t.id) {
+          e.preventDefault();
+          onDropRow(d.id);
+          endDrag();
+        }
+      }}
+      className={cn(
+        'group flex cursor-grab items-center gap-2.5 px-4 py-2.5 hover:bg-accent/40 active:cursor-grabbing',
+        over && 'bg-primary/5 ring-2 ring-inset ring-primary/40',
+      )}
+    >
+      <GripVertical className="size-3.5 shrink-0 text-muted-foreground/40" />
       <span className="w-5 shrink-0 text-center text-xs font-semibold tabular-nums text-muted-foreground">{index + 1}</span>
       <button
         onClick={async () => {
@@ -55,6 +98,30 @@ function PlanRow({ item, index }: { item: PlanItem; index: number }) {
           ))}
         </span>
       </button>
+      {onMove && (
+        <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+          <button
+            type="button"
+            disabled={index === 0}
+            onClick={() => onMove(-1)}
+            className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-30 cursor-pointer"
+            aria-label={`Move ${t.title} up`}
+            title="Move up"
+          >
+            <ChevronUp className="size-3.5" />
+          </button>
+          <button
+            type="button"
+            disabled={total !== undefined && index >= total - 1}
+            onClick={() => onMove(1)}
+            className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-30 cursor-pointer"
+            aria-label={`Move ${t.title} down`}
+            title="Move down"
+          >
+            <ChevronDown className="size-3.5" />
+          </button>
+        </div>
+      )}
       <PriorityBadge priority={t.priority} task={t} compact />
       <span className="w-10 text-right text-[0.7rem] tabular-nums text-muted-foreground">{formatHours(item.hours)}</span>
       <button onClick={() => { startPomodoro(t.id); navigate('focus'); }} className="rounded p-1 text-muted-foreground opacity-0 hover:bg-accent hover:text-foreground group-hover:opacity-100 focus:opacity-100 cursor-pointer" aria-label={`Focus on ${t.title}`} title="Start a focus session">
@@ -74,6 +141,36 @@ export function BriefingPage() {
   const [now] = useState(() => new Date());
   const b = useMemo(() => buildBriefing(tasks, projects, progress, s.dailyHours, now), [tasks, projects, progress, s.dailyHours, now]);
   const [showLater, setShowLater] = useState(false);
+  const [planOrder, setPlanOrder] = usePersistentState<string[]>('briefing-plan-order', []);
+  const [overId, setOverId] = useState<string | null>(null);
+
+  const orderedPlan = useMemo(() => {
+    if (!planOrder.length) return b.plan;
+    const idx = new Map(planOrder.map((id, i) => [id, i]));
+    return [...b.plan].sort((a, c) => (idx.get(a.task.id) ?? 9999) - (idx.get(c.task.id) ?? 9999));
+  }, [b.plan, planOrder]);
+
+  const reorderPlan = (fromId: string, toId: string) => {
+    const ids = orderedPlan.map((i) => i.task.id);
+    const fi = ids.indexOf(fromId);
+    const ti = ids.indexOf(toId);
+    if (fi === -1 || ti === -1 || fi === ti) return;
+    const next = [...ids];
+    const [m] = next.splice(fi, 1);
+    next.splice(ti, 0, m);
+    setPlanOrder(next);
+  };
+
+  const movePlanBy = (id: string, delta: -1 | 1) => {
+    const ids = orderedPlan.map((i) => i.task.id);
+    const i = ids.indexOf(id);
+    const t = i + delta;
+    if (i === -1 || t < 0 || t >= ids.length) return;
+    const next = [...ids];
+    const [m] = next.splice(i, 1);
+    next.splice(t, 0, m);
+    setPlanOrder(next);
+  };
 
   const headline = [
     b.dueToday ? `${pluralize(b.dueToday, 'task')} due today` : 'nothing due today',
@@ -122,20 +219,33 @@ export function BriefingPage() {
                 Not on Today until you press Plan on Today. Ranked by what is overdue, due soon, already started, important, or holding up other work. Fits {formatHours(s.dailyHours)} (change it in Settings).
               </CardDescription>
             </div>
-            {b.plan.length > 0 && (
-              <Button size="sm" onClick={() => void planManyToday(b.plan.map((i) => i.task.id))}>
+            {orderedPlan.length > 0 && (
+              <Button size="sm" onClick={() => void planManyToday(orderedPlan.map((i) => i.task.id))}>
                 <CalendarCheck2 /> Plan on Today
               </Button>
             )}
           </CardHeader>
-          {b.plan.length === 0 ? (
+          {orderedPlan.length === 0 ? (
             <CardContent>
               <p className="text-sm text-muted-foreground">Nothing pressing today. Pick something from your projects, or enjoy the space.</p>
             </CardContent>
           ) : (
             <ol className="divide-y border-t" aria-label="Plan for today">
-              {b.plan.map((item, i) => (
-                <PlanRow key={item.task.id} item={item} index={i} />
+              {orderedPlan.map((item, i) => (
+                <PlanRow
+                  key={item.task.id}
+                  item={item}
+                  index={i}
+                  total={orderedPlan.length}
+                  over={overId === item.task.id}
+                  onDragOverRow={() => setOverId(item.task.id)}
+                  onDragLeaveRow={() => setOverId((cur) => (cur === item.task.id ? null : cur))}
+                  onDropRow={(fromId) => {
+                    setOverId(null);
+                    reorderPlan(fromId, item.task.id);
+                  }}
+                  onMove={(delta) => movePlanBy(item.task.id, delta)}
+                />
               ))}
             </ol>
           )}

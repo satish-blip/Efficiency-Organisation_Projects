@@ -40,14 +40,13 @@ export function FullscreenWrap({
   const toggleButton = (
     <Button
       variant="outline"
-      size="sm"
+      size="icon-sm"
       onClick={() => toggle(!fullscreen)}
       title={fullscreen ? 'Exit full screen (Esc)' : `Full screen ${title} for screenshots`}
       aria-label={fullscreen ? 'Exit full screen' : `Full screen ${title}`}
-      className="no-print"
+      className="no-print shrink-0"
     >
       {fullscreen ? <Minimize2 /> : <Maximize2 />}
-      <span className="hidden sm:inline">{fullscreen ? 'Exit full screen' : 'Full screen'}</span>
     </Button>
   );
 

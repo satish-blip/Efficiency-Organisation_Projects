@@ -71,6 +71,25 @@ export function TimelinePage() {
     [projects, projectIds, goalProjectIds, q, tasks, winFrom, winTo],
   );
 
+  const visibleGoals = useMemo(
+    () =>
+      goals.filter((g) => {
+        if (goalIds.length && !goalIds.includes(g.id)) return false;
+        if (!goalIds.length && projectIds.length && !g.projectIds.some((pid) => projectIds.includes(pid))) return false;
+        if (q && !`${g.title} ${g.description}`.toLowerCase().includes(q) && !tasks.some((t) => t.goalId === g.id && t.title.toLowerCase().includes(q))) return false;
+        if (winFrom || winTo) {
+          if (g.ongoing) {
+            const start = g.startDate ?? g.createdAt?.slice(0, 10) ?? toISODate(new Date());
+            if (winTo && start > winTo) return false;
+          } else if (!overlapsWindow(g.startDate ?? g.createdAt?.slice(0, 10), g.targetDate) && !tasks.some((t) => t.goalId === g.id && overlapsWindow(t.startDate, t.dueDate))) {
+            return false;
+          }
+        }
+        return true;
+      }),
+    [goals, goalIds, projectIds, q, tasks, winFrom, winTo],
+  );
+
   const visible = useMemo(
     () =>
       tasks.filter((t) => {
@@ -165,7 +184,7 @@ export function TimelinePage() {
           </Button>
         )}
       </div>
-      <GanttChart tasks={visible} groupByProject projects={visibleProjects} projectsOnly={show === 'projects'} />
+      <GanttChart tasks={visible} groupByProject projects={visibleProjects} goals={visibleGoals} projectsOnly={show === 'projects'} />
     </div>
   );
 }

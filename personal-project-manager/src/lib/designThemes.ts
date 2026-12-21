@@ -16,6 +16,36 @@ export const DESIGN_THEMES: DesignTheme[] = [
     ]
   },
   {
+    "id": "bauhaus",
+    "name": "Bauhaus Studio",
+    "tagline": "Crisp primary pop: warm chalk, cobalt, vermilion, marigold, emerald, magenta plum and turquoise.",
+    "fonts": "https://fonts.googleapis.com/css2?display=swap&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500",
+    "swatches": [
+      "#F9F7F2",
+      "#2457D6",
+      "#E8523F",
+      "#EAB308",
+      "#15803D",
+      "#C026D3",
+      "#0891B2"
+    ]
+  },
+  {
+    "id": "prism",
+    "name": "Prism Paper",
+    "tagline": "Modern risograph: gallery off-white, indigo navy, electric sky, magenta, mint, tangerine and violet.",
+    "fonts": "https://fonts.googleapis.com/css2?display=swap&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Mono:wght@400;700",
+    "swatches": [
+      "#F7F8FC",
+      "#1B2559",
+      "#0284C7",
+      "#DB2777",
+      "#0D9488",
+      "#F97316",
+      "#7C3AED"
+    ]
+  },
+  {
     "id": "monolith",
     "name": "Monolith Signal",
     "tagline": "Minimalist futurist: black, white and one chartreuse signal.",

@@ -64,3 +64,12 @@ A full security, malware/supply-chain, data-leak, architecture, and scaling audi
 - Added signed Tauri v2 in-app updater (`tauri-plugin-updater` + `TAURI_SIGNING_PRIVATE_KEY` secret + `latest.json` manifest for `darwin-aarch64`, `darwin-x86_64`, `darwin-universal`, and `windows-x86_64`).
 - Added `UpdateDialog` and dedicated **Settings › Updates** section supporting Desktop one-click **Backup & Update now** (writes verified pre-update disk backup before downloading/installing/restarting), Web/PWA **Backup & Reload**, and Standalone HTML 2-step safe update.
 - Added legacy `SS.app` / `SS` detection (`check_legacy_app` / `remove_legacy_app`) and autostart login-item refresh on upgrade so existing `SS` v1.0.0 users transition cleanly to **Sundials and Sticks** v1.1.0 without losing data.
+
+## v1.2.0 — Timeline Horizon, Minimal Toggle, Orbit Priority Shapes & Colorful Themes (2026-12-21)
+- **Timeline range (≥ 2 years):** Timeline now spans at least 2 years forward by default (`1 / 2 / 3 / 5 years` configurable in Settings) and always shows matching Goals even when they have 0 tasks or no scheduled tasks.
+- **Minimalistic Mode outside Settings:** Added an always-visible Minimal On/Off toggle directly in `Topbar` and `TopNav` across Classic, Bento, Orbits, and Dock layouts.
+- **Icon-only top-right Fullscreen:** Simplified `FullscreenWrap` to an icon-only button placed at the top right of visual cards.
+- **Today & Briefing task movement:** Fixed WKWebView/Safari drag-from-tray-to-day using `dragStore` fallback, added drag-to-reorder and Move Up/Down buttons in Today tray & Briefing plan, and added `-30m / +30m` nudge buttons on scheduled Today blocks.
+- **Orbit dot sizing & priority shapes:** Orbit dots now scale by `f1 × time + f2 × criticality` (configurable sliders + presets in Settings) and render distinct shapes per priority (`◆ Critical`, `▲ High`, `● Medium`, `■ Low`) with a shape legend.
+- **Date alignment & desktop polish:** Centered `<input type="date">` vertically across WKWebView/Safari/Chrome and hid the redundant "Install app" card in desktop Settings.
+- **New colorful high-contrast Design Themes:** Added **Bauhaus Studio** (`bauhaus`) and **Prism Paper** (`prism`) across all layouts in Light and Dark modes.

@@ -19,6 +19,7 @@ import { isActiveProject } from '@/lib/metrics';
 import { cn } from '@/lib/utils';
 import { Logo } from './Logo';
 import { BRIEFING_ITEM, DOCK_BAR_SECTIONS, FOCUS_ITEM, FOOT_ITEMS, groupNav, useNavItems, type NavItem } from './nav';
+import { useMinimalisticMode } from '@/lib/minimalMode';
 
 const pill = (on: boolean) =>
   cn(
@@ -84,6 +85,7 @@ function PagePill({ item }: { item: NavItem }) {
 
 export function TopNav({ dock = false }: { dock?: boolean }) {
   const route = useRoute();
+  const [minimal, setMinimal] = useMinimalisticMode();
   const groups = groupNav(useNavItems().filter((i) => !FOOT_ITEMS.has(i.name))).filter((g) => !dock || !DOCK_BAR_SECTIONS.has(g.section.id));
   return (
     <header className="glass sticky top-0 z-30 flex h-14 items-center gap-2 border-b px-3 sm:px-5">
@@ -116,6 +118,19 @@ export function TopNav({ dock = false }: { dock?: boolean }) {
           </Button>
         </Tooltip>
         <TimerWidget />
+        <Tooltip content="Minimalistic Mode (Alt+M)">
+          <button
+            type="button"
+            className="eo-mm-toggle !min-h-8 !text-xs"
+            data-eo-minimal-toggle
+            aria-pressed={minimal}
+            aria-label="Minimalistic Mode"
+            onClick={() => setMinimal(!minimal)}
+          >
+            <span className="eo-mm-l">Minimal</span>
+            <span className="eo-mm-s">{minimal ? 'On' : 'Off'}</span>
+          </button>
+        </Tooltip>
         <Tooltip content="Light / dark (Shift D)">
           <Button variant="ghost" size="icon" onClick={toggleTheme} aria-label="Toggle theme">
             <Sun className="hidden dark:block" />

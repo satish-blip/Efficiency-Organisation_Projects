@@ -62,7 +62,7 @@ function Section({ icon, title, description, children }: { icon: ReactNode; titl
 }
 
 /** Calm, readable themes shown to everyone; the rest appear with Advanced planning (or while in use). */
-const CORE_THEMES = new Set(['classic', 'moss', 'travertine']);
+const CORE_THEMES = new Set(['classic', 'bauhaus', 'prism', 'moss', 'travertine']);
 
 function DesignPicker({ value, onChange, all }: { value: string; onChange: (id: string) => void; all: boolean }) {
   const favorites = useSettings((x) => x.favoriteDesigns);
@@ -376,6 +376,91 @@ export function SettingsPage() {
             ]}
           />
         </Row>
+        <Row label="Timeline range" hint="Minimum future horizon always shown on the Timeline view (even when scheduled work ends sooner).">
+          <NativeSelect
+            className="w-36"
+            aria-label="Timeline range"
+            value={String(s.timelineHorizonYears) as '1' | '2' | '3' | '5'}
+            onChange={(v) => updateSettings({ timelineHorizonYears: Number(v) })}
+            options={[
+              { value: '1', label: '1 year' },
+              { value: '2', label: '2 years' },
+              { value: '3', label: '3 years' },
+              { value: '5', label: '5 years' },
+            ]}
+          />
+        </Row>
+        <div className="space-y-2 rounded-lg border bg-muted/20 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-[0.82rem] font-medium">Orbit dot sizing (time + criticality)</p>
+              <p className="text-[0.72rem] text-muted-foreground">
+                Controls how strongly task duration (f1) vs criticality (f2) scales dot sizes in the Orbits layout.
+              </p>
+            </div>
+            <div className="flex items-center gap-1">
+              {[
+                { label: 'Balanced', f1: 50, f2: 50 },
+                { label: 'Time-heavy', f1: 75, f2: 25 },
+                { label: 'Criticality-heavy', f1: 25, f2: 75 },
+              ].map((p) => (
+                <Button
+                  key={p.label}
+                  variant={s.orbitTimeWeight === p.f1 && s.orbitCriticalityWeight === p.f2 ? 'secondary' : 'outline'}
+                  size="sm"
+                  className="h-6 px-2 text-[0.68rem]"
+                  onClick={() => updateSettings({ orbitTimeWeight: p.f1, orbitCriticalityWeight: p.f2 })}
+                >
+                  {p.label}
+                </Button>
+              ))}
+            </div>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="space-y-1 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground">Time required (f1)</span>
+                <span className="font-mono tabular-nums">{s.orbitTimeWeight}</span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={5}
+                value={s.orbitTimeWeight}
+                onChange={(e) => updateSettings({ orbitTimeWeight: Number(e.target.value) })}
+                className="w-full accent-[var(--primary)] cursor-pointer"
+                aria-label="Orbit time weight f1"
+              />
+            </label>
+            <label className="space-y-1 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground">Criticality (f2)</span>
+                <span className="font-mono tabular-nums">{s.orbitCriticalityWeight}</span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={5}
+                value={s.orbitCriticalityWeight}
+                onChange={(e) => updateSettings({ orbitCriticalityWeight: Number(e.target.value) })}
+                className="w-full accent-[var(--primary)] cursor-pointer"
+                aria-label="Orbit criticality weight f2"
+              />
+            </label>
+          </div>
+          {(() => {
+            const total = s.orbitTimeWeight + s.orbitCriticalityWeight;
+            const tPct = total > 0 ? Math.round((s.orbitTimeWeight / total) * 100) : 50;
+            const cPct = 100 - tPct;
+            return (
+              <p className="text-[0.7rem] text-muted-foreground">
+                Current balance: <span className="font-medium text-foreground">{tPct}% time</span> · <span className="font-medium text-foreground">{cPct}% criticality</span>
+              </p>
+            );
+          })()}
+        </div>
       </Section>
 
       <Section icon={<Timer />} title="Focus & time" description="Pomodoro lengths and the weekly focus target used by the productivity score.">
@@ -563,22 +648,24 @@ export function SettingsPage() {
 
       <UpdatesSection />
 
-      <Section icon={<Smartphone />} title="Install app" description="Install Sundials and Sticks as an app for offline use, its own window and a home-screen icon.">
-        {__STANDALONE__ ? (
-          <p className="text-xs text-muted-foreground">You are using the standalone offline file. To install as an app, open the hosted version and use Install.</p>
-        ) : install.installed ? (
-          <p className="text-xs text-emerald-600 dark:text-emerald-400">Sundials and Sticks is running as an installed app.</p>
-        ) : (
-          <Row label="Install Sundials and Sticks" hint={install.available ? 'Your browser supports one-click install.' : 'Use your browser menu: Install app (Chrome/Edge) or Share → Add to Home Screen (Safari).'}>
-            <Button size="sm" disabled={!install.available} onClick={() => void install.install()}>
-              <Laptop /> Install
-            </Button>
-          </Row>
-        )}
-        <p className="text-[0.7rem] text-muted-foreground">
-          Sundials and Sticks {__APP_VERSION__} · {isDesktop ? (desktopOS === 'mac' ? 'Mac app' : desktopOS === 'windows' ? 'Windows app' : 'desktop app') : __STANDALONE__ ? 'standalone build' : 'web build'} · storage: {usingMemoryFallback ? 'LocalStorage compatibility mode' : 'IndexedDB'}
-        </p>
-      </Section>
+      {!isDesktop && (
+        <Section icon={<Smartphone />} title="Install app" description="Install Sundials and Sticks as an app for offline use, its own window and a home-screen icon.">
+          {__STANDALONE__ ? (
+            <p className="text-xs text-muted-foreground">You are using the standalone offline file. To install as an app, open the hosted version and use Install.</p>
+          ) : install.installed ? (
+            <p className="text-xs text-emerald-600 dark:text-emerald-400">Sundials and Sticks is running as an installed app.</p>
+          ) : (
+            <Row label="Install Sundials and Sticks" hint={install.available ? 'Your browser supports one-click install.' : 'Use your browser menu: Install app (Chrome/Edge) or Share → Add to Home Screen (Safari).'}>
+              <Button size="sm" disabled={!install.available} onClick={() => void install.install()}>
+                <Laptop /> Install
+              </Button>
+            </Row>
+          )}
+          <p className="text-[0.7rem] text-muted-foreground">
+            Sundials and Sticks {__APP_VERSION__} · {__STANDALONE__ ? 'standalone build' : 'web build'} · storage: {usingMemoryFallback ? 'LocalStorage compatibility mode' : 'IndexedDB'}
+          </p>
+        </Section>
+      )}
 
       <Dialog open={!!pending} onOpenChange={(o) => !o && setPending(null)}>
         <DialogContent>
@@ -810,6 +897,11 @@ function UpdatesSection() {
             {legacyApp.canAutoRemove ? 'Move old SS.app to Trash' : 'Open Installed Apps'}
           </Button>
         </div>
+      )}
+      {isDesktop && (
+        <p className="text-[0.7rem] text-muted-foreground">
+          Sundials and Sticks {__APP_VERSION__} · {desktopOS === 'mac' ? 'Mac app' : desktopOS === 'windows' ? 'Windows app' : 'desktop app'} · storage: {usingMemoryFallback ? 'LocalStorage compatibility mode' : 'IndexedDB'}
+        </p>
       )}
     </Section>
   );

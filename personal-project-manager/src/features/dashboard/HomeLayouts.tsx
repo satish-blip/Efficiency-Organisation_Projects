@@ -230,8 +230,69 @@ function ringOf(t: Task): number | null {
 
 type OrbitColorMode = 'project' | 'goal' | 'urgency';
 
+/** Distinct SVG shapes per priority so urgency/importance is readable alongside color and size. */
+function OrbitShape({ priority, x, y, r, fill, overdue }: { priority: Task['priority']; x: number; y: number; r: number; fill: string; overdue: boolean }) {
+  if (priority === 'critical') {
+    const d = r * 1.25;
+    const od = d + 5;
+    return (
+      <>
+        {overdue && <polygon points={`${x},${y - od} ${x + od},${y} ${x},${y + od} ${x - od},${y}`} fill="none" stroke="var(--destructive)" strokeWidth="2" />}
+        <polygon className="dot" points={`${x},${y - d} ${x + d},${y} ${x},${y + d} ${x - d},${y}`} fill={fill} />
+      </>
+    );
+  }
+  if (priority === 'high') {
+    const top = r * 1.22;
+    const hw = r * 1.12;
+    const bot = r * 0.82;
+    return (
+      <>
+        {overdue && (
+          <polygon
+            points={`${x},${y - top - 5} ${x + hw + 5},${y + bot + 4} ${x - hw - 5},${y + bot + 4}`}
+            fill="none"
+            stroke="var(--destructive)"
+            strokeWidth="2"
+          />
+        )}
+        <polygon className="dot" points={`${x},${y - top} ${x + hw},${y + bot} ${x - hw},${y + bot}`} fill={fill} />
+      </>
+    );
+  }
+  if (priority === 'low') {
+    const half = r * 0.88;
+    const rx = Math.max(2.5, r * 0.25);
+    return (
+      <>
+        {overdue && (
+          <rect
+            x={x - half - 4}
+            y={y - half - 4}
+            width={(half + 4) * 2}
+            height={(half + 4) * 2}
+            rx={rx + 2}
+            fill="none"
+            stroke="var(--destructive)"
+            strokeWidth="2"
+          />
+        )}
+        <rect className="dot" x={x - half} y={y - half} width={half * 2} height={half * 2} rx={rx} fill={fill} />
+      </>
+    );
+  }
+  return (
+    <>
+      {overdue && <circle cx={x} cy={y} r={r + 5} fill="none" stroke="var(--destructive)" strokeWidth="2" />}
+      <circle className="dot" cx={x} cy={y} r={r} fill={fill} />
+    </>
+  );
+}
+
 function OrbitMap({ tasks, colorBy, fullscreen }: { tasks: Task[]; colorBy: OrbitColorMode; fullscreen?: boolean }) {
   const { projectById, goals } = useWorkspace();
+  const timeWeight = useSettings((s) => s.orbitTimeWeight);
+  const critWeight = useSettings((s) => s.orbitCriticalityWeight);
   const goalById = useMemo(() => new Map(goals.map((g) => [g.id, g])), [goals]);
   const goalByProject = useMemo(() => {
     const m = new Map<string, Goal>();
@@ -258,6 +319,25 @@ function OrbitMap({ tasks, colorBy, fullscreen }: { tasks: Task[]; colorBy: Orbi
   const fontSize = density === 'sparse' ? 16 : density === 'medium' ? 14.5 : 13;
   const maxLabel = density === 'sparse' ? 22 : density === 'medium' ? 18 : 15;
   const short = (s: string) => (s.length > maxLabel ? `${s.slice(0, maxLabel - 1).trimEnd()}…` : s);
+
+  const PRIORITY_WEIGHT: Record<Task['priority'], number> = {
+    critical: 1,
+    high: 0.72,
+    medium: 0.42,
+    low: 0.15,
+  };
+  const dotRadius = (t: Task): number => {
+    const hrs = Math.max(0.25, t.estimatedHours || 1);
+    const timeScore = Math.min(1, Math.log1p(hrs) / Math.log1p(16));
+    const prioBase = PRIORITY_WEIGHT[t.priority] ?? 0.42;
+    const impUrg = ((t.importance ?? 3) + (t.urgency ?? 2)) / 10;
+    const critScore = Math.min(1, prioBase * 0.8 + impUrg * 0.2 + (isOverdue(t) ? 0.22 : 0));
+    const denom = timeWeight + critWeight;
+    const score = denom > 0 ? (timeWeight * timeScore + critWeight * critScore) / denom : 0.5;
+    if (density === 'sparse') return 9 + score * 14;
+    if (density === 'medium') return 7.5 + score * 11.5;
+    return 6 + score * 9;
+  };
 
   const colorInfo = (t: Task): { color: string; label: string } => {
     if (colorBy === 'urgency') {
@@ -328,7 +408,7 @@ function OrbitMap({ tasks, colorBy, fullscreen }: { tasks: Task[]; colorBy: Orbi
             const a = (RINGS[ri].slots[i] * Math.PI) / 180;
             const x = c + RINGS[ri].r * Math.cos(a);
             const y = c + RINGS[ri].r * Math.sin(a);
-            const rad = density === 'sparse' ? (ri === 0 ? 15 : 13) : density === 'medium' ? (ri === 0 ? 12 : 10) : ri === 0 ? 9.5 : 8;
+            const rad = dotRadius(t);
             const right = Math.cos(a) >= -0.01;
             const od = isOverdue(t);
             const { color, label } = colorInfo(t);
@@ -337,8 +417,8 @@ function OrbitMap({ tasks, colorBy, fullscreen }: { tasks: Task[]; colorBy: Orbi
                 key={t.id}
                 role="button"
                 tabIndex={0}
-                aria-label={`${t.title} (${label})${od ? ', overdue' : ''}. Open`}
-                className="cursor-pointer outline-none [&:focus-visible_circle.dot]:stroke-[var(--ring)] [&:focus-visible_circle.dot]:[stroke-width:3] [&:hover_text]:underline"
+                aria-label={`${t.title} (${label}, ${t.estimatedHours || 1}h, ${PRIORITY_META[t.priority].label})${od ? ', overdue' : ''}. Open`}
+                className="cursor-pointer outline-none [&:focus-visible_.dot]:stroke-[var(--ring)] [&:focus-visible_.dot]:[stroke-width:3] [&:hover_text]:underline"
                 onClick={() => openTask(t.id)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
@@ -347,10 +427,9 @@ function OrbitMap({ tasks, colorBy, fullscreen }: { tasks: Task[]; colorBy: Orbi
                   }
                 }}
               >
-                <title>{`${t.title} · ${label}`}</title>
-                {od && <circle cx={x} cy={y} r={rad + 5} fill="none" stroke="var(--destructive)" strokeWidth="2" />}
-                <circle className="dot" cx={x} cy={y} r={rad} fill={color} />
-                <text x={right ? x + rad + 9 : x - rad - 9} y={y + 5} textAnchor={right ? 'start' : 'end'} fontSize={fontSize} fill="currentColor">
+                <title>{`${t.title} · ${label} · ${t.estimatedHours || 1}h · ${PRIORITY_META[t.priority].label}`}</title>
+                <OrbitShape priority={t.priority} x={x} y={y} r={rad} fill={color} overdue={od} />
+                <text x={right ? x + rad + 10 : x - rad - 10} y={y + 5} textAnchor={right ? 'start' : 'end'} fontSize={fontSize} fill="currentColor">
                   {short(t.title)}
                 </text>
               </g>
@@ -359,17 +438,38 @@ function OrbitMap({ tasks, colorBy, fullscreen }: { tasks: Task[]; colorBy: Orbi
         )}
       </svg>
       {legend.length > 0 && (
-        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 px-2 text-[0.72rem] text-muted-foreground">
-          {legend.map((item) => (
-            <span key={item.label} className="inline-flex items-center gap-1.5">
-              <span className="size-2.5 shrink-0 rounded-full" style={{ background: item.color }} />
-              <span className="max-w-[150px] truncate">{item.label}</span>
+        <div className="flex flex-col items-center gap-1.5 px-2 text-[0.72rem] text-muted-foreground">
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+            {legend.map((item) => (
+              <span key={item.label} className="inline-flex items-center gap-1.5">
+                <span className="size-2.5 shrink-0 rounded-full" style={{ background: item.color }} />
+                <span className="max-w-[150px] truncate">{item.label}</span>
+              </span>
+            ))}
+            <span className="inline-flex items-center gap-1.5">
+              <span className="size-2.5 shrink-0 rounded-full border-2 border-destructive" />
+              Overdue
             </span>
-          ))}
-          <span className="inline-flex items-center gap-1.5">
-            <span className="size-2.5 shrink-0 rounded-full border-2 border-destructive" />
-            Overdue
-          </span>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-x-3.5 gap-y-1 text-[0.68rem]">
+            <span className="font-medium text-foreground/80">Priority shapes:</span>
+            <span className="inline-flex items-center gap-1">
+              <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden><polygon points="5,0.5 9.5,5 5,9.5 0.5,5" fill="currentColor" /></svg>
+              Critical
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden><polygon points="5,1 9.5,8.5 0.5,8.5" fill="currentColor" /></svg>
+              High
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden><circle cx="5" cy="5" r="3.8" fill="currentColor" /></svg>
+              Medium
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden><rect x="1.5" y="1.5" width="7" height="7" rx="1.5" fill="currentColor" /></svg>
+              Low
+            </span>
+          </div>
         </div>
       )}
     </div>
@@ -404,13 +504,13 @@ export function OrbitsHome() {
       <div className="grid gap-5 xl:grid-cols-[1.45fr_1fr] xl:items-start">
         <FullscreenWrap title="Your month in orbit" className="order-2 xl:order-none">
           {({ fullscreen, toggleButton }) => (
-            <section aria-label="Your month in orbit" className={cn('flex flex-col items-center gap-2 rounded-[1.75rem] bg-card p-5 shadow-[var(--shadow-soft)] ring-1 ring-border/60', fullscreen && 'flex-1 justify-center')}>
-              <div className="flex w-full flex-wrap items-start justify-between gap-2">
-                <div>
+            <section aria-label="Your month in orbit" className={cn('relative flex flex-col items-center gap-2 rounded-[1.75rem] bg-card p-5 shadow-[var(--shadow-soft)] ring-1 ring-border/60', fullscreen && 'flex-1 justify-center')}>
+              <div className="flex w-full items-start justify-between gap-2">
+                <div className="min-w-0 pr-2">
                   <h2 className="text-sm font-semibold">Your month in orbit</h2>
-                  <p className="text-[0.78rem] text-muted-foreground">The closer a dot, the sooner it is due. Ringed dots are overdue. Select a dot to open it.</p>
+                  <p className="text-[0.78rem] text-muted-foreground">Closer = due sooner · Bigger = time + criticality · Shape = priority.</p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2 no-print">
+                <div className="flex shrink-0 items-center gap-2 no-print">
                   <Segmented
                     size="sm"
                     value={colorBy}
