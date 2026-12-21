@@ -1,5 +1,5 @@
 /**
- * Repeating projects: set a project up once (weekly, monthly, quarterly or yearly) and Orbit
+ * Repeating projects: set a project up once (weekly, monthly, quarterly or yearly) and SS
  * creates the next period's project for you, with the tasks copied and their dates moved on.
  *
  * Only the newest project of a series carries `recurrence`. `runProjectRecurrences` runs at

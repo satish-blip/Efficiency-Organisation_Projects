@@ -1,4 +1,4 @@
-/** Feedback: a short form, a list, and follow-up actions that become Orbit tasks. */
+/** Feedback: a short form, a list, and follow-up actions that become SS tasks. */
 import { AddRow } from '@/components/common/AddHere';
 import { useState } from 'react';
 import { MessageSquarePlus, Trash2 } from 'lucide-react';

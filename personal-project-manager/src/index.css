@@ -141,6 +141,7 @@
 .prose-orbit th { @apply bg-muted font-medium; }
 .prose-orbit img { @apply my-3 max-w-full rounded-lg border; }
 .prose-orbit hr { @apply my-6; }
+.orbit-mention { @apply rounded bg-amber-500/15 px-1 font-medium text-amber-800 dark:text-amber-300; }
 
 /* FullCalendar theming. */
 .fc {
@@ -170,7 +171,7 @@
   .print-card { break-inside: avoid; box-shadow: none !important; }
 }
 
-/* FullCalendar toolbar buttons in the Orbit style. */
+/* FullCalendar toolbar buttons in the SS style. */
 .fc .fc-toolbar-title { @apply text-base font-semibold tracking-tight; }
 .fc .fc-button {
   @apply rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium capitalize text-foreground shadow-none;

@@ -1,4 +1,4 @@
-/** Meeting notes: attendees, notes, decisions and action items that become Orbit tasks. */
+/** Meeting notes: attendees, notes, decisions and action items that become SS tasks. */
 import { AddRow } from '@/components/common/AddHere';
 import { useState } from 'react';
 import { CalendarPlus, Plus, Trash2, X } from 'lucide-react';

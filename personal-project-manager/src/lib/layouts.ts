@@ -1,5 +1,5 @@
 /**
- * Page layouts. A layout changes how Orbit is arranged (where the menu sits, how Home is drawn);
+ * Page layouts. A layout changes how SS is arranged (where the menu sits, how Home is drawn);
  * the design theme changes colours and type. Any layout works with any design theme.
  */
 export type LayoutId = 'classic' | 'bento' | 'orbits' | 'dock';
@@ -16,7 +16,7 @@ export const LAYOUTS: LayoutOption[] = [
   {
     id: 'classic',
     name: 'Classic',
-    tagline: "Orbit's original layout: sidebar on the left, cards on Home.",
+    tagline: "SS's original layout: sidebar on the left, cards on Home.",
     details: ['Sidebar with sections and sub-pages', 'Home: Up next, Goals and Due soon'],
   },
   {

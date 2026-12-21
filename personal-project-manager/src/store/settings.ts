@@ -7,7 +7,7 @@ export type ThemePreference = 'light' | 'dark' | 'system';
 
 export interface Settings {
   theme: ThemePreference;
-  /** Design theme id ('classic' = Orbit's own look). Shared with the other tools via DESIGN_STORAGE_KEY. */
+  /** Design theme id ('classic' = SS's own look). Shared with the other tools via DESIGN_STORAGE_KEY. */
   design: string;
   /** Page layout ('classic' = sidebar and cards). Works with any design theme. */
   layout: LayoutId;
@@ -31,7 +31,7 @@ export interface Settings {
   moveDependents: boolean;
   /**
    * Advanced planning: critical path on the Timeline, dependent work moving together, repeating
-   * projects and the full set of design themes. Off by default so Orbit starts calm.
+   * projects and the full set of design themes. Off by default so SS starts calm.
    */
   advanced: boolean;
   /** Confetti when a task is completed (never in Minimalistic Mode or with reduced motion). */

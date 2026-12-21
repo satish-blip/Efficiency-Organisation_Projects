@@ -1,6 +1,13 @@
-# Orbit: Personal Project & Goal Manager
+# SS – Sundials and Sticks
 
-Orbit is a personal work operating system for one professional: projects, tasks, goals, notes,
+<img src="public/icon-512.png" alt="SS app icon: the sun, a stick in the ground and its shadow" width="96" align="right">
+
+Personal Project & Goal Manager, formerly called **Orbit**. The name comes from how people kept
+time before clocks: the shadow of a stick or sundial, and notches cut into a tally stick.
+Renaming changed only what you see: data, backups and storage keys still use `orbit`, so
+everything saved by Orbit opens in SS as it is.
+
+SS is a personal work operating system for one professional: projects, tasks, goals, notes,
 time tracking and reviews in one fast, offline-first app. It is designed to replace spreadsheets,
 notebooks and scattered to-do lists for someone juggling work delivery, AI/ML learning,
 certifications, research and long-term career goals.
@@ -38,12 +45,13 @@ Everything you enter stays in your browser (IndexedDB). There is no backend and 
 | **Layouts** | Settings → Appearance → Layout: Classic (sidebar and cards), Bento (tiles, menu along the top), Orbits (work drawn as dots on rings around today) or Dock (tabs at the top, a floating dock at the bottom). Any layout works with any design theme; star favourites to list them first. Minimalistic Mode always uses Classic |
 | **Advanced planning** | Off by default (Settings → Advanced planning): critical path on the Timeline, dependent work moving together, repeating projects and "starts after" links, and the full set of design themes. Anything already set up keeps working |
 | **Help!** | A picture guide at the foot of the sidebar (`G H`): how goals, projects, tasks and notes fit together, how progress adds up, five steps to start, the life of a task, quick-add syntax, a daily rhythm, drag and drop, a page map and short answers to common questions. A Personal / Professional switch swaps every example (e.g. a fitness goal or a Q4 reserving goal). Buttons open the real thing |
-| **Team mode** | Off by default (Settings → Team mode), for managers. Import your org from Team OS (same browser or JSON/CSV/pasted list), or start a team from scratch. Org chart with drag-to-change manager, assign tasks with `+name`, RACI (Accountability tab on a project), feedback, meetings with action items, people and project reports (CSV, print), export back to Team OS. Personal mode is unchanged |
+| **Team mode** | Off by default (Settings → Team mode), for managers. Import your org from Team OS (same browser or JSON/CSV/pasted list), or start a team from scratch. Org chart with drag-to-change manager, a Flowchart view (boxes and lines, pan/zoom, fold, top-down or left-to-right, dotted-line managers), "Needs input" in notes (a `- [ ] @Name …` line in any project, task, goal or person note shows on that person's page, in your notes on them and on their flowchart box until ticked), assign tasks with `+name`, RACI (Accountability tab on a project), feedback, meetings with action items, people and project reports (CSV, print), export back to Team OS. Personal mode is unchanged |
 | **Wellness** | Off by default (Settings → Wellness), private and never in team exports. Type a meal in plain words ("2 roti, dal, salad") and get approximate calories and macros from a built-in table of ~200 foods, North Indian first. Log activity in words and track active minutes against the WHO 150 a week. Fully offline |
 | **Celebrations** | Confetti when a task is finished (off in Minimalistic Mode or with reduced motion) |
 | **Search & commands** | Global search across projects, tasks, notes and goals; command palette (`Ctrl/⌘ K`), quick add with natural syntax, keyboard shortcuts |
 | **Data** | IndexedDB storage, automatic LocalStorage snapshots, JSON and CSV import/export, restore points |
 | **PWA** | Installable, works offline, app icons, local notifications, mobile-friendly, light and dark mode |
+| **Mac app** | SS as a real Mac app, with backup files on disk and a copy before every update: see [desktop/](desktop/README.md) |
 
 ## Quick start
 
@@ -67,6 +75,7 @@ long-term goal and your first projects (typed or from templates) in one step.
 | `npm run build:standalone` | One self-contained HTML file into `download/orbit-standalone.html` |
 | `npm run build:all` | Both builds |
 | `npm run preview -- --mode pages` | Serve the `app/` build locally |
+| `cd desktop && npm run build` | The Mac app (.dmg), on a Mac: see [desktop/README.md](desktop/README.md) |
 
 ## Documentation
 
@@ -75,6 +84,7 @@ long-term goal and your first projects (typed or from templates) in one step.
 - [Architecture: folder structure, component hierarchy and database schema](docs/architecture.md)
 - [User guide: shortcuts, quick add, prioritisation and metrics](docs/user-guide.md)
 - [Screens: what each view shows](docs/screens.md)
+- [Mac app: install, updates without data loss, releases](desktop/README.md)
 - [Roadmap](docs/roadmap.md)
 
 ## Tech stack
@@ -86,7 +96,7 @@ vite-plugin-pwa (Workbox) · vite-plugin-singlefile.
 
 ## Privacy
 
-Orbit has no server. Data is stored in your browser's IndexedDB, with automatic snapshots in
+SS has no server. Data is stored in your browser's IndexedDB, with automatic snapshots in
 LocalStorage. Clearing site data in your browser deletes both, so keep a copy outside the browser:
 pick a **Backup folder** (Chrome/Edge; a OneDrive or Google Drive folder syncs it to the cloud) or
 download a JSON backup (**Settings → Data & backups**). Notifications are local and never leave the device.

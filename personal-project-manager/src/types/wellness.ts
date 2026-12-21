@@ -46,7 +46,7 @@ export interface Activity {
   createdAt: ISODateTime;
 }
 
-/** A food the user saved (or a remembered match for a word Orbit did not know). */
+/** A food the user saved (or a remembered match for a word SS did not know). */
 export interface MyFood {
   id: ID;
   name: string;

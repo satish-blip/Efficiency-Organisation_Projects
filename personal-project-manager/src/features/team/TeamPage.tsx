@@ -22,6 +22,7 @@ import { responsibleId } from '@/lib/team';
 import { pluralize, todayISO } from '@/lib/utils';
 import type { Feedback, Meeting, Person } from '@/types/team';
 import { OrgChart } from './OrgChart';
+import { FlowChart } from './FlowChart';
 import { PersonDialog } from './PersonDialog';
 import { PersonReport } from './PersonReport';
 import { FeedbackDialog, FeedbackList, newFeedback } from './Feedback';
@@ -30,9 +31,10 @@ import { Reports } from './Reports';
 import { ImportExport, ImportFromFileButton, useImport } from './ImportExport';
 import { Avatar, LoadBar } from './ui';
 
-type Tab = 'org' | 'people' | 'reports' | 'feedback' | 'meetings' | 'data';
+type Tab = 'org' | 'flow' | 'people' | 'reports' | 'feedback' | 'meetings' | 'data';
 const TABS: { value: Tab; label: string }[] = [
   { value: 'org', label: 'Org chart' },
+  { value: 'flow', label: 'Flowchart' },
   { value: 'people', label: 'People' },
   { value: 'reports', label: 'Reports' },
   { value: 'feedback', label: 'Feedback' },
@@ -144,6 +146,7 @@ export function TeamPage() {
             <NativeSelect aria-label="Team section" className="w-full sm:hidden" value={tab} onChange={setTab} options={TABS} />
           </div>
           {tab === 'org' && <OrgChart team={team} onAdd={(managerId) => setEditing(newPerson({ manager_id: managerId }))} />}
+          {tab === 'flow' && <FlowChart team={team} onAdd={(managerId) => setEditing(newPerson({ manager_id: managerId }))} />}
           {tab === 'people' && <PeopleList team={team} onEdit={setEditing} />}
           {tab === 'reports' && <Reports team={team} />}
           {tab === 'feedback' && <FeedbackList team={team} onEdit={setFeedback} onAdd={() => setFeedback(newFeedback())} />}

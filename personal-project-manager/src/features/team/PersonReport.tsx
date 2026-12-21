@@ -13,6 +13,9 @@ import { feedbackFor, personStats, responsibleId, rolesOn } from '@/lib/team';
 import { downloadFile, shortDate, todayISO } from '@/lib/utils';
 import { openTask } from '@/store/ui';
 import { FEEDBACK_TYPES, FOLLOW_UP, type Person } from '@/types/team';
+import { AskList, useAsks } from '@/features/notes/Asks';
+import { newNote, saveNote } from '@/db/repository';
+import { NotebookPen } from 'lucide-react';
 import { Avatar, MiniBars, PeriodPicker, periodRange, toCsvRows, type PeriodKey } from './ui';
 
 export function PersonReport({ person, team, onEdit, onFeedback }: { person: Person; team: TeamData; onEdit: () => void; onFeedback: () => void }) {
@@ -135,6 +138,8 @@ export function PersonReport({ person, team, onEdit, onFeedback }: { person: Per
         </Card>
       </div>
 
+      <PersonNotes person={person} />
+
       <Card className="p-4">
         <h2 className="mb-2 text-sm font-semibold">Open tasks ({open.length})</h2>
         {open.length === 0 ? (
@@ -212,7 +217,68 @@ export function PersonReport({ person, team, onEdit, onFeedback }: { person: Per
           </dl>
         </Card>
       </div>
-      <p className="text-[0.7rem] text-muted-foreground">This summary covers work tracked in Orbit only. It is a work summary, not a performance rating.</p>
+      <p className="text-[0.7rem] text-muted-foreground">This summary covers work tracked in SS only. It is a work summary, not a performance rating.</p>
+    </div>
+  );
+}
+
+/**
+ * What to ask this person (any note line that @mentions them, wherever it was written) and your
+ * notes about them. Ticking an ask here ticks it in the note it came from.
+ */
+function PersonNotes({ person }: { person: Person }) {
+  const { notes } = useWorkspace();
+  const { asks } = useAsks();
+  const [showDone, setShowDone] = usePersistentState('team-asks-done', false);
+  const mine = asks.filter((a) => a.personId === person.id);
+  const open = mine.filter((a) => !a.done);
+  const done = mine.filter((a) => a.done);
+  const about = notes.filter((n) => n.personId === person.id).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const first = person.name.split(' ')[0];
+  const newPersonNote = async () => {
+    const n = newNote({ type: 'person', personId: person.id, title: `Notes on ${person.name}` });
+    await saveNote(n);
+    navigate('notes', n.id);
+  };
+  return (
+    <div className="grid gap-4 lg:grid-cols-2 print:hidden">
+      <Card className="p-4" data-to-ask>
+        <h2 className="mb-2 text-sm font-semibold">
+          To ask {first} <span className="font-normal text-muted-foreground">({open.length})</span>
+        </h2>
+        <AskList asks={open} empty={`Nothing waiting on ${first}. In any project, task, goal or person note, press Needs input (or type @${person.name}) and it shows up here.`} />
+        {done.length > 0 && (
+          <div className="mt-2">
+            <button onClick={() => setShowDone(!showDone)} className="text-[0.7rem] text-muted-foreground hover:text-foreground cursor-pointer" aria-expanded={showDone}>
+              {showDone ? 'Hide' : 'Show'} {done.length} answered
+            </button>
+            {showDone && <div className="mt-1"><AskList asks={done} /></div>}
+          </div>
+        )}
+      </Card>
+      <Card className="p-4">
+        <div className="mb-2 flex items-center gap-2">
+          <h2 className="flex-1 text-sm font-semibold">My notes on {first}</h2>
+          <Button variant="outline" size="sm" onClick={() => void newPersonNote()}>
+            <NotebookPen /> New note
+          </Button>
+        </div>
+        {about.length === 0 ? (
+          <p className="text-[0.8rem] text-muted-foreground">No notes yet. A note about {first} also lists everything you need to ask them.</p>
+        ) : (
+          <ul className="space-y-0.5">
+            {about.slice(0, 8).map((n) => (
+              <li key={n.id}>
+                <button onClick={() => navigate('notes', n.id)} className="flex w-full items-center gap-2 rounded px-1.5 py-1 text-left text-[0.8rem] hover:bg-accent cursor-pointer">
+                  <NotebookPen className="size-3.5 shrink-0 text-muted-foreground" />
+                  <span className="flex-1 truncate">{n.title || 'Untitled'}</span>
+                  <span className="text-[0.68rem] text-muted-foreground">{shortDate(n.updatedAt.slice(0, 10))}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
     </div>
   );
 }

@@ -9,6 +9,7 @@ import {
   startOfDay,
 } from 'date-fns';
 import type { ISODate } from '@/types/models';
+import { isDesktop, saveToDownloads } from './desktop';
 
 /** Merge Tailwind class names, resolving conflicts (shadcn/ui convention). */
 export function cn(...inputs: ClassValue[]): string {
@@ -115,6 +116,14 @@ export function parseTags(input: string): string[] {
 }
 
 export function downloadFile(filename: string, content: string | Blob, mime = 'application/json'): void {
+  if (isDesktop) {
+    // The Mac app has no download bar: save to ~/Downloads and show it in Finder.
+    void Promise.all([saveToDownloads(filename, content), import('@/store/toast')]).then(
+      ([, { toast }]) => toast('Saved to Downloads', { description: filename, tone: 'success' }),
+      () => void import('@/store/toast').then(({ toast }) => toast('Could not save the file', { description: filename, tone: 'error' })),
+    );
+    return;
+  }
   const blob = typeof content === 'string' ? new Blob([content], { type: mime }) : content;
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');

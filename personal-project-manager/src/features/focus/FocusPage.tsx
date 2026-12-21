@@ -189,9 +189,9 @@ export function FocusPage() {
   }, []);
 
   useEffect(() => {
-    document.title = pomo.running ? `${formatDuration(remaining)} · ${PHASE_LABEL[pomo.phase]} · Orbit` : 'Focus · Orbit';
+    document.title = pomo.running ? `${formatDuration(remaining)} · ${PHASE_LABEL[pomo.phase]} · SS` : 'Focus · SS';
     return () => {
-      document.title = 'Orbit · Personal Project & Goal Manager';
+      document.title = 'SS – Sundials and Sticks';
     };
   }, [remaining, pomo.running, pomo.phase]);
 

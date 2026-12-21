@@ -245,7 +245,7 @@ function MealLogger({ day }: { day: string }) {
     const chosen = picks;
     setText('');
     setPicks({});
-    // Remember picks for words Orbit did not know, so they match next time.
+    // Remember picks for words SS did not know, so they match next time.
     const base = parseMeal(typed, mine);
     for (const [i, id] of Object.entries(chosen)) {
       const raw = base[Number(i)];
@@ -327,7 +327,7 @@ function ItemPreview({ item, mine, pick, onPick }: { item: MealItem; mine: MyFoo
             Don't know "<b>{item.foodName}</b>".
           </span>
           <NativeSelect aria-label={`Closest food to ${item.foodName}`} className="h-7 w-52" value={pick} onChange={onPick} placeholder={sugg.length ? 'Pick the closest' : 'Search in My foods'} options={[...sugg, ...FOODS.filter((f) => !sugg.includes(f))].map((f) => ({ value: f.id, label: f.name }))} />
-          <span className="text-[0.7rem] text-muted-foreground">Orbit remembers your pick.</span>
+          <span className="text-[0.7rem] text-muted-foreground">SS remembers your pick.</span>
         </>
       )}
     </li>

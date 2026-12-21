@@ -1,6 +1,6 @@
 # Architecture
 
-Orbit is a client-only single-page app. All state lives in the browser: IndexedDB for data,
+SS is a client-only single-page app. All state lives in the browser: IndexedDB for data,
 LocalStorage for preferences, timers and backup snapshots.
 
 ```
