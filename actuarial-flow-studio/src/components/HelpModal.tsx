@@ -13,6 +13,7 @@ import { useFlowStore } from '@/store/useFlowStore';
 import { ACTUARIAL_TEMPLATES } from '@/templates/actuarialTemplates';
 import { DOMAIN_PALETTES } from '@/domain/nodeCatalog';
 import type { ActuarialDomain } from '@/types/flow';
+import { ScratchWalkthroughSvg } from '@/components/ScratchWalkthroughSvg';
 
 interface HelpModalProps {
   open: boolean;
@@ -106,6 +107,8 @@ export function HelpModal({ open, onClose, onOpenTemplates }: HelpModalProps) {
         <div className="flex-1 overflow-y-auto p-5 text-xs leading-relaxed text-foreground">
           {tab === 'scratch' && (
             <div className="space-y-4">
+              <ScratchWalkthroughSvg />
+
               <div className="rounded-xl border border-primary/30 bg-primary/5 p-3.5">
                 <div className="mb-2 text-xs font-bold text-foreground">Start a Blank Slate Right Now</div>
                 <div className="flex flex-wrap gap-2">
