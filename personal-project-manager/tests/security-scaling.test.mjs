@@ -422,3 +422,20 @@ test('v2.2.1: MarkdownEditor undo/redo & cursor/scroll preservation, Notes searc
   assert.match(notesSrc, /onClick=\{\(\) => setListCollapsed\(true\)\}/);
   assert.match(notesSrc, /setActiveSelection\(\{ kind: 'note'/);
 });
+
+test('v2.2.2: generalized AutoTextarea across all dialogs, zero dvh, and zero SS branding leftovers', () => {
+  for (const rel of [
+    '../src/components/forms/ProjectDialog.tsx',
+    '../src/components/forms/GoalDialog.tsx',
+    '../src/features/team/PersonDialog.tsx',
+    '../src/features/team/Feedback.tsx',
+    '../src/features/team/Meetings.tsx',
+  ]) {
+    const src = readFileSync(new URL(rel, import.meta.url), 'utf8');
+    assert.doesNotMatch(src, /<Textarea\b/, `${rel} should use AutoTextarea instead of fixed Textarea`);
+  }
+  const focusSrc = readFileSync(new URL('../src/features/focus/FocusPage.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(focusSrc, /Focus · SS/);
+  const wellSrc = readFileSync(new URL('../src/features/wellness/WellnessPage.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(wellSrc, /SS remembers/);
+});

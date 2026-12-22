@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Award, Brain, Briefcase, Check, Code2, FlaskConical, Sparkles, Target } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Field, Input, Textarea } from '@/components/ui/input';
+import { Field, Input } from '@/components/ui/input';
+import { AutoTextarea } from '@/components/ui/auto-textarea';
 import { uiStore, useUI } from '@/store/ui';
 import { getSettings, updateSettings } from '@/store/settings';
 import { db } from '@/db/database';
@@ -99,7 +100,7 @@ export function StartFreshDialog() {
             </Field>
           </div>
           <Field label="Projects to create (optional, one per line)" hint="They are linked to your goal. You can add details later.">
-            <Textarea rows={3} value={projects} onChange={(e) => setProjects(e.target.value)} placeholder={'AI Diploma\nRAG Systems\nPricing engine rebuild'} />
+            <AutoTextarea minRows={3} maxHeight={260} value={projects} onChange={(e) => setProjects(e.target.value)} placeholder={'AI Diploma\nRAG Systems\nPricing engine rebuild'} />
           </Field>
           <div>
             <p className="mb-1.5 text-xs font-medium text-muted-foreground">Or start projects from templates (optional)</p>

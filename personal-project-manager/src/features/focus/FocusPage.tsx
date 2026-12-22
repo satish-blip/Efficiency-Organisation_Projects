@@ -189,7 +189,7 @@ export function FocusPage() {
   }, []);
 
   useEffect(() => {
-    document.title = pomo.running ? `${formatDuration(remaining)} · ${PHASE_LABEL[pomo.phase]} · Sundial` : 'Focus · SS';
+    document.title = pomo.running ? `${formatDuration(remaining)} · ${PHASE_LABEL[pomo.phase]} · Sundial` : 'Focus · Sundial';
     return () => {
       document.title = 'Sundial';
     };

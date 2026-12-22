@@ -167,3 +167,8 @@ A full security, malware/supply-chain, data-leak, architecture, and scaling audi
 - Fixed Markdown toolbar cursor & scroll jump (`insert`, `linePrefix`, `wrap`, Table, Image, `[[link]]`) so inserting a Table or formatting keeps the cursor right where you inserted it instead of jumping to the end of the note.
 - Added an always-visible Minimize button (`PanelLeftClose`) directly beside `Search notes…` in the Notes search pane, plus a `Notes list` button in the header when minimized, and fixed `"Personal"` filter tab clipping.
 - Replaced the cramped horizontal Notes type filter bar with a clean `NativeSelect` dropdown, hid WebKit scrollbars on `role="tablist"` / `.no-scrollbar`, wrapped Help! topic pills, and added bottom breathing room on scrollable tables so scrollbars never overlap text.
+
+## 2026-12-22 — `Sundial-v2.2.2`: Generalized Codebase-Wide Sweep
+- Generalized `<AutoTextarea>` across all 7 remaining dialogs/forms (15 fields: `ProjectDialog`, `GoalDialog`, `PersonDialog`, `Feedback`, `Meetings`, `StartFreshDialog`, `ImportExport`) + added `Parent project` dropdown in `ProjectDialog`.
+- Generalized Full-Screen Immersion height adaptation on `PlannerInspector` and `MyDayPage`, and wired `setActiveSelection` on `PlannerPage` for universal `Ctrl/⌘+C/V`.
+- Cleaned up the last 3 user-facing `"SS"` branding leftovers (`FocusPage`, `WellnessPage`, `SettingsPage`).

@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { CalendarPlus, Plus, Trash2, X } from 'lucide-react';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Field, Input, NativeSelect, Textarea } from '@/components/ui/input';
+import { Field, Input, NativeSelect } from '@/components/ui/input';
+import { AutoTextarea } from '@/components/ui/auto-textarea';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty';
@@ -43,7 +44,7 @@ function MeetingEditor({ initial, team, onClose }: { initial: Meeting; team: Tea
       </DialogHeader>
       <div className="grid max-h-[70vh] gap-3 overflow-y-auto px-5 pb-5 sm:grid-cols-3">
         <Field label="Title" className="sm:col-span-3">
-          <Input autoFocus value={d.title} onChange={(e) => set({ title: e.target.value })} placeholder="e.g. 1:1 with Asha" />
+          <AutoTextarea autoFocus minRows={1} maxHeight={120} value={d.title} onChange={(e) => set({ title: e.target.value })} placeholder="e.g. 1:1 with Asha" />
         </Field>
         <Field label="Type">
           <NativeSelect value={d.meeting_type} onChange={(v: MeetingType) => set({ meeting_type: v })} options={Object.entries(MEETING_TYPES).map(([value, label]) => ({ value: value as MeetingType, label }))} />
@@ -58,17 +59,17 @@ function MeetingEditor({ initial, team, onClose }: { initial: Meeting; team: Tea
           <MultiSelect label="People" options={people} selected={d.attendee_ids} onChange={(attendee_ids) => set({ attendee_ids })} />
         </Field>
         <Field label="Notes" className="sm:col-span-3">
-          <Textarea rows={3} value={d.notes} onChange={(e) => set({ notes: e.target.value })} />
+          <AutoTextarea minRows={3} maxHeight={300} value={d.notes} onChange={(e) => set({ notes: e.target.value })} />
         </Field>
         <Field label="Decisions" className="sm:col-span-3">
-          <Textarea rows={2} value={d.decisions} onChange={(e) => set({ decisions: e.target.value })} />
+          <AutoTextarea minRows={2} maxHeight={260} value={d.decisions} onChange={(e) => set({ decisions: e.target.value })} />
         </Field>
         <Field label="Action items" className="sm:col-span-3" hint="Each open action becomes a task for its owner.">
           <div className="space-y-1.5">
             {d.action_items.map((a, i) => (
               <div key={i} className="flex flex-wrap items-center gap-1.5 rounded-lg border p-1.5">
                 <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={a.done} onChange={(e) => setItem(i, { done: e.target.checked })} aria-label="Done" />
-                <Input className="min-w-40 flex-1" value={a.description} onChange={(e) => setItem(i, { description: e.target.value })} placeholder="What needs doing" aria-label="Action" />
+                <AutoTextarea minRows={1} maxHeight={120} className="min-w-40 flex-1" value={a.description} onChange={(e) => setItem(i, { description: e.target.value })} placeholder="What needs doing" aria-label="Action" />
                 <NativeSelect aria-label="Owner" className="w-36" value={a.owner_id ?? ''} onChange={(v) => setItem(i, { owner_id: v || null })} options={[{ value: '', label: 'Me' }, ...people.filter((p) => p.value !== team.meId)]} />
                 <Button variant="ghost" size="icon-sm" aria-label="Remove action" onClick={() => set({ action_items: d.action_items.filter((_, j) => j !== i) })}>
                   <X />

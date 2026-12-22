@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Field, Input, NativeSelect, Textarea } from '@/components/ui/input';
+import { Field, Input, NativeSelect } from '@/components/ui/input';
+import { AutoTextarea } from '@/components/ui/auto-textarea';
 import { Segmented } from '@/components/ui/tabs';
 import { MultiSelect } from '@/components/common/MultiSelect';
 import { ProjectDot } from '@/components/common/badges';
@@ -43,10 +44,10 @@ function GoalEditor({ id, onClose }: { id: string | null; onClose: () => void })
       </DialogHeader>
       <div className="grid gap-3 px-5 pb-5 sm:grid-cols-2">
         <Field label="Goal" className="sm:col-span-2">
-          <Input autoFocus value={draft.title} onChange={(e) => set({ title: e.target.value })} placeholder="e.g. Become an AI + Actuarial Leader" />
+          <AutoTextarea autoFocus value={draft.title} onChange={(e) => set({ title: e.target.value })} minRows={1} maxHeight={120} placeholder="e.g. Become an AI + Actuarial Leader" />
         </Field>
         <Field label="Why it matters" className="sm:col-span-2">
-          <Textarea value={draft.description} onChange={(e) => set({ description: e.target.value })} rows={2} />
+          <AutoTextarea value={draft.description} onChange={(e) => set({ description: e.target.value })} minRows={2} maxHeight={260} />
         </Field>
         <Field label="Category">
           <NativeSelect

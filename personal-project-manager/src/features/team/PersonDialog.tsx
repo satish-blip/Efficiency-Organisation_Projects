@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Field, Input, NativeSelect, Textarea } from '@/components/ui/input';
+import { Field, Input, NativeSelect } from '@/components/ui/input';
+import { AutoTextarea } from '@/components/ui/auto-textarea';
 import { useTeam } from '@/hooks/useTeam';
 import { deleteLine, newPerson, removePerson, saveLine, savePerson, saveTeamUnit, undoRemovePerson } from '@/db/teamRepo';
 import { RELATIONSHIPS, type Person, type Relationship } from '@/types/team';
@@ -88,10 +89,10 @@ function PersonEditor({ initial, onClose }: { initial: Person; onClose: () => vo
           <Input value={skills} onChange={(e) => setSkills(e.target.value)} placeholder="Python, Reserving, IFRS 17" />
         </Field>
         <Field label="Areas of responsibility" className="sm:col-span-2">
-          <Textarea rows={2} value={draft.responsibilities} onChange={(e) => set({ responsibilities: e.target.value })} />
+          <AutoTextarea minRows={2} maxHeight={260} value={draft.responsibilities} onChange={(e) => set({ responsibilities: e.target.value })} />
         </Field>
         <Field label="Notes" className="sm:col-span-2">
-          <Textarea rows={2} value={draft.notes} onChange={(e) => set({ notes: e.target.value })} />
+          <AutoTextarea minRows={2} maxHeight={260} value={draft.notes} onChange={(e) => set({ notes: e.target.value })} />
         </Field>
         {!isNew && (
           <Field label="Also reports to (dotted line)" className="sm:col-span-2">

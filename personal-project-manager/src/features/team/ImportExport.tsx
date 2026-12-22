@@ -4,7 +4,7 @@ import { ClipboardPaste, Download, FileUp, RefreshCw, Send, Sparkles, Upload } f
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Textarea } from '@/components/ui/input';
+import { AutoTextarea } from '@/components/ui/auto-textarea';
 import { exportBackup, importBackup } from '@/db/backup';
 import { clearTeam, syncLinkedTasks } from '@/db/teamRepo';
 import { buildTeamOSExport, employeesCSV, exportFileName, isTeamOSData, planPeopleText, planTeamImport, readTeamOSLocal, sendToTeamOSLocal, type ImportPlan, type Kind } from '@/lib/teamos';
@@ -146,7 +146,7 @@ export function ImportExport({ hasPeople }: { hasPeople: boolean }) {
           <p className="text-[0.72rem] text-muted-foreground">Same column names as Team OS: Name, Job Title, Manager (or Reports To), Team, Skills, Areas of Responsibility, Notes.</p>
         </div>
         <div className="space-y-2">
-          <Textarea rows={4} value={paste} onChange={(e) => setPaste(e.target.value)} aria-label="Paste people" placeholder={'Paste rows from Excel (with a header row), or one person per line:\nAsha Rao, Senior Analyst, reports to Ben Lee\nBen Lee, Actuarial Manager'} />
+          <AutoTextarea minRows={4} maxHeight={280} value={paste} onChange={(e) => setPaste(e.target.value)} aria-label="Paste people" placeholder={'Paste rows from Excel (with a header row), or one person per line:\nAsha Rao, Senior Analyst, reports to Ben Lee\nBen Lee, Actuarial Manager'} />
           <Button variant="outline" disabled={!paste.trim()} onClick={() => void run('pasted list', () => planPeopleText(paste)).then(() => setPaste(''))}>
             <ClipboardPaste /> Preview pasted people
           </Button>

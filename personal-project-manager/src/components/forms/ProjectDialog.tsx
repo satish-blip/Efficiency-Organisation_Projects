@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react';
 import { Award, Brain, Briefcase, Code2, FlaskConical, LayoutTemplate, Link2, Plus, Repeat, Target, Trash2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Field, Input, NativeSelect, Textarea } from '@/components/ui/input';
+import { Field, Input, NativeSelect } from '@/components/ui/input';
+import { AutoTextarea } from '@/components/ui/auto-textarea';
 import { Switch } from '@/components/ui/checkbox';
 import { TagInput } from './TagInput';
 import { useWorkspace } from '@/hooks/useData';
@@ -207,10 +208,10 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
       </DialogHeader>
       <div className="grid min-h-0 flex-1 content-start gap-3 overflow-y-auto px-5 pt-1 pb-5 sm:grid-cols-2">
         <Field label="Name" className="sm:col-span-2">
-          <Input autoFocus value={draft.name} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. Deep Learning Specialisation" />
+          <AutoTextarea autoFocus value={draft.name} onChange={(e) => set({ name: e.target.value })} minRows={1} maxHeight={120} placeholder="e.g. Deep Learning Specialisation" />
         </Field>
         <Field label="Description" className="sm:col-span-2">
-          <Textarea value={draft.description} onChange={(e) => set({ description: e.target.value })} rows={2} />
+          <AutoTextarea value={draft.description} onChange={(e) => set({ description: e.target.value })} minRows={2} maxHeight={260} />
         </Field>
         <ProjectTeamFields project={draft} onChange={set} />
         <Field label="Category">
@@ -382,8 +383,15 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
         <Field label="Tags" className="sm:col-span-2">
           <TagInput value={draft.tags} onChange={(t) => set({ tags: t })} suggestions={tags} />
         </Field>
+        <Field label="Parent project (optional sub-project)" className="sm:col-span-2">
+          <NativeSelect
+            value={draft.parentProjectId ?? ''}
+            onChange={(v) => set({ parentProjectId: v || null })}
+            options={[{ value: '', label: 'None (top-level project)' }, ...projects.filter((p) => p.id !== draft.id && !p.parentProjectId).map((p) => ({ value: p.id, label: p.name }))]}
+          />
+        </Field>
         <Field label="Notes" className="sm:col-span-2">
-          <Textarea value={draft.notes} onChange={(e) => set({ notes: e.target.value })} rows={3} placeholder="Context, links, stakeholders…" />
+          <AutoTextarea value={draft.notes} onChange={(e) => set({ notes: e.target.value })} minRows={3} maxHeight={320} placeholder="Context, links, stakeholders…" />
         </Field>
           </>
         ) : (

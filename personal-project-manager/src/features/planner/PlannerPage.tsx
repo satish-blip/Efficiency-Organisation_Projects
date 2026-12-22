@@ -60,6 +60,7 @@ import { PRIORITY_META, PROJECT_COLORS, PROJECT_STATUS_META, TASK_STATUS_META, c
 import { goalProgress } from '@/lib/metrics';
 import { cn, shortDate, uid } from '@/lib/utils';
 import { toast } from '@/store/toast';
+import { setActiveSelection } from '@/store/clipboard';
 
 type NodeKind = 'goal' | 'project' | 'subproject' | 'task';
 type SelectedNode = { kind: NodeKind; id: ID };
@@ -408,6 +409,8 @@ export function PlannerPage() {
       setDropTarget(null);
       if (!d.moved) {
         setSelected({ kind: d.kind, id: d.id });
+        if (d.kind === 'task') setActiveSelection({ kind: 'tasks', ids: [d.id] });
+        else if (d.kind === 'project' || d.kind === 'subproject') setActiveSelection({ kind: 'project', id: d.id });
         return;
       }
       if (target) {
@@ -745,6 +748,7 @@ export function PlannerPage() {
         {selected && (
           <PlannerInspector
             selected={selected}
+            immersive={immersive}
             goals={goals}
             projects={projects}
             tasks={tasks}
@@ -763,6 +767,7 @@ export function PlannerPage() {
 
 function PlannerInspector({
   selected,
+  immersive,
   goals,
   projects,
   tasks,
@@ -774,6 +779,7 @@ function PlannerInspector({
   onAddTask,
 }: {
   selected: SelectedNode;
+  immersive: boolean;
   goals: Goal[];
   projects: Project[];
   tasks: Task[];
@@ -794,7 +800,7 @@ function PlannerInspector({
   }
 
   return (
-    <div className="flex flex-col overflow-hidden rounded-2xl border bg-card shadow-[var(--shadow-soft)] lg:max-h-[calc(100vh-220px)]">
+    <div className={cn('flex flex-col overflow-hidden rounded-2xl border bg-card shadow-[var(--shadow-soft)]', immersive ? 'lg:max-h-[calc(100vh-88px)]' : 'lg:max-h-[calc(100vh-220px)]')}>
       <div className="flex items-center justify-between border-b px-4 py-2.5">
         <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           {selected.kind === 'subproject' ? 'Sub-project' : selected.kind} characteristics

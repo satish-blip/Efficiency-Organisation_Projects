@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { MessageSquarePlus, Trash2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Field, Input, NativeSelect, Textarea } from '@/components/ui/input';
+import { Field, Input, NativeSelect } from '@/components/ui/input';
+import { AutoTextarea } from '@/components/ui/auto-textarea';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty';
@@ -49,7 +50,7 @@ function FeedbackEditor({ initial, team, onClose }: { initial: Feedback; team: T
           <NativeSelect value={d.feedback_type} onChange={(v: FeedbackType) => set({ feedback_type: v })} options={Object.entries(FEEDBACK_TYPES).map(([value, label]) => ({ value: value as FeedbackType, label }))} />
         </Field>
         <Field label="Comments" className="sm:col-span-2">
-          <Textarea autoFocus={!!d.employee_id} rows={3} value={d.comments} onChange={(e) => set({ comments: e.target.value })} placeholder="What went well, what to change" />
+          <AutoTextarea autoFocus={!!d.employee_id} minRows={3} maxHeight={300} value={d.comments} onChange={(e) => set({ comments: e.target.value })} placeholder="What went well, what to change" />
         </Field>
         <Field label="Rating (optional)">
           <div className="flex h-8 items-center gap-0.5" role="radiogroup" aria-label="Rating">
@@ -64,7 +65,7 @@ function FeedbackEditor({ initial, team, onClose }: { initial: Feedback; team: T
           <Input type="date" value={d.date} onChange={(e) => e.target.value && set({ date: e.target.value })} />
         </Field>
         <Field label="Follow-up action (optional)" className="sm:col-span-2" hint="Becomes a task for the reviewer, so it shows on Today.">
-          <Input value={d.follow_up_actions} onChange={(e) => set({ follow_up_actions: e.target.value, follow_up_status: e.target.value.trim() ? (d.follow_up_status === 'none' ? 'open' : d.follow_up_status) : 'none' })} placeholder="e.g. Agree a study plan" />
+          <AutoTextarea minRows={1} maxHeight={160} value={d.follow_up_actions} onChange={(e) => set({ follow_up_actions: e.target.value, follow_up_status: e.target.value.trim() ? (d.follow_up_status === 'none' ? 'open' : d.follow_up_status) : 'none' })} placeholder="e.g. Agree a study plan" />
         </Field>
         {d.follow_up_actions.trim() && (
           <Field label="Follow-up status">

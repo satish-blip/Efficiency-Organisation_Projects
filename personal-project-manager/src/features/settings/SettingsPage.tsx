@@ -548,7 +548,7 @@ export function SettingsPage() {
           label="Enable notifications"
           hint={
             isDesktop
-              ? desktopOS === 'mac' ? 'Mac notifications. If none appear, allow SS in System Settings › Notifications.' : 'If none appear, check Settings › System › Notifications on this PC.'
+              ? desktopOS === 'mac' ? 'Mac notifications. If none appear, allow Sundial in System Settings › Notifications.' : 'If none appear, check Settings › System › Notifications on this PC.'
               : notificationsSupported()
                 ? `Browser permission: ${notificationPermission()}`
                 : 'Not supported in this browser'

@@ -45,7 +45,7 @@ import { PRIORITY_RANK } from '@/lib/priority';
 import { cn, formatHours, parseDate, pluralize, toISODate } from '@/lib/utils';
 import { draggableProps, droppedItem, endDrag, getDragging, TASK_MIME } from '@/lib/drag';
 import { atOf, clampStart, clock, END_HOUR, findFreeSlot, lengthOf, MIN_MINUTES, minutesOf, snap, SNAP, START_HOUR } from '@/lib/dayPlan';
-import { openQuickAdd, openTask } from '@/store/ui';
+import { openQuickAdd, openTask, useUI } from '@/store/ui';
 import { pomodoroStore, startPomodoro } from '@/store/timer';
 import { toast } from '@/store/toast';
 import { useMinimalisticMode } from '@/lib/minimalMode';
@@ -119,6 +119,7 @@ export function MyDayPage() {
   const { tasks, projectById } = useWorkspace();
   const teamMode = useSettings((s) => s.teamMode);
   const team = useTeam();
+  const immersive = useUI((s) => s.fullscreenMode);
   const [minimal] = useMinimalisticMode();
   const [day, setDay] = useState(() => toISODate(new Date()));
   const [trayTab, setTrayTab] = usePersistentState<'day' | 'all'>('myday-tray', 'day');
@@ -368,7 +369,7 @@ export function MyDayPage() {
       </div>
       <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
         {/* Tray: beside the day on wide screens; on phones it is the "To place" tab. */}
-        <Card data-tray="true" className={cn('flex max-h-[75vh] flex-col overflow-hidden lg:order-1 lg:flex lg:h-[calc(100vh-155px)] lg:max-h-none', phonePanel !== 'tray' && 'hidden', drag?.overTray && 'ring-2 ring-primary/50')}>
+        <Card data-tray="true" className={cn('flex max-h-[75vh] flex-col overflow-hidden lg:order-1 lg:flex lg:max-h-none', immersive ? 'lg:h-[calc(100vh-92px)]' : 'lg:h-[calc(100vh-155px)]', phonePanel !== 'tray' && 'hidden', drag?.overTray && 'ring-2 ring-primary/50')}>
           <div className="space-y-2 border-b p-3" data-tray="true">
             <div className="flex items-center justify-between gap-2">
               <p className="text-xs font-semibold">Not scheduled yet</p>
@@ -494,7 +495,7 @@ export function MyDayPage() {
               </p>
             </div>
           )}
-          <div ref={scrollRef} tabIndex={0} role="region" aria-label="Day schedule" className="relative overflow-y-auto lg:h-[calc(100vh-155px)] max-h-[65vh] lg:max-h-none focus-visible:outline-2 focus-visible:outline-ring">
+          <div ref={scrollRef} tabIndex={0} role="region" aria-label="Day schedule" className={cn('relative overflow-y-auto max-h-[65vh] lg:max-h-none focus-visible:outline-2 focus-visible:outline-ring', immersive ? 'lg:h-[calc(100vh-92px)]' : 'lg:h-[calc(100vh-155px)]')}>
             <div className="relative flex" style={{ height }}>
               {/* Hour gutter with morning / afternoon / evening bands */}
               <div className="relative w-16 shrink-0 border-r">
