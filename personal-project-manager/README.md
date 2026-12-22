@@ -1,14 +1,14 @@
 # Sundial
 
-<img src="public/icon-512.png" alt="SS app icon: the sun, a stick in the ground and its shadow" width="96" align="right">
+<img src="public/icon-512.png" alt="Sundial app icon: the sun, a stick in the ground and its shadow" width="96" align="right">
 
-Personal Project & Goal Manager, formerly called **Orbit**. The name comes from how people kept
-time before clocks: the shadow of a stick or sundial, and notches cut into a tally stick.
+Personal Project, Goal, Notes & Team Manager (formerly called **Orbit** / **SS**). The name comes from how people kept
+time before clocks: the shadow of a stick or sundial.
 Renaming changed only what you see: data, backups and storage keys still use `orbit`, so
-everything saved by Orbit opens in SS as it is.
+everything saved by earlier versions opens in Sundial as it is.
 
-SS is a personal work operating system for one professional: projects, tasks, goals, notes,
-time tracking and reviews in one fast, offline-first app. It is designed to replace spreadsheets,
+Sundial is a personal work operating system for one professional: projects, tasks, goals, notes,
+time tracking, team management and reviews in one fast, offline-first app. It is designed to replace spreadsheets,
 notebooks and scattered to-do lists for someone juggling work delivery, AI/ML learning,
 certifications, research and long-term career goals.
 
@@ -51,7 +51,7 @@ Everything you enter stays in your browser (IndexedDB). There is no backend and 
 | **Search & commands** | Global search across projects, tasks, notes and goals; command palette (`Ctrl/⌘ K`), quick add with natural syntax, keyboard shortcuts |
 | **Data** | IndexedDB storage, automatic LocalStorage snapshots, JSON and CSV import/export, restore points |
 | **PWA** | Installable, works offline, app icons, local notifications, mobile-friendly, light and dark mode |
-| **Mac app** | SS as a real Mac app, with backup files on disk and a copy before every update: see [desktop/](desktop/README.md) |
+| **Desktop apps** | Sundial as a native Mac & Windows app, with disk backups and seamless signed updates: see [desktop/](desktop/README.md) |
 
 ## Quick start
 
@@ -79,12 +79,15 @@ long-term goal and your first projects (typed or from templates) in one step.
 
 ## Documentation
 
+- **[Style Guide & Design System (`v2.2.2`)](docs/STYLE_GUIDE.md)** — brand, tokens, 13 themes, 4 layouts, Minimalistic & Full-Screen Immersion modes, component specs
+- **[System Architecture & Product Spec (`v2.2.2`)](docs/ARCHITECTURE_AND_PRODUCT_SPEC.md)** — full reproducibility blueprint: data models, Dexie schema, routes, shortcuts, algorithms, desktop IPC & CI/CD
+- **[Mandatory Engineering Rules & Verification Checklist](docs/ENGINEERING_RULES_AND_CHECKLIST.md)** — 20 non-negotiable invariants & release governance
 - [Installation guide](docs/installation.md)
 - [Deployment guide: GitHub Pages and the offline file](docs/deployment.md)
-- [Architecture: folder structure, component hierarchy and database schema](docs/architecture.md)
+- [Architecture overview](docs/architecture.md)
 - [User guide: shortcuts, quick add, prioritisation and metrics](docs/user-guide.md)
 - [Screens: what each view shows](docs/screens.md)
-- [Mac app: install, updates without data loss, releases](desktop/README.md)
+- [Desktop apps: install, updates without data loss, releases](desktop/README.md)
 - [Roadmap](docs/roadmap.md)
 
 ## Tech stack
@@ -96,7 +99,7 @@ vite-plugin-pwa (Workbox) · vite-plugin-singlefile.
 
 ## Privacy
 
-SS has no server. Data is stored in your browser's IndexedDB, with automatic snapshots in
+Sundial has no server. Data is stored in your browser's IndexedDB, with automatic snapshots in
 LocalStorage. Clearing site data in your browser deletes both, so keep a copy outside the browser:
 pick a **Backup folder** (Chrome/Edge; a OneDrive or Google Drive folder syncs it to the cloud) or
 download a JSON backup (**Settings → Data & backups**). Notifications are local and never leave the device.

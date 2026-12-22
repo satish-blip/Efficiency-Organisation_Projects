@@ -1,6 +1,10 @@
-# SS – Sundials and Sticks: App Structure & Architecture Map
+# Sundial (`v2.2.2`) — App Structure & Architecture Map
 
-> Quick-reference context for future agents working on `personal-project-manager/` and its desktop releases.
+> **MANDATORY READING BEFORE ANY CHANGE:**
+> Before editing code, styles, or desktop config in `personal-project-manager/`, read and follow the three authoritative specifications:
+> 1. **[Style Guide & Design System (`docs/STYLE_GUIDE.md`)](../docs/STYLE_GUIDE.md)** — brand, tokens, all 13 themes, 4 layouts, Minimalistic & Full-Screen Immersion modes, component rules.
+> 2. **[Architecture & Product Spec (`docs/ARCHITECTURE_AND_PRODUCT_SPEC.md`)](../docs/ARCHITECTURE_AND_PRODUCT_SPEC.md)** — complete data models, Dexie schema, routes, shortcuts, exact algorithms, desktop IPC & CI/CD.
+> 3. **[Engineering Rules & Checklist (`docs/ENGINEERING_RULES_AND_CHECKLIST.md`)](../docs/ENGINEERING_RULES_AND_CHECKLIST.md)** — 20 non-negotiable invariants, Generalization Mandate, and pre-commit/release verification checklists.
 
 ## 1. Distribution Targets (Single Source Tree)
 
@@ -77,10 +81,10 @@ personal-project-manager/
 
 ## 3. Mac vs Windows Desktop Behavior
 
-| Aspect | macOS (`SS-mac.dmg`) | Windows (`SS-windows-setup.exe`) |
+| Aspect | macOS (`Sundial-mac.dmg`) | Windows (`Sundial-windows-setup.exe`) |
 |---|---|---|
 | **WebView** | WKWebView (JavaScriptCore) | Edge WebView2 (Chromium; NSIS downloads bootstrapper silently if absent) |
-| **Window Close** | Hides window (stays in Dock for reminders); `⌘Q` quits | Quits app; autostart launches minimized in taskbar |
+| **Window Close** | Fullscreen-safe hide (`HIDE_GEN` + `app.hide()`); `⌘Q` quits | Quits app; autostart launches minimized in taskbar |
 | **Live IndexedDB** | `~/Library/WebKit/io.github.satishblip.orbit/` | `%LOCALAPPDATA%\io.github.satishblip.orbit\EBWebView` |
 | **Disk Backups** | `~/Library/Application Support/io.github.satishblip.orbit/Backups/` | `%APPDATA%\io.github.satishblip.orbit\Backups\` |
 | **Signing** | Ad-hoc (`"-"`) | Unsigned (per-user NSIS) |
@@ -96,6 +100,8 @@ personal-project-manager/
 - `open_backup_folder` — reveals `Backups/` in Finder / File Explorer.
 - `save_download` *(async)* — saves exported files (`.json`, `.csv`, `.md`, `.txt` allowlist only) to `~/Downloads` without overwriting.
 - `open_release_page` — opens strictly validated `https://github.com/satish-blip/Efficiency-Organisation_Projects/releases...` URLs (rejects `..`, whitespace, quotes, non-allowlisted chars).
+- `check_app_update` / `get_update_progress` / `cancel_app_update` / `install_app_update` *(async)* — 15s timeout, cached `PendingUpdate`, cancellable download via `tokio::select!`, live progress, in-place signed install.
+- `check_legacy_app` / `remove_legacy_app` — detects and removes legacy `Sundials and Sticks.app` / `SS.app` bundles on macOS.
 - `schedule_reminders` / `notify_now` — native OS notification scheduling & immediate alerts.
 
 ---
