@@ -172,3 +172,14 @@ A full security, malware/supply-chain, data-leak, architecture, and scaling audi
 - Generalized `<AutoTextarea>` across all 7 remaining dialogs/forms (15 fields: `ProjectDialog`, `GoalDialog`, `PersonDialog`, `Feedback`, `Meetings`, `StartFreshDialog`, `ImportExport`) + added `Parent project` dropdown in `ProjectDialog`.
 - Generalized Full-Screen Immersion height adaptation on `PlannerInspector` and `MyDayPage`, and wired `setActiveSelection` on `PlannerPage` for universal `Ctrl/⌘+C/V`.
 - Cleaned up the last 3 user-facing `"SS"` branding leftovers (`FocusPage`, `WellnessPage`, `SettingsPage`).
+
+---
+
+## `v2.3.0` (`Sundial-v2.3.0`) — Daily Wisdom Welcome Pop-up & 10 Pre-Approved Historical Routines
+
+- **Welcome Daily Wisdom Pop-up (`WelcomeQuoteDialog.tsx`, `src/lib/dailyWisdom.ts`, `src/data/dailyWisdom.json`):**
+  - Bundled all 1,500 curated personal & cultural entries (`quote`, `aphorism`, `paragraph`, `poem`, `zen_story`, `cultural_story`) in a lazily loaded compact JSON chunk (`dailyWisdom.json`).
+  - Automatically displays a random entry once per fresh app session (`sessionStorage`) with personalized greeting, format-aware typography, attribution, **Another**, **Save to Notes** (`#wisdom`), **Copy**, **Start my day**, and a `"Welcome quote on launch"` toggle in Settings (plus Command Palette `"Daily wisdom"`).
+- **Pre-Approved Historical Routines (`src/lib/routines.ts`, `RoutinesPage.tsx`, `#/routines`, `G U`):**
+  - Added all 10 full 24h / 7-day / 4-week routines (*High Desert Studio*, *Hotel Room Writer*, *Dawn Poet*, *Fixed-Hour Scholar*, *Lamplight Stoic*, *Hours of the Abbey*, *Zen Temple Day*, *Polar Winter Camp*, *After-Work Intervals*, *Golden Era Iron*) with fixed Okabe-Ito color-blind-safe category colors, honest `Documented / Adapted / Reconstructed` evidence labels, wake-time clock shifter, Anchors (Week 1–4 phase-in) vs Full day mode, clinician safety prompts, and zero streak penalties.
+  - **Seamless `Today` & `Calendar` integration:** Active routine renders as non-blocking Okabe-Ito anchor bands behind `Today`'s dynamic hour grid (with 1-click `+` task scheduling into any block and calm daily check-off) and optional read-only Week/Day overlay on `Calendar`.

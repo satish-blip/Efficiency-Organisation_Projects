@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { toggleFavorite, updateSettings, useSettings, type OrbitDialStyle, type OrbitLabelMode, type ThemePreference } from '@/store/settings';
 import { OptionDropdown, Swatches } from '@/components/common/OptionDropdown';
 import { LAYOUTS, type LayoutId } from '@/lib/layouts';
-import { openStartFresh } from '@/store/ui';
+import { openStartFresh, openWelcomeQuote } from '@/store/ui';
 import { DESIGN_THEMES } from '@/lib/designThemes';
 import { cn } from '@/lib/utils';
 import { usingMemoryFallback } from '@/db/database';
@@ -414,6 +414,12 @@ export function SettingsPage() {
               { value: 'sparse', label: 'Sparse' },
             ]}
           />
+        </Row>
+        <Row label="Welcome quote on launch" hint="Show a random quote, poem, or short story from 1,500 curated entries each time you open Sundial.">
+          <Button variant="outline" size="sm" onClick={openWelcomeQuote}>
+            Preview
+          </Button>
+          <Switch checked={s.welcomeQuote} onCheckedChange={(welcomeQuote) => updateSettings({ welcomeQuote })} />
         </Row>
         <div className="space-y-2 rounded-lg border bg-muted/20 p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">

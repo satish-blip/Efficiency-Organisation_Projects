@@ -25,7 +25,8 @@ import { usePersistentState } from '@/hooks/usePersistentState';
 import { navigate } from '@/hooks/useRoute';
 import { announceMove, moveProject, updateProject, updateTask } from '@/db/repository';
 import { openQuickAdd, openTask } from '@/store/ui';
-import { useSettings } from '@/store/settings';
+import { updateSettings, useSettings } from '@/store/settings';
+import { getRoutineById, resolveRoutineDay, ROUTINE_CATEGORIES } from '@/lib/routines';
 import { PRIORITY_META, resolveTaskColor, TASK_STATUS_META } from '@/lib/constants';
 import { cn, parseDate, slotMinutes, toISODate } from '@/lib/utils';
 
@@ -34,6 +35,8 @@ export default function CalendarPage() {
   const { tasks, projects, goals, projectById } = useWorkspace();
   const goalById = useMemo(() => new Map(goals.map((g) => [g.id, g])), [goals]);
   const weekStartsOn = useSettings((s) => s.weekStartsOn);
+  const activeRoutine = useSettings((s) => s.activeRoutine);
+  const routineTemplate = useMemo(() => getRoutineById(activeRoutine?.routineId), [activeRoutine?.routineId]);
   const [search, setSearch] = useState('');
   const [goalIds, setGoalIds] = usePersistentState<string[]>('calendar-goals', []);
   const [projectIds, setProjectIds] = usePersistentState<string[]>('calendar-projects', []);
@@ -166,12 +169,47 @@ export default function CalendarPage() {
         classNames: ['!border', '!font-semibold'],
       });
     });
+    // Optional active routine overlay in Week / Day / short Agenda ranges (<= 14 days).
+    if (routineTemplate && activeRoutine?.showOnCalendar && visibleRange) {
+      const startD = parseDate(visibleRange.start);
+      const endD = parseDate(visibleRange.end);
+      if (startD && endD) {
+        const spanDays = Math.round((endD.getTime() - startD.getTime()) / 86_400_000);
+        if (spanDays > 0 && spanDays <= 14) {
+          for (let i = 0; i < spanDays; i++) {
+            const d = addDays(startD, i);
+            const dayStr = toISODate(d);
+            const res = resolveRoutineDay(routineTemplate, d, activeRoutine);
+            for (const b of res.blocks) {
+              if (!b.enabled || b.category === 'sleep') continue;
+              const cat = ROUTINE_CATEGORIES[b.category];
+              const sDate = new Date(d.getFullYear(), d.getMonth(), d.getDate(), Math.floor(b.startMin / 60), b.startMin % 60);
+              const eDate = new Date(d.getFullYear(), d.getMonth(), d.getDate(), Math.floor(b.endMin / 60), b.endMin % 60);
+              out.push({
+                id: `routine:${dayStr}:${b.id}`,
+                title: `${cat.label}: ${b.activity}`,
+                start: sDate,
+                end: eDate,
+                allDay: false,
+                editable: false,
+                backgroundColor: `${cat.fill}2e`,
+                borderColor: cat.fill,
+                textColor: 'var(--foreground)',
+                extendedProps: { kind: 'routine', id: b.id },
+                classNames: ['opacity-80'],
+              });
+            }
+          }
+        }
+      }
+    }
     return out;
-  }, [tasks, projects, projectById, goalById, projectIds, goalIds, goalProjectIds, statuses, search, showSpans, showDone, visibleRange]);
+  }, [tasks, projects, projectById, goalById, projectIds, goalIds, goalProjectIds, statuses, search, showSpans, showDone, visibleRange, routineTemplate, activeRoutine]);
 
   const onClick = (arg: EventClickArg) => {
     const { kind, id } = arg.event.extendedProps as { kind: string; id: string };
-    if (kind === 'task' || kind === 'slot') openTask(id);
+    if (kind === 'routine') navigate('today');
+    else if (kind === 'task' || kind === 'slot') openTask(id);
     else navigate('projects', id);
   };
 
@@ -259,6 +297,16 @@ export default function CalendarPage() {
         <label htmlFor="cal-done" className="flex items-center gap-2 text-xs text-muted-foreground">
           <Switch id="cal-done" checked={showDone} onCheckedChange={setShowDone} /> Show completed
         </label>
+        {routineTemplate && activeRoutine && (
+          <label htmlFor="cal-routine" className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Switch
+              id="cal-routine"
+              checked={activeRoutine.showOnCalendar}
+              onCheckedChange={(showOnCalendar) => updateSettings({ activeRoutine: { ...activeRoutine, showOnCalendar } })}
+            />{' '}
+            Routine ({routineTemplate.name})
+          </label>
+        )}
         {toSchedule > 0 && !fullscreen && (
           <Button variant={showTray ? 'secondary' : 'outline'} size="sm" onClick={() => setTrayPref(!trayPref)} aria-expanded={showTray}>
             <PanelRight /> To schedule <span className="tabular-nums text-muted-foreground">{toSchedule}</span>

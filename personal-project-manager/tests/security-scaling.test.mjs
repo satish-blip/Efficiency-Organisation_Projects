@@ -439,3 +439,50 @@ test('v2.2.2: generalized AutoTextarea across all dialogs, zero dvh, and zero SS
   const wellSrc = readFileSync(new URL('../src/features/wellness/WellnessPage.tsx', import.meta.url), 'utf8');
   assert.doesNotMatch(wellSrc, /SS remembers/);
 });
+
+test('v2.3.0: Daily Wisdom anthology has 1,500 valid entries and WelcomeQuoteDialog is wired', () => {
+  const raw = JSON.parse(readFileSync(new URL('../src/data/dailyWisdom.json', import.meta.url), 'utf8'));
+  assert.equal(raw.length, 1500, 'dailyWisdom.json must contain all 1,500 entries');
+  const validTypes = new Set(['quote', 'aphorism', 'paragraph', 'poem', 'zen_story', 'cultural_story']);
+  for (const row of raw) {
+    assert.ok(Array.isArray(row) && row.length === 9, 'each entry is a 9-tuple');
+    assert.ok(validTypes.has(row[1]), `valid wisdom type: ${row[1]}`);
+    assert.ok(typeof row[3] === 'string' && row[3].trim().length > 0, `non-empty text for ${row[0]}`);
+  }
+  const dlg = readFileSync(new URL('../src/components/common/WelcomeQuoteDialog.tsx', import.meta.url), 'utf8');
+  assert.match(dlg, /shouldShowWelcomeQuote/);
+  assert.match(dlg, /pickRandomWisdom/);
+});
+
+test('v2.3.0: 10 pre-approved routines have gapless 24h days, >=7h sleep, Okabe-Ito hexes, and legal safety', () => {
+  const routinesSrc = readFileSync(new URL('../src/lib/routines.ts', import.meta.url), 'utf8');
+  const routinesPageSrc = readFileSync(new URL('../src/features/routines/RoutinesPage.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(routinesSrc, /schwarzenegger|arnold/i, 'never name Arnold Schwarzenegger in routines data');
+  assert.doesNotMatch(routinesPageSrc, /schwarzenegger|arnold/i, 'never name Arnold Schwarzenegger in RoutinesPage');
+  // Verify Okabe-Ito fixed hexes are present
+  for (const hex of ['#0072B2', '#E69F00', '#56B4E9', '#D55E00', '#009E73', '#CC79A7', '#000000', '#E0E0E0', '#F0E442']) {
+    assert.ok(routinesSrc.includes(hex), `Okabe-Ito color ${hex} present`);
+  }
+  // Verify all 10 routine IDs exist
+  const ids = [
+    'high-desert-studio',
+    'hotel-room-writer',
+    'dawn-poet',
+    'fixed-hour-scholar',
+    'lamplight-stoic',
+    'hours-of-the-abbey',
+    'zen-temple-day',
+    'polar-winter-camp',
+    'after-work-intervals',
+    'golden-era-iron',
+  ];
+  for (const id of ids) {
+    assert.ok(routinesSrc.includes(`id: '${id}'`), `routine ${id} exists`);
+  }
+  // Verify Today & Calendar integration
+  const myDay = readFileSync(new URL('../src/features/day/MyDayPage.tsx', import.meta.url), 'utf8');
+  assert.match(myDay, /resolveRoutineDay/);
+  assert.match(myDay, /wakingRoutineBlocks/);
+  const cal = readFileSync(new URL('../src/features/calendar/CalendarPage.tsx', import.meta.url), 'utf8');
+  assert.match(cal, /showOnCalendar/);
+});

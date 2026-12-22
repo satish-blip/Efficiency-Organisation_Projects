@@ -3,6 +3,7 @@ import { createStore, useStore } from './createStore';
 import { DESIGN_STORAGE_KEY, DESIGN_THEMES } from '@/lib/designThemes';
 import { isLayout, type LayoutId } from '@/lib/layouts';
 import { isDesktop } from '@/lib/desktop';
+import type { ActiveRoutineConfig } from '@/lib/routines';
 
 declare const __STANDALONE__: boolean;
 
@@ -76,6 +77,12 @@ export interface Settings {
   orbitDialStyle: OrbitDialStyle;
   /** Label density on the Orbits dial: auto switches to sparse when crowded. */
   orbitLabelMode: OrbitLabelMode;
+  /** Show a random Daily Wisdom welcome pop-up when opening Sundial from scratch. */
+  welcomeQuote: boolean;
+  /** Active pre-approved daily routine overlay configuration (null = off). */
+  activeRoutine: ActiveRoutineConfig | null;
+  /** Calm daily routine check-ins keyed by local yyyy-MM-dd (no streak resets on missed days). */
+  routineCheckins: Record<string, string[]>;
 }
 
 const KEY = 'orbit:settings';
@@ -119,6 +126,9 @@ export const DEFAULT_SETTINGS: Settings = {
   orbitCriticalityWeight: 50,
   orbitDialStyle: 'thermal',
   orbitLabelMode: 'auto',
+  welcomeQuote: true,
+  activeRoutine: null,
+  routineCheckins: {},
 };
 
 export function readDesign(): string {

@@ -1,5 +1,6 @@
 import {
   Calendar,
+  CalendarClock,
   Crosshair,
   Newspaper,
   CheckSquare,
@@ -38,6 +39,7 @@ export interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   { name: 'dashboard', label: 'Home', icon: Home, shortcut: 'G D' },
   { name: 'today', label: 'Today', icon: Sun, shortcut: 'G Y' },
+  { name: 'routines', label: 'Routines', icon: CalendarClock, shortcut: 'G U' },
   { name: 'planner', label: 'Planner', icon: Workflow, shortcut: 'G B' },
   { name: 'tasks', label: 'Tasks', icon: CheckSquare, shortcut: 'G T' },
   { name: 'projects', label: 'Projects', icon: FolderKanban, shortcut: 'G P' },
@@ -82,7 +84,7 @@ export interface NavSection {
 
 export const NAV_SECTIONS: NavSection[] = [
   { id: 'start', label: '', items: ['dashboard'] },
-  { id: 'plan', label: 'Plan', items: ['today', 'planner', 'calendar', 'timeline'] },
+  { id: 'plan', label: 'Plan', items: ['today', 'routines', 'planner', 'calendar', 'timeline'] },
   { id: 'work', label: 'Work', items: ['tasks', 'projects', 'goals', 'team'] },
   { id: 'personal', label: 'Personal', items: ['notes', 'wellness'] },
   { id: 'review', label: 'Look back', items: ['review'] },

@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react';
 export type RouteName =
   | 'dashboard'
   | 'today'
+  | 'routines'
   | 'planner'
   | 'briefing'
   | 'projects'
@@ -25,7 +26,7 @@ export interface Route {
   query: URLSearchParams;
 }
 
-const NAMES: RouteName[] = ['dashboard', 'today', 'planner', 'briefing', 'projects', 'tasks', 'calendar', 'timeline', 'goals', 'notes', 'review', 'focus', 'settings', 'help', 'team', 'wellness'];
+const NAMES: RouteName[] = ['dashboard', 'today', 'routines', 'planner', 'briefing', 'projects', 'tasks', 'calendar', 'timeline', 'goals', 'notes', 'review', 'focus', 'settings', 'help', 'team', 'wellness'];
 
 /**
  * Pages that were merged keep working from old links and bookmarks:

@@ -17,6 +17,7 @@ import { TimelinePage } from '@/features/timeline/TimelinePage';
 import { MyDayPage } from '@/features/day/MyDayPage';
 import { PlannerPage } from '@/features/planner/PlannerPage';
 const CalendarPage = lazy(() => import('@/features/calendar/CalendarPage'));
+const RoutinesPage = lazy(() => import('@/features/routines/RoutinesPage'));
 const ReviewPage = lazy(() => import('@/features/review/ReviewPage'));
 const HelpPage = lazy(() => import('@/features/help/HelpPage'));
 const TeamPage = lazy(() => import('@/features/team/TeamPage').then((m) => ({ default: m.TeamPage })));
@@ -48,6 +49,8 @@ export default function App() {
         return <BriefingPage />;
       case 'today':
         return <MyDayPage />;
+      case 'routines':
+        return <RoutinesPage />;
       case 'planner':
         return <PlannerPage />;
       case 'tasks':

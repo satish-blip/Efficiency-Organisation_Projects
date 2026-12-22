@@ -17,6 +17,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { DropDock } from '@/components/common/DropDock';
 import { CopyProjectDialog } from '@/components/forms/CopyProjectDialog';
 import { UpdateDialog } from '@/components/common/UpdateDialog';
+import { WelcomeQuoteDialog } from '@/components/common/WelcomeQuoteDialog';
 import { useGlobalShortcuts } from '@/hooks/useShortcuts';
 import { navigate, useRoute } from '@/hooks/useRoute';
 import { setFullscreenMode, uiStore, useUI } from '@/store/ui';
@@ -150,6 +151,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <DropDock />
       <CopyProjectDialog />
       <UpdateDialog />
+      <WelcomeQuoteDialog />
     </TooltipProvider>
     </MotionConfig>
   );

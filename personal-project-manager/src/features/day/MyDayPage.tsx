@@ -4,6 +4,7 @@ import {
   Award,
   Brain,
   Briefcase,
+  CalendarClock,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -51,9 +52,11 @@ import { toast } from '@/store/toast';
 import { useMinimalisticMode } from '@/lib/minimalMode';
 import { MyTeamStrip } from '@/features/team/MyTeamStrip';
 import { WellnessStrip } from '@/features/wellness/WellnessStrip';
-import { useSettings } from '@/store/settings';
+import { updateSettings, useSettings } from '@/store/settings';
 import { useTeam } from '@/hooks/useTeam';
 import { responsibleId } from '@/lib/team';
+import { BASIS_META, fmtMin, getRoutineById, resolveRoutineDay, ROUTINE_CATEGORIES } from '@/lib/routines';
+import { RoutineCategoryPill } from '@/features/routines/RoutinesPage';
 import type { ProjectCategory, Task } from '@/types/models';
 
 const HOUR_PX = 64;
@@ -69,12 +72,6 @@ const CATEGORY_ICON: Record<ProjectCategory, LucideIcon> = {
   Career: Rocket,
   Personal: Heart,
 };
-
-const BANDS = [
-  { from: START_HOUR, to: 12, label: 'Morning', icon: Sunrise, tint: 'bg-amber-500/[0.04]' },
-  { from: 12, to: 17, label: 'Afternoon', icon: Sun, tint: 'bg-sky-500/[0.035]' },
-  { from: 17, to: END_HOUR, label: 'Evening', icon: Moon, tint: 'bg-indigo-500/[0.05]' },
-];
 
 interface Placed {
   task: Task;
@@ -118,6 +115,8 @@ function layout(items: { task: Task; start: number; length: number }[]): Placed[
 export function MyDayPage() {
   const { tasks, projectById } = useWorkspace();
   const teamMode = useSettings((s) => s.teamMode);
+  const activeRoutine = useSettings((s) => s.activeRoutine);
+  const routineCheckins = useSettings((s) => s.routineCheckins);
   const team = useTeam();
   const immersive = useUI((s) => s.fullscreenMode);
   const [minimal] = useMinimalisticMode();
@@ -137,6 +136,49 @@ export function MyDayPage() {
   const date = parseDate(day)!;
   const today = isToday(date);
 
+  const routineTemplate = useMemo(() => getRoutineById(activeRoutine?.routineId), [activeRoutine?.routineId]);
+  const resolvedRoutine = useMemo(
+    () => (routineTemplate && activeRoutine?.showOnToday ? resolveRoutineDay(routineTemplate, date, activeRoutine) : null),
+    [routineTemplate, activeRoutine, date],
+  );
+  const wakingRoutineBlocks = useMemo(
+    () => (resolvedRoutine ? resolvedRoutine.blocks.filter((b) => b.enabled && b.category !== 'sleep') : []),
+    [resolvedRoutine],
+  );
+  const dayChecked = useMemo(() => new Set(routineCheckins[day] ?? []), [routineCheckins, day]);
+  const toggleRoutineCheck = (blockId: string) => {
+    const next = new Set(routineCheckins[day] ?? []);
+    if (next.has(blockId)) next.delete(blockId);
+    else next.add(blockId);
+    const updated: Record<string, string[]> = { ...routineCheckins, [day]: [...next] };
+    // Prune check-ins older than 60 days so LocalStorage stays lean.
+    const keys = Object.keys(updated).sort();
+    if (keys.length > 60) {
+      for (const k of keys.slice(0, keys.length - 60)) delete updated[k];
+    }
+    updateSettings({ routineCheckins: updated });
+  };
+
+  const gridStartHour = useMemo(() => {
+    let minH = START_HOUR;
+    for (const b of wakingRoutineBlocks) minH = Math.min(minH, Math.floor(b.startMin / 60));
+    return Math.max(4, minH);
+  }, [wakingRoutineBlocks]);
+  const gridEndHour = useMemo(() => {
+    let maxH = END_HOUR;
+    for (const b of wakingRoutineBlocks) maxH = Math.max(maxH, Math.ceil(b.endMin / 60));
+    return Math.min(24, maxH);
+  }, [wakingRoutineBlocks]);
+
+  const dynamicBands = useMemo(
+    () => [
+      { from: gridStartHour, to: 12, label: 'Morning', icon: Sunrise, tint: 'bg-amber-500/[0.04]' },
+      { from: 12, to: 17, label: 'Afternoon', icon: Sun, tint: 'bg-sky-500/[0.035]' },
+      { from: 17, to: gridEndHour, label: 'Evening', icon: Moon, tint: 'bg-indigo-500/[0.05]' },
+    ],
+    [gridStartHour, gridEndHour],
+  );
+
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 60_000);
     return () => clearInterval(t);
@@ -144,10 +186,10 @@ export function MyDayPage() {
   useEffect(() => {
     // Open at the current time (or 8:00) rather than at the top of the day.
     const minutes = today ? now.getHours() * 60 + now.getMinutes() - 60 : 8 * 60;
-    scrollRef.current?.scrollTo({ top: Math.max(0, (minutes - START_HOUR * 60) * PX_PER_MIN) });
+    scrollRef.current?.scrollTo({ top: Math.max(0, (minutes - gridStartHour * 60) * PX_PER_MIN) });
     // Only when the day changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [day]);
+  }, [day, gridStartHour]);
 
   const scheduled = useMemo(() => tasks.filter((t) => t.scheduledAt?.startsWith(day)), [tasks, day]);
   const placed = useMemo(() => layout(scheduled.map((t) => ({ task: t, start: clampStart(minutesOf(t.scheduledAt!), lengthOf(t)), length: lengthOf(t) }))), [scheduled]);
@@ -244,7 +286,7 @@ export function MyDayPage() {
 
   const minutesAtY = (clientY: number) => {
     const rect = gridRef.current!.getBoundingClientRect();
-    return START_HOUR * 60 + (clientY - rect.top) / PX_PER_MIN;
+    return gridStartHour * 60 + (clientY - rect.top) / PX_PER_MIN;
   };
 
   /* Pointer drag for cards already on the day. */
@@ -293,7 +335,7 @@ export function MyDayPage() {
 
   const go = (n: number) => setDay(toISODate(addDays(date, n)));
   const nowMinutes = now.getHours() * 60 + now.getMinutes();
-  const height = (END_HOUR - START_HOUR) * HOUR_PX;
+  const height = (gridEndHour - gridStartHour) * HOUR_PX;
 
   return (
     <div onPointerMove={onPointerMove} onPointerUp={() => void onPointerUp()}>
@@ -316,6 +358,20 @@ export function MyDayPage() {
             <Button variant="outline" size="sm" onClick={() => navigate('briefing')} title="Morning briefing (G I)">
               <Newspaper /> Briefing
             </Button>
+            {routineTemplate && activeRoutine ? (
+              <Button
+                variant={activeRoutine.showOnToday ? 'secondary' : 'outline'}
+                size="sm"
+                onClick={() => updateSettings({ activeRoutine: { ...activeRoutine, showOnToday: !activeRoutine.showOnToday } })}
+                title={`Toggle ${routineTemplate.name} routine overlay on Today`}
+              >
+                <CalendarClock /> {routineTemplate.name}
+              </Button>
+            ) : (
+              <Button variant="outline" size="sm" onClick={() => navigate('routines')} title="Browse 10 pre-approved daily routines (G U)">
+                <CalendarClock /> Routines
+              </Button>
+            )}
             <span className="mx-0.5 hidden h-5 w-px bg-border sm:block" />
             <Button variant="outline" size="icon-sm" onClick={() => go(-1)} aria-label="Previous day">
               <ChevronLeft />
@@ -333,6 +389,51 @@ export function MyDayPage() {
 
       <MyTeamStrip />
       <WellnessStrip />
+      {routineTemplate && activeRoutine && resolvedRoutine && (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card px-3 py-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <CalendarClock className="size-3.5 shrink-0 text-primary" />
+            <span className="font-semibold text-foreground">{routineTemplate.name}</span>
+            <span className="text-muted-foreground">· {resolvedRoutine.dayType}</span>
+            {today && (() => {
+              const cur = wakingRoutineBlocks.find((b) => nowMinutes >= b.startMin && nowMinutes < b.endMin);
+              const next = !cur ? wakingRoutineBlocks.find((b) => b.startMin > nowMinutes) : null;
+              if (cur) {
+                return (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[0.68rem] font-medium text-primary">
+                    Now: {cur.activity}
+                  </span>
+                );
+              }
+              if (next) {
+                return (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[0.68rem] text-muted-foreground">
+                    Next {fmtMin(next.startMin)}: {next.activity}
+                  </span>
+                );
+              }
+              return null;
+            })()}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-6 px-2 text-[0.7rem]"
+              onClick={() =>
+                updateSettings({
+                  activeRoutine: { ...activeRoutine, mode: activeRoutine.mode === 'anchors' ? 'full' : 'anchors' },
+                })
+              }
+            >
+              {activeRoutine.mode === 'anchors' ? `Anchors (Wk ${activeRoutine.weekNumber})` : 'Full day'}
+            </Button>
+            <Button variant="outline" size="sm" className="h-6 px-2 text-[0.7rem]" onClick={() => navigate('routines')}>
+              Customize
+            </Button>
+          </div>
+        </div>
+      )}
       {rolloverTasks.length > 0 && (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs">
           <span>
@@ -499,9 +600,9 @@ export function MyDayPage() {
             <div className="relative flex" style={{ height }}>
               {/* Hour gutter with morning / afternoon / evening bands */}
               <div className="relative w-16 shrink-0 border-r">
-                {Array.from({ length: END_HOUR - START_HOUR }, (_, i) => (
+                {Array.from({ length: gridEndHour - gridStartHour }, (_, i) => (
                   <div key={i} className="absolute right-2 -translate-y-1/2 text-[0.68rem] tabular-nums text-muted-foreground" style={{ top: i * HOUR_PX }}>
-                    {i === 0 ? '' : clock((START_HOUR + i) * 60)}
+                    {i === 0 ? '' : clock((gridStartHour + i) * 60)}
                   </div>
                 ))}
               </div>
@@ -517,19 +618,93 @@ export function MyDayPage() {
                   openQuickAdd({ dueDate: day, scheduledAt: atOf(day, clampStart(snap(minutesAtY(e.clientY)), MIN_MINUTES)) });
                 }}
               >
-                {BANDS.map((b) => (
-                  <div key={b.label} data-slot="true" className={cn('absolute inset-x-0', !minimal && b.tint)} style={{ top: (b.from - START_HOUR) * HOUR_PX, height: (b.to - b.from) * HOUR_PX }}>
+                {dynamicBands.map((b) => (
+                  <div key={b.label} data-slot="true" className={cn('absolute inset-x-0', !minimal && b.tint)} style={{ top: (b.from - gridStartHour) * HOUR_PX, height: (b.to - b.from) * HOUR_PX }}>
                     <span className="pointer-events-none sticky top-1 ml-2 inline-flex items-center gap-1 rounded-full bg-background/80 px-2 py-0.5 text-[0.65rem] font-medium text-muted-foreground backdrop-blur">
                       <b.icon className="size-3" /> {b.label}
                     </span>
                   </div>
                 ))}
-                {Array.from({ length: (END_HOUR - START_HOUR) * 2 }, (_, i) => (
+                {Array.from({ length: (gridEndHour - gridStartHour) * 2 }, (_, i) => (
                   <div key={i} data-slot="true" className={cn('absolute inset-x-0 border-t', i % 2 ? 'border-dashed border-border/40' : 'border-border/70')} style={{ top: i * (HOUR_PX / 2) }} />
                 ))}
 
-                {today && nowMinutes >= START_HOUR * 60 && nowMinutes <= END_HOUR * 60 && (
-                  <div className="pointer-events-none absolute inset-x-0 z-20 flex items-center" style={{ top: (nowMinutes - START_HOUR * 60) * PX_PER_MIN }}>
+                {/* Active Routine Anchor Bands (non-blocking background guide) */}
+                {wakingRoutineBlocks.map((b) => {
+                  const cat = ROUTINE_CATEGORIES[b.category];
+                  const topPx = (b.startMin - gridStartHour * 60) * PX_PER_MIN;
+                  const hPx = Math.max(22, (b.endMin - b.startMin) * PX_PER_MIN - 2);
+                  const checked = dayChecked.has(b.id);
+                  const canCheck = !(routineTemplate?.noReflectScoring && b.category === 'reflect');
+                  const compactBand = b.endMin - b.startMin < 40;
+                  return (
+                    <div
+                      key={b.id}
+                      data-slot="true"
+                      className={cn(
+                        'pointer-events-none absolute inset-x-1.5 z-[5] overflow-hidden rounded-md border',
+                        cat.paleOnLight ? 'border-black/25 dark:border-white/15' : 'border-border/60',
+                        checked && 'opacity-50',
+                      )}
+                      style={{
+                        top: topPx + 1,
+                        height: hPx,
+                        backgroundColor: `${cat.fill}14`,
+                      }}
+                    >
+                      <span className="absolute inset-y-0 left-0 w-1" style={{ backgroundColor: cat.fill }} />
+                      <div className={cn('flex items-center justify-between gap-1.5 pl-2.5 pr-1.5', compactBand ? 'h-full' : 'py-1')}>
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <RoutineCategoryPill category={b.category} compact />
+                          <span className={cn('truncate text-[0.72rem] font-medium text-foreground/85', checked && 'line-through')}>
+                            {b.activity}
+                          </span>
+                          <span
+                            title={`${BASIS_META[b.basis].label}: ${BASIS_META[b.basis].help}`}
+                            className="hidden shrink-0 rounded bg-background/80 px-1 text-[0.6rem] font-semibold text-muted-foreground sm:inline"
+                          >
+                            {BASIS_META[b.basis].short}
+                          </span>
+                        </div>
+                        <div className="pointer-events-auto flex shrink-0 items-center gap-0.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openQuickAdd({
+                                title: b.activity,
+                                dueDate: day,
+                                scheduledAt: atOf(day, b.startMin),
+                                scheduledMinutes: Math.min(180, Math.max(30, b.endMin - b.startMin)),
+                              })
+                            }
+                            className="rounded p-0.5 text-muted-foreground hover:bg-background/90 hover:text-foreground cursor-pointer"
+                            title="Add a task in this routine block"
+                            aria-label={`Add task in ${b.activity}`}
+                          >
+                            <Plus className="size-3" />
+                          </button>
+                          {canCheck && (
+                            <button
+                              type="button"
+                              onClick={() => toggleRoutineCheck(b.id)}
+                              className={cn(
+                                'rounded p-0.5 cursor-pointer',
+                                checked ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground hover:bg-background/90 hover:text-foreground',
+                              )}
+                              title={checked ? 'Uncheck routine block' : 'Mark routine block done for today'}
+                              aria-label={checked ? `Uncheck ${b.activity}` : `Check ${b.activity}`}
+                            >
+                              <Check className="size-3" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+
+                {today && nowMinutes >= gridStartHour * 60 && nowMinutes <= gridEndHour * 60 && (
+                  <div className="pointer-events-none absolute inset-x-0 z-20 flex items-center" style={{ top: (nowMinutes - gridStartHour * 60) * PX_PER_MIN }}>
                     <span className="-ml-1 size-2.5 rounded-full bg-red-500" />
                     <span className="h-px flex-1 bg-red-500" />
                     <span className="mr-2 rounded bg-red-500 px-1 text-[0.6rem] font-semibold text-white">{clock(nowMinutes)}</span>
@@ -537,7 +712,7 @@ export function MyDayPage() {
                 )}
 
                 {hover !== null && (
-                  <div className="pointer-events-none absolute inset-x-2 z-10 rounded-lg border-2 border-dashed border-primary/60 bg-primary/10" style={{ top: (hover - START_HOUR * 60) * PX_PER_MIN, height: MIN_MINUTES * PX_PER_MIN }}>
+                  <div className="pointer-events-none absolute inset-x-2 z-10 rounded-lg border-2 border-dashed border-primary/60 bg-primary/10" style={{ top: (hover - gridStartHour * 60) * PX_PER_MIN, height: MIN_MINUTES * PX_PER_MIN }}>
                     <span className="m-1 inline-block rounded bg-primary px-1 text-[0.65rem] font-semibold text-primary-foreground">{clock(hover)}</span>
                   </div>
                 )}
@@ -563,7 +738,7 @@ export function MyDayPage() {
                         done && 'opacity-60',
                       )}
                       style={{
-                        top: (s - START_HOUR * 60) * PX_PER_MIN + 1,
+                        top: (s - gridStartHour * 60) * PX_PER_MIN + 1,
                         height: len * PX_PER_MIN - 2,
                         left: `calc(${(lane / lanes) * 100}% + 6px)`,
                         width: `calc(${100 / lanes}% - 10px)`,

@@ -13,6 +13,7 @@ export interface UIState {
   goalDialog: { id: ID | null } | null;
   mobileNavOpen: boolean;
   fullscreenMode: boolean;
+  welcomeQuoteOpen: boolean;
 }
 
 export const uiStore = createStore<UIState>({
@@ -26,6 +27,7 @@ export const uiStore = createStore<UIState>({
   goalDialog: null,
   mobileNavOpen: false,
   fullscreenMode: false,
+  welcomeQuoteOpen: false,
 });
 
 export const useUI = <S,>(selector: (s: UIState) => S): S => useStore(uiStore, selector);
@@ -37,3 +39,4 @@ export const openQuickAdd = (defaults?: Partial<Task>) => uiStore.set({ quickAdd
 export const openStartFresh = () => uiStore.set({ startFreshOpen: true });
 export const toggleFullscreenMode = () => uiStore.set({ fullscreenMode: !uiStore.get().fullscreenMode });
 export const setFullscreenMode = (v: boolean) => uiStore.set({ fullscreenMode: v });
+export const openWelcomeQuote = () => uiStore.set({ welcomeQuoteOpen: true });

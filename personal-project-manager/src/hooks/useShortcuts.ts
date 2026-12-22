@@ -26,6 +26,7 @@ export const GOTO_KEYS: Record<string, RouteName> = {
   d: 'dashboard',
   i: 'briefing',
   y: 'today',
+  u: 'routines',
   b: 'planner',
   p: 'projects',
   t: 'tasks',
