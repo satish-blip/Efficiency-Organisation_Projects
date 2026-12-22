@@ -81,6 +81,9 @@ export interface Project {
   /** 'auto' derives progress from task completion; 'manual' uses `progress`. */
   progressMode: 'auto' | 'manual';
   progress: number;
+  /** Optional numerator/denominator when progress was entered as a fraction (e.g. 20/100 pages). */
+  progressCurrent?: number | null;
+  progressTarget?: number | null;
   budget: number | null;
   notes: string;
   tags: string[];
@@ -146,6 +149,9 @@ export interface Task {
   actualHours: number;
   attachments: Attachment[];
   progress: number;
+  /** Optional numerator/denominator when progress was entered as a fraction (e.g. 20/100 pages). */
+  progressCurrent?: number | null;
+  progressTarget?: number | null;
   owner: string;
   milestone: boolean;
   /** Part of the current sprint (shown in Focus mode). */

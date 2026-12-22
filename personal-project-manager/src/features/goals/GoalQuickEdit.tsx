@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input, NativeSelect } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/tabs';
 import { Switch } from '@/components/ui/checkbox';
+import { ProgressControl } from '@/components/common/ProgressControl';
 import { saveGoal, updateProject } from '@/db/repository';
 import { openGoal } from '@/store/ui';
 import { categoryColor, PROJECT_COLORS, PROJECT_STATUS_META } from '@/lib/constants';
@@ -102,16 +103,16 @@ export function GoalQuickEdit({ goal, linked, progress }: { goal: Goal; linked: 
                   <div className="flex items-center gap-2">
                     <Switch checked={manual} onCheckedChange={(c) => void updateProject(p.id, { progressMode: c ? 'manual' : 'auto', progress: c ? progress.get(p.id) ?? 0 : p.progress })} aria-label={`Set ${p.name} progress by hand`} />
                     {manual ? (
-                      <input
-                        type="range"
-                        min={0}
-                        max={100}
-                        step={5}
-                        value={value}
-                        onChange={(e) => void updateProject(p.id, { progress: Number(e.target.value) })}
-                        className="flex-1 accent-[var(--primary)]"
-                        aria-label={`${p.name} progress`}
-                      />
+                      <div className="min-w-0 flex-1">
+                        <ProgressControl
+                          compact
+                          progress={value}
+                          current={p.progressCurrent}
+                          target={p.progressTarget}
+                          onChange={(patch) => void updateProject(p.id, patch)}
+                          ariaLabel={`${p.name} progress`}
+                        />
+                      </div>
                     ) : (
                       <span className="flex-1 text-[0.7rem] text-muted-foreground">Progress from tasks</span>
                     )}

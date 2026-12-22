@@ -11,6 +11,8 @@ import { PRIORITY_META, TASK_STATUS_META } from '@/lib/constants';
 import { PRIORITIES, TASK_STATUSES, type Project, type Task } from '@/types/models';
 import { MAX_ESTIMATE_HOURS, cn, daysUntil, shortDate } from '@/lib/utils';
 import { DurationPicker } from '@/components/common/DurationPicker';
+import { ProgressControl } from '@/components/common/ProgressControl';
+import { formatProgressFraction } from '@/lib/progressInput';
 
 export function StatusCell({ task }: { task: Task }) {
   const meta = TASK_STATUS_META[task.status];
@@ -133,24 +135,32 @@ export function DurationCell({ hours, onCommit, label }: { hours: number; onComm
 }
 
 export function ProgressCell({ task }: { task: Task }) {
+  const frac = formatProgressFraction(task.progressCurrent, task.progressTarget);
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button className="flex h-full w-full items-center gap-2 px-2 hover:bg-accent/60 cursor-pointer">
+        <button
+          className="flex h-full w-full items-center gap-2 px-2 hover:bg-accent/60 cursor-pointer"
+          title={frac ? `${task.progress}% (${frac})` : `${task.progress}%`}
+        >
           <Progress value={task.progress} size="sm" className="flex-1" label={`${task.title} progress`} />
           <span className="w-8 text-right text-[0.72rem] tabular-nums text-muted-foreground">{task.progress}%</span>
         </button>
       </PopoverTrigger>
-      <PopoverContent className="w-56">
-        <p className="mb-2 text-xs font-medium">Progress · {task.progress}%</p>
-        <input type="range" min={0} max={100} step={5} defaultValue={task.progress} onChange={(e) => void updateTask(task.id, { progress: Number(e.target.value) })} className="w-full accent-[var(--primary)]" aria-label="Progress" />
-        <div className="mt-2 flex justify-between gap-1">
-          {[0, 25, 50, 75, 100].map((v) => (
-            <button key={v} onClick={() => void updateTask(task.id, { progress: v, ...(v === 100 ? { status: 'done' as const } : {}) })} className="rounded bg-muted px-1.5 py-0.5 text-[0.7rem] hover:bg-accent cursor-pointer">
-              {v}%
-            </button>
-          ))}
-        </div>
+      <PopoverContent className="w-64">
+        <p className="mb-2 text-xs font-medium">
+          Progress · {task.progress}%{frac ? ` (${frac})` : ''}
+        </p>
+        <ProgressControl
+          compact
+          showPresets
+          progress={task.progress}
+          current={task.progressCurrent}
+          target={task.progressTarget}
+          onChange={(patch) => void updateTask(task.id, patch)}
+          onComplete100={() => void updateTask(task.id, { status: 'done' })}
+          ariaLabel={`${task.title} progress`}
+        />
       </PopoverContent>
     </Popover>
   );

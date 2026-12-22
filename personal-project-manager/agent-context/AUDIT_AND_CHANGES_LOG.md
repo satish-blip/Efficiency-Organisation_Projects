@@ -91,3 +91,6 @@ A full security, malware/supply-chain, data-leak, architecture, and scaling audi
 ## v1.4.2 — Fix macOS Close Black Screen & Focus Return (and Windows Fullscreen Close)
 - **macOS close lifecycle (`desktop/src-tauri/src/lib.rs`):** On `CloseRequested`, exits macOS native fullscreen first and waits for the Space slide-out transition before hiding the window and calling `app.hide()` (`NSApplication::hide:`), preventing the dark/black fullscreen Space bug and smoothly returning focus to the previously opened app. Cancels any pending deferred hide on Dock `Reopen`.
 - **Windows close lifecycle (`desktop/src-tauri/src/lib.rs`):** Exits fullscreen cleanly before allowing `CloseRequested` to close the app so Windows restores the previous open app without fullscreen artifacts.
+
+## v1.4.3 — Fraction Progress Input (`20/100`) on All Manual Progress Bars
+- **Fraction & percentage input (`src/lib/progressInput.ts`, `src/components/common/ProgressControl.tsx`):** Added a quick fraction/percent input box (accepting `20/100`, `45/320`, `3 of 12`, or `65%`) alongside every manual progress slider in `TaskDialog`, `ProgressCell` (Tasks table), `ProjectDialog`, and `GoalQuickEdit`. Persists optional `progressCurrent` & `progressTarget` on `Task` and `Project` so book/course progress is remembered and stays synced with the slider.

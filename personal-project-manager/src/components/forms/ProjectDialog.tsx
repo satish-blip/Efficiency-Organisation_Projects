@@ -11,6 +11,8 @@ import { uiStore, useUI } from '@/store/ui';
 import { db } from '@/db/database';
 import { announceMove, dayShift, deleteProject, moveProject, newProject, restoreProject, saveGoal, saveProject } from '@/db/repository';
 import { MultiSelect } from '@/components/common/MultiSelect';
+import { ProgressControl } from '@/components/common/ProgressControl';
+import { formatProgressFraction } from '@/lib/progressInput';
 import { ProjectDot } from '@/components/common/badges';
 import { addDays } from 'date-fns';
 import { categoryColor, PROJECT_COLORS, PRIORITY_META, PROJECT_STATUS_META } from '@/lib/constants';
@@ -353,12 +355,27 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
         <Field label="Priority">
           <NativeSelect value={draft.priority} onChange={(v: Priority) => set({ priority: v })} options={PRIORITIES.map((p) => ({ value: p, label: PRIORITY_META[p].label }))} />
         </Field>
-        <Field label={draft.progressMode === 'auto' ? `Progress · auto (${id ? progress.get(id) ?? 0 : 0}%)` : `Progress · ${draft.progress}%`}>
-          <div className="flex h-8 items-center gap-2">
+        <Field
+          label={(() => {
+            if (draft.progressMode === 'auto') return `Progress · auto (${id ? progress.get(id) ?? 0 : 0}%)`;
+            const frac = formatProgressFraction(draft.progressCurrent, draft.progressTarget);
+            return `Progress · ${draft.progress}%${frac ? ` (${frac})` : ''}`;
+          })()}
+        >
+          <div className="flex min-h-8 flex-wrap items-center gap-2">
             <Switch checked={draft.progressMode === 'manual'} onCheckedChange={(c) => set({ progressMode: c ? 'manual' : 'auto' })} aria-label="Manual progress" />
             <span className="text-xs text-muted-foreground">Manual</span>
             {draft.progressMode === 'manual' && (
-              <input type="range" min={0} max={100} step={5} value={draft.progress} onChange={(e) => set({ progress: Number(e.target.value) })} className="flex-1 accent-[var(--primary)]" aria-label="Progress" />
+              <div className="min-w-0 flex-1">
+                <ProgressControl
+                  compact
+                  progress={draft.progress}
+                  current={draft.progressCurrent}
+                  target={draft.progressTarget}
+                  onChange={(patch) => set(patch)}
+                  ariaLabel="Project progress"
+                />
+              </div>
             )}
           </div>
         </Field>

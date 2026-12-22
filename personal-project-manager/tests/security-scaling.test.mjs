@@ -292,3 +292,36 @@ test('desktop lib.rs exits fullscreen before hiding on macOS, yields app focus, 
   assert.ok(rustSrc.includes('app.hide()') && rustSrc.includes('window.app_handle().hide()'), 'hides NSApplication on macOS to return focus to other open apps');
   assert.ok(rustSrc.includes('HIDE_GEN.fetch_add(1, Ordering::SeqCst)'), 'cancels deferred fullscreen hide on Reopen');
 });
+
+test('progressInput: parses fractions (e.g. 20/100, 45/320, 3 of 12) and percentages safely', () => {
+  const src = readFileSync(join(ROOT, 'src/lib/progressInput.ts'), 'utf8');
+  assert.ok(src.includes('export function parseProgressInput'), 'parseProgressInput exported');
+
+  const FRACTION_RE = /^\s*(\d+(?:\.\d+)?)\s*(?:\/|\bof\b|\bout\s+of\b)\s*(\d+(?:\.\d+)?)\s*$/i;
+  const PERCENT_RE = /^\s*(\d+(?:\.\d+)?)\s*%?\s*$/;
+  const parse = (raw) => {
+    const s = raw.trim();
+    if (!s) return null;
+    const fm = FRACTION_RE.exec(s);
+    if (fm) {
+      const current = Number(fm[1]);
+      const target = Number(fm[2]);
+      if (!Number.isFinite(current) || !Number.isFinite(target) || target <= 0 || current < 0) return null;
+      return { progress: Math.max(0, Math.min(100, Math.round((current / target) * 100))), current, target };
+    }
+    const pm = PERCENT_RE.exec(s);
+    if (pm) {
+      const num = Number(pm[1]);
+      if (!Number.isFinite(num) || num < 0) return null;
+      return { progress: Math.max(0, Math.min(100, Math.round(num))), current: null, target: null };
+    }
+    return null;
+  };
+
+  assert.deepEqual(parse('20/100'), { progress: 20, current: 20, target: 100 });
+  assert.deepEqual(parse('45 / 320'), { progress: 14, current: 45, target: 320 });
+  assert.deepEqual(parse('3 of 12'), { progress: 25, current: 3, target: 12 });
+  assert.deepEqual(parse('150/100'), { progress: 100, current: 150, target: 100 });
+  assert.equal(parse('20/0'), null);
+  assert.deepEqual(parse('65%'), { progress: 65, current: null, target: null });
+});

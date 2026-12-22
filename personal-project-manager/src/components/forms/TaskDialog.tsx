@@ -10,6 +10,8 @@ import { Switch } from '@/components/ui/checkbox';
 import { TagInput } from './TagInput';
 import { MultiSelect } from '@/components/common/MultiSelect';
 import { DurationPicker } from '@/components/common/DurationPicker';
+import { ProgressControl } from '@/components/common/ProgressControl';
+import { formatProgressFraction } from '@/lib/progressInput';
 import { useWorkspace } from '@/hooks/useData';
 import { openTask, uiStore, useUI } from '@/store/ui';
 import { db } from '@/db/database';
@@ -150,7 +152,7 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
     // Save edits first so the copy has them, then copy (links between tasks are kept).
     if (!isNew) await saveTask(draft);
     const copy = isNew
-      ? await saveTask(newTask({ ...draft, id: uid(), title: `${draft.title} (copy)`, status: 'todo', progress: 0, actualHours: 0, completedAt: null, createdAt: new Date().toISOString(), order: Date.now() }))
+      ? await saveTask(newTask({ ...draft, id: uid(), title: `${draft.title} (copy)`, status: 'todo', progress: 0, progressCurrent: null, progressTarget: null, actualHours: 0, completedAt: null, createdAt: new Date().toISOString(), order: Date.now() }))
       : (await copyTasks([draft.id]))[0];
     toast('Task duplicated', { description: copy.title, tone: 'success' });
     openTask(copy.id);
@@ -283,11 +285,20 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
                   <DurationPicker label="Time spent" minutes={Math.round(draft.actualHours * 60)} max={MAX_ESTIMATE_HOURS * 60} onChange={(m) => set({ actualHours: round(m / 60, 2) })} emptyText="None yet" />
                 </Field>
               )}
-              {!isNew && (
-                <Field label={`Progress · ${draft.progress}%`}>
-                  <input type="range" min={0} max={100} step={5} value={draft.progress} onChange={(e) => set({ progress: Number(e.target.value) })} className="h-8 accent-[var(--primary)]" aria-label="Progress" />
-                </Field>
-              )}
+              <Field
+                label={(() => {
+                  const frac = formatProgressFraction(draft.progressCurrent, draft.progressTarget);
+                  return `Progress · ${draft.progress}%${frac ? ` (${frac})` : ''}`;
+                })()}
+              >
+                <ProgressControl
+                  progress={draft.progress}
+                  current={draft.progressCurrent}
+                  target={draft.progressTarget}
+                  onChange={(patch) => set(patch)}
+                  ariaLabel="Task progress"
+                />
+              </Field>
               <Field label="Remind me" className="sm:col-span-2">
                 <ReminderPicker value={draft.reminderAt} due={draft.dueDate} onChange={(v) => set({ reminderAt: v })} />
               </Field>
