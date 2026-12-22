@@ -23,6 +23,7 @@ import { InspectorPanel } from '@/components/InspectorPanel';
 import { SelectionBar } from '@/components/SelectionBar';
 import { ExportModal } from '@/components/ExportModal';
 import { TemplatesModal } from '@/components/TemplatesModal';
+import { HelpModal } from '@/components/HelpModal';
 import { exportDiagramToXlsx, triggerFileDownload } from '@/export/excelExporter';
 
 const NODE_TYPES = {
@@ -42,7 +43,7 @@ const DEFAULT_EDGE_OPTIONS = {
 
 function StudioCanvas() {
   const wrapperRef = useRef<HTMLDivElement>(null);
-  const { screenToFlowPosition } = useReactFlow();
+  const { screenToFlowPosition, fitView } = useReactFlow();
 
   const init = useFlowStore((s) => s.init);
   const nodes = useFlowStore((s) => s.nodes);
@@ -57,11 +58,22 @@ function StudioCanvas() {
   const setSelection = useFlowStore((s) => s.setSelection);
   const reparentNodeOnDrop = useFlowStore((s) => s.reparentNodeOnDrop);
   const groupSelectedIntoSubflow = useFlowStore((s) => s.groupSelectedIntoSubflow);
+  const ungroupSubflowById = useFlowStore((s) => s.ungroupSubflowById);
   const deleteSelected = useFlowStore((s) => s.deleteSelected);
+  const copySelected = useFlowStore((s) => s.copySelected);
+  const cutSelected = useFlowStore((s) => s.cutSelected);
+  const pasteClipboard = useFlowStore((s) => s.pasteClipboard);
+  const duplicateSelected = useFlowStore((s) => s.duplicateSelected);
+  const selectAllNodes = useFlowStore((s) => s.selectAllNodes);
+  const clearSelection = useFlowStore((s) => s.clearSelection);
+  const nudgeSelected = useFlowStore((s) => s.nudgeSelected);
+  const runAutoLayout = useFlowStore((s) => s.runAutoLayout);
+  const selectedNodeId = useFlowStore((s) => s.selectedNodeId);
   const getCurrentDiagram = useFlowStore((s) => s.getCurrentDiagram);
 
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
 
   useEffect(() => {
     void init();
@@ -73,9 +85,17 @@ function StudioCanvas() {
     return () => clearTimeout(t);
   }, [toast, setToast]);
 
-  // Global keyboard shortcuts
+  // Global keyboard shortcuts (Windows Ctrl + macOS Cmd)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (helpOpen) setHelpOpen(false);
+        else if (exportOpen) setExportOpen(false);
+        else if (templatesOpen) setTemplatesOpen(false);
+        else clearSelection();
+        return;
+      }
+
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -83,20 +103,84 @@ function StudioCanvas() {
       ) {
         return;
       }
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+
+      const mod = e.metaKey || e.ctrlKey;
+      const key = e.key.toLowerCase();
+
+      if (mod && key === 'z') {
         e.preventDefault();
         if (e.shiftKey) useFlowStore.temporal.getState().redo();
         else useFlowStore.temporal.getState().undo();
-      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'g') {
+      } else if (mod && key === 'y') {
         e.preventDefault();
-        groupSelectedIntoSubflow();
+        useFlowStore.temporal.getState().redo();
+      } else if (mod && key === 'c') {
+        e.preventDefault();
+        copySelected();
+      } else if (mod && key === 'x') {
+        e.preventDefault();
+        cutSelected();
+      } else if (mod && key === 'v') {
+        e.preventDefault();
+        pasteClipboard();
+      } else if (mod && key === 'd') {
+        e.preventDefault();
+        duplicateSelected();
+      } else if (mod && key === 'a') {
+        e.preventDefault();
+        selectAllNodes();
+      } else if (mod && key === 'g') {
+        e.preventDefault();
+        if (e.shiftKey && selectedNodeId) {
+          ungroupSubflowById(selectedNodeId);
+        } else {
+          groupSelectedIntoSubflow();
+        }
+      } else if (mod && e.shiftKey && key === 'l') {
+        e.preventDefault();
+        void runAutoLayout('RIGHT');
+      } else if (mod && key === 'e') {
+        e.preventDefault();
+        setExportOpen(true);
+      } else if ((mod && key === '0') || (!mod && !e.altKey && key === 'f')) {
+        e.preventDefault();
+        void fitView({ padding: 0.14, duration: 200 });
+      } else if (e.key === '?') {
+        e.preventDefault();
+        setHelpOpen(true);
       } else if (e.key === 'Delete' || e.key === 'Backspace') {
         deleteSelected();
+      } else if (!mod && (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+        const hasSel = useFlowStore.getState().nodes.some((n) => n.selected) || Boolean(selectedNodeId);
+        if (!hasSel) return;
+        e.preventDefault();
+        const step = e.shiftKey ? 36 : 12;
+        if (e.key === 'ArrowUp') nudgeSelected(0, -step);
+        else if (e.key === 'ArrowDown') nudgeSelected(0, step);
+        else if (e.key === 'ArrowLeft') nudgeSelected(-step, 0);
+        else if (e.key === 'ArrowRight') nudgeSelected(step, 0);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [groupSelectedIntoSubflow, deleteSelected]);
+  }, [
+    helpOpen,
+    exportOpen,
+    templatesOpen,
+    selectedNodeId,
+    clearSelection,
+    copySelected,
+    cutSelected,
+    pasteClipboard,
+    duplicateSelected,
+    selectAllNodes,
+    groupSelectedIntoSubflow,
+    ungroupSubflowById,
+    runAutoLayout,
+    fitView,
+    deleteSelected,
+    nudgeSelected,
+  ]);
 
   const projected = useMemo(() => projectVisibleGraph(nodes, edges, false), [nodes, edges]);
 
@@ -152,6 +236,7 @@ function StudioCanvas() {
       <TopBar
         onOpenTemplates={() => setTemplatesOpen(true)}
         onOpenExport={() => setExportOpen(true)}
+        onOpenHelp={() => setHelpOpen(true)}
         onQuickExcelExport={() => void handleQuickExcelExport()}
       />
 
@@ -212,6 +297,14 @@ function StudioCanvas() {
 
       <TemplatesModal open={templatesOpen} onClose={() => setTemplatesOpen(false)} />
       <ExportModal open={exportOpen} onClose={() => setExportOpen(false)} />
+      <HelpModal
+        open={helpOpen}
+        onClose={() => setHelpOpen(false)}
+        onOpenTemplates={() => {
+          setHelpOpen(false);
+          setTemplatesOpen(true);
+        }}
+      />
     </div>
   );
 }

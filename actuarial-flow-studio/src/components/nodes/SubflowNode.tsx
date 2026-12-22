@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { Handle, NodeResizer, Position, type NodeProps } from '@xyflow/react';
-import { ChevronDown, ChevronRight, Layers } from 'lucide-react';
+import { ChevronDown, ChevronRight, Layers, Ungroup } from 'lucide-react';
 import type { ActuarialNode as ActuarialNodeType } from '@/types/flow';
 import { DOMAIN_PALETTES } from '@/domain/nodeCatalog';
 import { useFlowStore } from '@/store/useFlowStore';
@@ -8,6 +8,7 @@ import { useFlowStore } from '@/store/useFlowStore';
 export const SubflowNode = memo(function SubflowNode({ id, data, selected }: NodeProps<ActuarialNodeType>) {
   const palette = DOMAIN_PALETTES[data.domain] ?? DOMAIN_PALETTES.structure;
   const toggleSubflowCollapse = useFlowStore((s) => s.toggleSubflowCollapse);
+  const ungroupSubflowById = useFlowStore((s) => s.ungroupSubflowById);
   const isCollapsed = Boolean(data.collapsed);
 
   return (
@@ -64,11 +65,27 @@ export const SubflowNode = memo(function SubflowNode({ id, data, selected }: Nod
           <span className="truncate text-xs font-bold text-foreground">{data.label}</span>
         </div>
 
-        <span
-          className={`shrink-0 rounded-full px-2 py-0.5 font-mono text-[10px] font-bold ${palette.badgeBg} ${palette.badgeText}`}
-        >
-          {isCollapsed && data._hiddenCount ? `${data._hiddenCount} steps` : data.stepId}
-        </span>
+        <div className="flex shrink-0 items-center gap-1">
+          {selected && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                ungroupSubflowById(id);
+              }}
+              className="nodrag inline-flex h-6 w-6 items-center justify-center rounded-md border border-border bg-card text-foreground hover:bg-muted"
+              title="Ungroup subflow (Ctrl/Cmd+Shift+G)"
+              aria-label="Ungroup subflow"
+            >
+              <Ungroup className="h-3.5 w-3.5" />
+            </button>
+          )}
+          <span
+            className={`shrink-0 rounded-full px-2 py-0.5 font-mono text-[10px] font-bold ${palette.badgeBg} ${palette.badgeText}`}
+          >
+            {isCollapsed && data._hiddenCount ? `${data._hiddenCount} steps` : data.stepId}
+          </span>
+        </div>
       </div>
 
       {isCollapsed && (

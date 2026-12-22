@@ -29,6 +29,7 @@ import {
 } from '@/lib/subflow';
 import { applyElkLayout, type LayoutDirection } from '@/lib/elkLayout';
 import { deleteDiagramFromDb, loadAllDiagrams, saveDiagramToDb } from '@/lib/db';
+import { buildClipboardPayload, materializeClipboardPaste, type ClipboardPayload } from '@/lib/clipboard';
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -58,6 +59,7 @@ export interface FlowStoreState {
   selectedEdgeId: string | null;
   snapToGrid: boolean;
   toast: string | null;
+  clipboard: ClipboardPayload | null;
 
   init: () => Promise<void>;
   setToast: (msg: string | null) => void;
@@ -73,6 +75,13 @@ export interface FlowStoreState {
   updateEdgeData: (id: string, patch: Partial<ActuarialEdgeData>) => void;
   updateDiagramMeta: (patch: Partial<DiagramMeta>) => void;
   deleteSelected: () => void;
+  copySelected: () => void;
+  cutSelected: () => void;
+  pasteClipboard: () => void;
+  duplicateSelected: () => void;
+  selectAllNodes: () => void;
+  clearSelection: () => void;
+  nudgeSelected: (dx: number, dy: number) => void;
 
   toggleSubflowCollapse: (id: string) => void;
   setAllSubflowsCollapsed: (collapsed: boolean) => void;
@@ -115,6 +124,7 @@ export const useFlowStore = create<FlowStoreState>()(
       selectedEdgeId: null,
       snapToGrid: true,
       toast: null,
+      clipboard: null,
 
       init: async () => {
         if (get().initialized) return;
@@ -244,6 +254,104 @@ export const useFlowStore = create<FlowStoreState>()(
           ),
           selectedNodeId: null,
           selectedEdgeId: null,
+        });
+        scheduleSave(get);
+      },
+
+      copySelected: () => {
+        const { nodes, edges, selectedNodeId } = get();
+        const selIds = nodes.filter((n) => n.selected).map((n) => n.id);
+        if (selIds.length === 0 && selectedNodeId) selIds.push(selectedNodeId);
+        const payload = buildClipboardPayload(nodes, edges, selIds);
+        if (!payload) return;
+        set({ clipboard: payload, toast: `Copied ${payload.nodes.length} node${payload.nodes.length > 1 ? 's' : ''}.` });
+      },
+
+      cutSelected: () => {
+        const { nodes, selectedNodeId } = get();
+        const hasSel = nodes.some((n) => n.selected) || Boolean(selectedNodeId);
+        if (!hasSel) return;
+        get().copySelected();
+        get().deleteSelected();
+        set({ toast: 'Cut selection to clipboard.' });
+      },
+
+      pasteClipboard: () => {
+        const { clipboard, nodes, edges } = get();
+        if (!clipboard || clipboard.nodes.length === 0) return;
+        const nextCount = clipboard.pasteCount + 1;
+        const { newNodes, newEdges } = materializeClipboardPaste(nodes, clipboard, nextCount * 36);
+        const deselected = nodes.map((n) => (n.selected ? { ...n, selected: false } : n));
+        set({
+          clipboard: { ...clipboard, pasteCount: nextCount },
+          nodes: sortNodesTopologically([...deselected, ...newNodes]),
+          edges: [...edges, ...newEdges],
+          selectedNodeId: newNodes.length === 1 ? newNodes[0].id : null,
+          selectedEdgeId: null,
+          toast: `Pasted ${newNodes.length} node${newNodes.length > 1 ? 's' : ''}.`,
+        });
+        scheduleSave(get);
+      },
+
+      duplicateSelected: () => {
+        const { nodes, edges, selectedNodeId } = get();
+        const selIds = nodes.filter((n) => n.selected).map((n) => n.id);
+        if (selIds.length === 0 && selectedNodeId) selIds.push(selectedNodeId);
+        const payload = buildClipboardPayload(nodes, edges, selIds);
+        if (!payload) return;
+        const { newNodes, newEdges } = materializeClipboardPaste(nodes, payload, 36);
+        const deselected = nodes.map((n) => (n.selected ? { ...n, selected: false } : n));
+        set({
+          nodes: sortNodesTopologically([...deselected, ...newNodes]),
+          edges: [...edges, ...newEdges],
+          selectedNodeId: newNodes.length === 1 ? newNodes[0].id : null,
+          selectedEdgeId: null,
+          toast: `Duplicated ${newNodes.length} node${newNodes.length > 1 ? 's' : ''}.`,
+        });
+        scheduleSave(get);
+      },
+
+      selectAllNodes: () => {
+        set({
+          nodes: get().nodes.map((n) => ({ ...n, selected: true })),
+          selectedNodeId: null,
+          selectedEdgeId: null,
+        });
+      },
+
+      clearSelection: () => {
+        set({
+          nodes: get().nodes.map((n) => (n.selected ? { ...n, selected: false } : n)),
+          edges: get().edges.map((e) => (e.selected ? { ...e, selected: false } : e)),
+          selectedNodeId: null,
+          selectedEdgeId: null,
+        });
+      },
+
+      nudgeSelected: (dx, dy) => {
+        const { nodes, selectedNodeId } = get();
+        const selectedSet = new Set(nodes.filter((n) => n.selected).map((n) => n.id));
+        if (selectedSet.size === 0 && selectedNodeId) selectedSet.add(selectedNodeId);
+        if (selectedSet.size === 0) return;
+
+        const nodeMap = new Map(nodes.map((n) => [n.id, n]));
+        const hasSelectedAncestor = (id: string): boolean => {
+          let curr = nodeMap.get(id)?.parentId;
+          while (curr) {
+            if (selectedSet.has(curr)) return true;
+            curr = nodeMap.get(curr)?.parentId;
+          }
+          return false;
+        };
+
+        set({
+          nodes: nodes.map((n) => {
+            if (!selectedSet.has(n.id) || hasSelectedAncestor(n.id)) return n;
+            return {
+              ...n,
+              position: { x: Math.round(n.position.x + dx), y: Math.round(n.position.y + dy) },
+            };
+          }),
         });
         scheduleSave(get);
       },

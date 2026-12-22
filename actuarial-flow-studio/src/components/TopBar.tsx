@@ -4,6 +4,7 @@ import {
   ArrowLeftRight,
   Download,
   FolderOpen,
+  HelpCircle,
   Layers,
   Moon,
   Palette,
@@ -18,10 +19,11 @@ import { AdvancedOptions, MinimalisticModeToggle } from '@/lib/minimalMode';
 interface TopBarProps {
   onOpenTemplates: () => void;
   onOpenExport: () => void;
+  onOpenHelp: () => void;
   onQuickExcelExport: () => void;
 }
 
-export function TopBar({ onOpenTemplates, onOpenExport, onQuickExcelExport }: TopBarProps) {
+export function TopBar({ onOpenTemplates, onOpenExport, onOpenHelp, onQuickExcelExport }: TopBarProps) {
   const meta = useFlowStore((s) => s.meta);
   const runAutoLayout = useFlowStore((s) => s.runAutoLayout);
   const setAllSubflowsCollapsed = useFlowStore((s) => s.setAllSubflowsCollapsed);
@@ -91,7 +93,7 @@ export function TopBar({ onOpenTemplates, onOpenExport, onQuickExcelExport }: To
   };
 
   return (
-    <header className="flex h-13 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-3">
+    <header className="relative z-30 flex h-13 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-3">
       {/* Left: Brand & Diagram Switcher */}
       <div className="flex min-w-0 items-center gap-2.5">
         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-xs font-extrabold text-primary-foreground">
@@ -116,7 +118,7 @@ export function TopBar({ onOpenTemplates, onOpenExport, onQuickExcelExport }: To
       </div>
 
       {/* Center/Right: Actions */}
-      <div className="flex items-center gap-1.5">
+      <div className="flex shrink-0 items-center gap-1.5">
         <div className="flex items-center rounded-lg border border-border bg-background p-0.5">
           <button
             type="button"
@@ -138,7 +140,7 @@ export function TopBar({ onOpenTemplates, onOpenExport, onQuickExcelExport }: To
           </button>
         </div>
 
-        <AdvancedOptions label="Layout & View">
+        <AdvancedOptions label="Layout & View" className="afs-toolbar-adv">
           <div className="flex items-center gap-1.5">
             <div className="flex items-center rounded-lg border border-border bg-background p-0.5">
               <button
@@ -196,6 +198,17 @@ export function TopBar({ onOpenTemplates, onOpenExport, onQuickExcelExport }: To
             ▾
           </button>
         </div>
+
+        <button
+          type="button"
+          onClick={onOpenHelp}
+          className="flex shrink-0 items-center gap-1 rounded-lg border border-border bg-background px-2 py-1.5 text-xs font-semibold text-foreground hover:bg-muted"
+          title="Help & Quick-Start Guide (?)"
+          aria-label="Help & Quick-Start Guide"
+        >
+          <HelpCircle className="h-3.5 w-3.5 text-primary" />
+          <span className="hidden md:inline">Help</span>
+        </button>
 
         {/* Theme & Minimalistic Mode */}
         <div className="relative" ref={themePopRef}>

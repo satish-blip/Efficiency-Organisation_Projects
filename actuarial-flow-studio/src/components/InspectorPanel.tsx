@@ -187,16 +187,37 @@ export function InspectorPanel() {
             />
           </div>
 
+          <div>
+            <label className={labelCls}>Subtitle / Short Note (Optional)</label>
+            <input
+              type="text"
+              value={d.subtitle ?? ''}
+              onChange={(e) => updateNodeData(selectedNode.id, { subtitle: e.target.value })}
+              placeholder="Optional tagline shown on card if no formula/grain"
+              className={inputCls}
+            />
+          </div>
+
           {/* Subflow Controls */}
           {d.kind === 'subflow' && (
             <div className="space-y-2 rounded-lg border border-border bg-card p-2.5">
-              <button
-                type="button"
-                onClick={() => toggleSubflowCollapse(selectedNode.id)}
-                className="w-full rounded-md bg-primary px-2.5 py-1.5 text-xs font-semibold text-primary-foreground hover:opacity-90"
-              >
-                {d.collapsed ? 'Expand Subflow' : 'Collapse Subflow'}
-              </button>
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => toggleSubflowCollapse(selectedNode.id)}
+                  className="rounded-md bg-primary px-2 py-1.5 text-xs font-semibold text-primary-foreground hover:opacity-90"
+                >
+                  {d.collapsed ? 'Expand' : 'Collapse'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => ungroupSubflowById(selectedNode.id)}
+                  className="inline-flex items-center justify-center gap-1 rounded-md border border-border bg-background px-2 py-1.5 text-xs font-semibold text-foreground hover:bg-muted"
+                >
+                  <Ungroup className="h-3.5 w-3.5" />
+                  Ungroup Subflow
+                </button>
+              </div>
               <div>
                 <label className={labelCls}>Collapsed Summary Label</label>
                 <input
@@ -209,6 +230,47 @@ export function InspectorPanel() {
               </div>
             </div>
           )}
+
+          {/* Data & ETL Specs (Grain, Key Fields, Control Total) */}
+          {(d.domain === 'data' || d.grain !== undefined || d.keyFields !== undefined || d.controlTotal !== undefined) &&
+            d.kind !== 'swimlane' &&
+            d.kind !== 'subflow' && (
+              <div className="space-y-2 rounded-lg border border-border bg-card p-2.5">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                  Data &amp; ETL Specs
+                </div>
+                <div>
+                  <label className={labelCls}>Data Grain (Row Level)</label>
+                  <input
+                    type="text"
+                    value={d.grain ?? ''}
+                    onChange={(e) => updateNodeData(selectedNode.id, { grain: e.target.value })}
+                    placeholder="e.g. Policy / Risk, Vehicle / Driver, Claim (clear to hide)"
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>Key Fields</label>
+                  <input
+                    type="text"
+                    value={d.keyFields ?? ''}
+                    onChange={(e) => updateNodeData(selectedNode.id, { keyFields: e.target.value })}
+                    placeholder="e.g. policy_id, eff_date, state"
+                    className={`${inputCls} font-mono`}
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>Control Total / Tie-Out</label>
+                  <input
+                    type="text"
+                    value={d.controlTotal ?? ''}
+                    onChange={(e) => updateNodeData(selectedNode.id, { controlTotal: e.target.value })}
+                    placeholder="e.g. Tie-out <= 0.01% vs GL"
+                    className={inputCls}
+                  />
+                </div>
+              </div>
+            )}
 
           {/* Pricing / Formula fields */}
           {(d.domain === 'pricing' || d.formula !== undefined || d.kind === 'decision-rule' || d.kind === 'large-loss-cat' || d.kind === 'ldf-selection' || d.kind === 'ibnr-blend' || d.kind === 'risk-aggregation') && (
@@ -412,6 +474,30 @@ export function InspectorPanel() {
                   />
                 </div>
               </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className={labelCls}>Method</label>
+                  <input
+                    type="text"
+                    value={d.methodName ?? ''}
+                    onChange={(e) =>
+                      updateNodeData(selectedNode.id, { methodName: e.target.value as typeof d.methodName })
+                    }
+                    placeholder="Chain-Ladder / BF"
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>A-Priori / ELR</label>
+                  <input
+                    type="text"
+                    value={d.aprioriLR ?? ''}
+                    onChange={(e) => updateNodeData(selectedNode.id, { aprioriLR: e.target.value })}
+                    placeholder="e.g. 62.5%"
+                    className={inputCls}
+                  />
+                </div>
+              </div>
               <div>
                 <label className={labelCls}>IFRS 17 Cohort / Notes</label>
                 <input
@@ -423,6 +509,50 @@ export function InspectorPanel() {
               </div>
             </div>
           )}
+
+          {/* Capital & Simulation Specs */}
+          {d.domain === 'capital' &&
+            d.kind !== 'reinsurance-treaty' &&
+            d.kind !== 'swimlane' &&
+            d.kind !== 'subflow' && (
+              <div className="space-y-2 rounded-lg border border-border bg-card p-2.5">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                  Capital &amp; Simulation Specs
+                </div>
+                <div>
+                  <label className={labelCls}>Distribution / Model</label>
+                  <input
+                    type="text"
+                    value={d.distribution ?? ''}
+                    onChange={(e) => updateNodeData(selectedNode.id, { distribution: e.target.value })}
+                    placeholder="e.g. NegBin / LogNormal, t-Copula"
+                    className={inputCls}
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className={labelCls}>Return Period / Metric</label>
+                    <input
+                      type="text"
+                      value={d.returnPeriod ?? ''}
+                      onChange={(e) => updateNodeData(selectedNode.id, { returnPeriod: e.target.value })}
+                      placeholder="1-in-200 VaR"
+                      className={inputCls}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelCls}>Simulations</label>
+                    <input
+                      type="text"
+                      value={d.simulations ?? ''}
+                      onChange={(e) => updateNodeData(selectedNode.id, { simulations: e.target.value })}
+                      placeholder="50,000"
+                      className={inputCls}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
 
           {/* Governance / ASOP 56 */}
           <div className="space-y-2 rounded-lg border border-border bg-card p-2.5">
