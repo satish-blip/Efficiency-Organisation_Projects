@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ArrowDownUp,
   ArrowLeftRight,
+  Check,
   Download,
   FolderOpen,
   HelpCircle,
   Layers,
   Moon,
   Palette,
+  Pencil,
   Redo2,
   Sun,
   Undo2,
@@ -25,6 +27,7 @@ interface TopBarProps {
 
 export function TopBar({ onOpenTemplates, onOpenExport, onOpenHelp, onQuickExcelExport }: TopBarProps) {
   const meta = useFlowStore((s) => s.meta);
+  const updateDiagramMeta = useFlowStore((s) => s.updateDiagramMeta);
   const runAutoLayout = useFlowStore((s) => s.runAutoLayout);
   const setAllSubflowsCollapsed = useFlowStore((s) => s.setAllSubflowsCollapsed);
   const hasCollapsedSubflows = useFlowStore((s) =>
@@ -35,7 +38,31 @@ export function TopBar({ onOpenTemplates, onOpenExport, onOpenHelp, onQuickExcel
   const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'));
   const [design, setDesign] = useState(() => localStorage.getItem(DESIGN_STORAGE_KEY) || 'classic');
   const [themeOpen, setThemeOpen] = useState(false);
+  const [editingName, setEditingName] = useState(false);
+  const [draftName, setDraftName] = useState(meta.name);
   const themePopRef = useRef<HTMLDivElement>(null);
+  const nameInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setDraftName(meta.name);
+  }, [meta.name]);
+
+  useEffect(() => {
+    if (editingName) {
+      nameInputRef.current?.focus();
+      nameInputRef.current?.select();
+    }
+  }, [editingName]);
+
+  const commitName = () => {
+    const trimmed = draftName.trim();
+    if (trimmed && trimmed !== meta.name) {
+      updateDiagramMeta({ name: trimmed });
+    } else {
+      setDraftName(meta.name);
+    }
+    setEditingName(false);
+  };
 
   const temporal = useFlowStore.temporal.getState();
 
@@ -100,16 +127,75 @@ export function TopBar({ onOpenTemplates, onOpenExport, onOpenHelp, onQuickExcel
           AF
         </div>
         <div className="min-w-0">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1">
             <button
               type="button"
               onClick={onOpenTemplates}
-              className="flex max-w-[220px] items-center gap-1.5 truncate rounded-md px-1.5 py-0.5 text-sm font-bold text-foreground hover:bg-muted"
-              title="Switch diagram or load a P&C template"
+              className="rounded-md p-1 text-primary hover:bg-muted"
+              title="Open Diagrams & P&C Templates"
+              aria-label="Open Diagrams & P&C Templates"
             >
-              <FolderOpen className="h-3.5 w-3.5 shrink-0 text-primary" />
-              <span className="truncate">{meta.name}</span>
+              <FolderOpen className="h-3.5 w-3.5 shrink-0" />
             </button>
+            {editingName ? (
+              <div className="flex items-center gap-1">
+                <input
+                  ref={nameInputRef}
+                  type="text"
+                  value={draftName}
+                  onChange={(e) => setDraftName(e.target.value)}
+                  onBlur={commitName}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      commitName();
+                    } else if (e.key === 'Escape') {
+                      e.preventDefault();
+                      setDraftName(meta.name);
+                      setEditingName(false);
+                    }
+                  }}
+                  aria-label="Flowchart name"
+                  className="w-52 rounded-md border border-primary bg-background px-2 py-0.5 text-sm font-bold text-foreground outline-none"
+                />
+                <button
+                  type="button"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    commitName();
+                  }}
+                  className="rounded-md bg-primary p-1 text-primary-foreground hover:opacity-90"
+                  title="Save name"
+                  aria-label="Save name"
+                >
+                  <Check className="h-3 w-3" />
+                </button>
+              </div>
+            ) : (
+              <div className="flex min-w-0 items-center gap-0.5">
+                <button
+                  type="button"
+                  onClick={onOpenTemplates}
+                  onDoubleClick={(e) => {
+                    e.preventDefault();
+                    setEditingName(true);
+                  }}
+                  className="max-w-[210px] truncate rounded-md px-1 py-0.5 text-left text-sm font-bold text-foreground hover:bg-muted"
+                  title="Click to switch diagrams · Double-click or click pencil to rename"
+                >
+                  {meta.name}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditingName(true)}
+                  className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                  title="Rename flowchart"
+                  aria-label="Rename flowchart"
+                >
+                  <Pencil className="h-3 w-3" />
+                </button>
+              </div>
+            )}
           </div>
           <p className="afs-subtitle truncate px-1.5 text-[10.5px] text-muted-foreground">
             Actuarial Flow Studio · P&amp;C Pricing, Reserving &amp; Capital

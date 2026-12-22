@@ -25,6 +25,7 @@ import { ExportModal } from '@/components/ExportModal';
 import { TemplatesModal } from '@/components/TemplatesModal';
 import { HelpModal } from '@/components/HelpModal';
 import { exportDiagramToXlsx, triggerFileDownload } from '@/export/excelExporter';
+import { toDownloadFilename } from '@/export/filename';
 
 const NODE_TYPES = {
   actuarial: ActuarialNode,
@@ -46,6 +47,7 @@ function StudioCanvas() {
   const { screenToFlowPosition, fitView } = useReactFlow();
 
   const init = useFlowStore((s) => s.init);
+  const metaName = useFlowStore((s) => s.meta.name);
   const nodes = useFlowStore((s) => s.nodes);
   const edges = useFlowStore((s) => s.edges);
   const snapToGrid = useFlowStore((s) => s.snapToGrid);
@@ -78,6 +80,10 @@ function StudioCanvas() {
   useEffect(() => {
     void init();
   }, [init]);
+
+  useEffect(() => {
+    document.title = `${metaName} · Actuarial Flow Studio`;
+  }, [metaName]);
 
   useEffect(() => {
     if (!toast) return;
@@ -219,13 +225,13 @@ function StudioCanvas() {
     try {
       const diagram = getCurrentDiagram();
       const bytes = await exportDiagramToXlsx(diagram, { includeLogicTable: true, subflowMode: 'expanded' });
-      const safeName = diagram.name.replace(/[^a-z0-9-_]+/gi, '_').toLowerCase();
+      const outFile = toDownloadFilename(diagram.name, 'xlsx');
       triggerFileDownload(
         bytes as unknown as BlobPart,
-        `${safeName}.xlsx`,
+        outFile,
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       );
-      setToast(`Exported ${safeName}.xlsx (Native Flowchart + Logic Table).`);
+      setToast(`Exported ${outFile} (Native Flowchart + Logic Table).`);
     } catch (err) {
       setToast(`Excel export failed: ${err instanceof Error ? err.message : String(err)}`);
     }

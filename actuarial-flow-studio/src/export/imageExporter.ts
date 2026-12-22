@@ -3,6 +3,7 @@ import { DOMAIN_PALETTES, NODE_CATALOG_MAP, formatNodeLogicSummary } from '@/dom
 import { getAbsolutePosition, getNodeDimensions, projectVisibleGraph } from '@/lib/subflow';
 import { escapeXml } from '@/export/ooxmlDrawing';
 import { triggerFileDownload } from '@/export/excelExporter';
+import { toDownloadFilename } from '@/export/filename';
 
 /**
  * Generates a self-contained, crisp vector SVG directly from the actuarial graph model.
@@ -111,13 +112,17 @@ export function buildDiagramSvg(diagram: FlowDiagram, forceExpanded = false): st
 </svg>`;
 }
 
-export function exportDiagramToSvg(diagram: FlowDiagram, forceExpanded = false): void {
+export function exportDiagramToSvg(diagram: FlowDiagram, forceExpanded = false, customName?: string): void {
   const svg = buildDiagramSvg(diagram, forceExpanded);
-  const safeName = diagram.name.replace(/[^a-z0-9-_]+/gi, '_').toLowerCase();
-  triggerFileDownload(svg, `${safeName}.svg`, 'image/svg+xml;charset=utf-8');
+  triggerFileDownload(svg, toDownloadFilename(customName || diagram.name, 'svg'), 'image/svg+xml;charset=utf-8');
 }
 
-export async function exportDiagramToPng(diagram: FlowDiagram, forceExpanded = false, scale = 2): Promise<void> {
+export async function exportDiagramToPng(
+  diagram: FlowDiagram,
+  forceExpanded = false,
+  scale = 2,
+  customName?: string,
+): Promise<void> {
   const svg = buildDiagramSvg(diagram, forceExpanded);
   const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
   const url = URL.createObjectURL(blob);
@@ -142,8 +147,7 @@ export async function exportDiagramToPng(diagram: FlowDiagram, forceExpanded = f
           reject(new Error('PNG conversion failed'));
           return;
         }
-        const safeName = diagram.name.replace(/[^a-z0-9-_]+/gi, '_').toLowerCase();
-        triggerFileDownload(pngBlob, `${safeName}.png`, 'image/png');
+        triggerFileDownload(pngBlob, toDownloadFilename(customName || diagram.name, 'png'), 'image/png');
         resolve();
       }, 'image/png');
     };
@@ -155,7 +159,10 @@ export async function exportDiagramToPng(diagram: FlowDiagram, forceExpanded = f
   });
 }
 
-export function exportDiagramToJson(diagram: FlowDiagram): void {
-  const safeName = diagram.name.replace(/[^a-z0-9-_]+/gi, '_').toLowerCase();
-  triggerFileDownload(JSON.stringify(diagram, null, 2), `${safeName}.json`, 'application/json;charset=utf-8');
+export function exportDiagramToJson(diagram: FlowDiagram, customName?: string): void {
+  triggerFileDownload(
+    JSON.stringify(diagram, null, 2),
+    toDownloadFilename(customName || diagram.name, 'json'),
+    'application/json;charset=utf-8',
+  );
 }
