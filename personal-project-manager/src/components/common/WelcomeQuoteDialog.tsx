@@ -165,7 +165,7 @@ export function WelcomeQuoteDialog() {
             </Button>
           </div>
           <Button size="sm" onClick={close}>
-            Start my day
+            Let&apos;s go!!!
           </Button>
         </div>
 
