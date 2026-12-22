@@ -1049,7 +1049,7 @@ export function DockHome() {
   const { owner, upNext, goalList, stats, projects, progress } = useHome();
   const active = projects.filter(isActiveProject).slice(0, 8);
   return (
-    <div className="mx-auto max-w-[1080px] space-y-5">
+    <div className="w-full space-y-5">
       <div className="text-center">
         <p className="text-xs font-medium text-muted-foreground">{format(new Date(), DATE_FMT)}</p>
         <h1 className="mt-1 text-4xl font-semibold tracking-tight">

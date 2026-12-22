@@ -139,3 +139,9 @@ A full security, malware/supply-chain, data-leak, architecture, and scaling audi
   - Wired `(X)`, `Escape`, and `Cancel` in `UpdateDialog.tsx` / `updater.ts` to abort in-flight downloads cleanly and kept **Download installer manually** enabled during downloads.
 - **Finalized Name to `Sundial`**:
   - Renamed app, window title, PWA manifest, sidebar, top nav, settings, help, notifications, README, root `index.html`, and release titles from `Sundials and Sticks` / `SS` to **Sundial** while keeping `identifier: "io.github.satishblip.orbit"` unchanged and extending legacy app cleanup to detect both `Sundials and Sticks.app` and `SS.app`.
+
+## 2026-12-22 — `Sundial-v2.1.1`: Full-Screen Viewport Height & Width Fix + 12-Page Live UI Audit
+- Replaced `h-dvh` with `fixed inset-0` in `AppShell.tsx` and added `html, body, #root { height: 100%; width: 100%; margin: 0; }` in `index.css`, eliminating the ~60px bottom gap on macOS WKWebView fullscreen/resize.
+- Replaced stale `dvh` height calculations with `vh` across Notes, Today, Mind Map, Task Flow, Team Flow, Timeline, Calendar, LinkPicker, Meetings, and Wellness views.
+- Removed `max-w-[1480px]` in `AppShell.tsx`, `max-w-5xl` in `HelpPage.tsx`, and `max-w-[1080px]` in `OrbitHome` (`HomeLayouts.tsx`) so every page uses the full screen width cleanly.
+- Verified all 12 pages in a live 1440×900 desktop browser audit (0 console errors, 0px bottom/right gaps, 0 horizontal overflow in normal & Minimalistic Mode), and fixed Rust borrow-lifetime semicolon in `desktop/src-tauri/src/lib.rs`.

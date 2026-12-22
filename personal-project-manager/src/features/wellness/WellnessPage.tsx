@@ -543,7 +543,7 @@ function FoodsView() {
           </div>
           <NativeSelect aria-label="Group" className="w-44" value={group} onChange={setGroup} options={[{ value: '', label: 'All groups' }, ...FOOD_GROUPS.map((g) => ({ value: g, label: g }))]} />
         </div>
-        <div className="max-h-[60dvh] overflow-y-auto" tabIndex={0} role="region" aria-label="Food table">
+        <div className="max-h-[60vh] overflow-y-auto" tabIndex={0} role="region" aria-label="Food table">
           <table className="w-full text-[0.75rem]">
             <thead className="sticky top-0 bg-card text-left text-[0.68rem] text-muted-foreground">
               <tr>

@@ -100,6 +100,7 @@
 
 @layer base {
   * { @apply border-border; }
+  html, body, #root { height: 100%; width: 100%; margin: 0; }
   html { -webkit-text-size-adjust: 100%; }
   body {
     @apply bg-background text-foreground antialiased;
@@ -189,6 +190,7 @@
     --border: #d1d5db !important;
   }
   aside, header, .no-print { display: none !important; }
+  html, body, #root { height: auto !important; overflow: visible !important; }
   main { padding: 0 !important; overflow: visible !important; }
   body { background: #ffffff !important; color: #111827 !important; }
   .print-card { break-inside: avoid; box-shadow: none !important; }

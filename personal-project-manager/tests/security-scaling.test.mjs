@@ -379,3 +379,12 @@ test('v2.1.0: fast cached updater with timeout, cancel_app_update, and working C
   assert.match(dialogSrc, /cancelUpdate/);
   assert.match(dialogSrc, /Update Sundial/);
 });
+
+test('v2.1.1: AppShell uses fixed inset-0 full-viewport height without max-w-[1480px] cap', () => {
+  const shell = readFileSync(new URL('../src/components/layout/AppShell.tsx', import.meta.url), 'utf8');
+  assert.match(shell, /fixed inset-0 flex overflow-hidden/);
+  assert.doesNotMatch(shell, /h-dvh/);
+  assert.doesNotMatch(shell, /max-w-\[1480px\]/);
+  const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
+  assert.match(css, /html,\s*body,\s*#root\s*\{\s*height:\s*100%/);
+});

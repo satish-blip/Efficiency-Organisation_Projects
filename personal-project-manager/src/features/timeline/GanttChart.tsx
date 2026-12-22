@@ -337,7 +337,7 @@ export function GanttChart({
       </div>
 
       <div className={cn('overflow-hidden rounded-xl border bg-card shadow-[var(--shadow-soft)]', fullscreen && 'flex min-h-0 flex-1 flex-col')}>
-        <div ref={scrollRef} onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)} className={cn('relative overflow-auto', fullscreen ? 'min-h-0 flex-1' : 'max-h-[calc(100dvh-280px)] min-h-[300px]')} onPointerMove={onPointerMove} onPointerUp={() => void onPointerUp()}>
+        <div ref={scrollRef} onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)} className={cn('relative overflow-auto', fullscreen ? 'min-h-0 flex-1' : 'max-h-[calc(100vh-260px)] min-h-[300px]')} onPointerMove={onPointerMove} onPointerUp={() => void onPointerUp()}>
           <div className="relative" style={{ width: LEFT + width, height: HEADER + rows.length * ROW + BOTTOM_PAD }}>
             {/* Header */}
             <div className="sticky top-0 z-20 flex" style={{ height: HEADER }}>

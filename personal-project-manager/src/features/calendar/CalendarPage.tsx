@@ -300,7 +300,7 @@ export default function CalendarPage() {
         </div>
       </Card>
       {showTray && !fullscreen && (
-      <Card className="flex flex-col p-3 xl:max-h-[calc(100dvh-220px)]" data-calendar-tray>
+      <Card className="flex flex-col p-3 xl:max-h-[calc(100vh-200px)]" data-calendar-tray>
         <p className="mb-2 text-[0.8rem] font-semibold">To schedule</p>
         <Segmented size="sm" value={tab} onChange={setTrayTab} options={[{ value: 'none', label: `No date ${counts.none}` }, { value: 'overdue', label: `Overdue ${counts.overdue}` }]} />
         <p className="my-2 text-[0.68rem] text-muted-foreground">Drag onto a day to set its due date, or onto a time (week and day views) to plan it then.</p>

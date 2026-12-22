@@ -16,7 +16,7 @@ export const LAYOUTS: LayoutOption[] = [
   {
     id: 'classic',
     name: 'Classic',
-    tagline: "SS's original layout: sidebar on the left, cards on Home.",
+    tagline: "Sundial's original layout: sidebar on the left, cards on Home.",
     details: ['Sidebar with sections and sub-pages', 'Home: Up next, Goals and Due soon'],
   },
   {

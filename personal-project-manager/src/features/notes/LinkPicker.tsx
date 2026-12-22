@@ -160,7 +160,7 @@ export function LinkPicker({ value, onChange }: { value: NoteLink; onChange: (l:
               className="h-8 w-full rounded-md border bg-background pl-7 pr-2 text-xs outline-none focus:ring-2 focus:ring-primary/20"
             />
           </div>
-          <div className="max-h-[52dvh] space-y-1 overflow-y-auto">
+          <div className="max-h-[52vh] space-y-1 overflow-y-auto">
             {totalCount > 0 && (
               <button
                 type="button"

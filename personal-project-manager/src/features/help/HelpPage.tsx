@@ -111,7 +111,7 @@ export default function HelpPage() {
   const ex = EXAMPLES[flavour] ?? EXAMPLES.personal;
   return (
     <ExamplesContext.Provider value={ex}>
-    <div className="mx-auto max-w-5xl pb-16">
+    <div className="w-full pb-16">
       <Hero flavour={flavour} onFlavour={setFlavour} />
       <nav aria-label="Help topics" className="sticky top-0 z-10 -mx-1 mb-8 flex gap-1.5 overflow-x-auto bg-background/90 px-1 py-2 backdrop-blur no-print">
         {SECTIONS.map((s, i) => (

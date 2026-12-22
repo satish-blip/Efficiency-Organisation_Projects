@@ -63,9 +63,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     // Minimalistic Mode switches all framer-motion off; otherwise follow the OS reduced-motion setting.
     <MotionConfig reducedMotion={minimal ? 'always' : 'user'}>
     <TooltipProvider delayDuration={300}>
-      <div className="flex h-dvh overflow-hidden">
+      <div className="fixed inset-0 flex overflow-hidden">
         {!focus && !topNav && (
-          <div className="hidden lg:block no-print">
+          <div className="hidden h-full shrink-0 lg:block no-print">
             <Sidebar />
           </div>
         )}
@@ -79,7 +79,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </>
           )}
         </AnimatePresence>
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex h-full min-w-0 flex-1 flex-col">
           {!focus && (topNav ? <TopNav dock={dock} /> : <Topbar />)}
           <main ref={mainRef} className="flex-1 overflow-y-auto">
             <motion.div
@@ -88,7 +88,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.2, ease: 'easeOut' }}
-              className={focus ? 'h-full' : cn('mx-auto w-full min-w-0 max-w-[1480px] px-3 py-5 sm:px-6 sm:py-6', dock && 'pb-28 sm:pb-28')}
+              className={focus ? 'h-full' : cn('w-full min-w-0 px-3 py-4 sm:px-6 sm:py-5', dock && 'pb-28 sm:pb-28')}
             >
               {children}
             </motion.div>

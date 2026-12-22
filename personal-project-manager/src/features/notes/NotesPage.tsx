@@ -174,7 +174,7 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
         <MindMapView focusKey={mapFocus} onOpenNote={() => setView('notes')} />
       ) : (
       <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
-        <Card className={cn('flex flex-col overflow-hidden lg:h-[calc(100dvh-190px)]', current && 'hidden lg:flex')}>
+        <Card className={cn('flex flex-col overflow-hidden lg:h-[calc(100vh-170px)]', current && 'hidden lg:flex')}>
           <div className="space-y-2 border-b p-3">
             <div className="relative">
               <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
@@ -374,7 +374,7 @@ function NoteEditor({ note, onShowInMindMap }: { note: Note; onShowInMindMap: ()
   const about = teamOn && draft.personId ? team.personById.get(draft.personId) : undefined;
 
   return (
-    <Card className="flex min-w-0 flex-col overflow-hidden lg:h-[calc(100dvh-190px)]">
+    <Card className="flex min-w-0 flex-col overflow-hidden lg:h-[calc(100vh-170px)]">
       <div {...drop.props} data-drop-note-link className={cn('flex flex-wrap items-center gap-2 border-b px-4 py-2.5 transition-colors', drop.active && 'bg-primary/[0.04]', drop.over && 'bg-primary/10 outline-2 -outline-offset-2 outline-dashed outline-primary')}>
         <button onClick={() => navigate('notes')} className="text-xs text-muted-foreground hover:text-foreground lg:hidden cursor-pointer">
           ← Notes

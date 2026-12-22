@@ -523,7 +523,7 @@ async fn install_app_update(
                 let st = finish_app.state::<UpdateState>();
                 if let Ok(mut guard) = st.0.lock() {
                     guard.stage = "installing".into();
-                }
+                };
             },
         ) => res,
     };

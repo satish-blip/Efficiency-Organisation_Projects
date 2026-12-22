@@ -369,7 +369,7 @@ export function FlowChart({ team, onAdd }: { team: TeamData; onAdd: (managerId: 
         onKeyDown={onKeyDown}
         className={cn(
           'relative touch-none overflow-hidden rounded-xl border bg-[radial-gradient(circle,color-mix(in_srgb,var(--foreground)_9%,transparent)_1px,transparent_1px)] [background-size:18px_18px] cursor-grab active:cursor-grabbing outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
-          full ? 'flex-1' : 'h-[max(440px,calc(100dvh-270px))]',
+          full ? 'flex-1' : 'h-[max(440px,calc(100vh-250px))]',
         )}
       >
         <div className="absolute left-0 top-0 origin-top-left" style={{ transform: `translate(${t.x}px, ${t.y}px) scale(${t.k})`, width: w, height: h }}>

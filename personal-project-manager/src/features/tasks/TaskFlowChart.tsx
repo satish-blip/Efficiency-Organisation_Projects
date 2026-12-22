@@ -330,7 +330,7 @@ export function TaskFlowChart({ tasks }: { tasks: Task[] }) {
           <div
             className={cn(
               'relative overflow-auto rounded-xl border bg-card shadow-[var(--shadow-soft)] select-none cursor-grab active:cursor-grabbing',
-              fullscreen ? 'min-h-0 flex-1' : 'h-[calc(100dvh-280px)] min-h-[420px]',
+              fullscreen ? 'min-h-0 flex-1' : 'h-[calc(100vh-260px)] min-h-[420px]',
             )}
             style={{
               backgroundImage: 'radial-gradient(color-mix(in srgb, var(--foreground) 12%, transparent) 1px, transparent 1px)',

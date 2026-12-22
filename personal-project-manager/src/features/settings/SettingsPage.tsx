@@ -615,7 +615,7 @@ export function SettingsPage() {
           </Button>
         </Row>
         <div {...importDrop.props} data-drop-files className={cn('rounded-lg transition-colors', importDrop.over && 'bg-primary/5 outline-2 outline-dashed outline-primary')}>
-        <Row label="Import" hint="SS JSON backup, or a CSV with a title column (tasks) or name column (projects). You can also drop the file here.">
+        <Row label="Import" hint="Sundial JSON backup, or a CSV with a title column (tasks) or name column (projects). You can also drop the file here.">
           <input ref={fileRef} type="file" accept=".json,.csv,application/json,text/csv" className="hidden" onChange={(e) => void onFile(e.target.files?.[0])} />
           <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()}>
             <Upload /> Import file

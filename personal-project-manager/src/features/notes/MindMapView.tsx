@@ -528,7 +528,7 @@ export function MindMapView({ focusKey, onOpenNote }: { focusKey?: string | null
               ref={viewportRef}
               className={cn(
                 'relative overflow-hidden rounded-xl border bg-card shadow-[var(--shadow-soft)] select-none cursor-grab active:cursor-grabbing',
-                fullscreen ? 'min-h-0 flex-1' : 'h-[calc(100dvh-250px)] min-h-[480px]',
+                fullscreen ? 'min-h-0 flex-1' : 'h-[calc(100vh-230px)] min-h-[480px]',
               )}
               style={{
                 backgroundImage: 'radial-gradient(color-mix(in srgb, var(--foreground) 12%, transparent) 1px, transparent 1px)',

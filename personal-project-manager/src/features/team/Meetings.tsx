@@ -41,7 +41,7 @@ function MeetingEditor({ initial, team, onClose }: { initial: Meeting; team: Tea
       <DialogHeader>
         <DialogTitle>{isNew ? 'New meeting note' : d.title || 'Meeting'}</DialogTitle>
       </DialogHeader>
-      <div className="grid max-h-[70dvh] gap-3 overflow-y-auto px-5 pb-5 sm:grid-cols-3">
+      <div className="grid max-h-[70vh] gap-3 overflow-y-auto px-5 pb-5 sm:grid-cols-3">
         <Field label="Title" className="sm:col-span-3">
           <Input autoFocus value={d.title} onChange={(e) => set({ title: e.target.value })} placeholder="e.g. 1:1 with Asha" />
         </Field>
