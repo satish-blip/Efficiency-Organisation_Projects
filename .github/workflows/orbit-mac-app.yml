@@ -1,19 +1,9 @@
 # Builds Sundial as desktop apps (personal-project-manager/desktop):
-# a Mac .dmg on a GitHub Mac (macos-14 primary with automatic macos-15 fallback) and a Windows
-# installer on a GitHub Windows machine.
-#
-#  - On a pull request that touches the app: builds both and attaches them to the run (Artifacts).
-#  - On a release tag `Sundial-vX.Y.Z` (older releases used `SS-vX.Y.Z` / `orbit-vX.Y.Z`), pushed or made by publishing a
-#    release on GitHub's Releases page:
-#    also adds both files to that GitHub Release, creating it if needed. The tag must match
-#    "version" in personal-project-manager/package.json, or the build stops.
-#  - Run it by hand from the Actions tab (Run workflow), optionally passing a `tag` to publish.
-#
-# Each release carries the files with the version in the name, under fixed names
-# (Sundial-mac.dmg, Sundial-windows-setup.exe), and legacy aliases (SS-mac.dmg, SS-windows-setup.exe)
-# so older app links never break.
-#
-# GitHub Pages is served from main and is not touched by this workflow.
+# - Fast hybrid flow (recommended): run `./desktop/scripts/release-mac-local.sh` on a Mac to build
+#   & upload Mac installers in ~1 min, then this workflow builds Windows and signs/publishes all
+#   assets on ubuntu-latest with zero GitHub macOS queue (`skip_mac=true`).
+# - Full cloud flow: on a release tag `Sundial-vX.Y.Z` (or PR), builds Windows + Mac (macos-15
+#   primary with automatic macos-15-intel fallback) and publishes the GitHub Release.
 name: Sundial desktop apps
 
 on:
@@ -23,6 +13,11 @@ on:
         description: 'Optional release tag to publish (e.g. Sundial-v2.3.0)'
         required: false
         type: string
+      skip_mac:
+        description: 'Skip GitHub macOS build and sign Mac tarballs already uploaded to the release'
+        required: false
+        default: false
+        type: boolean
   push:
     tags: ['Sundial-v*', 'SS-v*', 'orbit-v*']
   release:
@@ -32,10 +27,8 @@ on:
       - 'personal-project-manager/**'
       - '.github/workflows/orbit-mac-app.yml'
 
-# Publishing a release can start this twice (the release, and its new tag): run them one after
-# the other; the second just replaces the files with identical ones.
 concurrency:
-  group: desktop-${{ github.ref }}
+  group: desktop-${{ inputs.tag || github.ref }}
   cancel-in-progress: false
 
 permissions:
@@ -126,7 +119,8 @@ jobs:
           retention-days: 14
 
   build-mac:
-    runs-on: macos-14
+    if: inputs.skip_mac != true
+    runs-on: macos-15
     defaults:
       run:
         shell: bash
@@ -187,7 +181,6 @@ jobs:
           fi
           npm run build -- --target universal-apple-darwin $extra
           if [ -n "${TAURI_SIGNING_PRIVATE_KEY:-}" ]; then
-            # Also package arch-specific updater tarballs (~50% smaller download than Universal).
             npm run build -- --target aarch64-apple-darwin --bundles app $extra
             npm run build -- --target x86_64-apple-darwin --bundles app $extra
           fi
@@ -205,23 +198,17 @@ jobs:
           tarballs=(desktop/src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz)
           if [ ${#tarballs[@]} -gt 0 ]; then
             cp "${tarballs[0]}" out/Sundial-mac-universal-updater.app.tar.gz
-            if [ -f "${tarballs[0]}.sig" ]; then
-              cp "${tarballs[0]}.sig" out/Sundial-mac-universal-updater.app.tar.gz.sig
-            fi
+            [ -f "${tarballs[0]}.sig" ] && cp "${tarballs[0]}.sig" out/Sundial-mac-universal-updater.app.tar.gz.sig
           fi
           arm_tars=(desktop/src-tauri/target/aarch64-apple-darwin/release/bundle/macos/*.app.tar.gz)
           if [ ${#arm_tars[@]} -gt 0 ]; then
             cp "${arm_tars[0]}" out/Sundial-mac-arm64-updater.app.tar.gz
-            if [ -f "${arm_tars[0]}.sig" ]; then
-              cp "${arm_tars[0]}.sig" out/Sundial-mac-arm64-updater.app.tar.gz.sig
-            fi
+            [ -f "${arm_tars[0]}.sig" ] && cp "${arm_tars[0]}.sig" out/Sundial-mac-arm64-updater.app.tar.gz.sig
           fi
           x64_tars=(desktop/src-tauri/target/x86_64-apple-darwin/release/bundle/macos/*.app.tar.gz)
           if [ ${#x64_tars[@]} -gt 0 ]; then
             cp "${x64_tars[0]}" out/Sundial-mac-x64-updater.app.tar.gz
-            if [ -f "${x64_tars[0]}.sig" ]; then
-              cp "${x64_tars[0]}.sig" out/Sundial-mac-x64-updater.app.tar.gz.sig
-            fi
+            [ -f "${x64_tars[0]}.sig" ] && cp "${x64_tars[0]}.sig" out/Sundial-mac-x64-updater.app.tar.gz.sig
           fi
           ls -l out
 
@@ -233,8 +220,8 @@ jobs:
 
   build-mac-fallback:
     needs: build-mac
-    if: always() && needs.build-mac.result != 'success'
-    runs-on: macos-15
+    if: always() && inputs.skip_mac != true && needs.build-mac.result != 'success'
+    runs-on: macos-15-intel
     defaults:
       run:
         shell: bash
@@ -312,23 +299,17 @@ jobs:
           tarballs=(desktop/src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz)
           if [ ${#tarballs[@]} -gt 0 ]; then
             cp "${tarballs[0]}" out/Sundial-mac-universal-updater.app.tar.gz
-            if [ -f "${tarballs[0]}.sig" ]; then
-              cp "${tarballs[0]}.sig" out/Sundial-mac-universal-updater.app.tar.gz.sig
-            fi
+            [ -f "${tarballs[0]}.sig" ] && cp "${tarballs[0]}.sig" out/Sundial-mac-universal-updater.app.tar.gz.sig
           fi
           arm_tars=(desktop/src-tauri/target/aarch64-apple-darwin/release/bundle/macos/*.app.tar.gz)
           if [ ${#arm_tars[@]} -gt 0 ]; then
             cp "${arm_tars[0]}" out/Sundial-mac-arm64-updater.app.tar.gz
-            if [ -f "${arm_tars[0]}.sig" ]; then
-              cp "${arm_tars[0]}.sig" out/Sundial-mac-arm64-updater.app.tar.gz.sig
-            fi
+            [ -f "${arm_tars[0]}.sig" ] && cp "${arm_tars[0]}.sig" out/Sundial-mac-arm64-updater.app.tar.gz.sig
           fi
           x64_tars=(desktop/src-tauri/target/x86_64-apple-darwin/release/bundle/macos/*.app.tar.gz)
           if [ ${#x64_tars[@]} -gt 0 ]; then
             cp "${x64_tars[0]}" out/Sundial-mac-x64-updater.app.tar.gz
-            if [ -f "${x64_tars[0]}.sig" ]; then
-              cp "${x64_tars[0]}.sig" out/Sundial-mac-x64-updater.app.tar.gz.sig
-            fi
+            [ -f "${x64_tars[0]}.sig" ] && cp "${x64_tars[0]}.sig" out/Sundial-mac-x64-updater.app.tar.gz.sig
           fi
           ls -l out
 
@@ -340,7 +321,7 @@ jobs:
 
   release:
     needs: [build-windows, build-mac, build-mac-fallback]
-    if: always() && (startsWith(github.ref, 'refs/tags/Sundial-v') || startsWith(github.ref, 'refs/tags/SS-v') || startsWith(github.ref, 'refs/tags/orbit-v') || inputs.tag != '') && needs.build-windows.result == 'success' && (needs.build-mac.result == 'success' || needs.build-mac-fallback.result == 'success')
+    if: always() && (startsWith(github.ref, 'refs/tags/Sundial-v') || startsWith(github.ref, 'refs/tags/SS-v') || startsWith(github.ref, 'refs/tags/orbit-v') || inputs.tag != '') && needs.build-windows.result == 'success' && (inputs.skip_mac == true || needs.build-mac.result == 'success' || needs.build-mac-fallback.result == 'success')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -350,6 +331,35 @@ jobs:
           pattern: Sundial-*
           path: files
           merge-multiple: true
+
+      - name: Checkout repo for Tauri signer (local Mac flow)
+        if: inputs.skip_mac == true
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node for Tauri signer (local Mac flow)
+        if: inputs.skip_mac == true
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+
+      - name: Download & sign locally-built Mac tarballs
+        if: inputs.skip_mac == true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          VERSION="${RELEASE_TAG#Sundial-v}"; VERSION="${VERSION#SS-v}"; VERSION="${VERSION#orbit-v}"
+          gh release download "$RELEASE_TAG" -p 'Sundial-mac-*-updater.app.tar.gz' -D files --clobber
+          if [ -n "${TAURI_SIGNING_PRIVATE_KEY:-}" ]; then
+            npm ci --prefix personal-project-manager/desktop
+            for f in files/Sundial-mac-*-updater.app.tar.gz; do
+              echo "Signing $f (version $VERSION)..."
+              npx --prefix personal-project-manager/desktop tauri signer sign --app-version "$VERSION" "$f"
+            done
+          fi
+          ls -l files
 
       - name: Generate updater manifest (latest.json)
         env:
@@ -399,19 +409,21 @@ jobs:
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           ls -l files
+          printf '%s\n' \
+            "Your data stays automatically: it lives outside the app under the same storage identifier, and a pre-update backup is saved before the new version opens." \
+            "" \
+            "**Updating from an earlier version:** Click **Settings › Updates › Check for updates → Backup & Update now** for one-click signed in-place updates." \
+            "" \
+            "**Manual install:**" \
+            "- **Mac:** Download \`Sundial-mac.dmg\`, open it and drag **Sundial** into **Applications**." \
+            "- **Windows:** Download \`Sundial-windows-setup.exe\` and run it." \
+            > release-notes.md
+          TITLE="Sundial $(v="${RELEASE_TAG#Sundial-v}"; v="${v#SS-v}"; echo "${v#orbit-v}")"
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release upload "$RELEASE_TAG" files/* --clobber
+            gh release edit "$RELEASE_TAG" --draft=false --latest --title "$TITLE" --notes-file release-notes.md
           else
-            printf '%s\n' \
-              "Your data stays automatically: it lives outside the app under the same storage identifier, and a pre-update backup is saved before the new version opens." \
-              "" \
-              "**Updating from an earlier version:** Click **Settings › Updates › Check for updates → Backup & Update now** for one-click signed in-place updates." \
-              "" \
-              "**Manual install:**" \
-              "- **Mac:** Download \`Sundial-mac.dmg\`, open it and drag **Sundial** into **Applications**." \
-              "- **Windows:** Download \`Sundial-windows-setup.exe\` and run it." \
-              > release-notes.md
             gh release create "$RELEASE_TAG" files/* \
-              --title "Sundial $(v="${RELEASE_TAG#Sundial-v}"; v="${v#SS-v}"; echo "${v#orbit-v}")" \
+              --title "$TITLE" \
               --notes-file release-notes.md
           fi
