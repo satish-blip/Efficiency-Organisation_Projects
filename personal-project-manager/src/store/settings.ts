@@ -7,6 +7,8 @@ import { isDesktop } from '@/lib/desktop';
 declare const __STANDALONE__: boolean;
 
 export type ThemePreference = 'light' | 'dark' | 'system';
+export type OrbitDialStyle = 'thermal' | 'quadrant' | 'risograph' | 'cockpit';
+export type OrbitLabelMode = 'auto' | 'full' | 'sparse';
 
 export interface Settings {
   theme: ThemePreference;
@@ -70,6 +72,10 @@ export interface Settings {
   orbitTimeWeight: number;
   /** Relative weight (f2, 0–100) of criticality/urgency on Orbit dot size. */
   orbitCriticalityWeight: number;
+  /** Visual style for the Orbits Home dial ('thermal' = Option A default). */
+  orbitDialStyle: OrbitDialStyle;
+  /** Label density on the Orbits dial: auto switches to sparse when crowded. */
+  orbitLabelMode: OrbitLabelMode;
 }
 
 const KEY = 'orbit:settings';
@@ -111,6 +117,8 @@ export const DEFAULT_SETTINGS: Settings = {
   timelineHorizonYears: 2,
   orbitTimeWeight: 50,
   orbitCriticalityWeight: 50,
+  orbitDialStyle: 'thermal',
+  orbitLabelMode: 'auto',
 };
 
 export function readDesign(): string {
@@ -122,10 +130,18 @@ export function readDesign(): string {
   }
 }
 
+const ORBIT_STYLES = new Set<OrbitDialStyle>(['thermal', 'quadrant', 'risograph', 'cockpit']);
+const ORBIT_LABEL_MODES = new Set<OrbitLabelMode>(['auto', 'full', 'sparse']);
+
 function load(): Settings {
   try {
     const saved = { ...DEFAULT_SETTINGS, ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>), design: readDesign() };
-    return { ...saved, layout: isLayout(saved.layout) ? saved.layout : DEFAULT_SETTINGS.layout };
+    return {
+      ...saved,
+      layout: isLayout(saved.layout) ? saved.layout : DEFAULT_SETTINGS.layout,
+      orbitDialStyle: ORBIT_STYLES.has(saved.orbitDialStyle) ? saved.orbitDialStyle : DEFAULT_SETTINGS.orbitDialStyle,
+      orbitLabelMode: ORBIT_LABEL_MODES.has(saved.orbitLabelMode) ? saved.orbitLabelMode : DEFAULT_SETTINGS.orbitLabelMode,
+    };
   } catch {
     return DEFAULT_SETTINGS;
   }

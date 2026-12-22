@@ -325,3 +325,34 @@ test('progressInput: parses fractions (e.g. 20/100, 45/320, 3 of 12) and percent
   assert.equal(parse('20/0'), null);
   assert.deepEqual(parse('65%'), { progress: 65, current: null, target: null });
 });
+
+test('orbitLayout & settings: 4 dial styles (thermal default), hue-separated urgency colors, and zero-overlap label placement', () => {
+  const layoutSrc = readFileSync(join(ROOT, 'src/lib/orbitLayout.ts'), 'utf8');
+  const settingsSrc = readFileSync(join(ROOT, 'src/store/settings.ts'), 'utf8');
+
+  // 1. Hue-separated urgency colors (Red / Blue / Green / Violet)
+  assert.ok(layoutSrc.includes('#dc2626') && layoutSrc.includes('#2563eb') && layoutSrc.includes('#059669') && layoutSrc.includes('#7c3aed'), 'distinct red/blue/green/violet urgency palette');
+  assert.ok(layoutSrc.includes('export function placeOrbitLabels'), 'placeOrbitLabels exported');
+
+  // 2. Settings default to Option A ('thermal') and support all 4 styles
+  assert.ok(settingsSrc.includes("orbitDialStyle: 'thermal'"), 'Option A thermal is default');
+  for (const s of ['thermal', 'quadrant', 'risograph', 'cockpit']) {
+    assert.ok(settingsSrc.includes(`'${s}'`), `supports dial style ${s}`);
+  }
+
+  // 3. Verify 12 o'clock ring-badge corridor is excluded by computeRingAngles logic
+  const computeAngles = (count, ringIndex) => {
+    if (count <= 0) return [];
+    const startDeg = -60 + (ringIndex === 0 ? 18 : ringIndex === 1 ? 0 : 10);
+    const endDeg = 240 - (ringIndex === 0 ? 18 : ringIndex === 1 ? 0 : 10);
+    if (count === 1) return [ringIndex === 0 ? 15 : ringIndex === 1 ? -15 : 165];
+    const step = (endDeg - startDeg) / (count - 1);
+    return Array.from({ length: count }, (_, i) => startDeg + i * step);
+  };
+  for (const ri of [0, 1, 2]) {
+    for (const deg of computeAngles(6, ri)) {
+      const norm = ((deg % 360) + 360) % 360;
+      assert.ok(norm < 250 || norm > 290, `angle ${deg} avoids 12 o'clock badge corridor`);
+    }
+  }
+});

@@ -9,7 +9,7 @@ import { DurationPicker } from '@/components/common/DurationPicker';
 import { Switch } from '@/components/ui/checkbox';
 import { Segmented } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { toggleFavorite, updateSettings, useSettings, type ThemePreference } from '@/store/settings';
+import { toggleFavorite, updateSettings, useSettings, type OrbitDialStyle, type OrbitLabelMode, type ThemePreference } from '@/store/settings';
 import { OptionDropdown, Swatches } from '@/components/common/OptionDropdown';
 import { LAYOUTS, type LayoutId } from '@/lib/layouts';
 import { openStartFresh } from '@/store/ui';
@@ -387,6 +387,31 @@ export function SettingsPage() {
               { value: '2', label: '2 years' },
               { value: '3', label: '3 years' },
               { value: '5', label: '5 years' },
+            ]}
+          />
+        </Row>
+        <Row label="Orbit dial style" hint="Visual design for the Home Orbits dial. Thermal Radar Bands (A) is the default.">
+          <NativeSelect
+            className="w-56 max-w-full"
+            aria-label="Orbit dial style"
+            value={s.orbitDialStyle}
+            onChange={(v: OrbitDialStyle) => updateSettings({ orbitDialStyle: v })}
+            options={[
+              { value: 'thermal', label: 'A · Thermal Radar Bands (default)' },
+              { value: 'quadrant', label: 'B · Sundial Quadrant' },
+              { value: 'risograph', label: 'C · Studio Risograph' },
+              { value: 'cockpit', label: 'D · Mission Control Cockpit' },
+            ]}
+          />
+        </Row>
+        <Row label="Orbit label density" hint="Auto shows due date & hours when spacious, and switches to compact labels when crowded.">
+          <Segmented<OrbitLabelMode>
+            value={s.orbitLabelMode}
+            onChange={(orbitLabelMode) => updateSettings({ orbitLabelMode })}
+            options={[
+              { value: 'auto', label: 'Auto' },
+              { value: 'full', label: 'Full' },
+              { value: 'sparse', label: 'Sparse' },
             ]}
           />
         </Row>
