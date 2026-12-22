@@ -8,8 +8,8 @@ SS as a real desktop app: its own icon, its own window, works offline. It is a s
 
 Each release has two fixed download links (the website's buttons use them):
 
-- Mac: https://github.com/satish-blip/Efficiency-Organisation_Projects/releases/latest/download/SS-mac.dmg
-- Windows: https://github.com/satish-blip/Efficiency-Organisation_Projects/releases/latest/download/SS-windows-setup.exe
+- Mac: https://github.com/satish-blip/Efficiency-Organisation_Projects/releases/latest/download/Sundial-mac.dmg
+- Windows: https://github.com/satish-blip/Efficiency-Organisation_Projects/releases/latest/download/Sundial-windows-setup.exe
 
 **Mac** (Apple Silicon and Intel, macOS 11+)
 1. Open the .dmg and drag **SS** into **Applications**.
@@ -18,7 +18,7 @@ Each release has two fixed download links (the website's buttons use them):
    **Open Anyway**. After that it opens like any other app.
 
 **Windows** (10 and 11)
-1. Run `SS-windows-setup.exe`. It installs for your user only, so it needs no admin rights. If
+1. Run `Sundial-windows-setup.exe`. It installs for your user only, so it needs no admin rights. If
    Windows' Edge WebView2 is missing, the installer fetches it.
 2. The first time only: the installer is not code-signed, so SmartScreen may say "Windows protected
    your PC". Press **More info › Run anyway**.

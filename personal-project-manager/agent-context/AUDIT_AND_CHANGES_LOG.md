@@ -127,3 +127,15 @@ A full security, malware/supply-chain, data-leak, architecture, and scaling audi
   - Added `weeklyCapacityHours` on `Person`, Team Summary KPI strip + Capacity/Utilization bars in `team/Reports.tsx`, `"Unassigned"` for missing Accountable, cold-load `rootId` fix, and unfiltered `openFollowUps`.
   - Added **1-Click "Start 1:1 Note"**, Utilization KPI, attended Meetings list, and `[[Person]]` backlinks in `PersonReport.tsx`.
   - Unified **"People & Team"** report directly into `ReviewPage.tsx` when Team Mode is enabled.
+
+## 2026-12-22 — `Sundial-v2.1.0`: Faster Cancellable Updates & Final Rename to **Sundial**
+- **Faster App Updates**:
+  - Cached the `Update` handle from `check_app_update` in `PendingUpdate` (`desktop/src-tauri/src/lib.rs`), eliminating the duplicate `updater.check()` round-trip when clicking **Backup & Update now**.
+  - Added explicit HTTP timeouts (`15s` on check, `20s` on fallback check, `12s` `AbortController` on JS fallback) and stopped `checkForUpdate()` from falling through to `api.github.com` when the native updater already confirmed the app is up to date.
+  - Split macOS updater tarballs in `.github/workflows/orbit-mac-app.yml` into architecture-specific Apple Silicon (`arm64`) and Intel (`x64`) signed bundles (~50% smaller download than Universal) while keeping Universal `.dmg` and legacy `SS-mac.dmg`/`SS-windows-setup.exe` aliases.
+  - Added live download speed (`MB/s`) and clear connecting/downloading stages in `UpdateDialog.tsx`.
+- **Working `(X)` & Cancel Button While Updating**:
+  - Separated `update.download(...)` (wrapped in `tokio::select!` with `Notify`) from `update.install(&bytes)` in `lib.rs` and added `cancel_app_update`.
+  - Wired `(X)`, `Escape`, and `Cancel` in `UpdateDialog.tsx` / `updater.ts` to abort in-flight downloads cleanly and kept **Download installer manually** enabled during downloads.
+- **Finalized Name to `Sundial`**:
+  - Renamed app, window title, PWA manifest, sidebar, top nav, settings, help, notifications, README, root `index.html`, and release titles from `Sundials and Sticks` / `SS` to **Sundial** while keeping `identifier: "io.github.satishblip.orbit"` unchanged and extending legacy app cleanup to detect both `Sundials and Sticks.app` and `SS.app`.

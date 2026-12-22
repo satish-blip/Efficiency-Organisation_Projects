@@ -189,9 +189,9 @@ export function FocusPage() {
   }, []);
 
   useEffect(() => {
-    document.title = pomo.running ? `${formatDuration(remaining)} · ${PHASE_LABEL[pomo.phase]} · SS` : 'Focus · SS';
+    document.title = pomo.running ? `${formatDuration(remaining)} · ${PHASE_LABEL[pomo.phase]} · Sundial` : 'Focus · SS';
     return () => {
-      document.title = 'SS – Sundials and Sticks';
+      document.title = 'Sundial';
     };
   }, [remaining, pomo.running, pomo.phase]);
 

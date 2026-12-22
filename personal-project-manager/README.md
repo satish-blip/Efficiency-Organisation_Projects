@@ -1,4 +1,4 @@
-# SS – Sundials and Sticks
+# Sundial
 
 <img src="public/icon-512.png" alt="SS app icon: the sun, a stick in the ground and its shadow" width="96" align="right">
 

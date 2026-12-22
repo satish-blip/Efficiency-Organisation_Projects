@@ -275,7 +275,7 @@ export function PersonReport({ person, team, onEdit, onFeedback }: { person: Per
           </dl>
         </Card>
       </div>
-      <p className="text-[0.7rem] text-muted-foreground">This summary covers work tracked in SS only. It is a work summary, not a performance rating.</p>
+      <p className="text-[0.7rem] text-muted-foreground">This summary covers work tracked in Sundial only. It is a work summary, not a performance rating.</p>
     </div>
   );
 }

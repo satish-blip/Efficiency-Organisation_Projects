@@ -296,7 +296,7 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
             <Switch checked={!!draft.recurrence} onCheckedChange={toggleRepeat} aria-label="Repeat this project" />
           </label>
           {!draft.recurrence ? (
-            <p className="mt-1 text-xs text-muted-foreground">Set it up once and SS creates a fresh copy for each week, month, quarter or year, with its tasks and dates moved forward.</p>
+            <p className="mt-1 text-xs text-muted-foreground">Set it up once and Sundial creates a fresh copy for each week, month, quarter or year, with its tasks and dates moved forward.</p>
           ) : (
             <div className="mt-3 grid gap-3 sm:grid-cols-3">
               <Field label="Every">

@@ -15,7 +15,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 test('tauri.conf.json keeps identifier, sets productName Sundials and Sticks, enforces CSP, and configures signed updater', () => {
   const conf = JSON.parse(readFileSync(join(ROOT, 'desktop/src-tauri/tauri.conf.json'), 'utf8'));
   assert.equal(conf.identifier, 'io.github.satishblip.orbit');
-  assert.equal(conf.productName, 'Sundials and Sticks');
+  assert.equal(conf.productName, 'Sundial');
   assert.equal(typeof conf.app?.security?.csp, 'string');
   assert.ok(conf.app.security.csp.includes("object-src 'none'"));
   assert.ok(conf.app.security.csp.includes("frame-ancestors 'none'"));
@@ -368,4 +368,14 @@ test('v2.0.0: multi-link notes, portfolioHealth RAG, and ProjectDialog single Co
   assert.equal(colourPickers, 1, 'ProjectDialog should have exactly one Colour picker');
   const teamLibSrc = readFileSync(new URL('../src/lib/team.ts', import.meta.url), 'utf8');
   assert.match(teamLibSrc, /function localDayOf\(/);
+});
+
+test('v2.1.0: fast cached updater with timeout, cancel_app_update, and working Cancel/X in UpdateDialog', () => {
+  const libRs = readFileSync(new URL('../desktop/src-tauri/src/lib.rs', import.meta.url), 'utf8');
+  assert.match(libRs, /struct PendingUpdate\(/);
+  assert.match(libRs, /fn cancel_app_update\(/);
+  assert.match(libRs, /updater_builder\(\)\s*\n?\s*\.timeout\(/);
+  const dialogSrc = readFileSync(new URL('../src/components/common/UpdateDialog.tsx', import.meta.url), 'utf8');
+  assert.match(dialogSrc, /cancelUpdate/);
+  assert.match(dialogSrc, /Update Sundial/);
 });

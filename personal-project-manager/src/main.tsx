@@ -87,7 +87,7 @@ async function bootstrap() {
   void initFolderBackup().then((f) => {
     if (f.status === 'paused') {
       toast('Backups to your folder are paused', {
-        description: `Allow SS to keep saving to “${f.folder}”.`,
+        description: `Allow Sundial to keep saving to “${f.folder}”.`,
         duration: 0,
         action: { label: 'Allow', onClick: () => void resumeFolderBackup(exportBackup).then((ok) => ok && toast('Backing up to your folder again', { tone: 'success' })) },
       });
@@ -107,14 +107,14 @@ async function bootstrap() {
   if (isDesktop) {
     if (restoredFromMac) toast('Your data was restored', { description: `From the backup on ${thisDevice} (${restoredFromMac}).`, tone: 'success', duration: 0 });
     if (updatedFrom) {
-      toast(`Sundials and Sticks updated to ${APP_VERSION}`, { description: `All your data came across. A copy from before the update is in Settings › Backups on ${thisDevice}.`, tone: 'success' });
-      // Re-register autostart after an upgrade (e.g., SS → Sundials and Sticks) so login items point to the new bundle.
+      toast(`Sundial updated to ${APP_VERSION}`, { description: `All your data came across. A copy from before the update is in Settings › Backups on ${thisDevice}.`, tone: 'success' });
+      // Re-register autostart after an upgrade (e.g., SS → Sundial) so login items point to the new bundle.
       void loginItem
         .isEnabled()
         .then((on) => (on ? loginItem.set(false).then(() => loginItem.set(true)) : undefined))
         .catch(() => undefined);
     }
-    // Detect leftover old SS.app / SS install after renaming to Sundials and Sticks.
+    // Detect leftover old SS.app / SS install after renaming to Sundial.
     void checkLegacyApp().then((legacy) => {
       updaterStore.set({ legacyApp: legacy });
       const dismissKey = `orbit:legacy-dismissed:${APP_VERSION}`;
@@ -124,7 +124,7 @@ async function bootstrap() {
         } catch {
           /* ignore */
         }
-        toast('All your data is now in Sundials and Sticks', {
+        toast('All your data is now in Sundial', {
           description: legacy.canAutoRemove
             ? 'The old SS.app is still in Applications. Move it to Trash so you do not open it by mistake.'
             : 'The old SS app is still installed. You can remove it in Settings › Updates (keep app data unchecked).',
@@ -147,7 +147,7 @@ async function bootstrap() {
       if (!getSettings().autoCheckUpdates) return;
       const next = await checkUpdatesNow(false);
       if (!next) return;
-      toast(`Sundials and Sticks ${next.version} is available`, {
+      toast(`Sundial ${next.version} is available`, {
         description: next.canAutoInstall
           ? 'Saves a backup automatically, installs in place, and restarts. Your data stays.'
           : 'A newer installer is ready. Your data stays.',
@@ -162,7 +162,7 @@ async function bootstrap() {
   if (!__STANDALONE__ && 'serviceWorker' in navigator && location.protocol.startsWith('http') && import.meta.env.PROD) {
     const { registerSW } = await import('virtual:pwa-register');
     let swReg: ServiceWorkerRegistration | undefined;
-    // A new deploy waits (it never reloads under someone mid-edit); Sundials and Sticks says so and offers Reload.
+    // A new deploy waits (it never reloads under someone mid-edit); Sundial says so and offers Reload.
     // It also checks for one every hour and whenever the tab comes back into view.
     const updateSW = registerSW({
       immediate: true,
@@ -172,7 +172,7 @@ async function bootstrap() {
           await updateSW(true);
         };
         updaterStore.set({ pwaNeedRefresh: true, status: 'available', pwaApply: apply });
-        toast('New version of Sundials and Sticks available', {
+        toast('New version of Sundial available', {
           description: 'Saves a snapshot and reloads into the latest version. Your data stays as it is.',
           duration: 0,
           action: { label: 'Backup & Reload', onClick: () => void apply() },

@@ -1,4 +1,4 @@
-/** SS – Sundials and Sticks: the sun, a stick in the ground and its shadow (simplified for small sizes). */
+/** Sundial: the sun, a stick in the ground and its shadow (simplified for small sizes). */
 export function Logo({ size = 30 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 1024 1024" aria-hidden className="shrink-0 drop-shadow-sm">

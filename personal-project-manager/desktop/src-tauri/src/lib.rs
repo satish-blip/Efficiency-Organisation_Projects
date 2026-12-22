@@ -354,6 +354,12 @@ impl Default for UpdateProgress {
 #[derive(Default)]
 struct UpdateState(Mutex<UpdateProgress>);
 
+#[derive(Default)]
+struct PendingUpdate(tokio::sync::Mutex<Option<tauri_plugin_updater::Update>>);
+
+#[derive(Default)]
+struct UpdateCancel(Mutex<Option<std::sync::Arc<tokio::sync::Notify>>>);
+
 impl UpdateState {
     fn set(&self, next: UpdateProgress) {
         if let Ok(mut guard) = self.0.lock() {
@@ -363,15 +369,32 @@ impl UpdateState {
 }
 
 #[tauri::command]
-async fn check_app_update(app: AppHandle) -> Result<Option<AppUpdateInfo>, String> {
-    let updater = app.updater().map_err(|e| e.to_string())?;
+async fn check_app_update(
+    app: AppHandle,
+    pending: tauri::State<'_, PendingUpdate>,
+) -> Result<Option<AppUpdateInfo>, String> {
+    let updater = app
+        .updater_builder()
+        .timeout(std::time::Duration::from_secs(15))
+        .build()
+        .map_err(|e| e.to_string())?;
     let maybe = updater.check().await.map_err(|e| e.to_string())?;
-    Ok(maybe.map(|u| AppUpdateInfo {
-        version: u.version,
-        current_version: u.current_version,
-        notes: u.body,
-        pub_date: u.date.map(|d| d.to_string()),
-    }))
+    match maybe {
+        Some(u) => {
+            let info = AppUpdateInfo {
+                version: u.version.clone(),
+                current_version: u.current_version.clone(),
+                notes: u.body.clone(),
+                pub_date: u.date.map(|d| d.to_string()),
+            };
+            *pending.0.lock().await = Some(u);
+            Ok(Some(info))
+        }
+        None => {
+            *pending.0.lock().await = None;
+            Ok(None)
+        }
+    }
 }
 
 #[tauri::command]
@@ -380,31 +403,97 @@ fn get_update_progress(state: tauri::State<'_, UpdateState>) -> UpdateProgress {
 }
 
 #[tauri::command]
-async fn install_app_update(app: AppHandle, state: tauri::State<'_, UpdateState>) -> Result<(), String> {
-    state.set(UpdateProgress {
-        stage: "checking".into(),
-        downloaded: 0,
-        total: None,
-        error: None,
-    });
-    let updater = match app.updater() {
-        Ok(u) => u,
-        Err(e) => {
-            let msg = e.to_string();
-            state.set(UpdateProgress { stage: "error".into(), downloaded: 0, total: None, error: Some(msg.clone()) });
-            return Err(msg);
+fn cancel_app_update(
+    state: tauri::State<'_, UpdateState>,
+    cancel: tauri::State<'_, UpdateCancel>,
+) -> bool {
+    if let Ok(guard) = state.0.lock() {
+        if guard.stage == "installing" || guard.stage == "restarting" {
+            return false;
         }
-    };
-    let update = match updater.check().await {
-        Ok(Some(u)) => u,
-        Ok(None) => {
-            state.set(UpdateProgress::default());
-            return Err("Already up to date".into());
+    }
+    if let Ok(mut guard) = cancel.0.lock() {
+        if let Some(notify) = guard.take() {
+            notify.notify_waiters();
+            state.set(UpdateProgress {
+                stage: "cancelled".into(),
+                downloaded: 0,
+                total: None,
+                error: None,
+            });
+            return true;
         }
-        Err(e) => {
-            let msg = e.to_string();
-            state.set(UpdateProgress { stage: "error".into(), downloaded: 0, total: None, error: Some(msg.clone()) });
-            return Err(msg);
+    }
+    false
+}
+
+#[tauri::command]
+async fn install_app_update(
+    app: AppHandle,
+    state: tauri::State<'_, UpdateState>,
+    pending: tauri::State<'_, PendingUpdate>,
+    cancel_state: tauri::State<'_, UpdateCancel>,
+) -> Result<(), String> {
+    let cancel_notify = std::sync::Arc::new(tokio::sync::Notify::new());
+    if let Ok(mut guard) = cancel_state.0.lock() {
+        *guard = Some(cancel_notify.clone());
+    }
+
+    let cached = pending.0.lock().await.take();
+    let update = match cached {
+        Some(u) => {
+            state.set(UpdateProgress {
+                stage: "downloading".into(),
+                downloaded: 0,
+                total: None,
+                error: None,
+            });
+            u
+        }
+        None => {
+            state.set(UpdateProgress {
+                stage: "checking".into(),
+                downloaded: 0,
+                total: None,
+                error: None,
+            });
+            let updater = match app
+                .updater_builder()
+                .timeout(std::time::Duration::from_secs(20))
+                .build()
+            {
+                Ok(u) => u,
+                Err(e) => {
+                    if let Ok(mut g) = cancel_state.0.lock() {
+                        *g = None;
+                    }
+                    let msg = e.to_string();
+                    state.set(UpdateProgress { stage: "error".into(), downloaded: 0, total: None, error: Some(msg.clone()) });
+                    return Err(msg);
+                }
+            };
+            let check_res = tokio::select! {
+                _ = cancel_notify.notified() => {
+                    if let Ok(mut g) = cancel_state.0.lock() { *g = None; }
+                    state.set(UpdateProgress::default());
+                    return Err("cancelled".into());
+                }
+                res = updater.check() => res,
+            };
+            match check_res {
+                Ok(Some(u)) => u,
+                Ok(None) => {
+                    if let Ok(mut g) = cancel_state.0.lock() { *g = None; }
+                    state.set(UpdateProgress::default());
+                    return Err("Already up to date".into());
+                }
+                Err(e) => {
+                    if let Ok(mut g) = cancel_state.0.lock() { *g = None; }
+                    let msg = e.to_string();
+                    state.set(UpdateProgress { stage: "error".into(), downloaded: 0, total: None, error: Some(msg.clone()) });
+                    return Err(msg);
+                }
+            }
         }
     };
 
@@ -412,8 +501,14 @@ async fn install_app_update(app: AppHandle, state: tauri::State<'_, UpdateState>
     let finish_app = app.clone();
     let mut downloaded: u64 = 0;
 
-    let res = update
-        .download_and_install(
+    let download_res = tokio::select! {
+        _ = cancel_notify.notified() => {
+            *pending.0.lock().await = Some(update);
+            if let Ok(mut g) = cancel_state.0.lock() { *g = None; }
+            state.set(UpdateProgress::default());
+            return Err("cancelled".into());
+        }
+        res = update.download(
             move |chunk_len, content_len| {
                 downloaded = downloaded.saturating_add(chunk_len as u64);
                 let st = progress_app.state::<UpdateState>();
@@ -426,15 +521,40 @@ async fn install_app_update(app: AppHandle, state: tauri::State<'_, UpdateState>
             },
             move || {
                 let st = finish_app.state::<UpdateState>();
-                let lock = st.0.lock();
-                if let Ok(mut guard) = lock {
+                if let Ok(mut guard) = st.0.lock() {
                     guard.stage = "installing".into();
                 }
             },
-        )
-        .await;
+        ) => res,
+    };
 
-    match res {
+    if let Ok(mut g) = cancel_state.0.lock() {
+        *g = None;
+    }
+
+    let bytes = match download_res {
+        Ok(b) => b,
+        Err(e) => {
+            *pending.0.lock().await = Some(update);
+            let msg = e.to_string();
+            state.set(UpdateProgress {
+                stage: "error".into(),
+                downloaded: 0,
+                total: None,
+                error: Some(msg.clone()),
+            });
+            return Err(msg);
+        }
+    };
+
+    state.set(UpdateProgress {
+        stage: "installing".into(),
+        downloaded,
+        total: Some(downloaded),
+        error: None,
+    });
+
+    match update.install(&bytes) {
         Ok(()) => {
             state.set(UpdateProgress {
                 stage: "restarting".into(),
@@ -445,6 +565,7 @@ async fn install_app_update(app: AppHandle, state: tauri::State<'_, UpdateState>
             app.restart();
         }
         Err(e) => {
+            *pending.0.lock().await = Some(update);
             let msg = e.to_string();
             state.set(UpdateProgress {
                 stage: "error".into(),
@@ -473,26 +594,31 @@ fn is_legacy_mac_bundle_distinct(current_exe: &std::path::Path, legacy_bundle: &
 fn check_legacy_app() -> LegacyAppInfo {
     #[cfg(target_os = "macos")]
     {
-        let legacy = PathBuf::from("/Applications/SS.app");
         let cur = std::env::current_exe().unwrap_or_default();
-        if legacy.exists() && is_legacy_mac_bundle_distinct(&cur, &legacy) {
-            return LegacyAppInfo {
-                exists: true,
-                path: Some(legacy.to_string_lossy().into_owned()),
-                can_auto_remove: true,
-            };
+        for candidate in ["/Applications/Sundials and Sticks.app", "/Applications/SS.app"] {
+            let legacy = PathBuf::from(candidate);
+            if legacy.exists() && is_legacy_mac_bundle_distinct(&cur, &legacy) {
+                return LegacyAppInfo {
+                    exists: true,
+                    path: Some(legacy.to_string_lossy().into_owned()),
+                    can_auto_remove: true,
+                };
+            }
         }
     }
     #[cfg(target_os = "windows")]
     {
         if let Ok(local) = std::env::var("LOCALAPPDATA") {
-            let legacy = PathBuf::from(local).join("SS").join("SS.exe");
-            if legacy.exists() {
-                return LegacyAppInfo {
-                    exists: true,
-                    path: Some(legacy.to_string_lossy().into_owned()),
-                    can_auto_remove: false,
-                };
+            let cur = std::env::current_exe().unwrap_or_default();
+            for (dir, exe) in [("Sundials and Sticks", "Sundials and Sticks.exe"), ("SS", "SS.exe")] {
+                let legacy = PathBuf::from(&local).join(dir).join(exe);
+                if legacy.exists() && cur != legacy {
+                    return LegacyAppInfo {
+                        exists: true,
+                        path: Some(legacy.to_string_lossy().into_owned()),
+                        can_auto_remove: false,
+                    };
+                }
             }
         }
     }
@@ -507,23 +633,24 @@ fn check_legacy_app() -> LegacyAppInfo {
 fn remove_legacy_app() -> Result<String, String> {
     #[cfg(target_os = "macos")]
     {
-        let legacy = PathBuf::from("/Applications/SS.app");
         let cur = std::env::current_exe().unwrap_or_default();
-        if !legacy.exists() {
+        let found = ["/Applications/Sundials and Sticks.app", "/Applications/SS.app"]
+            .into_iter()
+            .map(PathBuf::from)
+            .find(|p| p.exists() && is_legacy_mac_bundle_distinct(&cur, p));
+        let Some(legacy) = found else {
             return Ok("already_removed".into());
-        }
-        if !is_legacy_mac_bundle_distinct(&cur, &legacy) {
-            return Err("Cannot remove the currently running app".into());
-        }
+        };
+        let file_name = legacy.file_name().and_then(|n| n.to_str()).unwrap_or("SS.app");
         if let Ok(home) = std::env::var("HOME") {
             let trash = PathBuf::from(home).join(".Trash");
-            let mut dest = trash.join("SS.app");
+            let mut dest = trash.join(file_name);
             if dest.exists() {
                 let ts = SystemTime::now()
                     .duration_since(SystemTime::UNIX_EPOCH)
                     .map(|d| d.as_secs())
                     .unwrap_or(0);
-                dest = trash.join(format!("SS-old-{ts}.app"));
+                dest = trash.join(format!("old-{ts}-{file_name}"));
             }
             if fs::rename(&legacy, &dest).is_ok() {
                 return Ok("trashed".into());
@@ -559,6 +686,8 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(reminders::Reminders::default())
         .manage(UpdateState::default())
+        .manage(PendingUpdate::default())
+        .manage(UpdateCancel::default())
         .setup(|app| {
             reminders::start(app.handle());
             if std::env::args().any(|a| a == HIDDEN_ARG) {
@@ -631,6 +760,7 @@ pub fn run() {
             open_release_page,
             check_app_update,
             get_update_progress,
+            cancel_app_update,
             install_app_update,
             check_legacy_app,
             remove_legacy_app,
@@ -727,11 +857,13 @@ mod tests {
 
     #[test]
     fn legacy_mac_bundle_guard_never_matches_self() {
-        let legacy = PathBuf::from("/Applications/SS.app");
-        let self_exe = PathBuf::from("/Applications/SS.app/Contents/MacOS/SS");
-        let new_exe = PathBuf::from("/Applications/Sundials and Sticks.app/Contents/MacOS/Sundials and Sticks");
-        assert!(!is_legacy_mac_bundle_distinct(&self_exe, &legacy));
-        assert!(is_legacy_mac_bundle_distinct(&new_exe, &legacy));
+        let legacy_ss = PathBuf::from("/Applications/SS.app");
+        let legacy_sas = PathBuf::from("/Applications/Sundials and Sticks.app");
+        let self_ss = PathBuf::from("/Applications/SS.app/Contents/MacOS/SS");
+        let new_exe = PathBuf::from("/Applications/Sundial.app/Contents/MacOS/Sundial");
+        assert!(!is_legacy_mac_bundle_distinct(&self_ss, &legacy_ss));
+        assert!(is_legacy_mac_bundle_distinct(&new_exe, &legacy_ss));
+        assert!(is_legacy_mac_bundle_distinct(&new_exe, &legacy_sas));
     }
 
     #[test]

@@ -1,6 +1,7 @@
 /** Shared state for seamless app updates (Desktop signed updater, Web/PWA SW, Standalone HTML). */
 import { createStore, useStore } from './createStore';
 import {
+  cancelNativeUpdate,
   checkForUpdate,
   getUpdateProgress,
   installNativeUpdate,
@@ -28,6 +29,7 @@ export interface UpdaterState {
   status: UpdaterStatus;
   update: DesktopUpdateInfo | null;
   progress: UpdateProgress | null;
+  downloadStartedAt: number | null;
   error: string | null;
   dialogOpen: boolean;
   checkedAt: string | null;
@@ -41,6 +43,7 @@ export const updaterStore = createStore<UpdaterState>({
   status: 'idle',
   update: null,
   progress: null,
+  downloadStartedAt: null,
   error: null,
   dialogOpen: false,
   checkedAt: null,
@@ -54,13 +57,42 @@ export function useUpdater<S>(selector: (s: UpdaterState) => S): S {
   return useStore(updaterStore, selector);
 }
 
+let activePoll: ReturnType<typeof setInterval> | null = null;
+
+function stopPoll(): void {
+  if (activePoll) {
+    clearInterval(activePoll);
+    activePoll = null;
+  }
+}
+
 export function openUpdateDialog(): void {
   updaterStore.set({ dialogOpen: true });
 }
 
+export async function cancelUpdate(): Promise<void> {
+  const s = updaterStore.get();
+  if (s.status === 'installing') return;
+  stopPoll();
+  if (isDesktop && s.status === 'downloading') {
+    await cancelNativeUpdate().catch(() => false);
+  }
+  updaterStore.set({
+    status: s.update ? 'available' : 'idle',
+    progress: null,
+    downloadStartedAt: null,
+    error: null,
+    dialogOpen: false,
+  });
+}
+
 export function closeUpdateDialog(): void {
   const s = updaterStore.get();
-  if (s.status === 'backing-up' || s.status === 'downloading' || s.status === 'installing') return;
+  if (s.status === 'installing') return;
+  if (s.status === 'backing-up' || s.status === 'downloading') {
+    void cancelUpdate();
+    return;
+  }
   updaterStore.set({ dialogOpen: false });
 }
 
@@ -132,10 +164,13 @@ export async function runBackupAndInstallUpdate(): Promise<void> {
   }
 
   // 2. Download, verify signature, install in place, and restart.
-  updaterStore.set({ status: 'downloading' });
-  const poll = setInterval(() => {
+  if (updaterStore.get().status !== 'backing-up') return;
+  updaterStore.set({ status: 'downloading', downloadStartedAt: Date.now() });
+  stopPoll();
+  activePoll = setInterval(() => {
     void getUpdateProgress()
       .then((p) => {
+        if (updaterStore.get().status !== 'downloading' && updaterStore.get().status !== 'installing') return;
         updaterStore.set({
           progress: p,
           status: p.stage === 'installing' || p.stage === 'restarting' ? 'installing' : p.stage === 'error' ? 'error' : 'downloading',
@@ -147,13 +182,17 @@ export async function runBackupAndInstallUpdate(): Promise<void> {
   try {
     await installNativeUpdate();
   } catch (e) {
-    clearInterval(poll);
+    stopPoll();
     const msg = e instanceof Error ? e.message : String(e);
+    if (msg === 'cancelled' || updaterStore.get().status === 'available' || updaterStore.get().status === 'idle') {
+      return;
+    }
     updaterStore.set({
       status: 'error',
+      downloadStartedAt: null,
       error: `Automatic install could not finish (${msg}). Your safety backup is saved — you can retry or download the installer manually below.`,
     });
   } finally {
-    clearInterval(poll);
+    stopPoll();
   }
 }

@@ -158,19 +158,19 @@ function LoginItemRow() {
     void loginItem.isEnabled().then(setOn, () => setOn(false));
   }, []);
   return (
-    <Row label="Open SS when I log in" hint={
+    <Row label="Open Sundial when I log in" hint={
         desktopOS === 'mac'
-          ? "SS starts quietly in the background, so reminders and the briefing arrive even if you haven't opened it. Closing the window keeps it running; ⌘Q quits."
-          : "SS opens minimised when you sign in, so reminders and the briefing arrive even if you haven't opened it. Keep it open or minimised: closing the window quits it."
+          ? "Sundial starts quietly in the background, so reminders and the briefing arrive even if you haven't opened it. Closing the window keeps it running; ⌘Q quits."
+          : "Sundial opens minimised when you sign in, so reminders and the briefing arrive even if you haven't opened it. Keep it open or minimised: closing the window quits it."
       }>
       <Switch
-        aria-label="Open SS when I log in"
+        aria-label="Open Sundial when I log in"
         checked={!!on}
         disabled={on === null}
         onCheckedChange={(next) =>
           void loginItem.set(next).then(
             () => setOn(next),
-            () => toast('Could not change that', { tone: 'error', description: 'Add SS in System Settings › General › Login Items instead.' }),
+            () => toast('Could not change that', { tone: 'error', description: 'Add Sundial in System Settings › General › Login Items instead.' }),
           )
         }
       />
@@ -184,7 +184,7 @@ function MacBackupRow() {
   return (
     <Row
       label={`Backups on ${thisDevice}`}
-      hint={`Saved to a folder on ${thisDevice} after every change (one file a day, the last 30 kept), plus a copy before every update${savedAt ? ` · last saved ${Date.now() - Date.parse(savedAt) < 60_000 ? 'just now' : timeAgo(savedAt)}` : ''}. Updating or reinstalling SS never touches them.`}
+      hint={`Saved to a folder on ${thisDevice} after every change (one file a day, the last 30 kept), plus a copy before every update${savedAt ? ` · last saved ${Date.now() - Date.parse(savedAt) < 60_000 ? 'just now' : timeAgo(savedAt)}` : ''}. Updating or reinstalling Sundial never touches them.`}
     >
       <Button variant="outline" size="sm" onClick={() => void writeNativeBackup(exportBackup).then((ok) => (ok ? (setSavedAt(nativeBackupSavedAt()), toast('Backed up', { tone: 'success' })) : toast('Could not save the backup', { tone: 'error' })))}>
         <Cloud /> Back up now
@@ -203,7 +203,7 @@ function FolderBackupRow() {
   if (isDesktop) return <MacBackupRow />;
   if (f.status === 'unsupported') {
     return (
-      <Row label="Backup folder" hint="This browser can't save to a folder (Chrome and Edge on a computer can). Download a JSON backup now and then: SS reminds you once a week.">
+      <Row label="Backup folder" hint="This browser can't save to a folder (Chrome and Edge on a computer can). Download a JSON backup now and then: Sundial reminds you once a week.">
         <Button variant="outline" size="sm" onClick={() => void downloadJSONBackup()}>
           <Download /> Download backup
         </Button>
@@ -304,7 +304,7 @@ export function SettingsPage() {
         toast(`Imported ${r.count} ${r.kind}`, { tone: 'success' });
       } else {
         const parsed: unknown = JSON.parse(text);
-        if (!isBackupFile(parsed)) throw new Error('This JSON file is not an SS backup.');
+        if (!isBackupFile(parsed)) throw new Error('This JSON file is not a Sundial backup.');
         setPending(parsed);
       }
     } catch (e) {
@@ -334,7 +334,7 @@ export function SettingsPage() {
         </div>
         <div>
           <p className="text-[0.82rem] font-medium">Design theme</p>
-          <p className="mb-2 text-[0.72rem] text-muted-foreground">Colours and type. Classic is SS's original look. Your choice is shared with the other tools on this site in this browser.</p>
+          <p className="mb-2 text-[0.72rem] text-muted-foreground">Colours and type. Classic is Sundial's original look. Your choice is shared with the other tools on this site in this browser.</p>
           <DesignPicker value={s.design} onChange={(design) => updateSettings({ design })} all={s.advanced} />
         </div>
         <Row label="Load theme web fonts" hint="Non-Classic themes can fetch fonts from Google Fonts. Off by default in the desktop and standalone apps so nothing leaves your device.">
@@ -507,7 +507,7 @@ export function SettingsPage() {
       <Section
         icon={<SlidersHorizontal />}
         title="Advanced planning"
-        description="Tools for bigger, scheduled projects. Off by default to keep SS calm; anything you set up with them keeps working either way."
+        description="Tools for bigger, scheduled projects. Off by default to keep Sundial calm; anything you set up with them keeps working either way."
       >
         <Row label="Use advanced planning" hint="Shows the critical path on the Timeline, lets dependent work move together, adds repeating projects and “starts after” links to the project form, and lists every design theme.">
           <Switch checked={s.advanced} onCheckedChange={(advanced) => updateSettings({ advanced })} aria-label="Use advanced planning" />
@@ -541,8 +541,8 @@ export function SettingsPage() {
 
       <Section icon={<Bell />} title="Notifications" description={
           isDesktop
-            ? desktopOS === 'mac' ? 'Mac notifications for task and project reminders, the morning briefing and focus sessions. They come even with the window closed, while SS is running. Nothing leaves your device.' : 'Notifications on this PC for task and project reminders, the morning briefing and focus sessions. They come while SS is open, also minimised. Nothing leaves your device.'
-            : 'Notifications on this computer for task and project reminders, the morning briefing and focus sessions. They show while SS is open in a tab or installed as an app (it can sit minimised). Nothing leaves your device.'
+            ? desktopOS === 'mac' ? 'Mac notifications for task and project reminders, the morning briefing and focus sessions. They come even with the window closed, while Sundial is running. Nothing leaves your device.' : 'Notifications on this PC for task and project reminders, the morning briefing and focus sessions. They come while Sundial is open, also minimised. Nothing leaves your device.'
+            : 'Notifications on this computer for task and project reminders, the morning briefing and focus sessions. They show while Sundial is open in a tab or installed as an app (it can sit minimised). Nothing leaves your device.'
         }>
         <Row
           label="Enable notifications"
@@ -674,20 +674,20 @@ export function SettingsPage() {
       <UpdatesSection />
 
       {!isDesktop && (
-        <Section icon={<Smartphone />} title="Install app" description="Install Sundials and Sticks as an app for offline use, its own window and a home-screen icon.">
+        <Section icon={<Smartphone />} title="Install app" description="Install Sundial as an app for offline use, its own window and a home-screen icon.">
           {__STANDALONE__ ? (
             <p className="text-xs text-muted-foreground">You are using the standalone offline file. To install as an app, open the hosted version and use Install.</p>
           ) : install.installed ? (
-            <p className="text-xs text-emerald-600 dark:text-emerald-400">Sundials and Sticks is running as an installed app.</p>
+            <p className="text-xs text-emerald-600 dark:text-emerald-400">Sundial is running as an installed app.</p>
           ) : (
-            <Row label="Install Sundials and Sticks" hint={install.available ? 'Your browser supports one-click install.' : 'Use your browser menu: Install app (Chrome/Edge) or Share → Add to Home Screen (Safari).'}>
+            <Row label="Install Sundial" hint={install.available ? 'Your browser supports one-click install.' : 'Use your browser menu: Install app (Chrome/Edge) or Share → Add to Home Screen (Safari).'}>
               <Button size="sm" disabled={!install.available} onClick={() => void install.install()}>
                 <Laptop /> Install
               </Button>
             </Row>
           )}
           <p className="text-[0.7rem] text-muted-foreground">
-            Sundials and Sticks {__APP_VERSION__} · {__STANDALONE__ ? 'standalone build' : 'web build'} · storage: {usingMemoryFallback ? 'LocalStorage compatibility mode' : 'IndexedDB'}
+            Sundial {__APP_VERSION__} · {__STANDALONE__ ? 'standalone build' : 'web build'} · storage: {usingMemoryFallback ? 'LocalStorage compatibility mode' : 'IndexedDB'}
           </p>
         </Section>
       )}
@@ -794,9 +794,9 @@ function UpdatesSection() {
     <Section
       icon={<RefreshCw />}
       title="Updates"
-      description="Update Sundials and Sticks without losing any data. A safety backup is always saved before updating."
+      description="Update Sundial without losing any data. A safety backup is always saved before updating."
     >
-      <Row label={`Sundials and Sticks v${__APP_VERSION__}`} hint={statusText}>
+      <Row label={`Sundial v${__APP_VERSION__}`} hint={statusText}>
         <Button
           variant="outline"
           size="sm"
@@ -892,8 +892,8 @@ function UpdatesSection() {
             <p className="font-medium">Old SS app detected</p>
             <p className="text-[0.72rem] text-muted-foreground">
               {legacyApp.canAutoRemove
-                ? 'All your data is already safely in Sundials and Sticks. You can move the old SS.app to Trash so you do not open it by mistake.'
-                : 'All your data is already safely in Sundials and Sticks. You can uninstall the old SS entry in Windows Settings › Installed Apps (leave app data unchecked).'}
+                ? 'All your data is already safely in Sundial. You can move the old SS.app to Trash so you do not open it by mistake.'
+                : 'All your data is already safely in Sundial. You can uninstall the old SS entry in Windows Settings › Installed Apps (leave app data unchecked).'}
             </p>
           </div>
           <Button
@@ -925,7 +925,7 @@ function UpdatesSection() {
       )}
       {isDesktop && (
         <p className="text-[0.7rem] text-muted-foreground">
-          Sundials and Sticks {__APP_VERSION__} · {desktopOS === 'mac' ? 'Mac app' : desktopOS === 'windows' ? 'Windows app' : 'desktop app'} · storage: {usingMemoryFallback ? 'LocalStorage compatibility mode' : 'IndexedDB'}
+          Sundial {__APP_VERSION__} · {desktopOS === 'mac' ? 'Mac app' : desktopOS === 'windows' ? 'Windows app' : 'desktop app'} · storage: {usingMemoryFallback ? 'LocalStorage compatibility mode' : 'IndexedDB'}
         </p>
       )}
     </Section>
@@ -970,7 +970,7 @@ function RestorePoints({ snapshots, onRestore }: { snapshots: ReturnType<typeof 
           const prev = restoreTeamOSLocal(data.data);
           toast('Team OS restored on this device', { description: 'Its previous data is kept as a Team OS snapshot.', action: { label: 'Undo', onClick: () => undoTeamOSRestore(prev) } });
         } else if (isBackupFile(data)) onRestore(data);
-        else toast('That file is not an SS backup', { tone: 'error' });
+        else toast('That file is not a Sundial backup', { tone: 'error' });
       },
     })),
     ...macFiles.map((f) => ({
@@ -981,7 +981,7 @@ function RestorePoints({ snapshots, onRestore }: { snapshots: ReturnType<typeof 
       restore: async () => {
         const data: unknown = await readNativeBackup(f.name).then((t) => JSON.parse(t) as unknown, () => null);
         if (isBackupFile(data)) onRestore(data);
-        else toast('That file is not an SS backup', { tone: 'error' });
+        else toast('That file is not a Sundial backup', { tone: 'error' });
       },
     })),
   ].sort((a, b) => b.at.getTime() - a.at.getTime());

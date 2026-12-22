@@ -1,24 +1,24 @@
-# Builds SS – Sundials and Sticks (formerly Orbit) as desktop apps (personal-project-manager/desktop):
+# Builds Sundial as desktop apps (personal-project-manager/desktop):
 # a Mac .dmg on a GitHub Mac and a Windows installer on a GitHub Windows machine.
 #
 #  - On a pull request that touches the app: builds both and attaches them to the run (Artifacts).
-#  - On a release tag `SS-vX.Y.Z` (older releases used `orbit-vX.Y.Z`), pushed or made by publishing a
+#  - On a release tag `Sundial-vX.Y.Z` (older releases used `SS-vX.Y.Z` / `orbit-vX.Y.Z`), pushed or made by publishing a
 #    release on GitHub's Releases page:
 #    also adds both files to that GitHub Release, creating it if needed. The tag must match
 #    "version" in personal-project-manager/package.json, or the build stops.
 #  - Run it by hand from the Actions tab (Run workflow).
 #
-# Each release carries the files twice: with the version in the name, and under a fixed name
-# (SS-mac.dmg, SS-windows-setup.exe) so the website's Download buttons can always point at
-# releases/latest/download/<fixed name>.
+# Each release carries the files with the version in the name, under fixed names
+# (Sundial-mac.dmg, Sundial-windows-setup.exe), and legacy aliases (SS-mac.dmg, SS-windows-setup.exe)
+# so older app links never break.
 #
 # GitHub Pages is served from main and is not touched by this workflow.
-name: SS desktop apps
+name: Sundial desktop apps
 
 on:
   workflow_dispatch:
   push:
-    tags: ['SS-v*', 'orbit-v*']
+    tags: ['Sundial-v*', 'SS-v*', 'orbit-v*']
   release:
     types: [published]
   pull_request:
@@ -74,15 +74,15 @@ jobs:
           workspaces: personal-project-manager/desktop/src-tauri
 
       - name: Tag matches the app version
-        if: startsWith(github.ref, 'refs/tags/SS-v') || startsWith(github.ref, 'refs/tags/orbit-v')
+        if: startsWith(github.ref, 'refs/tags/Sundial-v') || startsWith(github.ref, 'refs/tags/SS-v') || startsWith(github.ref, 'refs/tags/orbit-v')
         run: |
           want="$(node -p "require('./package.json').version")"
-          got="${GITHUB_REF_NAME#SS-v}"; got="${got#orbit-v}"
+          got="${GITHUB_REF_NAME#Sundial-v}"; got="${got#SS-v}"; got="${got#orbit-v}"
           if [ "$got" != "$want" ]; then
             echo "Tag $GITHUB_REF_NAME does not match package.json version $want"; exit 1
           fi
 
-      - name: Build SS's single-file web app
+      - name: Build Sundial's single-file web app
         run: |
           npm ci
           npm run build:standalone
@@ -103,6 +103,11 @@ jobs:
             extra="--config src-tauri/tauri.updater.conf.json"
           fi
           npm run build -- ${{ matrix.tauri-args }} $extra
+          if [ "${{ matrix.name }}" = mac ] && [ -n "${TAURI_SIGNING_PRIVATE_KEY:-}" ]; then
+            # Also package arch-specific updater tarballs (~50% smaller download than Universal).
+            npm run build -- --target aarch64-apple-darwin --bundles app $extra
+            npm run build -- --target x86_64-apple-darwin --bundles app $extra
+          fi
 
       - name: Name the files
         run: |
@@ -112,32 +117,50 @@ jobs:
           if [ "${{ matrix.name }}" = mac ]; then
             files=(desktop/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg)
             src="${files[0]}"
-            cp "$src" "out/SS-$v-mac.dmg"; cp "$src" out/SS-mac.dmg
+            cp "$src" "out/Sundial-$v-mac.dmg"
+            cp "$src" out/Sundial-mac.dmg
+            cp "$src" out/SS-mac.dmg
             tarballs=(desktop/src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz)
             if [ ${#tarballs[@]} -gt 0 ]; then
-              cp "${tarballs[0]}" out/SS-mac-updater.app.tar.gz
+              cp "${tarballs[0]}" out/Sundial-mac-universal-updater.app.tar.gz
               if [ -f "${tarballs[0]}.sig" ]; then
-                cp "${tarballs[0]}.sig" out/SS-mac-updater.app.tar.gz.sig
+                cp "${tarballs[0]}.sig" out/Sundial-mac-universal-updater.app.tar.gz.sig
+              fi
+            fi
+            arm_tars=(desktop/src-tauri/target/aarch64-apple-darwin/release/bundle/macos/*.app.tar.gz)
+            if [ ${#arm_tars[@]} -gt 0 ]; then
+              cp "${arm_tars[0]}" out/Sundial-mac-arm64-updater.app.tar.gz
+              if [ -f "${arm_tars[0]}.sig" ]; then
+                cp "${arm_tars[0]}.sig" out/Sundial-mac-arm64-updater.app.tar.gz.sig
+              fi
+            fi
+            x64_tars=(desktop/src-tauri/target/x86_64-apple-darwin/release/bundle/macos/*.app.tar.gz)
+            if [ ${#x64_tars[@]} -gt 0 ]; then
+              cp "${x64_tars[0]}" out/Sundial-mac-x64-updater.app.tar.gz
+              if [ -f "${x64_tars[0]}.sig" ]; then
+                cp "${x64_tars[0]}.sig" out/Sundial-mac-x64-updater.app.tar.gz.sig
               fi
             fi
           else
             files=(desktop/src-tauri/target/release/bundle/nsis/*-setup.exe)
             src="${files[0]}"
-            cp "$src" "out/SS-$v-windows-setup.exe"; cp "$src" out/SS-windows-setup.exe
+            cp "$src" "out/Sundial-$v-windows-setup.exe"
+            cp "$src" out/Sundial-windows-setup.exe
+            cp "$src" out/SS-windows-setup.exe
             if [ -f "${src}.sig" ]; then
-              cp "${src}.sig" out/SS-windows-setup.exe.sig
+              cp "${src}.sig" out/Sundial-windows-setup.exe.sig
             fi
           fi
           ls -l out
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: SS-${{ matrix.name }}
+          name: Sundial-${{ matrix.name }}
           path: personal-project-manager/out/*
           retention-days: 14
 
   release:
-    if: startsWith(github.ref, 'refs/tags/SS-v') || startsWith(github.ref, 'refs/tags/orbit-v')
+    if: startsWith(github.ref, 'refs/tags/Sundial-v') || startsWith(github.ref, 'refs/tags/SS-v') || startsWith(github.ref, 'refs/tags/orbit-v')
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -153,27 +176,33 @@ jobs:
           node -e '
             const fs = require("fs");
             const tag = process.env.GITHUB_REF_NAME;
-            const version = tag.replace(/^(SS|orbit)-v/, "");
+            const version = tag.replace(/^(Sundial|SS|orbit)-v/, "");
             const repo = process.env.GITHUB_REPOSITORY;
             const base = `https://github.com/${repo}/releases/download/${tag}`;
-            const macSigPath = "files/SS-mac-updater.app.tar.gz.sig";
-            const winSigPath = "files/SS-windows-setup.exe.sig";
-            if (!fs.existsSync(macSigPath) || !fs.existsSync(winSigPath)) {
+            const uniSigPath = "files/Sundial-mac-universal-updater.app.tar.gz.sig";
+            const armSigPath = "files/Sundial-mac-arm64-updater.app.tar.gz.sig";
+            const x64SigPath = "files/Sundial-mac-x64-updater.app.tar.gz.sig";
+            const winSigPath = "files/Sundial-windows-setup.exe.sig";
+            if (!fs.existsSync(uniSigPath) || !fs.existsSync(winSigPath)) {
               console.log("Updater signatures not present; skipping latest.json");
               process.exit(0);
             }
-            const macSig = fs.readFileSync(macSigPath, "utf8").trim();
-            const winSig = fs.readFileSync(winSigPath, "utf8").trim();
-            const macEntry = { signature: macSig, url: `${base}/SS-mac-updater.app.tar.gz` };
-            const winEntry = { signature: winSig, url: `${base}/SS-windows-setup.exe` };
+            const uniEntry = { signature: fs.readFileSync(uniSigPath, "utf8").trim(), url: `${base}/Sundial-mac-universal-updater.app.tar.gz` };
+            const armEntry = fs.existsSync(armSigPath)
+              ? { signature: fs.readFileSync(armSigPath, "utf8").trim(), url: `${base}/Sundial-mac-arm64-updater.app.tar.gz` }
+              : uniEntry;
+            const x64Entry = fs.existsSync(x64SigPath)
+              ? { signature: fs.readFileSync(x64SigPath, "utf8").trim(), url: `${base}/Sundial-mac-x64-updater.app.tar.gz` }
+              : uniEntry;
+            const winEntry = { signature: fs.readFileSync(winSigPath, "utf8").trim(), url: `${base}/Sundial-windows-setup.exe` };
             const manifest = {
               version,
-              notes: `Sundials and Sticks ${version}: seamless signed update. All your data stays intact and a pre-update backup is saved automatically.`,
+              notes: `Sundial ${version}: faster signed updates, working cancel button, and new Sundial branding. All your data stays intact and a pre-update backup is saved automatically.`,
               pub_date: new Date().toISOString(),
               platforms: {
-                "darwin-aarch64": macEntry,
-                "darwin-x86_64": macEntry,
-                "darwin-universal": macEntry,
+                "darwin-aarch64": armEntry,
+                "darwin-x86_64": x64Entry,
+                "darwin-universal": uniEntry,
                 "windows-x86_64": winEntry,
               },
             };
@@ -195,13 +224,13 @@ jobs:
             printf '%s\n' \
               "Your data stays automatically: it lives outside the app under the same storage identifier, and a pre-update backup is saved before the new version opens." \
               "" \
-              "**Updating from v1.1.0+:** Click **Settings › Updates › Check for updates → Backup & Update now** for one-click signed in-place updates." \
+              "**Updating from an earlier version:** Click **Settings › Updates › Check for updates → Backup & Update now** for one-click signed in-place updates." \
               "" \
               "**Manual install:**" \
-              "- **Mac:** Download \`SS-mac.dmg\`, open it and drag **Sundials and Sticks** into **Applications**." \
-              "- **Windows:** Download \`SS-windows-setup.exe\` and run it." \
+              "- **Mac:** Download \`Sundial-mac.dmg\`, open it and drag **Sundial** into **Applications**." \
+              "- **Windows:** Download \`Sundial-windows-setup.exe\` and run it." \
               > release-notes.md
             gh release create "$GITHUB_REF_NAME" files/* \
-              --title "Sundials and Sticks $(v="${GITHUB_REF_NAME#SS-v}"; echo "${v#orbit-v}")" \
+              --title "Sundial $(v="${GITHUB_REF_NAME#Sundial-v}"; v="${v#SS-v}"; echo "${v#orbit-v}")" \
               --notes-file release-notes.md
           fi

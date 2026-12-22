@@ -189,8 +189,8 @@ export const STANDALONE_DOWNLOAD_URL =
 
 export function directInstallerUrl(): string {
   const base = 'https://github.com/satish-blip/Efficiency-Organisation_Projects/releases/latest/download';
-  if (desktopOS === 'mac') return `${base}/SS-mac.dmg`;
-  if (desktopOS === 'windows') return `${base}/SS-windows-setup.exe`;
+  if (desktopOS === 'mac') return `${base}/Sundial-mac.dmg`;
+  if (desktopOS === 'windows') return `${base}/Sundial-windows-setup.exe`;
   return 'https://github.com/satish-blip/Efficiency-Organisation_Projects/releases/latest';
 }
 
@@ -204,7 +204,7 @@ export interface DesktopUpdateInfo {
 }
 
 export interface UpdateProgress {
-  stage: 'idle' | 'checking' | 'downloading' | 'installing' | 'restarting' | 'error';
+  stage: 'idle' | 'checking' | 'downloading' | 'installing' | 'restarting' | 'cancelled' | 'error';
   downloaded: number;
   total: number | null;
   error: string | null;
@@ -233,6 +233,10 @@ export function installNativeUpdate(): Promise<void> {
 
 export function getUpdateProgress(): Promise<UpdateProgress> {
   return invoke<UpdateProgress>('get_update_progress');
+}
+
+export function cancelNativeUpdate(): Promise<boolean> {
+  return isDesktop ? invoke<boolean>('cancel_app_update').catch(() => false) : Promise.resolve(false);
 }
 
 export function checkLegacyApp(): Promise<LegacyAppInfo> {
@@ -287,12 +291,16 @@ export async function checkForUpdate(opts?: { includeWeb?: boolean }): Promise<D
           canAutoInstall: true,
         };
       }
+      // Native updater succeeded and confirmed we are up to date — skip redundant API call.
+      return null;
     } catch {
-      /* Fall back to GitHub Releases API if latest.json is not published yet or offline. */
+      /* Fall back to GitHub Releases API only if latest.json failed or timed out. */
     }
   }
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 12_000);
   try {
-    const res = await fetch(RELEASES_API, { headers: { Accept: 'application/vnd.github+json' } });
+    const res = await fetch(RELEASES_API, { headers: { Accept: 'application/vnd.github+json' }, signal: ctrl.signal });
     if (!res.ok) return null;
     const releases = (await res.json()) as {
       tag_name: string;
@@ -303,9 +311,9 @@ export async function checkForUpdate(opts?: { includeWeb?: boolean }): Promise<D
       prerelease: boolean;
     }[];
     const newest = releases
-      .filter((r) => !r.draft && !r.prerelease && /^(SS|orbit)-v\d/.test(r.tag_name))
+      .filter((r) => !r.draft && !r.prerelease && /^(Sundial|SS|orbit)-v\d/.test(r.tag_name))
       .map((r) => ({
-        version: r.tag_name.replace(/^(SS|orbit)-v/, ''),
+        version: r.tag_name.replace(/^(Sundial|SS|orbit)-v/, ''),
         currentVersion: APP_VERSION,
         notes: r.body ?? '',
         pubDate: r.published_at ?? null,
@@ -316,5 +324,7 @@ export async function checkForUpdate(opts?: { includeWeb?: boolean }): Promise<D
     return newest && compareVersions(newest.version, APP_VERSION) > 0 ? newest : null;
   } catch {
     return null;
+  } finally {
+    clearTimeout(timer);
   }
 }

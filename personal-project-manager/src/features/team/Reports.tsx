@@ -241,7 +241,7 @@ export function Reports({ team }: { team: TeamData }) {
           })}
         </Card>
       )}
-      <p className="text-[0.7rem] text-muted-foreground">Covers work tracked in SS only ({period.label.toLowerCase()}). A work summary, not a performance rating.</p>
+      <p className="text-[0.7rem] text-muted-foreground">Covers work tracked in Sundial only ({period.label.toLowerCase()}). A work summary, not a performance rating.</p>
     </div>
   );
 }

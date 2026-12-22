@@ -118,14 +118,13 @@ export function Sidebar({ mobile = false }: { mobile?: boolean }) {
           type="button"
           onClick={() => go('dashboard')}
           className={cn('flex min-w-0 items-center gap-2 rounded-lg text-left transition-opacity hover:opacity-80 cursor-pointer', !collapsed && 'flex-1')}
-          aria-label="Sundials and Sticks home"
+          aria-label="Sundial home"
           title="Go to Home"
         >
           <Logo />
           {!collapsed && (
             <div className="min-w-0 flex-1 leading-tight">
-              <div className="text-[0.9rem] font-semibold tracking-tight">SS</div>
-              <div className="truncate text-[0.65rem] text-muted-foreground">Sundials and Sticks</div>
+              <div className="text-[0.95rem] font-semibold tracking-tight">Sundial</div>
             </div>
           )}
         </button>

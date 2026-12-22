@@ -96,16 +96,16 @@ export function upcoming(tasks: Task[], projects: Project[], progress: Parameter
   const out: ScheduledReminder[] = [
     ...tasks
       .filter((x) => x.status !== 'done' && keep(x))
-      .map((x) => ({ key: reminderKey(x), at: at(x.reminderAt!), title: `Reminder: ${x.title}`, body: 'Task in SS' })),
+      .map((x) => ({ key: reminderKey(x), at: at(x.reminderAt!), title: `Reminder: ${x.title}`, body: 'Task in Sundial' })),
     ...projects
       .filter((x) => !['completed', 'cancelled'].includes(x.status) && keep(x))
-      .map((x) => ({ key: reminderKey(x), at: at(x.reminderAt!), title: `Reminder: ${x.name}`, body: 'Project in SS' })),
+      .map((x) => ({ key: reminderKey(x), at: at(x.reminderAt!), title: `Reminder: ${x.name}`, body: 'Project in Sundial' })),
   ].filter((r) => Number.isFinite(r.at));
   if (s.briefingNotify) {
     const [h, m] = s.briefingTime.split(':').map(Number);
     for (const day of [now, addDays(now, 1)]) {
       const when = setMinutes(setHours(startOfDay(day), h || 0), m || 0);
-      out.push({ key: `briefing@${format(day, 'yyyy-MM-dd')}`, at: when.getTime(), title: 'Your day in SS', body: briefingSummary(buildBriefing(tasks, projects, progress, s.dailyHours, when)) });
+      out.push({ key: `briefing@${format(day, 'yyyy-MM-dd')}`, at: when.getTime(), title: 'Your day in Sundial', body: briefingSummary(buildBriefing(tasks, projects, progress, s.dailyHours, when)) });
     }
   }
   return out;
@@ -139,7 +139,7 @@ export function useReminders() {
           toast(`${all.length} reminders`, { description: all.map((a) => a.title).slice(0, 3).join(' · '), action: { label: 'Briefing', onClick: () => navigate('briefing') } });
         } else
           for (const a of all) {
-            if (!isDesktop) void notify(`Reminder: ${a.title}`, `${a.kind} in SS · click to open`, `orbit-${a.title}`, a.open);
+            if (!isDesktop) void notify(`Reminder: ${a.title}`, `${a.kind} in Sundial · click to open`, `orbit-${a.title}`, a.open);
             toast(`Reminder: ${a.title}`, { description: a.kind, action: { label: 'Open', onClick: a.open } });
           }
       }
@@ -159,7 +159,7 @@ export function useReminders() {
       }
       if (s.briefingNotify && format(now, 'HH:mm') >= s.briefingTime && !shownToday) {
         const b = buildBriefing(tasks, projects, progress, s.dailyHours, now);
-        if (!isDesktop) void notify('Your day in SS', briefingSummary(b), 'orbit-briefing', () => navigate('briefing'));
+        if (!isDesktop) void notify('Your day in Sundial', briefingSummary(b), 'orbit-briefing', () => navigate('briefing'));
       }
     };
     check();
