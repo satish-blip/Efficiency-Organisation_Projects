@@ -301,3 +301,5 @@ write('learn-sas-in-3-hours/css/design-themes.css', sasCss());
 write('learn-sas-in-3-hours/js/design-themes.js', runtime(['#0b1120', '#38bdf8', '#10b981', '#f1f5f9']));
 write('personal-project-manager/src/design-themes.css', orbitCss());
 write('personal-project-manager/src/lib/designThemes.ts', orbitTs(['#fbfbfc', '#5b5bd6', '#7c7cf0', '#0e0e11']));
+write('actuarial-flow-studio/src/design-themes.css', orbitCss());
+write('actuarial-flow-studio/src/lib/designThemes.ts', orbitTs(['#f8fafc', '#1d4ed8', '#0ea5e9', '#0f172a']));

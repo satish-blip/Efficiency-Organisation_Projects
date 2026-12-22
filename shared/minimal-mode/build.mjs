@@ -117,6 +117,10 @@ between('personal-project-manager/index.html', '// eo-minimal:begin', '// eo-min
 write('team-management-system/frontend/src/app/minimal-mode.css', css(nextPalette(), 'nextjs'));
 write('team-management-system/frontend/src/lib/minimalMode.tsx', react());
 write('team-management-system/frontend/src/lib/minimalModeScript.ts', script());
+write('actuarial-flow-studio/src/minimal-mode.css', css(orbitPalette(), 'actuarial-flow'));
+write('actuarial-flow-studio/src/lib/minimalMode.tsx', react());
+write('actuarial-flow-studio/src/lib/minimalModeScript.ts', script());
+between('actuarial-flow-studio/index.html', '// eo-minimal:begin', '// eo-minimal:end', headScript());
 
 /** Same logic as MINIMAL_HEAD_SCRIPT in react/minimalMode.tsx, for Orbit's static index.html. */
 function headScript() {

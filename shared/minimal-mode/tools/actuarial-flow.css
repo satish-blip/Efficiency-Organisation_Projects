@@ -1,0 +1,12 @@
+/* Actuarial Flow Studio — Minimalistic Mode overrides */
+:root[data-minimalistic-mode=true] .afs-subtitle,
+:root[data-minimalistic-mode=true] .react-flow__minimap {
+  display: none !important;
+}
+:root[data-minimalistic-mode=true] * {
+  animation-duration: 0.001ms !important;
+  transition-duration: 0.001ms !important;
+}
+:root[data-minimalistic-mode=true] .react-flow__node {
+  box-shadow: none !important;
+}

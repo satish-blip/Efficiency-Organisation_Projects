@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Actuarial Flow Studio: P&C actuarial flowchart & data-process studio for pricing, reserving, and capital modeling with native editable Excel (.xlsx) export."
+    />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <title>Actuarial Flow Studio · P&amp;C Pricing, Reserving &amp; Capital</title>
+    <script>
+      if (/\/actuarial-flow-studio\/(index\.html)?$/.test(location.pathname)) location.replace('app/');
+      try {
+        var mode = localStorage.getItem('afs:theme') || 'light';
+        var dark = mode === 'dark' || (mode === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.classList.toggle('dark', dark);
+        var d = localStorage.getItem('eo-design');
+        if (d && d !== 'classic') document.documentElement.setAttribute('data-design', d);
+      } catch (e) {}
+    </script>
+    <script>
+      // eo-minimal:begin
+try{var m=/[?&]minimal=(1|0|true|false|on|off)\b/.exec(location.search),v=m?/^(1|true|on)$/.test(m[1]):localStorage.getItem('eo-minimal')==='1';if(m){if(v)localStorage.setItem('eo-minimal','1');else localStorage.removeItem('eo-minimal')}if(v)document.documentElement.setAttribute('data-minimalistic-mode','true')}catch(e){}
+// eo-minimal:end
+    </script>
+    <script type="module" crossorigin src="./assets/index-hCuQcPKg.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DcVnPUOz.css">
+  </head>
+  <body>
+    <noscript>Actuarial Flow Studio requires JavaScript enabled.</noscript>
+    <div id="root"></div>
+  </body>
+</html>
