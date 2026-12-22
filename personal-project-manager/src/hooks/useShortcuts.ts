@@ -96,6 +96,51 @@ export function useGlobalShortcuts(): void {
         return;
       }
 
+      // Universal Ctrl/⌘ + Z, Y, C, V inside standard text inputs (including Ctrl+Z/Y/C/V and ⌘Y on macOS).
+      if (typing && mod && !e.altKey) {
+        const isMac = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform);
+        if (isMac && e.metaKey && !e.ctrlKey && !e.shiftKey && lower === 'y') {
+          e.preventDefault();
+          document.execCommand('redo');
+          return;
+        }
+        if (isMac && e.ctrlKey && !e.metaKey) {
+          if (lower === 'z') {
+            e.preventDefault();
+            document.execCommand(e.shiftKey ? 'redo' : 'undo');
+            return;
+          }
+          if (lower === 'y') {
+            e.preventDefault();
+            document.execCommand('redo');
+            return;
+          }
+          if (lower === 'c') {
+            const el = e.target as HTMLInputElement | HTMLTextAreaElement;
+            const sel = el.selectionStart != null && el.selectionEnd != null ? el.value.slice(el.selectionStart, el.selectionEnd) : '';
+            if (sel) {
+              e.preventDefault();
+              void navigator.clipboard?.writeText(sel);
+            }
+            return;
+          }
+          if (lower === 'v') {
+            e.preventDefault();
+            void navigator.clipboard?.readText().then((txt) => {
+              if (txt) document.execCommand('insertText', false, txt);
+            });
+            return;
+          }
+        }
+      }
+
+      // On macOS, also allow physical Ctrl+C to copy highlighted text outside inputs.
+      if (!typing && e.ctrlKey && !e.metaKey && !e.altKey && lower === 'c' && hasTextSelection() && typeof navigator !== 'undefined' && /Mac/.test(navigator.platform)) {
+        e.preventDefault();
+        void navigator.clipboard?.writeText(window.getSelection()?.toString() ?? '');
+        return;
+      }
+
       // Undo / Redo (when not typing in a field)
       if (mod && !e.altKey && !typing && lower === 'z') {
         e.preventDefault();

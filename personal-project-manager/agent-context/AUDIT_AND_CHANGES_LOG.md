@@ -158,3 +158,12 @@ A full security, malware/supply-chain, data-leak, architecture, and scaling audi
   - Added a Description box right on the first screen in both `QuickCaptureBar` and `QuickAddDialog`.
 - **Global Full-Screen Immersion (`Alt+F` / `Esc`)**: Added a top-bar Full Screen button on every layout that hides Sidebar/Topbar/Dock and provides a subtle floating **Plan · Notes · Team · Exit** switcher pill.
 - **Animated Help! Guide**: Added detailed guides with custom CSS-animated SVGs for Planner Canvas, Notes Studio & Mind Map, and Full-Screen Immersion & Shortcuts.
+
+## 2026-12-22 — `Sundial-v2.2.1`: Partial `%` Goal Completion & Sub-Project Roll-Up
+- Fixed `goalProgress()` in `src/lib/metrics.ts` to aggregate each direct task's partial `%` completion (`taskCompletion(t)`) alongside linked projects instead of binary `0%/100%` done counts.
+- Added sub-project (`parentProjectId`) progress roll-up in `projectProgressMap()`.
+- Displayed inline partial progress pills (e.g., `20/100 · 20%`) on Goal card task rows (`GoalsPage.tsx`) and live Goal `%` on Planner Canvas Goal cards (`PlannerPage.tsx`).
+- Added real editor-level Undo/Redo stack (`Ctrl/⌘+Z`, `Ctrl/⌘+Y`, `Shift+⌘/Ctrl+Z`, plus toolbar buttons) and universal `Ctrl/⌘+C, V, Z, Y` support across MarkdownEditor, Notes, and all inputs (including macOS physical `Ctrl` keys and `⌘Y` redo).
+- Fixed Markdown toolbar cursor & scroll jump (`insert`, `linePrefix`, `wrap`, Table, Image, `[[link]]`) so inserting a Table or formatting keeps the cursor right where you inserted it instead of jumping to the end of the note.
+- Added an always-visible Minimize button (`PanelLeftClose`) directly beside `Search notes…` in the Notes search pane, plus a `Notes list` button in the header when minimized, and fixed `"Personal"` filter tab clipping.
+- Replaced the cramped horizontal Notes type filter bar with a clean `NativeSelect` dropdown, hid WebKit scrollbars on `role="tablist"` / `.no-scrollbar`, wrapped Help! topic pills, and added bottom breathing room on scrollable tables so scrollbars never overlap text.

@@ -44,6 +44,11 @@ export function inInterval(value: string | null | undefined, iv: Interval): bool
   return !!d && isWithinInterval(d, iv);
 }
 
+/** Individual task completion percentage (done = 100%, otherwise clamped 0..100). */
+export function taskCompletion(t: Pick<Task, 'status' | 'progress'>): number {
+  return t.status === 'done' ? 100 : Math.min(100, Math.max(0, Number(t.progress) || 0));
+}
+
 /** Auto progress = mean task progress; manual projects use their own figure. */
 export function projectProgress(project: Project, tasks: Task[]): number {
   // A completed project is 100% done, whatever its tasks or manual figure say.
@@ -51,7 +56,7 @@ export function projectProgress(project: Project, tasks: Task[]): number {
   if (project.progressMode === 'manual') return project.progress;
   const own = tasks.filter((t) => t.projectId === project.id);
   if (own.length === 0) return project.progress;
-  return Math.round(sum(own.map((t) => (t.status === 'done' ? 100 : t.progress))) / own.length);
+  return Math.round(sum(own.map(taskCompletion)) / own.length);
 }
 
 export function projectProgressMap(projects: Project[], tasks: Task[]): Map<string, number> {
@@ -61,7 +66,7 @@ export function projectProgressMap(projects: Project[], tasks: Task[]): Map<stri
     const t = tasks[i];
     if (!t.projectId) continue;
     const prev = agg.get(t.projectId);
-    const val = t.status === 'done' ? 100 : t.progress;
+    const val = taskCompletion(t);
     if (prev) {
       prev.sum += val;
       prev.count += 1;
@@ -79,17 +84,38 @@ export function projectProgressMap(projects: Project[], tasks: Task[]): Map<stri
       out.set(p.id, a ? Math.round(a.sum / a.count) : p.progress);
     }
   }
+  // Roll up non-cancelled sub-projects into their parent auto-progress project.
+  const childrenByParent = new Map<string, Project[]>();
+  for (let i = 0; i < projects.length; i++) {
+    const p = projects[i];
+    if (p.parentProjectId && p.status !== 'cancelled') {
+      const arr = childrenByParent.get(p.parentProjectId);
+      if (arr) arr.push(p);
+      else childrenByParent.set(p.parentProjectId, [p]);
+    }
+  }
+  for (let i = 0; i < projects.length; i++) {
+    const p = projects[i];
+    const kids = childrenByParent.get(p.id);
+    if (!kids?.length || p.status === 'completed' || p.progressMode === 'manual') continue;
+    const a = agg.get(p.id);
+    const totalSum = (a?.sum ?? 0) + sum(kids.map((k) => out.get(k.id) ?? 0));
+    const totalCount = (a?.count ?? 0) + kids.length;
+    if (totalCount > 0) out.set(p.id, Math.round(totalSum / totalCount));
+  }
   return out;
 }
 
 /**
- * Goal completion = mean progress of its linked projects (cancelled projects excluded). Tasks added
- * straight to the goal count as one more part, worth the share of them that is done.
+ * Goal completion = mean % completion across its linked non-cancelled projects and its direct tasks
+ * (using each task's partial % progress, not binary 0%/100%).
  */
 export function goalProgress(goal: Goal, projects: Project[], progress: Map<string, number>, tasks: Task[] = []): number {
-  const parts = projects.filter((p) => goal.projectIds.includes(p.id) && p.status !== 'cancelled').map((p) => progress.get(p.id) ?? 0);
+  const parts = projects
+    .filter((p) => goal.projectIds.includes(p.id) && p.status !== 'cancelled')
+    .map((p) => progress.get(p.id) ?? 0);
   const own = tasks.filter((t) => t.goalId === goal.id && !t.projectId);
-  if (own.length) parts.push((own.filter((t) => t.status === 'done').length / own.length) * 100);
+  for (const t of own) parts.push(taskCompletion(t));
   if (parts.length === 0) return 0;
   return Math.round(sum(parts) / parts.length);
 }

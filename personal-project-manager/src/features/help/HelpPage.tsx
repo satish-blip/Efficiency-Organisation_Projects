@@ -116,7 +116,7 @@ export default function HelpPage() {
     <ExamplesContext.Provider value={ex}>
     <div className="w-full pb-16">
       <Hero flavour={flavour} onFlavour={setFlavour} />
-      <nav aria-label="Help topics" className="sticky top-0 z-10 -mx-1 mb-8 flex gap-1.5 overflow-x-auto bg-background/90 px-1 py-2 backdrop-blur no-print">
+      <nav aria-label="Help topics" className="sticky top-0 z-10 -mx-1 mb-8 flex flex-wrap gap-1.5 bg-background/90 px-1 py-2 backdrop-blur no-print">
         {SECTIONS.map((s, i) => (
           <button
             key={s.id}

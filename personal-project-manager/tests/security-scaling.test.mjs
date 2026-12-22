@@ -404,3 +404,21 @@ test('v2.2.0: Planner Canvas, orbit-blob ALLOWED_URI, safe data-color/hl, AutoTe
   const autoTa = readFileSync(new URL('../src/components/ui/auto-textarea.tsx', import.meta.url), 'utf8');
   assert.match(autoTa, /export const AutoTextarea/);
 });
+
+test('v2.2.1: goalProgress uses individual task partial % and projectProgressMap rolls up sub-projects', () => {
+  const metricsSrc = readFileSync(new URL('../src/lib/metrics.ts', import.meta.url), 'utf8');
+  assert.match(metricsSrc, /export function taskCompletion\(/);
+  assert.match(metricsSrc, /for \(const t of own\) parts\.push\(taskCompletion\(t\)\)/);
+  assert.match(metricsSrc, /childrenByParent/);
+});
+
+test('v2.2.1: MarkdownEditor undo/redo & cursor/scroll preservation, Notes search minimize & external undo sync', () => {
+  const mdEd = readFileSync(new URL('../src/features/notes/MarkdownEditor.tsx', import.meta.url), 'utf8');
+  assert.match(mdEd, /const performUndo =/);
+  assert.match(mdEd, /const performRedo =/);
+  assert.match(mdEd, /const restoreCursor =/);
+  assert.match(mdEd, /ta\.scrollTop = scrollTop/);
+  const notesSrc = readFileSync(new URL('../src/features/notes/NotesPage.tsx', import.meta.url), 'utf8');
+  assert.match(notesSrc, /onClick=\{\(\) => setListCollapsed\(true\)\}/);
+  assert.match(notesSrc, /setActiveSelection\(\{ kind: 'note'/);
+});

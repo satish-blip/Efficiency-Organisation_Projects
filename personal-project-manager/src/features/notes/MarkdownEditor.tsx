@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Bold, Code, Columns2, Eye, Heading2, Highlighter, Image, Italic, Link2, List, ListChecks, ListOrdered, Network, Palette, Pencil, Quote, Table, X } from 'lucide-react';
+import { Bold, Code, Columns2, Eye, Heading2, Highlighter, Image, Italic, Link2, List, ListChecks, ListOrdered, Network, Palette, Pencil, Quote, Redo2, Table, Undo2, X } from 'lucide-react';
 import { Segmented } from '@/components/ui/tabs';
 import { Tooltip } from '@/components/ui/tooltip';
 import { renderMarkdown, toggleTaskItem } from '@/lib/markdown';
 import { cn, readFileAsDataURL } from '@/lib/utils';
 import { isBlobRef, resolveBlobUrl, saveBlob } from '@/db/blobs';
 import { toast } from '@/store/toast';
+import { getSettings } from '@/store/settings';
 import { highlightMentions } from '@/lib/asks';
 import { formatWikiLink, renderWikiLinksInHtml, type NoteEntity, type NoteEntityKind } from '@/lib/noteLinks';
 
@@ -73,6 +74,72 @@ export function MarkdownEditor({
   const ref = useRef<HTMLTextAreaElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
   const imageInput = useRef<HTMLInputElement>(null);
+
+  type EditorSnap = { value: string; start: number; end: number; at: number };
+  const undoStackRef = useRef<EditorSnap[]>([]);
+  const redoStackRef = useRef<EditorSnap[]>([]);
+  const [, setHistoryTick] = useState(0);
+
+  const restoreCursor = (start: number, end: number, scrollTop: number) => {
+    requestAnimationFrame(() => {
+      const ta = ref.current;
+      if (!ta) return;
+      ta.focus();
+      ta.setSelectionRange(start, end);
+      ta.scrollTop = scrollTop;
+    });
+  };
+
+  const pushUndo = (prevValue: string, force = false) => {
+    const ta = ref.current;
+    const start = ta?.selectionStart ?? prevValue.length;
+    const end = ta?.selectionEnd ?? prevValue.length;
+    const now = Date.now();
+    const stack = undoStackRef.current;
+    const top = stack[stack.length - 1];
+    if (!force && top && now - top.at < 450 && Math.abs(prevValue.length - top.value.length) < 12) {
+      return;
+    }
+    if (top && top.value === prevValue) return;
+    stack.push({ value: prevValue, start, end, at: now });
+    if (stack.length > 200) stack.shift();
+    redoStackRef.current = [];
+    setHistoryTick((n) => n + 1);
+  };
+
+  const performUndo = () => {
+    const snap = undoStackRef.current.pop();
+    if (!snap) return;
+    const ta = ref.current;
+    const scrollTop = ta?.scrollTop ?? 0;
+    redoStackRef.current.push({
+      value,
+      start: ta?.selectionStart ?? value.length,
+      end: ta?.selectionEnd ?? value.length,
+      at: Date.now(),
+    });
+    onChange(snap.value);
+    setHistoryTick((n) => n + 1);
+    restoreCursor(snap.start, snap.end, scrollTop);
+    if (getSettings().shortcutToasts) toast('Undone', { duration: 1800 });
+  };
+
+  const performRedo = () => {
+    const snap = redoStackRef.current.pop();
+    if (!snap) return;
+    const ta = ref.current;
+    const scrollTop = ta?.scrollTop ?? 0;
+    undoStackRef.current.push({
+      value,
+      start: ta?.selectionStart ?? value.length,
+      end: ta?.selectionEnd ?? value.length,
+      at: Date.now(),
+    });
+    onChange(snap.value);
+    setHistoryTick((n) => n + 1);
+    restoreCursor(snap.start, snap.end, scrollTop);
+    if (getSettings().shortcutToasts) toast('Redone', { duration: 1800 });
+  };
   const html = useMemo(() => {
     if (mode === 'write') return '';
     let out = renderMarkdown(withoutRepeatedTitle(value, title) || '*Nothing to preview yet.*');
@@ -111,17 +178,14 @@ export function MarkdownEditor({
 
   const applyAutocomplete = (entity: NoteEntity) => {
     if (!ac || !entities) return;
+    const scrollTop = ref.current?.scrollTop ?? 0;
+    pushUndo(value, true);
     const token = ac.trigger === '@' && (entity.kind === 'person' || entity.kind === 'team') ? `@${entity.label}` : formatWikiLink(entity);
     const next = value.slice(0, ac.start) + token + ' ' + value.slice(ac.end);
     const nextPos = ac.start + token.length + 1;
     onChange(next);
     setAc(null);
-    requestAnimationFrame(() => {
-      const ta = ref.current;
-      if (!ta) return;
-      ta.focus();
-      ta.setSelectionRange(nextPos, nextPos);
-    });
+    restoreCursor(nextPos, nextPos, scrollTop);
   };
 
   // Lazily resolve out-of-line orbit-blob:// image references in the rendered preview.
@@ -145,33 +209,39 @@ export function MarkdownEditor({
   const wrap = (before: string, after = before, placeholder = 'text') => {
     const ta = ref.current;
     if (!ta) return;
+    const scrollTop = ta.scrollTop;
+    pushUndo(value, true);
     const { selectionStart: s, selectionEnd: e } = ta;
     const selected = value.slice(s, e) || placeholder;
     const next = value.slice(0, s) + before + selected + after + value.slice(e);
     onChange(next);
-    requestAnimationFrame(() => {
-      ta.focus();
-      ta.setSelectionRange(s + before.length, s + before.length + selected.length);
-    });
+    restoreCursor(s + before.length, s + before.length + selected.length, scrollTop);
   };
 
   const linePrefix = (prefix: string | ((i: number) => string)) => {
     const ta = ref.current;
     if (!ta) return;
+    const scrollTop = ta.scrollTop;
+    pushUndo(value, true);
     const { selectionStart: s, selectionEnd: e } = ta;
     const lineStart = value.lastIndexOf('\n', s - 1) + 1;
     const block = value.slice(lineStart, e) || '';
-    const lines = block.split('\n').map((l, i) => (typeof prefix === 'function' ? prefix(i) : prefix) + l);
-    const next = value.slice(0, lineStart) + lines.join('\n') + value.slice(e);
+    const prefixed = block.split('\n').map((l, i) => (typeof prefix === 'function' ? prefix(i) : prefix) + l).join('\n');
+    const next = value.slice(0, lineStart) + prefixed + value.slice(e);
     onChange(next);
-    requestAnimationFrame(() => ta.focus());
+    const pos = lineStart + prefixed.length;
+    restoreCursor(pos, pos, scrollTop);
   };
 
-  const insert = (text: string) => {
+  const insert = (text: string, selectOffset?: number, selectLen = 0) => {
     const ta = ref.current;
-    const pos = ta?.selectionStart ?? value.length;
-    onChange(value.slice(0, pos) + text + value.slice(pos));
-    requestAnimationFrame(() => ta?.focus());
+    const scrollTop = ta?.scrollTop ?? 0;
+    pushUndo(value, true);
+    const s = ta?.selectionStart ?? value.length;
+    const e = ta?.selectionEnd ?? s;
+    onChange(value.slice(0, s) + text + value.slice(e));
+    const selStart = s + (selectOffset ?? text.length);
+    restoreCursor(selStart, selStart + selectLen, scrollTop);
   };
 
   const addImage = async (file: File | undefined) => {
@@ -216,7 +286,7 @@ export function MarkdownEditor({
           },
         ]
       : []),
-    { icon: Table, label: 'Table', run: () => insert('\n| Column | Column |\n|---|---|\n| Cell | Cell |\n') },
+    { icon: Table, label: 'Table', run: () => insert('\n| Column | Column |\n|---|---|\n| Cell | Cell |\n', 3, 6) },
   ];
 
   const preview = (
@@ -250,6 +320,21 @@ export function MarkdownEditor({
     <div className={cn('overflow-hidden rounded-lg border bg-card', fillHeight && 'flex flex-1 min-h-0 flex-col', className)}>
       <div className="relative flex shrink-0 flex-wrap items-center gap-0.5 border-b bg-muted/40 px-1.5 py-1">
         {/* Formatting only applies while writing, so the buttons are not shown in Preview. */}
+        {mode !== 'preview' && (
+          <>
+            <Tooltip content="Undo (Ctrl/⌘Z)">
+              <button type="button" disabled={undoStackRef.current.length === 0} onClick={performUndo} className="rounded p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-35 cursor-pointer" aria-label="Undo">
+                <Undo2 className="size-3.5" />
+              </button>
+            </Tooltip>
+            <Tooltip content="Redo (Ctrl/⌘Y)">
+              <button type="button" disabled={redoStackRef.current.length === 0} onClick={performRedo} className="rounded p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-35 cursor-pointer" aria-label="Redo">
+                <Redo2 className="size-3.5" />
+              </button>
+            </Tooltip>
+            <span className="mx-0.5 h-4 w-px bg-border" />
+          </>
+        )}
         {mode !== 'preview' && tools.map((t) => (
           <Tooltip key={t.label} content={t.label}>
             <button type="button" onClick={t.run} className="rounded p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-40 cursor-pointer" aria-label={t.label}>
@@ -358,6 +443,7 @@ export function MarkdownEditor({
             ref={ref}
             value={value}
             onChange={(e) => {
+              pushUndo(value, false);
               onChange(e.target.value);
               detectAutocomplete(e.target.value, e.target.selectionStart);
             }}
@@ -370,7 +456,9 @@ export function MarkdownEditor({
               if (file) {
                 e.preventDefault();
                 void addImage(file);
+                return;
               }
+              pushUndo(value, true);
             }}
             onDrop={(e) => {
               // Drop an image from the computer to insert it where the cursor is.
@@ -403,10 +491,40 @@ export function MarkdownEditor({
                   return;
                 }
               }
-              if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'b') {
+              const lower = e.key.toLowerCase();
+              const mod = e.metaKey || e.ctrlKey;
+              if (mod && !e.altKey && lower === 'z') {
+                e.preventDefault();
+                e.stopPropagation();
+                if (e.shiftKey) performRedo();
+                else performUndo();
+                return;
+              }
+              if (mod && !e.altKey && !e.shiftKey && lower === 'y') {
+                e.preventDefault();
+                e.stopPropagation();
+                performRedo();
+                return;
+              }
+              if (e.ctrlKey && !e.metaKey && !e.altKey && typeof navigator !== 'undefined' && /Mac/.test(navigator.platform)) {
+                const ta = e.currentTarget;
+                if (lower === 'c' && ta.selectionStart !== ta.selectionEnd) {
+                  e.preventDefault();
+                  void navigator.clipboard?.writeText(value.slice(ta.selectionStart, ta.selectionEnd));
+                  return;
+                }
+                if (lower === 'v') {
+                  e.preventDefault();
+                  void navigator.clipboard?.readText().then((txt) => {
+                    if (txt) insert(txt);
+                  });
+                  return;
+                }
+              }
+              if (mod && lower === 'b') {
                 e.preventDefault();
                 wrap('**');
-              } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'i') {
+              } else if (mod && lower === 'i') {
                 e.preventDefault();
                 wrap('*');
               }

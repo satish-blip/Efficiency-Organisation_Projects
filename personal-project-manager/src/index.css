@@ -124,8 +124,13 @@
   .dark input[type='date']::-webkit-calendar-picker-indicator { filter: invert(1); }
 }
 
-/* Thin, unobtrusive scrollbars. */
+/* Thin, unobtrusive scrollbars that never overlap text. */
 * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted-foreground) 30%, transparent) transparent; }
+[role='tablist']::-webkit-scrollbar,
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+.overflow-x-auto:has(> table) { padding-bottom: 10px; }
+main { scrollbar-gutter: stable; }
 
 .glass {
   background: color-mix(in srgb, var(--card) 72%, transparent);

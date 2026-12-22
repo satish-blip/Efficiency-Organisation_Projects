@@ -57,6 +57,7 @@ import {
   type TaskStatus,
 } from '@/types/models';
 import { PRIORITY_META, PROJECT_COLORS, PROJECT_STATUS_META, TASK_STATUS_META, categoryColor } from '@/lib/constants';
+import { goalProgress } from '@/lib/metrics';
 import { cn, shortDate, uid } from '@/lib/utils';
 import { toast } from '@/store/toast';
 
@@ -591,7 +592,13 @@ export function PlannerPage() {
               const y = n.y + (isDrag ? dragging.dy : 0);
               const isSel = selected?.id === n.id && selected?.kind === n.kind;
               const isTarget = dropTarget?.key === n.key;
-              const pct = n.project ? (progress.get(n.project.id) ?? 0) : n.task ? n.task.progress : null;
+              const pct = n.goal
+                ? goalProgress(n.goal, projects, progress, tasks)
+                : n.project
+                  ? (progress.get(n.project.id) ?? 0)
+                  : n.task
+                    ? (n.task.status === 'done' ? 100 : n.task.progress)
+                    : null;
 
               return (
                 <div

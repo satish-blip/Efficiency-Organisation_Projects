@@ -6,7 +6,7 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { ProjectDot } from '@/components/common/badges';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Input, NativeSelect } from '@/components/ui/input';
 import { AutoTextarea } from '@/components/ui/auto-textarea';
 import { Segmented } from '@/components/ui/tabs';
 import { EmptyState } from '@/components/ui/empty';
@@ -27,6 +27,7 @@ import type { Note, NoteType } from '@/types/models';
 import { LinkPicker } from './LinkPicker';
 import { cn, formatDate, timeAgo } from '@/lib/utils';
 import { toast } from '@/store/toast';
+import { setActiveSelection } from '@/store/clipboard';
 import { appendLine, askLine } from '@/lib/asks';
 import { AskButton, AskList, useAsks } from './Asks';
 import { Avatar } from '@/features/team/ui';
@@ -145,6 +146,11 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
         description="Project, task and personal notes in Markdown with checklists, code, images and links"
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {view === 'notes' && listCollapsed && (
+              <Button variant="outline" size="sm" onClick={() => setListCollapsed(false)} title="Show notes search & list">
+                <PanelLeftOpen className="size-3.5" /> Notes list
+              </Button>
+            )}
             <Segmented
               value={view}
               onChange={setView}
@@ -181,21 +187,33 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
         {!listCollapsed && (
         <Card className={cn('flex flex-col overflow-hidden', immersive ? 'lg:h-[calc(100vh-108px)]' : 'lg:h-[calc(100vh-145px)]', current && 'hidden lg:flex')}>
           <div className="space-y-2 border-b p-3">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-              <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search notes…" className="pl-7" />
+            <div className="flex items-center gap-1.5">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search notes…" className="pl-7" />
+              </div>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => setListCollapsed(true)}
+                title="Minimize notes search & list"
+                aria-label="Minimize notes search & list"
+              >
+                <PanelLeftClose className="size-4" />
+              </Button>
             </div>
-            <Segmented
-              size="sm"
+            <NativeSelect
+              aria-label="Filter notes by type"
+              className="w-full text-xs"
               value={type}
-              onChange={setType}
+              onChange={(v) => setType(v as NoteType | 'all')}
               options={[
-                { value: 'all', label: 'All' },
-                { value: 'project', label: 'Project' },
-                { value: 'goal', label: 'Goal' },
-                { value: 'task', label: 'Task' },
-                ...(teamOn ? [{ value: 'person' as const, label: 'People' }] : []),
-                { value: 'personal', label: 'Personal' },
+                { value: 'all', label: 'All notes' },
+                { value: 'project', label: 'Project notes' },
+                { value: 'goal', label: 'Goal notes' },
+                { value: 'task', label: 'Task notes' },
+                ...(teamOn ? [{ value: 'person' as const, label: 'People & team notes' }] : []),
+                { value: 'personal', label: 'Personal notes' },
               ]}
             />
           </div>
@@ -341,6 +359,19 @@ function NoteEditor({
     if (dirty.current) void db.notes.get(note.id).then((n) => n && saveNote(latest.current));
   }, [note.id]);
 
+  // Sync draft when the note changes externally (e.g. app-level Ctrl/⌘+Z Undo / Redo).
+  useEffect(() => {
+    if (!dirty.current && (note.content !== draft.content || note.title !== draft.title || note.updatedAt !== draft.updatedAt)) {
+      setDraft(note);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [note.content, note.title, note.updatedAt]);
+
+  // Register open note for universal Ctrl/⌘+C and Ctrl/⌘+V duplication when no text is selected.
+  useEffect(() => {
+    setActiveSelection({ kind: 'note', id: note.id, label: note.title || 'Untitled' });
+  }, [note.id, note.title]);
+
   const set = (patch: Partial<Note>) => {
     setDraft((d) => ({ ...d, ...patch }));
     setSaved(false);
@@ -416,7 +447,6 @@ function NoteEditor({
         <Button
           variant="ghost"
           size="icon-sm"
-          className="hidden lg:inline-flex"
           onClick={onToggleList}
           title={listCollapsed ? 'Show notes search & list' : 'Minimize notes search & list'}
           aria-label={listCollapsed ? 'Show notes search & list' : 'Minimize notes search & list'}

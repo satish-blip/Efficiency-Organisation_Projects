@@ -399,6 +399,11 @@ function GoalTaskRow({ task: t }: { task: Task }) {
           <Pencil className="size-3" />
         </button>
       )}
+      {t.progress > 0 && (
+        <span className="shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-[0.65rem] font-medium tabular-nums text-primary">
+          {t.progressCurrent != null && t.progressTarget ? `${t.progressCurrent}/${t.progressTarget} · ${t.progress}%` : `${t.progress}%`}
+        </span>
+      )}
       {t.dueDate && <span className="text-[0.7rem] text-muted-foreground">{shortDate(t.dueDate)}</span>}
     </div>
   );

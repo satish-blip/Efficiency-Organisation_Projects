@@ -28,7 +28,7 @@ export function Segmented<V extends string>({
     if (left < box.scrollLeft || left + tab.offsetWidth > box.scrollLeft + box.clientWidth) box.scrollLeft = left - 8;
   }, [value]);
   return (
-    <div ref={ref} role="tablist" className={cn('inline-flex max-w-full items-center overflow-x-auto rounded-lg bg-muted p-0.5 border border-border/60 [scrollbar-width:none]', className)}>
+    <div ref={ref} role="tablist" className={cn('no-scrollbar inline-flex max-w-full items-center overflow-x-auto rounded-lg bg-muted p-0.5 border border-border/60 [scrollbar-width:none]', className)}>
       {options.map((o) => {
         const active = o.value === value;
         return (
