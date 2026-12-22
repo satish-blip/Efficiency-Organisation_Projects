@@ -1,12 +1,13 @@
 # Builds Sundial as desktop apps (personal-project-manager/desktop):
-# a Mac .dmg on a GitHub Mac and a Windows installer on a GitHub Windows machine.
+# a Mac .dmg on a GitHub Mac (macos-14 primary with automatic macos-15 fallback) and a Windows
+# installer on a GitHub Windows machine.
 #
 #  - On a pull request that touches the app: builds both and attaches them to the run (Artifacts).
 #  - On a release tag `Sundial-vX.Y.Z` (older releases used `SS-vX.Y.Z` / `orbit-vX.Y.Z`), pushed or made by publishing a
 #    release on GitHub's Releases page:
 #    also adds both files to that GitHub Release, creating it if needed. The tag must match
 #    "version" in personal-project-manager/package.json, or the build stops.
-#  - Run it by hand from the Actions tab (Run workflow).
+#  - Run it by hand from the Actions tab (Run workflow), optionally passing a `tag` to publish.
 #
 # Each release carries the files with the version in the name, under fixed names
 # (Sundial-mac.dmg, Sundial-windows-setup.exe), and legacy aliases (SS-mac.dmg, SS-windows-setup.exe)
@@ -17,6 +18,11 @@ name: Sundial desktop apps
 
 on:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Optional release tag to publish (e.g. Sundial-v2.3.0)'
+        required: false
+        type: string
   push:
     tags: ['Sundial-v*', 'SS-v*', 'orbit-v*']
   release:
@@ -36,20 +42,8 @@ permissions:
   contents: read
 
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: macos-latest
-            name: mac
-            rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
-            tauri-args: --target universal-apple-darwin
-          - os: windows-latest
-            name: windows
-            rust-targets: x86_64-pc-windows-msvc
-            tauri-args: --bundles nsis
-    runs-on: ${{ matrix.os }}
+  build-windows:
+    runs-on: windows-latest
     defaults:
       run:
         shell: bash
@@ -67,32 +61,38 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
-          targets: ${{ matrix.rust-targets }}
+          targets: x86_64-pc-windows-msvc
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: personal-project-manager/desktop/src-tauri
 
       - name: Tag matches the app version
-        if: startsWith(github.ref, 'refs/tags/Sundial-v') || startsWith(github.ref, 'refs/tags/SS-v') || startsWith(github.ref, 'refs/tags/orbit-v')
+        if: startsWith(github.ref, 'refs/tags/Sundial-v') || startsWith(github.ref, 'refs/tags/SS-v') || startsWith(github.ref, 'refs/tags/orbit-v') || inputs.tag != ''
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           want="$(node -p "require('./package.json').version")"
-          got="${GITHUB_REF_NAME#Sundial-v}"; got="${got#SS-v}"; got="${got#orbit-v}"
+          got="${RELEASE_TAG#Sundial-v}"; got="${got#SS-v}"; got="${got#orbit-v}"
           if [ "$got" != "$want" ]; then
-            echo "Tag $GITHUB_REF_NAME does not match package.json version $want"; exit 1
+            echo "Tag $RELEASE_TAG does not match package.json version $want"; exit 1
           fi
 
-      - name: Build Sundial's single-file web app
+      - name: Prepare Sundial's single-file web app
         run: |
-          npm ci
-          npm run build:standalone
+          if [ -s download/orbit-standalone.html ] && [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
+            echo "Using committed download/orbit-standalone.html ($(wc -c < download/orbit-standalone.html) bytes)"
+          else
+            npm ci
+            npm run build:standalone
+          fi
 
       - name: Run Rust tests
         run: |
           node desktop/scripts/prepare-frontend.mjs
           cargo test --manifest-path desktop/src-tauri/Cargo.toml
 
-      - name: Build the ${{ matrix.name }} app
+      - name: Build the windows app
         working-directory: personal-project-manager/desktop
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -102,8 +102,91 @@ jobs:
           if [ -n "${TAURI_SIGNING_PRIVATE_KEY:-}" ]; then
             extra="--config src-tauri/tauri.updater.conf.json"
           fi
-          npm run build -- ${{ matrix.tauri-args }} $extra
-          if [ "${{ matrix.name }}" = mac ] && [ -n "${TAURI_SIGNING_PRIVATE_KEY:-}" ]; then
+          npm run build -- --bundles nsis $extra
+
+      - name: Name the files
+        run: |
+          shopt -s nullglob
+          v=$(node -p "require('./package.json').version")
+          mkdir -p out
+          files=(desktop/src-tauri/target/release/bundle/nsis/*-setup.exe)
+          src="${files[0]}"
+          cp "$src" "out/Sundial-$v-windows-setup.exe"
+          cp "$src" out/Sundial-windows-setup.exe
+          cp "$src" out/SS-windows-setup.exe
+          if [ -f "${src}.sig" ]; then
+            cp "${src}.sig" out/Sundial-windows-setup.exe.sig
+          fi
+          ls -l out
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: Sundial-windows
+          path: personal-project-manager/out/*
+          retention-days: 14
+
+  build-mac:
+    runs-on: macos-14
+    defaults:
+      run:
+        shell: bash
+        working-directory: personal-project-manager
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            personal-project-manager/package-lock.json
+            personal-project-manager/desktop/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: personal-project-manager/desktop/src-tauri
+
+      - name: Tag matches the app version
+        if: startsWith(github.ref, 'refs/tags/Sundial-v') || startsWith(github.ref, 'refs/tags/SS-v') || startsWith(github.ref, 'refs/tags/orbit-v') || inputs.tag != ''
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          want="$(node -p "require('./package.json').version")"
+          got="${RELEASE_TAG#Sundial-v}"; got="${got#SS-v}"; got="${got#orbit-v}"
+          if [ "$got" != "$want" ]; then
+            echo "Tag $RELEASE_TAG does not match package.json version $want"; exit 1
+          fi
+
+      - name: Prepare Sundial's single-file web app
+        run: |
+          if [ -s download/orbit-standalone.html ] && [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
+            echo "Using committed download/orbit-standalone.html ($(wc -c < download/orbit-standalone.html) bytes)"
+          else
+            npm ci
+            npm run build:standalone
+          fi
+
+      - name: Run Rust tests
+        run: |
+          node desktop/scripts/prepare-frontend.mjs
+          cargo test --manifest-path desktop/src-tauri/Cargo.toml
+
+      - name: Build the mac app
+        working-directory: personal-project-manager/desktop
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          npm ci
+          extra=""
+          if [ -n "${TAURI_SIGNING_PRIVATE_KEY:-}" ]; then
+            extra="--config src-tauri/tauri.updater.conf.json"
+          fi
+          npm run build -- --target universal-apple-darwin $extra
+          if [ -n "${TAURI_SIGNING_PRIVATE_KEY:-}" ]; then
             # Also package arch-specific updater tarballs (~50% smaller download than Universal).
             npm run build -- --target aarch64-apple-darwin --bundles app $extra
             npm run build -- --target x86_64-apple-darwin --bundles app $extra
@@ -114,68 +197,167 @@ jobs:
           shopt -s nullglob
           v=$(node -p "require('./package.json').version")
           mkdir -p out
-          if [ "${{ matrix.name }}" = mac ]; then
-            files=(desktop/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg)
-            src="${files[0]}"
-            cp "$src" "out/Sundial-$v-mac.dmg"
-            cp "$src" out/Sundial-mac.dmg
-            cp "$src" out/SS-mac.dmg
-            tarballs=(desktop/src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz)
-            if [ ${#tarballs[@]} -gt 0 ]; then
-              cp "${tarballs[0]}" out/Sundial-mac-universal-updater.app.tar.gz
-              if [ -f "${tarballs[0]}.sig" ]; then
-                cp "${tarballs[0]}.sig" out/Sundial-mac-universal-updater.app.tar.gz.sig
-              fi
+          files=(desktop/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg)
+          src="${files[0]}"
+          cp "$src" "out/Sundial-$v-mac.dmg"
+          cp "$src" out/Sundial-mac.dmg
+          cp "$src" out/SS-mac.dmg
+          tarballs=(desktop/src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz)
+          if [ ${#tarballs[@]} -gt 0 ]; then
+            cp "${tarballs[0]}" out/Sundial-mac-universal-updater.app.tar.gz
+            if [ -f "${tarballs[0]}.sig" ]; then
+              cp "${tarballs[0]}.sig" out/Sundial-mac-universal-updater.app.tar.gz.sig
             fi
-            arm_tars=(desktop/src-tauri/target/aarch64-apple-darwin/release/bundle/macos/*.app.tar.gz)
-            if [ ${#arm_tars[@]} -gt 0 ]; then
-              cp "${arm_tars[0]}" out/Sundial-mac-arm64-updater.app.tar.gz
-              if [ -f "${arm_tars[0]}.sig" ]; then
-                cp "${arm_tars[0]}.sig" out/Sundial-mac-arm64-updater.app.tar.gz.sig
-              fi
+          fi
+          arm_tars=(desktop/src-tauri/target/aarch64-apple-darwin/release/bundle/macos/*.app.tar.gz)
+          if [ ${#arm_tars[@]} -gt 0 ]; then
+            cp "${arm_tars[0]}" out/Sundial-mac-arm64-updater.app.tar.gz
+            if [ -f "${arm_tars[0]}.sig" ]; then
+              cp "${arm_tars[0]}.sig" out/Sundial-mac-arm64-updater.app.tar.gz.sig
             fi
-            x64_tars=(desktop/src-tauri/target/x86_64-apple-darwin/release/bundle/macos/*.app.tar.gz)
-            if [ ${#x64_tars[@]} -gt 0 ]; then
-              cp "${x64_tars[0]}" out/Sundial-mac-x64-updater.app.tar.gz
-              if [ -f "${x64_tars[0]}.sig" ]; then
-                cp "${x64_tars[0]}.sig" out/Sundial-mac-x64-updater.app.tar.gz.sig
-              fi
-            fi
-          else
-            files=(desktop/src-tauri/target/release/bundle/nsis/*-setup.exe)
-            src="${files[0]}"
-            cp "$src" "out/Sundial-$v-windows-setup.exe"
-            cp "$src" out/Sundial-windows-setup.exe
-            cp "$src" out/SS-windows-setup.exe
-            if [ -f "${src}.sig" ]; then
-              cp "${src}.sig" out/Sundial-windows-setup.exe.sig
+          fi
+          x64_tars=(desktop/src-tauri/target/x86_64-apple-darwin/release/bundle/macos/*.app.tar.gz)
+          if [ ${#x64_tars[@]} -gt 0 ]; then
+            cp "${x64_tars[0]}" out/Sundial-mac-x64-updater.app.tar.gz
+            if [ -f "${x64_tars[0]}.sig" ]; then
+              cp "${x64_tars[0]}.sig" out/Sundial-mac-x64-updater.app.tar.gz.sig
             fi
           fi
           ls -l out
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: Sundial-${{ matrix.name }}
+          name: Sundial-mac-primary
+          path: personal-project-manager/out/*
+          retention-days: 14
+
+  build-mac-fallback:
+    needs: build-mac
+    if: always() && needs.build-mac.result != 'success'
+    runs-on: macos-15
+    defaults:
+      run:
+        shell: bash
+        working-directory: personal-project-manager
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            personal-project-manager/package-lock.json
+            personal-project-manager/desktop/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: personal-project-manager/desktop/src-tauri
+
+      - name: Tag matches the app version
+        if: startsWith(github.ref, 'refs/tags/Sundial-v') || startsWith(github.ref, 'refs/tags/SS-v') || startsWith(github.ref, 'refs/tags/orbit-v') || inputs.tag != ''
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          want="$(node -p "require('./package.json').version")"
+          got="${RELEASE_TAG#Sundial-v}"; got="${got#SS-v}"; got="${got#orbit-v}"
+          if [ "$got" != "$want" ]; then
+            echo "Tag $RELEASE_TAG does not match package.json version $want"; exit 1
+          fi
+
+      - name: Prepare Sundial's single-file web app
+        run: |
+          if [ -s download/orbit-standalone.html ] && [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
+            echo "Using committed download/orbit-standalone.html ($(wc -c < download/orbit-standalone.html) bytes)"
+          else
+            npm ci
+            npm run build:standalone
+          fi
+
+      - name: Run Rust tests
+        run: |
+          node desktop/scripts/prepare-frontend.mjs
+          cargo test --manifest-path desktop/src-tauri/Cargo.toml
+
+      - name: Build the mac app (fallback)
+        working-directory: personal-project-manager/desktop
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          npm ci
+          extra=""
+          if [ -n "${TAURI_SIGNING_PRIVATE_KEY:-}" ]; then
+            extra="--config src-tauri/tauri.updater.conf.json"
+          fi
+          npm run build -- --target universal-apple-darwin $extra
+          if [ -n "${TAURI_SIGNING_PRIVATE_KEY:-}" ]; then
+            npm run build -- --target aarch64-apple-darwin --bundles app $extra
+            npm run build -- --target x86_64-apple-darwin --bundles app $extra
+          fi
+
+      - name: Name the files
+        run: |
+          shopt -s nullglob
+          v=$(node -p "require('./package.json').version")
+          mkdir -p out
+          files=(desktop/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg)
+          src="${files[0]}"
+          cp "$src" "out/Sundial-$v-mac.dmg"
+          cp "$src" out/Sundial-mac.dmg
+          cp "$src" out/SS-mac.dmg
+          tarballs=(desktop/src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz)
+          if [ ${#tarballs[@]} -gt 0 ]; then
+            cp "${tarballs[0]}" out/Sundial-mac-universal-updater.app.tar.gz
+            if [ -f "${tarballs[0]}.sig" ]; then
+              cp "${tarballs[0]}.sig" out/Sundial-mac-universal-updater.app.tar.gz.sig
+            fi
+          fi
+          arm_tars=(desktop/src-tauri/target/aarch64-apple-darwin/release/bundle/macos/*.app.tar.gz)
+          if [ ${#arm_tars[@]} -gt 0 ]; then
+            cp "${arm_tars[0]}" out/Sundial-mac-arm64-updater.app.tar.gz
+            if [ -f "${arm_tars[0]}.sig" ]; then
+              cp "${arm_tars[0]}.sig" out/Sundial-mac-arm64-updater.app.tar.gz.sig
+            fi
+          fi
+          x64_tars=(desktop/src-tauri/target/x86_64-apple-darwin/release/bundle/macos/*.app.tar.gz)
+          if [ ${#x64_tars[@]} -gt 0 ]; then
+            cp "${x64_tars[0]}" out/Sundial-mac-x64-updater.app.tar.gz
+            if [ -f "${x64_tars[0]}.sig" ]; then
+              cp "${x64_tars[0]}.sig" out/Sundial-mac-x64-updater.app.tar.gz.sig
+            fi
+          fi
+          ls -l out
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: Sundial-mac-fallback
           path: personal-project-manager/out/*
           retention-days: 14
 
   release:
-    if: startsWith(github.ref, 'refs/tags/Sundial-v') || startsWith(github.ref, 'refs/tags/SS-v') || startsWith(github.ref, 'refs/tags/orbit-v')
-    needs: build
+    needs: [build-windows, build-mac, build-mac-fallback]
+    if: always() && (startsWith(github.ref, 'refs/tags/Sundial-v') || startsWith(github.ref, 'refs/tags/SS-v') || startsWith(github.ref, 'refs/tags/orbit-v') || inputs.tag != '') && needs.build-windows.result == 'success' && (needs.build-mac.result == 'success' || needs.build-mac-fallback.result == 'success')
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
+          pattern: Sundial-*
           path: files
           merge-multiple: true
 
       - name: Generate updater manifest (latest.json)
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           node -e '
             const fs = require("fs");
-            const tag = process.env.GITHUB_REF_NAME;
+            const tag = process.env.RELEASE_TAG;
             const version = tag.replace(/^(Sundial|SS|orbit)-v/, "");
             const repo = process.env.GITHUB_REPOSITORY;
             const base = `https://github.com/${repo}/releases/download/${tag}`;
@@ -197,7 +379,7 @@ jobs:
             const winEntry = { signature: fs.readFileSync(winSigPath, "utf8").trim(), url: `${base}/Sundial-windows-setup.exe` };
             const manifest = {
               version,
-              notes: `Sundial ${version}: faster signed updates, working cancel button, and new Sundial branding. All your data stays intact and a pre-update backup is saved automatically.`,
+              notes: `Sundial ${version}: seamless signed update. All your data stays intact and a pre-update backup is saved automatically.`,
               pub_date: new Date().toISOString(),
               platforms: {
                 "darwin-aarch64": armEntry,
@@ -214,12 +396,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        # The release may already exist (made on GitHub's Releases page, which also creates the tag):
-        # then the files are added to it.
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           ls -l files
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" files/* --clobber
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" files/* --clobber
           else
             printf '%s\n' \
               "Your data stays automatically: it lives outside the app under the same storage identifier, and a pre-update backup is saved before the new version opens." \
@@ -230,7 +411,7 @@ jobs:
               "- **Mac:** Download \`Sundial-mac.dmg\`, open it and drag **Sundial** into **Applications**." \
               "- **Windows:** Download \`Sundial-windows-setup.exe\` and run it." \
               > release-notes.md
-            gh release create "$GITHUB_REF_NAME" files/* \
-              --title "Sundial $(v="${GITHUB_REF_NAME#Sundial-v}"; v="${v#SS-v}"; echo "${v#orbit-v}")" \
+            gh release create "$RELEASE_TAG" files/* \
+              --title "Sundial $(v="${RELEASE_TAG#Sundial-v}"; v="${v#SS-v}"; echo "${v#orbit-v}")" \
               --notes-file release-notes.md
           fi
