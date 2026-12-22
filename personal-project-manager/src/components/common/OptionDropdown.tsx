@@ -41,14 +41,14 @@ export function OptionDropdown({
   // Favourites first, each group in its usual order.
   const sorted = [...options.filter((o) => fav.has(o.id)), ...options.filter((o) => !fav.has(o.id))];
   return (
-    <div className={cn('rounded-xl border bg-card transition-shadow', open && 'shadow-[var(--shadow-soft)] ring-1 ring-primary/20')}>
+    <div className={cn('min-w-0 max-w-full overflow-hidden rounded-xl border bg-card transition-shadow', open && 'shadow-[var(--shadow-soft)] ring-1 ring-primary/20')}>
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-controls={listId}
         aria-label={`${label}: ${current.name}. ${open ? 'Close' : 'Show'} the choices`}
-        className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-accent/40 cursor-pointer"
+        className="flex w-full min-w-0 items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-accent/40 cursor-pointer"
       >
         <span className="shrink-0">{current.preview}</span>
         <span className="min-w-0 flex-1">
@@ -58,7 +58,7 @@ export function OptionDropdown({
           </span>
           <span className="block truncate text-[0.74rem] text-muted-foreground">{current.tagline}</span>
         </span>
-        <span className="hidden text-[0.72rem] text-muted-foreground sm:inline">{options.length} choices</span>
+        <span className="hidden shrink-0 text-[0.72rem] text-muted-foreground sm:inline">{options.length} choices</span>
         <ChevronDown className={cn('size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} />
       </button>
       {open && (

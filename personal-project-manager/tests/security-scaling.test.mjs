@@ -275,3 +275,12 @@ test('mindMapLayout: Goal islands are non-overlapping and keep direct children c
     }
   }
 });
+
+test('SettingsPage & OptionDropdown constrain grid tracks with minmax(0,1fr) and min-w-0 for Minimalistic Mode', () => {
+  const settingsSrc = readFileSync(join(ROOT, 'src/features/settings/SettingsPage.tsx'), 'utf8');
+  const dropdownSrc = readFileSync(join(ROOT, 'src/components/common/OptionDropdown.tsx'), 'utf8');
+  assert.ok(settingsSrc.includes('minmax(0,1fr)'), 'Settings Section grid must use minmax(0,1fr) to prevent horizontal blowout');
+  assert.ok(settingsSrc.includes('className="min-w-0 space-y-3"'), 'Settings Section right column must set min-w-0');
+  assert.ok(settingsSrc.includes('ml-auto flex max-w-full flex-wrap items-center justify-end gap-2'), 'Settings Row controls must wrap cleanly');
+  assert.ok(dropdownSrc.includes('min-w-0 max-w-full overflow-hidden'), 'OptionDropdown must stay constrained inside its grid cell');
+});

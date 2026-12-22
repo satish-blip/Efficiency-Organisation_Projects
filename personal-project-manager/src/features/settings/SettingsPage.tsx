@@ -48,15 +48,15 @@ declare const __STANDALONE__: boolean;
 
 function Section({ icon, title, description, children }: { icon: ReactNode; title: string; description: string; children: ReactNode }) {
   return (
-    <Card className="grid gap-4 p-5 md:grid-cols-[260px_1fr]">
-      <div>
+    <Card className="grid grid-cols-[minmax(0,1fr)] gap-4 p-5 md:grid-cols-[220px_minmax(0,1fr)] lg:grid-cols-[260px_minmax(0,1fr)]">
+      <div className="min-w-0">
         <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:size-4 [&_svg]:text-primary">
           {icon}
           {title}
         </div>
         <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{description}</p>
       </div>
-      <div className="space-y-3">{children}</div>
+      <div className="min-w-0 space-y-3">{children}</div>
     </Card>
   );
 }
@@ -252,12 +252,12 @@ function FolderBackupRow() {
 function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-      <div className="min-w-0 flex-1 basis-64">
+      <div className="min-w-0 flex-1 basis-52">
         <p className="text-[0.82rem] font-medium">{label}</p>
         {hint && <p className="text-[0.72rem] text-muted-foreground">{hint}</p>}
       </div>
       {/* ml-auto keeps every control on the right, also when it wraps under a long hint. */}
-      <div className="ml-auto flex shrink-0 items-center gap-2">{children}</div>
+      <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">{children}</div>
     </div>
   );
 }
@@ -322,7 +322,7 @@ export function SettingsPage() {
 
       <Section icon={<User />} title="Profile" description="Used in the greeting on Home and the morning briefing.">
         <Row label="Your name">
-          <Input value={s.ownerName} onChange={(e) => updateSettings({ ownerName: e.target.value })} className="w-56" aria-label="Your name" />
+          <Input value={s.ownerName} onChange={(e) => updateSettings({ ownerName: e.target.value })} className="w-56 max-w-full" aria-label="Your name" />
         </Row>
       </Section>
 
@@ -398,7 +398,7 @@ export function SettingsPage() {
                 Controls how strongly task duration (f1) vs criticality (f2) scales dot sizes in the Orbits layout.
               </p>
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center gap-1">
               {[
                 { label: 'Balanced', f1: 50, f2: 50 },
                 { label: 'Time-heavy', f1: 75, f2: 25 },
@@ -811,7 +811,7 @@ function UpdatesSection() {
               Saves a pre-update backup to disk, installs the signed update in place, and restarts automatically.
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => void openReleasePage(update.url)}>
               <Download /> Installer
             </Button>
