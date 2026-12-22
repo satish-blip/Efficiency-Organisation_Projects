@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AddTile } from '@/components/common/AddHere';
 import { motion } from 'framer-motion';
-import { ArrowDown, ArrowUp, CalendarDays, Flag, GripVertical, Layers, Pencil, Plus, Search, Target, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, CalendarDays, FileText, Flag, GripVertical, Layers, Pencil, Plus, Search, Target, X } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ProjectStatusBadge } from '@/components/common/badges';
 import { MultiSelect } from '@/components/common/MultiSelect';
@@ -20,7 +20,8 @@ import { GoalQuickEdit } from './GoalQuickEdit';
 import { cn, daysUntil, formatDate, formatHours, pluralize, shortDate, sum } from '@/lib/utils';
 import { draggableProps, useDropTarget } from '@/lib/drag';
 import { linkProjectToGoal, setTaskField, setTaskStatus, unlinkProjectFromGoal } from '@/lib/dropActions';
-import { reorderGoals, saveGoal, updateTask } from '@/db/repository';
+import { newNote, reorderGoals, saveGoal, saveNote, updateTask } from '@/db/repository';
+import { getNoteLinks } from '@/lib/noteLinks';
 import { setActiveSelection } from '@/store/clipboard';
 import { ProjectDot } from '@/components/common/badges';
 import { PROJECT_CATEGORIES, type Goal, type Project, type ProjectCategory, type Task } from '@/types/models';
@@ -127,7 +128,7 @@ function UnlinkedStrip({ projects }: { projects: Project[] }) {
 }
 
 export function GoalsPage({ highlight }: { highlight: string | null }) {
-  const { goals, projects, tasks, progress } = useWorkspace();
+  const { goals, projects, tasks, notes, progress } = useWorkspace();
   const [search, setSearch] = useState('');
   const [categories, setCategories] = useState<ProjectCategory[]>([]);
   const [kind, setKind] = useState<'all' | 'dated' | 'ongoing'>('all');
@@ -277,6 +278,37 @@ export function GoalsPage({ highlight }: { highlight: string | null }) {
                       </button>
                     ))}
                     <GoalTasks goal={g} tasks={direct} />
+                    {(() => {
+                      const gNotes = notes.filter(
+                        (n) => getNoteLinks(n).goalIds.includes(g.id) || n.content.toLowerCase().includes(`[[goal: ${g.title.toLowerCase()}]]`),
+                      );
+                      return (
+                        <div className="flex flex-wrap items-center gap-1.5 px-5 py-2.5 text-xs">
+                          <FileText className="size-3.5 text-muted-foreground" />
+                          {gNotes.slice(0, 4).map((n) => (
+                            <button
+                              key={n.id}
+                              type="button"
+                              onClick={() => navigate('notes', n.id)}
+                              className="inline-flex max-w-44 items-center gap-1 rounded-full border bg-muted/30 px-2 py-0.5 text-[0.7rem] hover:bg-accent cursor-pointer"
+                            >
+                              <span className="truncate">{n.title || 'Untitled note'}</span>
+                            </button>
+                          ))}
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const n = newNote({ type: 'goal', goalId: g.id, goalIds: [g.id], title: `${g.title} note` });
+                              await saveNote(n);
+                              navigate('notes', n.id);
+                            }}
+                            className="inline-flex items-center gap-1 text-[0.7rem] font-medium text-primary hover:underline cursor-pointer"
+                          >
+                            <Plus className="size-3" /> Add note
+                          </button>
+                        </div>
+                      );
+                    })()}
                   </div>
                 </Card>
                 </GoalDrop>

@@ -52,7 +52,7 @@ function MeetingEditor({ initial, team, onClose }: { initial: Meeting; team: Tea
           <Input type="date" value={d.date} onChange={(e) => e.target.value && set({ date: e.target.value })} />
         </Field>
         <Field label="Project (optional)">
-          <NativeSelect value={d.project_id ?? ''} onChange={(v) => set({ project_id: v || null })} placeholder="None" options={projects.filter((p) => p.team).map((p) => ({ value: p.id, label: p.name }))} />
+          <NativeSelect value={d.project_id ?? ''} onChange={(v) => set({ project_id: v || null })} placeholder="None" options={projects.map((p) => ({ value: p.id, label: p.name }))} />
         </Field>
         <Field label="Attendees" className="sm:col-span-3">
           <MultiSelect label="People" options={people} selected={d.attendee_ids} onChange={(attendee_ids) => set({ attendee_ids })} />
@@ -103,7 +103,7 @@ function MeetingEditor({ initial, team, onClose }: { initial: Meeting; team: Tea
         <Button
           onClick={async () => {
             if (!d.title.trim()) return toast('A meeting needs a title', { tone: 'error' });
-            await saveMeeting({ ...d, title: d.title.trim(), action_items: d.action_items.filter((a) => a.description.trim()).map((a) => ({ ...a, owner_id: a.owner_id ?? team.meId })) });
+            await saveMeeting({ ...d, title: d.title.trim(), action_items: d.action_items.filter((a) => a.description.trim()).map((a) => ({ ...a, owner_id: a.owner_id || null })) });
             toast('Meeting saved', { tone: 'success' });
             onClose();
           }}
@@ -116,15 +116,32 @@ function MeetingEditor({ initial, team, onClose }: { initial: Meeting; team: Tea
 }
 
 export function MeetingList({ team, onEdit, onAdd }: { team: TeamData; onEdit: (m: Meeting) => void; onAdd: () => void }) {
+  const [q, setQ] = useState('');
+  const [who, setWho] = useState('');
+  const [kind, setKind] = useState('');
+  const needle = q.trim().toLowerCase();
+  const list = team.meetings
+    .filter(
+      (m) =>
+        (!who || m.attendee_ids.includes(who)) &&
+        (!kind || m.meeting_type === kind) &&
+        (!needle || `${m.title} ${m.notes} ${m.decisions}`.toLowerCase().includes(needle)),
+    )
+    .sort((a, b) => b.date.localeCompare(a.date));
   return (
     <div className="space-y-3">
-      {team.meetings.length === 0 ? (
+      <div className="flex flex-wrap items-center gap-2">
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search meetings…" className="h-8 w-44 text-xs" aria-label="Search meetings" />
+        <NativeSelect aria-label="Attendee" className="w-44" value={who} onChange={setWho} options={[{ value: '', label: 'All attendees' }, ...team.people.map((p) => ({ value: p.id, label: p.name }))]} />
+        <NativeSelect aria-label="Meeting type" className="w-36" value={kind} onChange={setKind} options={[{ value: '', label: 'All types' }, ...Object.entries(MEETING_TYPES).map(([value, label]) => ({ value, label }))]} />
+      </div>
+      {list.length === 0 ? (
         <Card>
           <EmptyState icon={<CalendarPlus />} title="No meeting notes yet" description="Keep 1:1s and project reviews here. Action items become tasks." />
         </Card>
       ) : (
         <Card className="divide-y">
-          {team.meetings.map((m) => {
+          {list.map((m) => {
             const open = m.action_items.filter((a) => !a.done).length;
             return (
               <button key={m.id} onClick={() => onEdit(m)} className="flex w-full items-start gap-3 p-3 text-left text-[0.8rem] hover:bg-accent/40 cursor-pointer">

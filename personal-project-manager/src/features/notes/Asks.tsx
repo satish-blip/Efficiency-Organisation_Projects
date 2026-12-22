@@ -3,7 +3,7 @@
  * person with @ is something to ask them; it is listed on their Team page and in their person note.
  */
 import { useMemo, useState } from 'react';
-import { MessageCircleQuestion } from 'lucide-react';
+import { MessageCircleQuestion, Plus } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Button } from '@/components/ui/button';
 import { ProjectDot } from '@/components/common/badges';
@@ -12,7 +12,7 @@ import { useTeam } from '@/hooks/useTeam';
 import { navigate } from '@/hooks/useRoute';
 import { useSettings } from '@/store/settings';
 import { db } from '@/db/database';
-import { saveNote } from '@/db/repository';
+import { newTask, saveNote, saveTask } from '@/db/repository';
 import { findAsks, setAskDone, type Ask } from '@/lib/asks';
 import { cn } from '@/lib/utils';
 import { toast } from '@/store/toast';
@@ -78,6 +78,26 @@ export function AskList({ asks, showPerson, empty }: { asks: Ask[]; showPerson?:
                 </span>
               </span>
             </button>
+            {!a.done && (
+              <button
+                type="button"
+                title="Promote this ask into a tracked Task"
+                onClick={async () => {
+                  const t = newTask({
+                    title: withoutMention(a.text, team.nameOf(a.personId)).slice(0, 200) || a.text.slice(0, 200),
+                    projectId: n.projectId ?? null,
+                    goalId: n.projectId ? null : n.goalId ?? null,
+                    assigneeId: a.personId === team.meId ? null : a.personId,
+                    tags: ['ask'],
+                  });
+                  await saveTask(t);
+                  toast(`Task created for ${team.nameOf(a.personId)}`, { tone: 'success' });
+                }}
+                className="mt-0.5 inline-flex shrink-0 items-center gap-0.5 rounded border px-1.5 py-0.5 text-[0.66rem] text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
+              >
+                <Plus className="size-2.5" /> Task
+              </button>
+            )}
           </li>
         );
       })}

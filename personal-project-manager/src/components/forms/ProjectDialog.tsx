@@ -385,23 +385,10 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
         <Field label="Notes" className="sm:col-span-2">
           <Textarea value={draft.notes} onChange={(e) => set({ notes: e.target.value })} rows={3} placeholder="Context, links, stakeholders…" />
         </Field>
-        <Field label="Colour" className="sm:col-span-2">
-          <div className="flex flex-wrap gap-1.5">
-            {PROJECT_COLORS.map((c) => (
-              <button
-                key={c}
-                onClick={() => set({ color: c })}
-                className={cn('size-6 rounded-md ring-offset-2 ring-offset-popover transition-transform hover:scale-110 cursor-pointer', draft.color === c && 'ring-2 ring-foreground/60')}
-                style={{ background: c }}
-                aria-label={`Colour ${c}`}
-              />
-            ))}
-          </div>
-        </Field>
           </>
         ) : (
           <button type="button" onClick={() => setShowAll(true)} className="justify-self-start text-xs font-medium text-primary hover:underline sm:col-span-2 cursor-pointer">
-            + Status, priority, progress, tags, notes and colour
+            + Status, priority, progress, tags and notes
           </button>
         )}
       </div>

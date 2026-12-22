@@ -80,6 +80,22 @@ export function rolesOn(t: Task, personId: ID, projectById: Map<ID, Project>, me
   return r;
 }
 
+/** Local calendar date (`yyyy-MM-dd`) for an ISO timestamp, avoiding UTC off-by-one shifts. */
+export function localDayOf(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
+  try {
+    const d = parseISO(iso);
+    if (Number.isNaN(d.getTime())) return iso.slice(0, 10);
+    return format(d, 'yyyy-MM-dd');
+  } catch {
+    return iso.slice(0, 10);
+  }
+}
+
+export const doneDay = (t: Task): string | null => localDayOf(t.completedAt);
+export const createdDay = (t: Task): string => localDayOf(t.createdAt) ?? t.createdAt.slice(0, 10);
+
 export interface PersonStats {
   open: number;
   overdue: number;
@@ -89,13 +105,20 @@ export interface PersonStats {
   onTimePct: number | null;
   /** Average days late for tasks finished late in the period. */
   avgDaysLate: number | null;
-  /** Projects where they are Accountable, or Responsible for at least one task. */
+  /** Projects where they hold any role (R, A, C, I, or project member). */
   projectIds: ID[];
-  /** Open tasks at the end of each week, oldest first (8 weeks to `to`). */
+  /** Open tasks at the end of each week, oldest first (8 weeks up to min(to, today)). */
   loadByWeek: { week: string; open: number }[];
+  /** Effort & capacity metrics. */
+  openHours: number;
+  dueThisWeekHours: number;
+  overdueHours: number;
+  capacityHours: number;
+  utilizationPct: number;
+  accountableCount: number;
+  consultedCount: number;
+  completedTasks: Task[];
 }
-
-const doneDay = (t: Task) => (t.completedAt ? t.completedAt.slice(0, 10) : null);
 
 export function personStats(
   personId: ID,
@@ -104,6 +127,8 @@ export function personStats(
   meId: ID | null,
   period: { from: string; to: string },
   today: string,
+  person?: Person,
+  weekStartsOn: 0 | 1 = 1,
 ): PersonStats {
   const projectById = new Map(projects.map((p) => [p.id, p]));
   const mine = tasks.filter((t) => responsibleId(t, projectById, meId) === personId);
@@ -114,20 +139,65 @@ export function personStats(
   });
   const dated = finished.filter((t) => t.dueDate);
   const late = dated.filter((t) => doneDay(t)! > t.dueDate!);
-  const projectIds = new Set<ID>(mine.map((t) => t.projectId).filter((x): x is ID => !!x));
-  for (const p of projects) if (p.team?.accountableId === personId) projectIds.add(p.id);
 
+  // Include ALL projects where the person is R, A, C, I, or a project member
+  const projectIds = new Set<ID>(mine.map((t) => t.projectId).filter((x): x is ID => !!x));
+  for (const t of tasks) {
+    if (!t.projectId) continue;
+    if (
+      t.raci?.accountableId === personId ||
+      t.raci?.consulted?.includes(personId) ||
+      t.raci?.informed?.includes(personId)
+    ) {
+      projectIds.add(t.projectId);
+    }
+  }
+  for (const p of projects) {
+    if (
+      p.team?.accountableId === personId ||
+      p.team?.consulted?.includes(personId) ||
+      p.team?.informed?.includes(personId) ||
+      p.team?.members?.some((m) => m.employee_id === personId)
+    ) {
+      projectIds.add(p.id);
+    }
+  }
+
+  // Clamp 8-week load chart end date to today so future weeks aren't plotted flat
+  const effectiveEnd = period.to > today ? today : period.to;
   const weeks: { week: string; open: number }[] = [];
-  const end = parseISO(period.to);
+  const end = parseISO(effectiveEnd);
   for (let i = 7; i >= 0; i--) {
-    const wEnd = format(addDays(startOfWeek(addDays(end, -7 * i), { weekStartsOn: 1 }), 6), 'yyyy-MM-dd');
-    const n = mine.filter((t) => t.createdAt.slice(0, 10) <= wEnd && (!doneDay(t) || doneDay(t)! > wEnd)).length;
+    const wEnd = format(addDays(startOfWeek(addDays(end, -7 * i), { weekStartsOn }), 6), 'yyyy-MM-dd');
+    const n = mine.filter((t) => {
+      if (createdDay(t) > wEnd) return false;
+      if (t.status !== 'done') return true;
+      const d = doneDay(t);
+      return !!d && d > wEnd;
+    }).length;
     weeks.push({ week: format(parseISO(wEnd), 'd MMM'), open: n });
   }
 
+  const weekAhead = format(addDays(parseISO(today), 7), 'yyyy-MM-dd');
+  const taskHrs = (t: Task) => (t.estimatedHours > 0 ? t.estimatedHours : 0.5);
+  const openHours = Math.round(open.reduce((s, t) => s + taskHrs(t), 0) * 10) / 10;
+  const overdueTasks = open.filter((t) => t.dueDate && t.dueDate < today);
+  const overdueHours = Math.round(overdueTasks.reduce((s, t) => s + taskHrs(t), 0) * 10) / 10;
+  const dueThisWeek = open.filter((t) => t.dueDate && t.dueDate <= weekAhead);
+  const dueThisWeekHours = Math.round(dueThisWeek.reduce((s, t) => s + taskHrs(t), 0) * 10) / 10;
+  const capacityHours = Math.max(1, person?.weeklyCapacityHours ?? 40);
+  const utilizationPct = Math.round((dueThisWeekHours / capacityHours) * 100);
+
+  const accountableCount = tasks.filter(
+    (t) => t.status !== 'done' && accountableId(t, projectById) === personId && responsibleId(t, projectById, meId) !== personId,
+  ).length;
+  const consultedCount = tasks.filter(
+    (t) => t.status !== 'done' && (t.raci?.consulted?.includes(personId) || t.raci?.informed?.includes(personId)),
+  ).length;
+
   return {
     open: open.length,
-    overdue: open.filter((t) => t.dueDate && t.dueDate < today).length,
+    overdue: overdueTasks.length,
     done: finished.length,
     onTimePct: dated.length ? Math.round((100 * (dated.length - late.length)) / dated.length) : null,
     avgDaysLate: late.length
@@ -135,6 +205,14 @@ export function personStats(
       : null,
     projectIds: [...projectIds],
     loadByWeek: weeks,
+    openHours,
+    dueThisWeekHours,
+    overdueHours,
+    capacityHours,
+    utilizationPct,
+    accountableCount,
+    consultedCount,
+    completedTasks: finished,
   };
 }
 
@@ -151,21 +229,24 @@ export function feedbackFor(personId: ID, feedback: Feedback[], period?: { from:
   };
 }
 
-/** Accountability gaps on a team project: tasks with nobody accountable, and no project owner. */
-export function raciGaps(project: Project, tasks: Task[]): string[] {
+/** Accountability gaps on a team project: missing Accountable owner, unassigned tasks, or tasks with no Accountable person. */
+export function raciGaps(project: Project, tasks: Task[], meId: ID | null = null): string[] {
   if (!project.team) return [];
   const gaps: string[] = [];
   if (!project.team.accountableId) gaps.push('The project has no Accountable owner.');
   const own = tasks.filter((t) => t.projectId === project.id && t.status !== 'done');
   const noA = own.filter((t) => !t.raci?.accountableId && !project.team?.accountableId).length;
-  if (noA && project.team.accountableId) gaps.push(`${noA} open tasks have no Accountable person.`);
+  if (noA > 0) gaps.push(`${noA} open ${noA === 1 ? 'task has' : 'tasks have'} no Accountable person.`);
+  const pMap = new Map([[project.id, project]]);
+  const noR = own.filter((t) => !responsibleId(t, pMap, meId)).length;
+  if (noR > 0) gaps.push(`${noR} open ${noR === 1 ? 'task has' : 'tasks have'} no Responsible assignee.`);
   return gaps;
 }
 
-/** Load colour for a count of open tasks: calm, busy, overloaded. */
-export function loadTone(open: number, overdue: number): 'ok' | 'busy' | 'over' {
-  if (overdue >= 3 || open >= 12) return 'over';
-  if (overdue >= 1 || open >= 7) return 'busy';
+/** Load colour for a person: considers overdue, utilization % (when available), and open task count. */
+export function loadTone(open: number, overdue: number, utilizationPct?: number): 'ok' | 'busy' | 'over' {
+  if (overdue >= 3 || (utilizationPct != null && utilizationPct >= 100) || open >= 12) return 'over';
+  if (overdue >= 1 || (utilizationPct != null && utilizationPct >= 75) || open >= 7) return 'busy';
   return 'ok';
 }
 

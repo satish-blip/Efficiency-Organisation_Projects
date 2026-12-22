@@ -41,7 +41,7 @@ export function MarkdownEditor({
   onOpenLink?: (kind: NoteEntityKind, id: string) => void;
 }) {
   const [mode, setMode] = useState<Mode>(defaultMode);
-  const [ac, setAc] = useState<{ start: number; end: number; query: string } | null>(null);
+  const [ac, setAc] = useState<{ start: number; end: number; query: string; trigger: '[[' | '@' } | null>(null);
   const [acIndex, setAcIndex] = useState(0);
   const ref = useRef<HTMLTextAreaElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
@@ -56,9 +56,13 @@ export function MarkdownEditor({
   const acMatches = useMemo(() => {
     if (!ac || !entities?.length) return [];
     const q = ac.query.trim().toLowerCase();
+    const pool =
+      ac.trigger === '@' && entities.some((e) => e.kind === 'person' || e.kind === 'team')
+        ? entities.filter((e) => e.kind === 'person' || e.kind === 'team')
+        : entities;
     const list = q
-      ? entities.filter((e) => e.label.toLowerCase().includes(q) || e.kind.includes(q))
-      : entities;
+      ? pool.filter((e) => e.label.toLowerCase().includes(q) || e.kind.includes(q))
+      : pool;
     return list.slice(0, 8);
   }, [ac, entities]);
 
@@ -74,13 +78,13 @@ export function MarkdownEditor({
       return;
     }
     const triggerStart = before.length - m[1].length - m[2].length;
-    setAc({ start: triggerStart, end: cursor, query: m[2] });
+    setAc({ start: triggerStart, end: cursor, query: m[2], trigger: m[1] === '@' ? '@' : '[[' });
     setAcIndex(0);
   };
 
   const applyAutocomplete = (entity: NoteEntity) => {
     if (!ac || !entities) return;
-    const token = formatWikiLink(entity, entities);
+    const token = ac.trigger === '@' && (entity.kind === 'person' || entity.kind === 'team') ? `@${entity.label}` : formatWikiLink(entity);
     const next = value.slice(0, ac.start) + token + ' ' + value.slice(ac.end);
     const nextPos = ac.start + token.length + 1;
     onChange(next);

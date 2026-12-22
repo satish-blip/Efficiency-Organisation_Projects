@@ -12,7 +12,8 @@ import { EmptyState } from '@/components/ui/empty';
 import { TagInput } from '@/components/forms/TagInput';
 import { MarkdownEditor } from './MarkdownEditor';
 import { MindMapView } from './MindMapView';
-import { buildNoteEntities, parseNoteLinks, type NoteEntityKind } from '@/lib/noteLinks';
+import { buildNoteEntities, getNoteLinks, noteLinkPatch, parseNoteLinks, type NoteEntityKind, type NoteLinks } from '@/lib/noteLinks';
+import { newTask, saveTask } from '@/db/repository';
 import { openTask } from '@/store/ui';
 import { useWorkspace } from '@/hooks/useData';
 import { navigate } from '@/hooks/useRoute';
@@ -21,7 +22,7 @@ import { deleteNote, newNote, saveNote } from '@/db/repository';
 import { checklistStats, excerpt } from '@/lib/markdown';
 import { NOTE_TYPE_LABEL } from '@/lib/constants';
 import type { Note, NoteType } from '@/types/models';
-import { LinkPicker, type NoteLink } from './LinkPicker';
+import { LinkPicker } from './LinkPicker';
 import { cn, formatDate, timeAgo } from '@/lib/utils';
 import { toast } from '@/store/toast';
 import { appendLine, askLine } from '@/lib/asks';
@@ -48,7 +49,23 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
   const list = useMemo(() => {
     const q = query.toLowerCase();
     return notes
-      .filter((n) => (type === 'all' || n.type === type) && (!q || `${n.title} ${n.content} ${n.tags.join(' ')}`.toLowerCase().includes(q)))
+      .filter((n) => {
+        if (type !== 'all') {
+          const l = getNoteLinks(n);
+          const matchType =
+            type === 'project'
+              ? l.projectIds.length > 0 || n.type === 'project'
+              : type === 'goal'
+                ? l.goalIds.length > 0 || n.type === 'goal'
+                : type === 'task'
+                  ? l.taskIds.length > 0 || n.type === 'task'
+                  : type === 'person'
+                    ? l.personIds.length > 0 || l.teamUnitIds.length > 0 || n.type === 'person'
+                    : n.type === 'personal' && !l.projectIds.length && !l.goalIds.length && !l.taskIds.length && !l.personIds.length && !l.teamUnitIds.length;
+          if (!matchType) return false;
+        }
+        return !q || `${n.title} ${n.content} ${n.tags.join(' ')}`.toLowerCase().includes(q);
+      })
       .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt.localeCompare(a.updatedAt));
   }, [notes, query, type]);
 
@@ -78,6 +95,42 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
     navigate('notes', n.id);
   };
 
+  const createFromTemplate = async (kind: 'one_on_one' | 'meeting' | 'brief' | 'decision' | 'daily') => {
+    const today = formatDate(new Date().toISOString(), 'd MMM yyyy');
+    const templates: Record<typeof kind, { title: string; content: string; tags: string[] }> = {
+      one_on_one: {
+        title: `1:1 Check-in · ${today}`,
+        content: `## Wins & highlights\n- \n\n## Blockers & support needed\n- \n\n## Action items\n- [ ] \n`,
+        tags: ['1:1'],
+      },
+      meeting: {
+        title: `Meeting Minutes · ${today}`,
+        content: `## Agenda\n- \n\n## Key Decisions\n- \n\n## Next Steps\n- [ ] \n`,
+        tags: ['meeting'],
+      },
+      brief: {
+        title: `Project Brief · ${today}`,
+        content: `## Objective\n\n## Scope & Milestones\n- [ ] \n\n## Risks & Open Questions\n- \n`,
+        tags: ['brief'],
+      },
+      decision: {
+        title: `Decision Log · ${today}`,
+        content: `## Context\n\n## Decision\n\n## Trade-offs & Follow-ups\n- [ ] \n`,
+        tags: ['decision'],
+      },
+      daily: {
+        title: `Daily Note · ${today}`,
+        content: `## Top 3 priorities\n- [ ] \n- [ ] \n- [ ] \n\n## Notes & reflections\n- \n`,
+        tags: ['daily'],
+      },
+    };
+    const tpl = templates[kind];
+    const n = newNote({ title: tpl.title, content: tpl.content, tags: tpl.tags, type: type === 'all' ? 'personal' : type });
+    await saveNote(n);
+    setView('notes');
+    navigate('notes', n.id);
+  };
+
   const current = noteId ? notes.find((n) => n.id === noteId) : undefined;
 
   return (
@@ -87,7 +140,7 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
         title="Notes"
         description="Project, task and personal notes in Markdown with checklists, code, images and links"
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Segmented
               value={view}
               onChange={setView}
@@ -96,6 +149,21 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
                 { value: 'mindmap', label: 'Mind map', icon: <Network /> },
               ]}
             />
+            <select
+              aria-label="New note from template"
+              value=""
+              onChange={(e) => {
+                if (e.target.value) void createFromTemplate(e.target.value as 'one_on_one' | 'meeting' | 'brief' | 'decision' | 'daily');
+              }}
+              className="h-8 rounded-md border bg-background px-2 text-xs text-foreground outline-none cursor-pointer"
+            >
+              <option value="">+ Template…</option>
+              <option value="one_on_one">1:1 Check-in</option>
+              <option value="meeting">Meeting Minutes</option>
+              <option value="brief">Project Brief</option>
+              <option value="decision">Decision Log</option>
+              <option value="daily">Daily Note</option>
+            </select>
             <Button onClick={() => { setView('notes'); void create(); }}>
               <Plus /> New note
             </Button>
@@ -213,14 +281,19 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
 
 function NoteEditor({ note, onShowInMindMap }: { note: Note; onShowInMindMap: () => void }) {
   const { tasks, tags, goals, projects, notes } = useWorkspace();
-  const entities = useMemo(() => buildNoteEntities(goals, projects, tasks, notes), [goals, projects, tasks, notes]);
+  const { on: teamOn, team, people, asks } = useAsks();
+  const entities = useMemo(
+    () => buildNoteEntities(goals, projects, tasks, notes, teamOn ? team.people : [], teamOn ? team.units : []),
+    [goals, projects, tasks, notes, teamOn, team.people, team.units],
+  );
   const openEntityLink = (kind: NoteEntityKind, id: string) => {
     if (kind === 'goal') navigate('goals', id);
     else if (kind === 'project') navigate('projects', id);
     else if (kind === 'note') navigate('notes', id);
     else if (kind === 'task') openTask(id);
+    else if (kind === 'person') navigate('team', id);
+    else if (kind === 'team') navigate('team');
   };
-  const { on: teamOn, team, people, asks } = useAsks();
   const [draft, setDraft] = useState(note);
   const [saved, setSaved] = useState(true);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -245,21 +318,41 @@ function NoteEditor({ note, onShowInMindMap }: { note: Note; onShowInMindMap: ()
     }, 600);
   };
 
-  /** Link the note to a project, goal or task; its type follows from what it is linked to. */
-  const setLink = (l: NoteLink) => {
-    const type: NoteType = l.personId ? 'person' : l.taskId ? 'task' : l.projectId ? 'project' : l.goalId ? 'goal' : 'personal';
-    set({ projectId: l.projectId, goalId: l.goalId, taskId: l.taskId, personId: l.personId ?? null, type });
-  };
-  const link = (projectId: string | null, taskId: string | null) => {
-    const task = taskId ? tasks.find((t) => t.id === taskId) : undefined;
-    setLink(task ? { projectId: task.projectId ?? null, goalId: task.projectId ? null : task.goalId ?? null, taskId } : { projectId, goalId: null, taskId: null });
-  };
+  /** Link the note to any combination of projects, goals, tasks, people, and teams. */
+  const setLinks = (l: NoteLinks) => set(noteLinkPatch(l));
 
-  // Drop a project (from the sidebar) or a task onto the bar to link this note to it.
+  // Drop a project, goal, or task onto the bar to add it to this note's links without wiping existing links.
   const drop = useDropTarget({
     accept: ['project', 'task', 'goal'],
-    onDrop: (item) => (item.kind === 'project' ? link(item.id, null) : item.kind === 'goal' ? setLink({ projectId: null, goalId: item.id, taskId: null }) : link(draft.projectId, item.id)),
+    onDrop: (item) => {
+      const cur = getNoteLinks(draft);
+      if (item.kind === 'project') setLinks({ ...cur, projectIds: [...cur.projectIds, item.id] });
+      else if (item.kind === 'goal') setLinks({ ...cur, goalIds: [...cur.goalIds, item.id] });
+      else setLinks({ ...cur, taskIds: [...cur.taskIds, item.id] });
+    },
   });
+
+  const promoteChecklist = async () => {
+    const unchecked = draft.content
+      .split(/\r?\n/)
+      .map((l) => /^\s*-\s*\[\s\]\s+(.+)$/.exec(l)?.[1]?.trim())
+      .filter((x): x is string => !!x);
+    if (!unchecked.length) return;
+    const links = getNoteLinks(draft);
+    const createdIds: string[] = [];
+    for (const title of unchecked) {
+      const t = newTask({
+        title: title.slice(0, 200),
+        projectId: links.projectIds[0] ?? null,
+        goalId: links.projectIds.length ? null : links.goalIds[0] ?? null,
+        assigneeId: links.personIds[0] && links.personIds[0] !== team.meId ? links.personIds[0] : null,
+      });
+      await saveTask(t);
+      createdIds.push(t.id);
+    }
+    setLinks({ ...links, taskIds: [...links.taskIds, ...createdIds] });
+    toast(`Created ${createdIds.length} ${createdIds.length === 1 ? 'task' : 'tasks'} from checklist`, { tone: 'success' });
+  };
 
   const outgoingLinks = useMemo(
     () => parseNoteLinks(draft.content, entities).filter((l) => l.target !== null),
@@ -287,8 +380,26 @@ function NoteEditor({ note, onShowInMindMap }: { note: Note; onShowInMindMap: ()
           ← Notes
         </button>
         <span className="text-[0.7rem] text-muted-foreground">About</span>
-        <LinkPicker value={{ projectId: draft.projectId, goalId: draft.goalId ?? null, taskId: draft.taskId, personId: draft.personId ?? null }} onChange={setLink} />
+        <LinkPicker
+          value={{
+            projectId: draft.projectId,
+            goalId: draft.goalId ?? null,
+            taskId: draft.taskId,
+            personId: draft.personId ?? null,
+            projectIds: draft.projectIds,
+            goalIds: draft.goalIds,
+            taskIds: draft.taskIds,
+            personIds: draft.personIds,
+            teamUnitIds: draft.teamUnitIds,
+          }}
+          onChange={setLinks}
+        />
         <span className="ml-auto text-[0.68rem] text-muted-foreground">{saved ? 'Saved' : 'Saving…'}</span>
+        {/^\s*-\s*\[\s\]\s+\S/m.test(draft.content) && (
+          <Button variant="outline" size="sm" className="h-7 px-2 text-xs" onClick={() => void promoteChecklist()} title="Create tracked tasks from unchecked - [ ] items in this note">
+            <ListTodo className="size-3.5" /> Promote tasks
+          </Button>
+        )}
         {teamOn && <AskButton onAsk={(name, q) => set({ content: appendLine(latest.current.content, askLine(name, q)) })} />}
         <Button variant="ghost" size="icon-sm" onClick={() => set({ pinned: !draft.pinned })} aria-label={draft.pinned ? 'Unpin' : 'Pin'}>
           {draft.pinned ? <PinOff /> : <Pin />}

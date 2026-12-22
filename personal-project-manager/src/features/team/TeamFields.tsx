@@ -57,16 +57,46 @@ export function ProjectTeamFields({ project, onChange }: { project: Project; onC
         <span className="font-normal text-muted-foreground">Shows in team views and reports. Leave off to keep it personal.</span>
       </label>
       {t && (
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="Accountable owner">
-            <NativeSelect value={t.accountableId ?? ''} onChange={(v) => onChange({ team: { ...t, accountableId: v || null } })} placeholder="Nobody yet" options={opts} />
-          </Field>
-          <Field label="Consulted">
-            <MultiSelect label="People" options={opts} selected={t.consulted} onChange={(consulted) => onChange({ team: { ...t, consulted } })} />
-          </Field>
-          <Field label="Informed">
-            <MultiSelect label="People" options={opts} selected={t.informed} onChange={(informed) => onChange({ team: { ...t, informed } })} />
-          </Field>
+        <div className="space-y-3">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Field label="Accountable owner">
+              <NativeSelect value={t.accountableId ?? ''} onChange={(v) => onChange({ team: { ...t, accountableId: v || null } })} placeholder="Nobody yet" options={opts} />
+            </Field>
+            <Field label="Consulted">
+              <MultiSelect label="People" options={opts} selected={t.consulted} onChange={(consulted) => onChange({ team: { ...t, consulted } })} />
+            </Field>
+            <Field label="Informed">
+              <MultiSelect label="People" options={opts} selected={t.informed} onChange={(informed) => onChange({ team: { ...t, informed } })} />
+            </Field>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {team.units.length > 0 && (
+              <Field label="Assigned teams / units">
+                <MultiSelect
+                  label="Teams"
+                  options={team.units.map((u) => ({ value: u.id, label: u.name }))}
+                  selected={t.unitIds ?? []}
+                  onChange={(unitIds) => onChange({ team: { ...t, unitIds } })}
+                />
+              </Field>
+            )}
+            <Field label="Project team members">
+              <MultiSelect
+                label="Contributors"
+                options={opts}
+                selected={(t.members ?? []).map((m) => m.employee_id)}
+                onChange={(ids) => {
+                  const prev = new Map((t.members ?? []).map((m) => [m.employee_id, m]));
+                  onChange({
+                    team: {
+                      ...t,
+                      members: ids.map((employee_id) => prev.get(employee_id) ?? { employee_id }),
+                    },
+                  });
+                }}
+              />
+            </Field>
+          </div>
         </div>
       )}
     </div>

@@ -1,14 +1,11 @@
-/**
- * Inline wiki-links for Notes (`[[Goal]]`, `[[Project: Name]]`, `[[Task]]`, `[[Note]]`).
- * Stored as plain, portable Markdown so every backup and export preserves all mind-map connections.
- */
-import type { Goal, Note, Project, Task } from '@/types/models';
+import type { Goal, ID, Note, NoteType, Project, Task } from '@/types/models';
+import type { Person, TeamUnit } from '@/types/team';
 
-export type NoteEntityKind = 'goal' | 'project' | 'task' | 'note';
+export type NoteEntityKind = 'goal' | 'project' | 'task' | 'note' | 'person' | 'team';
 
 export interface NoteEntity {
   kind: NoteEntityKind;
-  id: string;
+  id: ID;
   label: string;
   color: string;
   subtitle?: string;
@@ -16,10 +13,70 @@ export interface NoteEntity {
 
 export interface ParsedNoteLink {
   raw: string;
-  query: string;
-  target: NoteEntity | null;
-  lineText: string;
   lineNumber: number;
+  lineText: string;
+  target: NoteEntity | null;
+}
+
+export interface NoteLinks {
+  projectIds: ID[];
+  goalIds: ID[];
+  taskIds: ID[];
+  personIds: ID[];
+  teamUnitIds: ID[];
+}
+
+function uniq(list: (ID | null | undefined)[]): ID[] {
+  const out: ID[] = [];
+  const seen = new Set<ID>();
+  for (const x of list) {
+    if (x && !seen.has(x)) {
+      seen.add(x);
+      out.push(x);
+    }
+  }
+  return out;
+}
+
+/** Read all links from a Note, seamlessly merging legacy scalar IDs and many-to-many arrays. */
+export function getNoteLinks(n: Pick<Note, 'projectId' | 'goalId' | 'taskId' | 'personId' | 'projectIds' | 'goalIds' | 'taskIds' | 'personIds' | 'teamUnitIds'>): NoteLinks {
+  return {
+    projectIds: uniq([n.projectId, ...(n.projectIds ?? [])]),
+    goalIds: uniq([n.goalId, ...(n.goalIds ?? [])]),
+    taskIds: uniq([n.taskId, ...(n.taskIds ?? [])]),
+    personIds: uniq([n.personId, ...(n.personIds ?? [])]),
+    teamUnitIds: uniq(n.teamUnitIds ?? []),
+  };
+}
+
+/** Build a backwards-compatible Note patch keeping both arrays and legacy scalar IDs in sync. */
+export function noteLinkPatch(links: NoteLinks): Partial<Note> {
+  const projectIds = uniq(links.projectIds);
+  const goalIds = uniq(links.goalIds);
+  const taskIds = uniq(links.taskIds);
+  const personIds = uniq(links.personIds);
+  const teamUnitIds = uniq(links.teamUnitIds);
+  const type: NoteType = taskIds.length
+    ? 'task'
+    : projectIds.length
+      ? 'project'
+      : goalIds.length
+        ? 'goal'
+        : personIds.length || teamUnitIds.length
+          ? 'person'
+          : 'personal';
+  return {
+    type,
+    projectId: projectIds[0] ?? null,
+    goalId: goalIds[0] ?? null,
+    taskId: taskIds[0] ?? null,
+    personId: personIds[0] ?? null,
+    projectIds,
+    goalIds,
+    taskIds,
+    personIds,
+    teamUnitIds,
+  };
 }
 
 const KIND_PREFIX: Record<NoteEntityKind, string> = {
@@ -27,84 +84,93 @@ const KIND_PREFIX: Record<NoteEntityKind, string> = {
   project: 'Project',
   task: 'Task',
   note: 'Note',
+  person: 'Person',
+  team: 'Team',
 };
 
-const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
+const WIKI_RE = /\[\[([^\[\]\r\n]{1,140})\]\]/g;
 
-export function buildNoteEntities(goals: Goal[], projects: Project[], tasks: Task[], notes: Note[]): NoteEntity[] {
-  const projColor = new Map(projects.map((p) => [p.id, p.color]));
-  const goalColor = new Map(goals.map((g) => [g.id, g.color]));
+export function buildNoteEntities(
+  goals: Goal[],
+  projects: Project[],
+  tasks: Task[],
+  notes: Note[],
+  people: Person[] = [],
+  teamUnits: TeamUnit[] = [],
+): NoteEntity[] {
+  const projectById = new Map(projects.map((p) => [p.id, p]));
   return [
-    ...goals.map((g): NoteEntity => ({ kind: 'goal', id: g.id, label: g.title, color: g.color, subtitle: g.category })),
-    ...projects.map((p): NoteEntity => ({ kind: 'project', id: p.id, label: p.name, color: p.color, subtitle: p.category })),
-    ...tasks.map((t): NoteEntity => ({
-      kind: 'task',
+    ...goals.map((g) => ({ kind: 'goal' as const, id: g.id, label: g.title, color: g.color, subtitle: g.category })),
+    ...projects.map((p) => ({ kind: 'project' as const, id: p.id, label: p.name, color: p.color, subtitle: p.category })),
+    ...tasks.map((t) => ({
+      kind: 'task' as const,
       id: t.id,
       label: t.title,
-      color: t.color ?? (t.projectId ? projColor.get(t.projectId) : undefined) ?? (t.goalId ? goalColor.get(t.goalId) : undefined) ?? '#5b5bd6',
-      subtitle: t.status === 'done' ? 'Done' : t.priority,
+      color: t.color ?? (t.projectId ? projectById.get(t.projectId)?.color : undefined) ?? '#5b5bd6',
+      subtitle: t.projectId ? projectById.get(t.projectId)?.name : undefined,
     })),
-    ...notes.map((n): NoteEntity => ({ kind: 'note', id: n.id, label: n.title || 'Untitled', color: '#8b8d98', subtitle: 'Note' })),
+    ...notes.map((n) => ({ kind: 'note' as const, id: n.id, label: n.title || 'Untitled note', color: '#d97706', subtitle: 'Note' })),
+    ...people.map((p) => ({ kind: 'person' as const, id: p.id, label: p.name, color: '#0ea5e9', subtitle: p.job_title || 'Person' })),
+    ...teamUnits.map((u) => ({ kind: 'team' as const, id: u.id, label: u.name, color: '#14b8a6', subtitle: 'Team' })),
   ];
 }
 
-export function formatWikiLink(entity: NoteEntity, allEntities: NoteEntity[]): string {
-  const sameName = allEntities.filter((e) => norm(e.label) === norm(entity.label));
-  if (sameName.length > 1) {
-    return `[[${KIND_PREFIX[entity.kind]}: ${entity.label}]]`;
-  }
-  return `[[${entity.label}]]`;
+export function formatWikiLink(entity: Pick<NoteEntity, 'kind' | 'label'>): string {
+  const cleanLabel = entity.label.replace(/[\[\]\r\n]/g, '').trim();
+  return `[[${KIND_PREFIX[entity.kind]}: ${cleanLabel}]]`;
 }
 
-export function resolveWikiTarget(rawInner: string, entities: NoteEntity[]): NoteEntity | null {
-  const trimmed = rawInner.trim();
+export function resolveWikiTarget(raw: string, entities: NoteEntity[]): NoteEntity | null {
+  const trimmed = raw.trim();
   if (!trimmed) return null;
-  const prefixMatch = /^(goal|project|task|note)\s*:\s*(.+)$/i.exec(trimmed);
-  const wantKind = prefixMatch ? (prefixMatch[1].toLowerCase() as NoteEntityKind) : null;
-  const query = norm(prefixMatch ? prefixMatch[2] : trimmed);
-  if (!query) return null;
-  const pool = wantKind ? entities.filter((e) => e.kind === wantKind) : entities;
+  let kindFilter: NoteEntityKind | null = null;
+  let query = trimmed;
+  const m = /^(goal|project|task|note|person|team)\s*:\s*(.+)$/i.exec(trimmed);
+  if (m) {
+    kindFilter = m[1].toLowerCase() as NoteEntityKind;
+    query = m[2].trim();
+  }
+  const q = query.toLowerCase();
+  const pool = kindFilter ? entities.filter((e) => e.kind === kindFilter) : entities;
   return (
-    pool.find((e) => norm(e.label) === query) ??
-    pool.find((e) => norm(e.label).startsWith(query)) ??
-    pool.find((e) => norm(e.label).includes(query)) ??
+    pool.find((e) => e.label.toLowerCase() === q) ??
+    pool.find((e) => e.label.toLowerCase().startsWith(q)) ??
+    pool.find((e) => e.label.toLowerCase().includes(q)) ??
     null
   );
 }
 
-/** Parse all `[[...]]` links line-by-line (skipping fenced code blocks and base64 image lines). */
+/** Extract every `[[...]]` link in a Markdown note along with its 1-based line number and line text. */
 export function parseNoteLinks(content: string, entities: NoteEntity[]): ParsedNoteLink[] {
   if (!content.includes('[[')) return [];
-  const out: ParsedNoteLink[] = [];
   const lines = content.split(/\r?\n/);
-  let inFence = false;
+  const out: ParsedNoteLink[] = [];
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    if (/^\s*```/.test(line)) {
-      inFence = !inFence;
-      continue;
-    }
-    if (inFence || (line.length > 2000 && line.includes('data:image/'))) continue;
     if (!line.includes('[[')) continue;
-    const re = /\[\[([^\[\]\r\n]{1,140})\]\]/g;
+    WIKI_RE.lastIndex = 0;
     let m: RegExpExecArray | null;
-    while ((m = re.exec(line)) !== null) {
-      const inner = m[1].trim();
-      if (!inner) continue;
+    while ((m = WIKI_RE.exec(line)) !== null) {
+      const raw = m[1];
       out.push({
-        raw: m[0],
-        query: inner,
-        target: resolveWikiTarget(inner, entities),
-        lineText: line.replace(/^\s*[-*+]\s*(\[[ xX]\]\s*)?/, '').trim(),
+        raw,
         lineNumber: i + 1,
+        lineText: line.trim(),
+        target: resolveWikiTarget(raw, entities),
       });
     }
   }
   return out;
 }
 
-const escHtml = (s: string) =>
-  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+function escHtml(s: string): string {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 const SKIP_TAGS = new Set(['CODE', 'PRE', 'A', 'SCRIPT', 'STYLE']);
 
@@ -128,7 +194,11 @@ export function renderWikiLinksInHtml(html: string, entities: NoteEntity[]): str
             ? `#/projects/${encodeURIComponent(target.id)}`
             : target.kind === 'note'
               ? `#/notes/${encodeURIComponent(target.id)}`
-              : `#/tasks`;
+              : target.kind === 'person'
+                ? `#/team/${encodeURIComponent(target.id)}`
+                : target.kind === 'team'
+                  ? `#/team`
+                  : `#/tasks`;
       return `<a href="${href}" class="orbit-wikilink" data-orbit-kind="${target.kind}" data-orbit-id="${escHtml(target.id)}"><span class="orbit-wikilink-dot" data-kind="${target.kind}"></span>${escHtml(target.label)}</a>`;
     });
   };

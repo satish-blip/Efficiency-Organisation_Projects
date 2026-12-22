@@ -2,6 +2,9 @@ import { useMemo, useState, type Ref } from 'react';
 import { Folder, Hash } from 'lucide-react';
 import { ProjectDot } from '@/components/common/badges';
 import { useWorkspace } from '@/hooks/useData';
+import { useTeam } from '@/hooks/useTeam';
+import { useSettings } from '@/store/settings';
+import { personSlug } from '@/lib/team';
 import { projectSlug } from '@/lib/quickParse';
 import { cn } from '@/lib/utils';
 
@@ -10,7 +13,7 @@ interface Suggestion {
   insert: string;
   label: string;
   color?: string;
-  kind: '@' | '#';
+  kind: '@' | '#' | '+';
 }
 
 /**
@@ -40,18 +43,28 @@ export function SmartTaskInput({
   ariaLabel?: string;
 }) {
   const { projects, goals, tags } = useWorkspace();
+  const teamOn = useSettings((s) => s.teamMode);
+  const team = useTeam();
   const [caret, setCaret] = useState(0);
   // -1 until the arrow keys pick a suggestion: Enter only takes a suggestion that was picked.
   const [active, setActive] = useState(-1);
   const [dismissed, setDismissed] = useState<string | null>(null);
 
   const token = useMemo(() => {
-    const m = /(^|\s)([@#])([\p{L}\p{N}_/-]*)$/u.exec(value.slice(0, caret));
-    return m ? { kind: m[2] as '@' | '#', query: m[3].toLowerCase(), start: caret - m[3].length - 1 } : null;
+    const m = /(^|\s)([@#+])([\p{L}\p{N}_/-]*)$/u.exec(value.slice(0, caret));
+    return m ? { kind: m[2] as '@' | '#' | '+', query: m[3].toLowerCase(), start: caret - m[3].length - 1 } : null;
   }, [value, caret]);
 
   const suggestions: Suggestion[] = useMemo(() => {
     if (!token || dismissed === `${token.start}`) return [];
+    if (token.kind === '+') {
+      if (!teamOn) return [];
+      return team.people
+        .map((p) => ({ p, slug: personSlug(p.name) }))
+        .filter(({ p, slug }) => !token.query || slug.includes(token.query) || p.name.toLowerCase().includes(token.query))
+        .slice(0, 6)
+        .map(({ p, slug }) => ({ key: p.id, insert: `+${slug}`, label: p.name, color: '#0ea5e9', kind: '+' as const }));
+    }
     if (token.kind === '@') {
       const open = projects.filter((p) => p.status !== 'completed' && p.status !== 'cancelled');
       return open
@@ -72,7 +85,7 @@ export function SmartTaskInput({
       .filter((t) => !token.query || t.includes(token.query))
       .slice(0, 6)
       .map((t) => ({ key: t, insert: `#${t}`, label: t, kind: '#' as const }));
-  }, [token, dismissed, projects, goals, tags]);
+  }, [token, dismissed, projects, goals, tags, teamOn, team.people]);
 
   const accept = (s: Suggestion, el: HTMLTextAreaElement | null) => {
     if (!token) return;

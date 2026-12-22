@@ -17,6 +17,8 @@ import {
   Search,
   Target,
   UnfoldHorizontal,
+  User,
+  Users,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -27,6 +29,8 @@ import { Segmented } from '@/components/ui/tabs';
 import { EmptyState } from '@/components/ui/empty';
 import { FullscreenWrap } from '@/components/common/FullscreenWrap';
 import { useWorkspace } from '@/hooks/useData';
+import { useTeam } from '@/hooks/useTeam';
+import { useSettings } from '@/store/settings';
 import { navigate } from '@/hooks/useRoute';
 import { openTask } from '@/store/ui';
 import { buildNoteEntities, type NoteEntityKind } from '@/lib/noteLinks';
@@ -79,6 +83,8 @@ function PriorityGlyph({ priority, color }: { priority: Priority; color: string 
  */
 export function MindMapView({ focusKey, onOpenNote }: { focusKey?: string | null; onOpenNote?: (id: string) => void }) {
   const { notes, goals, projects, tasks, progress } = useWorkspace();
+  const teamOn = useSettings((s) => s.teamMode);
+  const team = useTeam();
 
   const [search, setSearch] = useState('');
   const [layoutMode, setLayoutMode] = useState<MindMapLayoutMode>('balanced');
@@ -90,6 +96,8 @@ export function MindMapView({ focusKey, onOpenNote }: { focusKey?: string | null
     project: true,
     task: true,
     note: true,
+    person: true,
+    team: true,
   });
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const [selected, setSelected] = useState<string | null>(focusKey ?? null);
@@ -108,7 +116,10 @@ export function MindMapView({ focusKey, onOpenNote }: { focusKey?: string | null
   const dragIslandRef = useRef<{ id: string; ox: number; oy: number; sx: number; sy: number } | null>(null);
   const didInitialFitRef = useRef(false);
 
-  const entities = useMemo(() => buildNoteEntities(goals, projects, tasks, notes), [goals, projects, tasks, notes]);
+  const entities = useMemo(
+    () => buildNoteEntities(goals, projects, tasks, notes, teamOn ? team.people : [], teamOn ? team.units : []),
+    [goals, projects, tasks, notes, teamOn, team.people, team.units],
+  );
 
   const { islands, nodes, edges, canvasW, canvasH } = useMemo(
     () =>
@@ -117,6 +128,8 @@ export function MindMapView({ focusKey, onOpenNote }: { focusKey?: string | null
         projects,
         tasks,
         notes,
+        people: teamOn ? team.people : [],
+        teamUnits: teamOn ? team.units : [],
         entities,
         progress,
         layout: layoutMode,
@@ -127,7 +140,7 @@ export function MindMapView({ focusKey, onOpenNote }: { focusKey?: string | null
         collapsed,
         goalFilterId: goalFilterId || null,
       }),
-    [goals, projects, tasks, notes, entities, progress, layoutMode, showKinds, onlyConnected, showHierarchy, search, collapsed, goalFilterId],
+    [goals, projects, tasks, notes, teamOn, team.people, team.units, entities, progress, layoutMode, showKinds, onlyConnected, showHierarchy, search, collapsed, goalFilterId],
   );
 
   const nodeMap = useMemo(() => new Map(nodes.map((n) => [n.key, n])), [nodes]);
@@ -290,6 +303,8 @@ export function MindMapView({ focusKey, onOpenNote }: { focusKey?: string | null
     if (n.kind === 'goal') navigate('goals', n.id);
     else if (n.kind === 'project') navigate('projects', n.id);
     else if (n.kind === 'task') openTask(n.id);
+    else if (n.kind === 'person') navigate('team', n.id);
+    else if (n.kind === 'team') navigate('team');
     else if (n.kind === 'note') {
       onOpenNote?.(n.id);
       navigate('notes', n.id);
@@ -457,7 +472,7 @@ export function MindMapView({ focusKey, onOpenNote }: { focusKey?: string | null
             )}
 
             <div className="flex flex-wrap items-center gap-1">
-              {(['goal', 'project', 'task', 'note'] as NoteEntityKind[]).map((k) => (
+              {((teamOn ? ['goal', 'project', 'task', 'note', 'person', 'team'] : ['goal', 'project', 'task', 'note']) as NoteEntityKind[]).map((k) => (
                 <button
                   key={k}
                   type="button"
@@ -473,7 +488,9 @@ export function MindMapView({ focusKey, onOpenNote }: { focusKey?: string | null
                   {k === 'project' && <Folder className="size-3" />}
                   {k === 'task' && <CheckSquare className="size-3" />}
                   {k === 'note' && <FileText className="size-3" />}
-                  {k}s
+                  {k === 'person' && <User className="size-3" />}
+                  {k === 'team' && <Users className="size-3" />}
+                  {k === 'person' ? 'People' : `${k}s`}
                 </button>
               ))}
             </div>
@@ -782,6 +799,23 @@ export function MindMapView({ focusKey, onOpenNote }: { focusKey?: string | null
                               {n.subtitle}
                             </span>
                           )}
+                        </div>
+                      )}
+
+                      {/* PERSON / TEAM: Sky & Teal Pill Cards */}
+                      {(n.kind === 'person' || n.kind === 'team') && (
+                        <div
+                          className={cn(
+                            'relative flex h-full w-full flex-col justify-center rounded-xl border-2 bg-card px-3 py-2 text-left shadow-xs transition-shadow hover:shadow-[var(--shadow-soft)] cursor-grab active:cursor-grabbing',
+                            isSel && 'ring-2 ring-sky-500 ring-offset-1 ring-offset-card',
+                          )}
+                          style={{ borderColor: n.color }}
+                        >
+                          <div className="flex items-center gap-1.5">
+                            {n.kind === 'person' ? <User className="size-3.5 shrink-0 text-sky-600" /> : <Users className="size-3.5 shrink-0 text-teal-600" />}
+                            <span className="truncate text-xs font-semibold text-foreground">{n.label}</span>
+                          </div>
+                          {n.subtitle && <span className="mt-0.5 truncate pl-5 text-[0.62rem] text-muted-foreground">{n.subtitle}</span>}
                         </div>
                       )}
 

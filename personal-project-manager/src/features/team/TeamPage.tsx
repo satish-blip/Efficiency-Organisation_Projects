@@ -141,7 +141,7 @@ export function TeamPage() {
         <GetStarted onAdd={() => setEditing(newPerson())} />
       ) : (
         <>
-          <div className="mb-4">
+          <div className="mb-4 no-print">
             <Segmented value={tab} onChange={setTab} options={TABS} className="max-sm:hidden" />
             <NativeSelect aria-label="Team section" className="w-full sm:hidden" value={tab} onChange={setTab} options={TABS} />
           </div>

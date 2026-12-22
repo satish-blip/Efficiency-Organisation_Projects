@@ -51,6 +51,9 @@ import { toast } from '@/store/toast';
 import { useMinimalisticMode } from '@/lib/minimalMode';
 import { MyTeamStrip } from '@/features/team/MyTeamStrip';
 import { WellnessStrip } from '@/features/wellness/WellnessStrip';
+import { useSettings } from '@/store/settings';
+import { useTeam } from '@/hooks/useTeam';
+import { responsibleId } from '@/lib/team';
 import type { ProjectCategory, Task } from '@/types/models';
 
 const HOUR_PX = 64;
@@ -114,9 +117,12 @@ function layout(items: { task: Task; start: number; length: number }[]): Placed[
  */
 export function MyDayPage() {
   const { tasks, projectById } = useWorkspace();
+  const teamMode = useSettings((s) => s.teamMode);
+  const team = useTeam();
   const [minimal] = useMinimalisticMode();
   const [day, setDay] = useState(() => toISODate(new Date()));
   const [trayTab, setTrayTab] = usePersistentState<'day' | 'all'>('myday-tray', 'day');
+  const [scope, setScope] = usePersistentState<'mine' | 'team'>('myday-scope', 'mine');
   const [trayOrder, setTrayOrder] = usePersistentState<string[]>('myday-tray-order', []);
   const [trayOverId, setTrayOverId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
@@ -145,8 +151,30 @@ export function MyDayPage() {
   const scheduled = useMemo(() => tasks.filter((t) => t.scheduledAt?.startsWith(day)), [tasks, day]);
   const placed = useMemo(() => layout(scheduled.map((t) => ({ task: t, start: clampStart(minutesOf(t.scheduledAt!), lengthOf(t)), length: lengthOf(t) }))), [scheduled]);
 
+  const rolloverTasks = useMemo(
+    () => (today ? tasks.filter((t) => t.status !== 'done' && t.scheduledAt && t.scheduledAt.slice(0, 10) < day) : []),
+    [tasks, today, day],
+  );
+  const dayMeetings = useMemo(
+    () => (teamMode ? team.meetings.filter((m) => m.date === day) : []),
+    [teamMode, team.meetings, day],
+  );
+  const rollOverAll = async () => {
+    for (const t of rolloverTasks) {
+      await updateTask(t.id, { scheduledAt: null, dueDate: t.dueDate && t.dueDate < day ? day : t.dueDate });
+    }
+    toast(`Rolled over ${rolloverTasks.length} unfinished ${rolloverTasks.length === 1 ? 'task' : 'tasks'} to today`, { tone: 'success' });
+  };
+
   const tray = useMemo(() => {
-    const open = tasks.filter((t) => t.status !== 'done' && !t.scheduledAt?.startsWith(day));
+    const open = tasks.filter((t) => {
+      if (t.status === 'done' || t.scheduledAt?.startsWith(day)) return false;
+      if (teamMode && scope === 'mine') {
+        const resp = responsibleId(t, projectById, team.meId);
+        if (resp && team.meId && resp !== team.meId) return false;
+      }
+      return true;
+    });
     const q = query.trim().toLowerCase();
     const list =
       trayTab === 'day'
@@ -163,7 +191,7 @@ export function MyDayPage() {
         return PRIORITY_RANK[b.priority] - PRIORITY_RANK[a.priority] || (a.dueDate ?? '9').localeCompare(b.dueDate ?? '9');
       })
       .slice(0, trayTab === 'all' ? 40 : 100);
-  }, [tasks, day, today, trayTab, query, trayOrder]);
+  }, [tasks, day, today, trayTab, query, trayOrder, teamMode, scope, projectById, team.meId]);
 
   const reorderTray = (fromId: string, toId: string) => {
     if (fromId === toId) return;
@@ -304,6 +332,30 @@ export function MyDayPage() {
 
       <MyTeamStrip />
       <WellnessStrip />
+      {rolloverTasks.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs">
+          <span>
+            <strong>{rolloverTasks.length}</strong> unfinished {rolloverTasks.length === 1 ? 'task' : 'tasks'} still scheduled on earlier days.
+          </span>
+          <Button size="sm" variant="outline" onClick={() => void rollOverAll()}>
+            Roll over to today
+          </Button>
+        </div>
+      )}
+      {dayMeetings.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border bg-card px-3 py-2 text-xs">
+          <span className="font-medium text-muted-foreground">Meetings on {today ? 'today' : format(date, 'd MMM')}:</span>
+          {dayMeetings.map((m) => (
+            <button
+              key={m.id}
+              onClick={() => navigate('team')}
+              className="rounded-md bg-muted px-2 py-0.5 font-medium hover:bg-accent cursor-pointer"
+            >
+              {m.title}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="mb-3 lg:hidden">
         <Segmented<'schedule' | 'tray'>
           value={phonePanel}
@@ -318,7 +370,20 @@ export function MyDayPage() {
         {/* Tray: beside the day on wide screens; on phones it is the "To place" tab. */}
         <Card data-tray="true" className={cn('flex max-h-[75dvh] flex-col overflow-hidden lg:order-1 lg:flex lg:h-[calc(100dvh-170px)] lg:max-h-none', phonePanel !== 'tray' && 'hidden', drag?.overTray && 'ring-2 ring-primary/50')}>
           <div className="space-y-2 border-b p-3" data-tray="true">
-            <p className="text-xs font-semibold">Not scheduled yet</p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold">Not scheduled yet</p>
+              {teamMode && (
+                <Segmented<'mine' | 'team'>
+                  size="sm"
+                  value={scope}
+                  onChange={setScope}
+                  options={[
+                    { value: 'mine', label: 'My work' },
+                    { value: 'team', label: 'My team' },
+                  ]}
+                />
+              )}
+            </div>
             <Segmented
               size="sm"
               value={trayTab}

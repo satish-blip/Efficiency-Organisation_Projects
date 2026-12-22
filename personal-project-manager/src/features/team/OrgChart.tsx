@@ -61,7 +61,7 @@ export function OrgChart({ team, onAdd }: { team: TeamData; onAdd: (managerId: s
   }, [tasks, projects, projectById, team.people, team.meId, today]);
   const rollup = (id: string) => {
     let open = 0, overdue = 0, size = 0;
-    for (const x of subtreeIds(id, team.people)) {
+    for (const x of subtreeIds(id, team.people, team.lines)) {
       if (x === id) continue;
       size++;
       open += own.get(x)?.open ?? 0;

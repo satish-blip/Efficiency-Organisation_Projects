@@ -23,7 +23,7 @@ const NAV_DROPS: Partial<Record<NavItem['name'], (item: DragItem) => void>> = {
 };
 
 /** Minimalistic Mode keeps these views in sight; the rest sit under "More views". */
-const CORE = new Set(['dashboard', 'today', 'tasks', 'projects', 'team']);
+const CORE = new Set(['dashboard', 'today', 'tasks', 'projects', 'goals', 'notes', 'team']);
 /** Shown at the foot of the sidebar, not in the main list. */
 const FOOT = new Set(['settings', 'help']);
 

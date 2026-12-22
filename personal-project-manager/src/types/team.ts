@@ -21,6 +21,8 @@ export interface Person {
   skills: string[];
   responsibilities: string;
   notes: string;
+  /** Weekly available capacity in hours for workload/utilization reports (default 40). */
+  weeklyCapacityHours?: number;
 }
 
 export const RELATIONSHIPS = { dotted: 'Dotted line', functional: 'Functional', project: 'Project' } as const;
@@ -50,6 +52,8 @@ export interface Feedback {
   follow_up_actions: string;
   follow_up_status: FollowUpStatus;
   project_id: ID | null;
+  /** Optional goal link. */
+  goal_id?: ID | null;
   /** SS task made from the follow-up action (SS only). */
   taskId?: ID | null;
 }
@@ -72,6 +76,8 @@ export interface Meeting {
   meeting_type: MeetingType;
   title: string;
   project_id: ID | null;
+  /** Optional goal link. */
+  goal_id?: ID | null;
   attendee_ids: ID[];
   notes: string;
   decisions: string;
@@ -91,6 +97,8 @@ export interface ProjectTeam {
   accountableId: ID | null;
   consulted: ID[];
   informed: ID[];
+  /** Team units (departments/squads) assigned to this project. */
+  unitIds?: ID[];
   /** Team OS fields kept so the project goes back to Team OS unchanged. */
   client?: string;
   members?: { employee_id: ID; role?: string; allocation_pct?: number }[];

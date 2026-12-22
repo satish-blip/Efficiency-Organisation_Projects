@@ -25,7 +25,7 @@ export function newProject(partial: Partial<Project> = {}): Project {
     description: '',
     category,
     priority: 'medium',
-    status: 'not_started',
+    status: 'active',
     owner: getSettings().ownerName,
     startDate: toISODate(new Date()),
     endDate: null,
@@ -44,6 +44,8 @@ export function newProject(partial: Partial<Project> = {}): Project {
 /** A completed project with a hand-set progress figure is 100% (auto progress already reads 100). */
 function normaliseProject<T extends Partial<Project>>(p: T): T {
   let next = p.status === 'completed' && p.progressMode === 'manual' ? { ...p, progress: 100 } : p;
+  if (next.status === 'completed' && !next.completedAt) next = { ...next, completedAt: nowISO() };
+  else if (next.status && next.status !== 'completed' && next.completedAt) next = { ...next, completedAt: null };
   // An end before the start can't be drawn: the end moves up to the start.
   if (next.startDate && next.endDate && next.startDate > next.endDate) next = { ...next, endDate: next.startDate };
   return next;
@@ -123,14 +125,16 @@ export interface ProjectDeletion {
 /** Delete a project. Its tasks are kept as unassigned unless `withTasks` is set. Returns what Undo needs. */
 export async function deleteProject(id: ID, withTasks = false): Promise<ProjectDeletion | null> {
   let snapshot: ProjectDeletion | null = null;
-  await db.transaction('rw', [db.projects, db.tasks, db.goals, db.notes, db.timeEntries], async () => {
+  await db.transaction('rw', [db.projects, db.tasks, db.goals, db.notes, db.timeEntries, db.feedback, db.meetings], async () => {
     const project = await db.projects.get(id);
     if (!project) return;
     const tasks = await db.tasks.where('projectId').equals(id).toArray();
     const goals = await db.goals.where('projectIds').equals(id).toArray();
-    const notes = await db.notes.where('projectId').equals(id).toArray();
+    const notes = (await db.notes.toArray()).filter((n) => n.projectId === id || n.projectIds?.includes(id));
     const timeEntries = await db.timeEntries.where('projectId').equals(id).toArray();
     const dependents = (await db.projects.toArray()).filter((p) => p.dependsOn?.includes(id));
+    const fb = await db.feedback.where('project_id').equals(id).toArray();
+    const mt = await db.meetings.where('project_id').equals(id).toArray();
     snapshot = { project, tasks, goals, notes, timeEntries, dependents };
     if (withTasks) {
       await db.tasks.bulkDelete(tasks.map((t) => t.id));
@@ -139,9 +143,16 @@ export async function deleteProject(id: ID, withTasks = false): Promise<ProjectD
     }
     await db.goals.bulkPut(goals.map((g) => ({ ...g, projectIds: g.projectIds.filter((x) => x !== id) })));
     // A project note without its project becomes a personal note (a task note stays with its task).
-    await db.notes.bulkPut(notes.map((n) => ({ ...n, projectId: null, type: n.type === 'project' ? 'personal' : n.type })));
+    await db.notes.bulkPut(
+      notes.map((n) => {
+        const nextPids = (n.projectIds ?? []).filter((x) => x !== id);
+        return { ...n, projectId: nextPids[0] ?? null, projectIds: nextPids, type: n.type === 'project' && !nextPids.length ? 'personal' : n.type };
+      }),
+    );
     await db.timeEntries.bulkPut(timeEntries.map((e) => ({ ...e, projectId: null })));
     await db.projects.bulkPut(dependents.map((p) => ({ ...p, dependsOn: p.dependsOn!.filter((x) => x !== id) })));
+    if (fb.length) await db.feedback.bulkPut(fb.map((f) => ({ ...f, project_id: null })));
+    if (mt.length) await db.meetings.bulkPut(mt.map((m) => ({ ...m, project_id: null })));
     await db.projects.delete(id);
   });
   const snap = snapshot as ProjectDeletion | null;
@@ -188,7 +199,7 @@ export function newTask(partial: Partial<Task> = {}): Task {
     dependencies: [],
     notes: '',
     tags: [],
-    estimatedHours: 1,
+    estimatedHours: 0,
     actualHours: 0,
     attachments: [],
     progress: 0,
@@ -259,8 +270,14 @@ function nextOccurrence(task: Task): Task | null {
     id: uid(),
     status: 'todo',
     progress: 0,
+    progressCurrent: null,
+    progressTarget: null,
     actualHours: 0,
     completedAt: null,
+    scheduledAt: null,
+    scheduledMinutes: null,
+    reminderAt: null,
+    subtasks: task.subtasks?.map((s) => ({ ...s, done: false })),
     startDate: shift(task.startDate),
     dueDate: due,
     attachments: [],
@@ -475,7 +492,16 @@ export async function deleteTasks(ids: ID[]): Promise<void> {
     const set = new Set(ids);
     const dependents = await db.tasks.filter((t) => t.dependencies.some((d) => set.has(d))).toArray();
     await db.tasks.bulkPut(dependents.map((t) => ({ ...t, dependencies: t.dependencies.filter((d) => !set.has(d)) })));
-    await db.notes.where('taskId').anyOf(ids).modify({ taskId: null });
+    const affectedNotes = (await db.notes.toArray()).filter((n) => (n.taskId && set.has(n.taskId)) || n.taskIds?.some((x) => set.has(x)));
+    if (affectedNotes.length) {
+      await db.notes.bulkPut(
+        affectedNotes.map((n) => {
+          const nextTids = (n.taskIds ?? []).filter((x) => !set.has(x));
+          const nextTaskId = nextTids[0] ?? null;
+          return { ...n, taskId: nextTaskId, taskIds: nextTids, type: n.type === 'task' && !nextTaskId ? 'personal' : n.type };
+        }),
+      );
+    }
     await db.timeEntries.where('taskId').anyOf(ids).modify({ taskId: null });
   });
   if (deleted.length) {
@@ -557,7 +583,20 @@ export async function reorderGoals(orderedIds: ID[]): Promise<void> {
 
 export async function deleteGoal(id: ID): Promise<void> {
   const before = await db.goals.get(id);
-  await db.goals.delete(id);
+  await db.transaction('rw', [db.goals, db.tasks, db.notes], async () => {
+    await db.goals.delete(id);
+    const gTasks = (await db.tasks.toArray()).filter((t) => t.goalId === id);
+    if (gTasks.length) await db.tasks.bulkPut(gTasks.map((t) => ({ ...t, goalId: null })));
+    const gNotes = (await db.notes.toArray()).filter((n) => n.goalId === id || n.goalIds?.includes(id));
+    if (gNotes.length) {
+      await db.notes.bulkPut(
+        gNotes.map((n) => {
+          const nextGids = (n.goalIds ?? []).filter((x) => x !== id);
+          return { ...n, goalId: nextGids[0] ?? null, goalIds: nextGids, type: n.type === 'goal' && !nextGids.length ? 'personal' : n.type };
+        }),
+      );
+    }
+  });
   if (before) {
     recordHistory({
       label: `delete goal “${before.title}”`,
@@ -591,11 +630,35 @@ export function newNote(partial: Partial<Note> = {}): Note {
 }
 
 export async function saveNote(n: Note): Promise<void> {
-  await db.notes.put({ ...n, updatedAt: nowISO() });
+  const before = await db.notes.get(n.id);
+  const next = { ...n, updatedAt: nowISO() };
+  await db.notes.put(next);
+  recordHistory({
+    label: before ? `edit note “${next.title}”` : `create note “${next.title}”`,
+    undo: async () => {
+      if (before) await db.notes.put(before);
+      else await db.notes.delete(next.id);
+    },
+    redo: async () => {
+      await db.notes.put(next);
+    },
+  });
 }
 
 export async function deleteNote(id: ID): Promise<void> {
+  const before = await db.notes.get(id);
   await db.notes.delete(id);
+  if (before) {
+    recordHistory({
+      label: `delete note “${before.title}”`,
+      undo: async () => {
+        await db.notes.put(before);
+      },
+      redo: async () => {
+        await db.notes.delete(before.id);
+      },
+    });
+  }
 }
 
 /* -------------------------------------------------------------------------- Time entries */

@@ -26,7 +26,7 @@ const STYLE: Record<RaciRole, string> = {
 function withRole(t: Task, personId: string, role: RaciRole | '', meId: string | null): Task {
   const raci = { accountableId: t.raci?.accountableId ?? null, consulted: (t.raci?.consulted ?? []).filter((x) => x !== personId), informed: (t.raci?.informed ?? []).filter((x) => x !== personId) };
   let assigneeId = t.assigneeId ?? null;
-  if (assigneeId === personId || (!assigneeId && personId === meId)) assigneeId = null;
+  if (assigneeId === personId) assigneeId = null;
   if (raci.accountableId === personId) raci.accountableId = null;
   if (role === 'R') assigneeId = personId === meId ? null : personId;
   if (role === 'A') raci.accountableId = personId;
@@ -56,7 +56,7 @@ export function ProjectRaci({ project }: { project: Project }) {
     }
     return [...s].filter((id) => team.personById.has(id)).sort((a, b) => team.nameOf(a).localeCompare(team.nameOf(b)));
   }, [own, pt, extra, team]);
-  const gaps = raciGaps(project, tasks);
+  const gaps = raciGaps(project, tasks, team.meId);
   const noA = own.filter((t) => !t.raci?.accountableId && !pt.accountableId).length;
 
   const projectRole = (id: string): RaciRole | '' => (pt.accountableId === id ? 'A' : pt.consulted.includes(id) ? 'C' : pt.informed.includes(id) ? 'I' : '');

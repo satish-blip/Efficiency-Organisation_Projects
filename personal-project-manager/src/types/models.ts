@@ -98,6 +98,8 @@ export interface Project {
   reminderAt?: string | null;
   /** Team mode: set when this is a team project (accountability, Team OS fields). */
   team?: ProjectTeam | null;
+  /** Actual timestamp when the project was marked completed. */
+  completedAt?: ISODateTime | null;
   createdAt: ISODateTime;
   updatedAt: ISODateTime;
 }
@@ -171,6 +173,8 @@ export interface Task {
   teamosStatus?: string | null;
   /** Optional custom colour override (inherits from project/goal category when unset). */
   color?: string | null;
+  /** Inline checklist subtasks that auto-sync task progress. */
+  subtasks?: { id: ID; title: string; done: boolean }[];
   /** Sort order inside a Kanban column. */
   order: number;
   completedAt: ISODateTime | null;
@@ -203,11 +207,17 @@ export interface Note {
   content: string;
   type: NoteType;
   projectId: ID | null;
-  /** A note about a goal (no project). */
+  /** A note about a goal (primary link). */
   goalId?: ID | null;
-  /** A note about a person on the team (Team mode). */
+  /** A note about a person on the team (primary link). */
   personId?: ID | null;
   taskId: ID | null;
+  /** Many-to-many links: a note can connect to any combination of projects, goals, tasks, people, and teams. */
+  projectIds?: ID[];
+  goalIds?: ID[];
+  taskIds?: ID[];
+  personIds?: ID[];
+  teamUnitIds?: ID[];
   tags: string[];
   pinned: boolean;
   createdAt: ISODateTime;

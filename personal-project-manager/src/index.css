@@ -179,10 +179,20 @@
 .fc-theme-standard td, .fc-theme-standard th { border-color: var(--border); }
 
 @media print {
+  :root, .dark {
+    color-scheme: light !important;
+    --background: #ffffff !important;
+    --card: #ffffff !important;
+    --popover: #ffffff !important;
+    --foreground: #111827 !important;
+    --muted-foreground: #4b5563 !important;
+    --border: #d1d5db !important;
+  }
   aside, header, .no-print { display: none !important; }
   main { padding: 0 !important; overflow: visible !important; }
-  body { background: white; color: black; }
+  body { background: #ffffff !important; color: #111827 !important; }
   .print-card { break-inside: avoid; box-shadow: none !important; }
+  .max-h-80, .max-h-96, .overflow-y-auto { max-height: none !important; overflow: visible !important; }
 }
 
 /* FullCalendar toolbar buttons in the SS style. */

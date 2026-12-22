@@ -12,6 +12,9 @@ import { MultiSelect } from '@/components/common/MultiSelect';
 import { DurationPicker } from '@/components/common/DurationPicker';
 import { ProgressControl } from '@/components/common/ProgressControl';
 import { formatProgressFraction } from '@/lib/progressInput';
+import { buildNoteEntities, getNoteLinks, parseNoteLinks, type NoteEntityKind } from '@/lib/noteLinks';
+import { useTeam } from '@/hooks/useTeam';
+import { useSettings } from '@/store/settings';
 import { useWorkspace } from '@/hooks/useData';
 import { openTask, uiStore, useUI } from '@/store/ui';
 import { db } from '@/db/database';
@@ -68,6 +71,39 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
   // Every task opens short (title, description, the four fields that matter), so a quick fix is a
   // couple of clicks. The "More details" line says what is tucked away behind it.
   const [showDetails, setShowDetails] = useState(false);
+  const [subtaskDraft, setSubtaskDraft] = useState('');
+  const teamOn = useSettings((s) => s.teamMode);
+  const team = useTeam();
+  const noteEntities = useMemo(
+    () => buildNoteEntities(goals, projects, tasks, notes, teamOn ? team.people : [], teamOn ? team.units : []),
+    [goals, projects, tasks, notes, teamOn, team.people, team.units],
+  );
+  const openEntityLink = (kind: NoteEntityKind, targetId: string) => {
+    onClose();
+    if (kind === 'goal') navigate('goals', targetId);
+    else if (kind === 'project') navigate('projects', targetId);
+    else if (kind === 'note') navigate('notes', targetId);
+    else if (kind === 'task') openTask(targetId);
+    else if (kind === 'person') navigate('team', targetId);
+    else if (kind === 'team') navigate('team');
+  };
+  const setSubtasks = (nextList: NonNullable<Task['subtasks']>) => {
+    const total = nextList.length;
+    const done = nextList.filter((s) => s.done).length;
+    set({
+      subtasks: nextList,
+      ...(total > 0
+        ? { progress: Math.round((done / total) * 100), progressCurrent: done, progressTarget: total }
+        : { progressCurrent: null, progressTarget: null }),
+    });
+  };
+  const addSubtask = () => {
+    const t = subtaskDraft.trim();
+    if (!t) return;
+    if (!draft) return;
+    setSubtasks([...(draft.subtasks ?? []), { id: uid(), title: t, done: false }]);
+    setSubtaskDraft('');
+  };
   const [blocks, setBlocks] = useState<string[]>(() => (id ? tasks.filter((t) => t.dependencies.includes(id)).map((t) => t.id) : []));
 
   useEffect(() => {
@@ -224,40 +260,51 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
           <AssigneeField task={draft} onChange={set} />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-muted-foreground">Colour</span>
-          {(() => {
-            const inherited =
-              (draft.projectId && projects.find((p) => p.id === draft.projectId)?.color) ||
-              (draft.goalId && goals.find((g) => g.id === draft.goalId)?.color) ||
-              '#8b8d98';
-            return (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => set({ color: null })}
-                  className={cn(
-                    'inline-flex h-6 items-center gap-1.5 rounded-md border px-2 text-[0.7rem] font-medium cursor-pointer',
-                    !draft.color ? 'border-foreground/50 bg-accent text-foreground' : 'text-muted-foreground hover:bg-accent/50',
-                  )}
-                  title="Inherit colour from project or goal"
-                >
-                  <span className="size-2.5 rounded-full" style={{ background: inherited }} />
-                  Auto
-                </button>
-                {PROJECT_COLORS.map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => set({ color: c })}
-                    className={cn('size-5 rounded-md ring-offset-2 ring-offset-popover transition-transform hover:scale-110 cursor-pointer', draft.color === c && 'ring-2 ring-foreground/60')}
-                    style={{ background: c }}
-                    aria-label={`Task colour ${c}`}
-                  />
-                ))}
-              </div>
-            );
-          })()}
+        {/* Inline Subtasks / Checklist (auto-syncs progress & fraction) */}
+        <div className="space-y-1.5 rounded-lg border bg-muted/15 p-2.5">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-medium text-muted-foreground">
+              Subtasks{draft.subtasks?.length ? ` · ${draft.subtasks.filter((s) => s.done).length}/${draft.subtasks.length}` : ''}
+            </span>
+          </div>
+          {(draft.subtasks ?? []).map((st) => (
+            <div key={st.id} className="flex items-center gap-2 text-xs">
+              <input
+                type="checkbox"
+                checked={st.done}
+                onChange={(e) => setSubtasks((draft.subtasks ?? []).map((x) => (x.id === st.id ? { ...x, done: e.target.checked } : x)))}
+                className="size-3.5 accent-[var(--primary)] cursor-pointer"
+                aria-label={st.title}
+              />
+              <span className={cn('min-w-0 flex-1 truncate', st.done && 'line-through text-muted-foreground')}>{st.title}</span>
+              <button
+                type="button"
+                onClick={() => setSubtasks((draft.subtasks ?? []).filter((x) => x.id !== st.id))}
+                className="text-muted-foreground hover:text-destructive cursor-pointer"
+                aria-label={`Remove subtask ${st.title}`}
+              >
+                <Trash2 className="size-3" />
+              </button>
+            </div>
+          ))}
+          <div className="flex items-center gap-1.5">
+            <Input
+              value={subtaskDraft}
+              onChange={(e) => setSubtaskDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  addSubtask();
+                }
+              }}
+              placeholder="Add a subtask and press Enter…"
+              className="h-7 flex-1 text-xs"
+              aria-label="Add subtask"
+            />
+            <Button type="button" variant="outline" size="sm" className="h-7 px-2 text-xs" onClick={addSubtask}>
+              <Plus className="size-3" /> Add
+            </Button>
+          </div>
         </div>
 
         <button
@@ -273,6 +320,41 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
 
         {showDetails && (
           <div className="space-y-5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Colour</span>
+              {(() => {
+                const inherited =
+                  (draft.projectId && projects.find((p) => p.id === draft.projectId)?.color) ||
+                  (draft.goalId && goals.find((g) => g.id === draft.goalId)?.color) ||
+                  '#8b8d98';
+                return (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => set({ color: null })}
+                      className={cn(
+                        'inline-flex h-6 items-center gap-1.5 rounded-md border px-2 text-[0.7rem] font-medium cursor-pointer',
+                        !draft.color ? 'border-foreground/50 bg-accent text-foreground' : 'text-muted-foreground hover:bg-accent/50',
+                      )}
+                      title="Inherit colour from project or goal"
+                    >
+                      <span className="size-2.5 rounded-full" style={{ background: inherited }} />
+                      Auto
+                    </button>
+                    {PROJECT_COLORS.map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        onClick={() => set({ color: c })}
+                        className={cn('size-5 rounded-md ring-offset-2 ring-offset-popover transition-transform hover:scale-110 cursor-pointer', draft.color === c && 'ring-2 ring-foreground/60')}
+                        style={{ background: c }}
+                        aria-label={`Task colour ${c}`}
+                      />
+                    ))}
+                  </div>
+                );
+              })()}
+            </div>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <Field label="Start" error={dateError}>
                 <Input type="date" value={draft.startDate ?? ''} max={draft.dueDate ?? undefined} aria-invalid={!!dateError} onChange={(e) => set({ startDate: e.target.value || null })} />
@@ -355,19 +437,33 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
             </div>
 
             <div>
-              <p className="mb-1.5 text-xs font-medium text-muted-foreground">Notes</p>
-              <MarkdownEditor value={draft.notes} onChange={(notes) => set({ notes })} minHeight={120} />
+              <p className="mb-1.5 text-xs font-medium text-muted-foreground">Notes (supports [[links]] and @mentions)</p>
+              <MarkdownEditor
+                value={draft.notes}
+                onChange={(notes) => set({ notes })}
+                minHeight={120}
+                entities={noteEntities}
+                people={teamOn ? team.people : undefined}
+                onOpenLink={openEntityLink}
+              />
             </div>
 
             {id && (
               <div>
                 <div className="mb-1.5 flex items-center justify-between">
-                  <p className="text-xs font-medium text-muted-foreground">Linked notes</p>
+                  <p className="text-xs font-medium text-muted-foreground">Linked notes &amp; backlinks</p>
                   <button
                     type="button"
                     onClick={async () => {
                       await saveTask(draft);
-                      const n = newNote({ type: 'task', taskId: id, projectId: draft.projectId, title: `${draft.title} note` });
+                      const n = newNote({
+                        type: 'task',
+                        taskId: id,
+                        taskIds: [id],
+                        projectId: draft.projectId,
+                        projectIds: draft.projectId ? [draft.projectId] : [],
+                        title: `${draft.title} note`,
+                      });
                       await saveNote(n);
                       onClose();
                       navigate('notes', n.id);
@@ -379,7 +475,11 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
                 </div>
                 <div className="space-y-1">
                   {notes
-                    .filter((n) => n.taskId === id)
+                    .filter(
+                      (n) =>
+                        getNoteLinks(n).taskIds.includes(id) ||
+                        parseNoteLinks(n.content, noteEntities).some((l) => l.target?.kind === 'task' && l.target.id === id),
+                    )
                     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
                     .map((n) => (
                       <button

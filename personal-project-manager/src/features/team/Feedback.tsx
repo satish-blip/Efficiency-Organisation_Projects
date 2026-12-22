@@ -75,7 +75,7 @@ function FeedbackEditor({ initial, team, onClose }: { initial: Feedback; team: T
           <NativeSelect value={d.reviewer_id ?? ''} onChange={(v) => set({ reviewer_id: v || null })} options={[{ value: '', label: 'Me' }, ...people.filter((p) => p.value !== team.meId)]} />
         </Field>
         <Field label="Project (optional)">
-          <NativeSelect value={d.project_id ?? ''} onChange={(v) => set({ project_id: v || null })} placeholder="None" options={projects.filter((p) => p.team).map((p) => ({ value: p.id, label: p.name }))} />
+          <NativeSelect value={d.project_id ?? ''} onChange={(v) => set({ project_id: v || null })} placeholder="None" options={projects.map((p) => ({ value: p.id, label: p.name }))} />
         </Field>
       </div>
       <DialogFooter className="justify-between">
@@ -108,7 +108,7 @@ function FeedbackEditor({ initial, team, onClose }: { initial: Feedback; team: T
           onClick={async () => {
             if (!d.employee_id) return toast('Pick who the feedback is about', { tone: 'error' });
             if (!d.comments.trim()) return toast('Add a comment', { tone: 'error' });
-            await saveFeedback({ ...d, reviewer_id: d.reviewer_id ?? team.meId });
+            await saveFeedback({ ...d, reviewer_id: d.reviewer_id || null });
             toast('Feedback saved', { tone: 'success', description: d.follow_up_actions.trim() && !d.taskId ? 'The follow-up is now a task.' : undefined });
             onClose();
           }}
@@ -124,13 +124,20 @@ const PAGE = 10;
 
 export function FeedbackList({ team, onEdit, onAdd }: { team: TeamData; onEdit: (f: Feedback) => void; onAdd: () => void }) {
   const [who, setWho] = useState('');
+  const [kind, setKind] = useState('');
+  const [q, setQ] = useState('');
   const [shown, setShown] = useState(PAGE);
-  const all = team.feedback.filter((f) => !who || f.employee_id === who).sort((a, b) => b.date.localeCompare(a.date));
+  const needle = q.trim().toLowerCase();
+  const all = team.feedback
+    .filter((f) => (!who || f.employee_id === who) && (!kind || f.feedback_type === kind) && (!needle || `${f.comments} ${f.follow_up_actions} ${team.nameOf(f.employee_id)}`.toLowerCase().includes(needle)))
+    .sort((a, b) => b.date.localeCompare(a.date));
   const list = all.slice(0, shown);
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <NativeSelect aria-label="Person" className="w-48" value={who} onChange={setWho} options={[{ value: '', label: 'Everyone' }, ...team.people.map((p) => ({ value: p.id, label: p.name }))]} />
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search feedback…" className="h-8 w-44 text-xs" aria-label="Search feedback" />
+        <NativeSelect aria-label="Person" className="w-44" value={who} onChange={setWho} options={[{ value: '', label: 'Everyone' }, ...team.people.map((p) => ({ value: p.id, label: p.name }))]} />
+        <NativeSelect aria-label="Type" className="w-36" value={kind} onChange={setKind} options={[{ value: '', label: 'All types' }, ...Object.entries(FEEDBACK_TYPES).map(([value, label]) => ({ value, label }))]} />
       </div>
       {list.length === 0 ? (
         <Card>

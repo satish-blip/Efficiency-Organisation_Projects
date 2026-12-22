@@ -410,11 +410,10 @@ function OrbitMap({ tasks, colorBy, fullscreen }: { tasks: Task[]; colorBy: Orbi
   };
 
   const dotRadius = (t: Task): number => {
-    const hrs = Math.max(0.25, t.estimatedHours || 1);
+    const hrs = Math.max(0.25, t.estimatedHours || 0.5);
     const timeScore = Math.min(1, Math.log1p(hrs) / Math.log1p(16));
     const prioBase = PRIORITY_WEIGHT[t.priority] ?? 0.42;
-    const impUrg = ((t.importance ?? 3) + (t.urgency ?? 2)) / 10;
-    const critScore = Math.min(1, prioBase * 0.8 + impUrg * 0.2 + (isOverdue(t) ? 0.22 : 0));
+    const critScore = Math.min(1, prioBase + (isOverdue(t) ? 0.22 : 0));
     const denom = timeWeight + critWeight;
     const score = denom > 0 ? (timeWeight * timeScore + critWeight * critScore) / denom : 0.5;
     if (totalShown <= 5) return 9.5 + score * 10;

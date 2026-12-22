@@ -75,7 +75,16 @@ function PersonEditor({ initial, onClose }: { initial: Person; onClose: () => vo
             ))}
           </datalist>
         </Field>
-        <Field label="Skills" className="sm:col-span-2" hint="Separate with commas.">
+        <Field label="Weekly capacity (hours)" hint="Used for workload utilization in Team & People reports (default 40h).">
+          <Input
+            type="number"
+            min={1}
+            max={80}
+            value={draft.weeklyCapacityHours ?? 40}
+            onChange={(e) => set({ weeklyCapacityHours: Math.max(1, Math.min(80, Number(e.target.value) || 40)) })}
+          />
+        </Field>
+        <Field label="Skills" hint="Separate with commas.">
           <Input value={skills} onChange={(e) => setSkills(e.target.value)} placeholder="Python, Reserving, IFRS 17" />
         </Field>
         <Field label="Areas of responsibility" className="sm:col-span-2">

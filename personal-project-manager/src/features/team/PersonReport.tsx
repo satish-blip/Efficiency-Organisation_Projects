@@ -9,6 +9,8 @@ import { useWorkspace } from '@/hooks/useData';
 import type { TeamData } from '@/hooks/useTeam';
 import { navigate } from '@/hooks/useRoute';
 import { usePersistentState } from '@/hooks/usePersistentState';
+import { useSettings } from '@/store/settings';
+import { getNoteLinks } from '@/lib/noteLinks';
 import { feedbackFor, personStats, responsibleId, rolesOn } from '@/lib/team';
 import { downloadFile, shortDate, todayISO } from '@/lib/utils';
 import { openTask } from '@/store/ui';
@@ -20,17 +22,56 @@ import { Avatar, MiniBars, PeriodPicker, periodRange, toCsvRows, type PeriodKey 
 
 export function PersonReport({ person, team, onEdit, onFeedback }: { person: Person; team: TeamData; onEdit: () => void; onFeedback: () => void }) {
   const { tasks, projects, projectById } = useWorkspace();
+  const weekStartsOn = useSettings((s) => s.weekStartsOn);
+  const { asks } = useAsks();
   const [periodKey, setPeriodKey] = usePersistentState<PeriodKey>('team-period', 'last30');
   const period = periodRange(periodKey);
   const today = todayISO();
-  const stats = useMemo(() => personStats(person.id, tasks, projects, team.meId, period, today), [person.id, tasks, projects, team.meId, period.from, period.to, today]); // eslint-disable-line react-hooks/exhaustive-deps
+  const stats = useMemo(
+    () => personStats(person.id, tasks, projects, team.meId, period, today, person, weekStartsOn),
+    [person, tasks, projects, team.meId, period.from, period.to, today, weekStartsOn], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   const fb = feedbackFor(person.id, team.feedback, period);
   const allFb = feedbackFor(person.id, team.feedback);
+  const personMeetings = useMemo(
+    () => team.meetings.filter((m) => m.attendee_ids.includes(person.id) && m.date >= period.from && m.date <= period.to).sort((a, b) => b.date.localeCompare(a.date)),
+    [team.meetings, person.id, period.from, period.to],
+  );
   const open = tasks
     .filter((t) => t.status !== 'done' && responsibleId(t, projectById, team.meId) === person.id)
     .sort((a, b) => (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999'));
   const reports = team.people.filter((p) => p.manager_id === person.id);
   const manager = person.manager_id ? team.personById.get(person.manager_id) : undefined;
+
+  const startOneOnOne = async () => {
+    const openAsks = asks.filter((a) => a.personId === person.id && !a.done);
+    const overdueTasks = open.filter((t) => t.dueDate && t.dueDate < today);
+    const openFollowUps = allFb.list.filter((f) => f.follow_up_actions.trim() && f.follow_up_status !== 'done');
+    const lines = [
+      `# 1:1 with ${person.name} (${today})`,
+      '',
+      '## Open @Asks',
+      ...(openAsks.length ? openAsks.map((a) => `- [ ] ${a.text}`) : ['- None']),
+      '',
+      '## Overdue / At-risk Tasks',
+      ...(overdueTasks.length ? overdueTasks.map((t) => `- [ ] [[Task: ${t.title}]] (due ${t.dueDate})`) : ['- None']),
+      '',
+      '## Open Feedback Follow-ups',
+      ...(openFollowUps.length ? openFollowUps.map((f) => `- [ ] ${f.follow_up_actions}`) : ['- None']),
+      '',
+      '## Discussion & Next Steps',
+      '- ',
+    ];
+    const n = newNote({
+      type: 'person',
+      personId: person.id,
+      personIds: [person.id],
+      title: `1:1 · ${person.name} · ${today}`,
+      content: lines.join('\n'),
+    });
+    await saveNote(n);
+    navigate('notes', n.id);
+  };
 
   const exportCsv = () => {
     const rows: unknown[][] = [
@@ -76,6 +117,9 @@ export function PersonReport({ person, team, onEdit, onFeedback }: { person: Per
         </div>
         <div className="flex flex-wrap gap-1.5 print:hidden">
           <PeriodPicker value={periodKey} onChange={setPeriodKey} />
+          <Button variant="outline" size="sm" onClick={() => void startOneOnOne()}>
+            <NotebookPen /> Start 1:1 Note
+          </Button>
           <Button variant="outline" size="sm" onClick={() => openTask(null, { assigneeId: person.id === team.meId ? null : person.id })}>
             <Plus /> Task
           </Button>
@@ -94,13 +138,14 @@ export function PersonReport({ person, team, onEdit, onFeedback }: { person: Per
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
         {stat('Open now', stats.open)}
         {stat('Overdue', stats.overdue, stats.overdue ? 'red' : undefined)}
+        {stat('Utilization', `${stats.utilizationPct}%`, stats.utilizationPct > 100 ? 'red' : undefined)}
         {stat(`Done · ${period.label.toLowerCase()}`, stats.done)}
-        {stat('On time', stats.onTimePct == null ? '–' : `${stats.onTimePct}%`)}
-        {stat('Avg days late', stats.avgDaysLate ?? '–')}
-        {stat('Avg rating', fb.avgRating ? `${fb.avgRating} / 5` : '–')}
+        {stat('On time', stats.onTimePct == null ? '—' : `${stats.onTimePct}%`)}
+        {stat('Avg days late', stats.avgDaysLate == null ? '—' : `${stats.avgDaysLate}d`)}
+        {stat('Avg rating', fb.avgRating ? `${fb.avgRating} / 5` : '—')}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -146,7 +191,7 @@ export function PersonReport({ person, team, onEdit, onFeedback }: { person: Per
           <p className="text-[0.8rem] text-muted-foreground">Nothing open.</p>
         ) : (
           <ul className="divide-y">
-            {open.slice(0, 30).map((t) => (
+            {open.map((t) => (
               <li key={t.id}>
                 <button onClick={() => openTask(t.id)} className="flex w-full items-center gap-2 py-1.5 text-left text-[0.8rem] hover:bg-accent/40 cursor-pointer">
                   <span className="flex-1 truncate">{t.title}</span>
@@ -208,6 +253,19 @@ export function PersonReport({ person, team, onEdit, onFeedback }: { person: Per
                 </dd>
               </div>
             )}
+            {personMeetings.length > 0 && (
+              <div>
+                <dt className="text-[0.7rem] text-muted-foreground">Meetings in period ({personMeetings.length})</dt>
+                <dd className="mt-1 space-y-1">
+                  {personMeetings.slice(0, 8).map((m) => (
+                    <div key={m.id} className="flex items-center justify-between gap-2 text-[0.75rem]">
+                      <span className="truncate font-medium">{m.title}</span>
+                      <span className="shrink-0 text-muted-foreground">{shortDate(m.date)}</span>
+                    </div>
+                  ))}
+                </dd>
+              </div>
+            )}
             {person.notes && (
               <div>
                 <dt className="text-[0.7rem] text-muted-foreground">Notes</dt>
@@ -233,7 +291,14 @@ function PersonNotes({ person }: { person: Person }) {
   const mine = asks.filter((a) => a.personId === person.id);
   const open = mine.filter((a) => !a.done);
   const done = mine.filter((a) => a.done);
-  const about = notes.filter((n) => n.personId === person.id).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const about = notes
+    .filter((n) => {
+      const links = getNoteLinks(n);
+      if (links.personIds.includes(person.id)) return true;
+      const needle = person.name.toLowerCase();
+      return n.content.toLowerCase().includes(`[[person: ${needle}]]`) || n.content.toLowerCase().includes(`[[${needle}]]`);
+    })
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   const first = person.name.split(' ')[0];
   const newPersonNote = async () => {
     const n = newNote({ type: 'person', personId: person.id, title: `Notes on ${person.name}` });

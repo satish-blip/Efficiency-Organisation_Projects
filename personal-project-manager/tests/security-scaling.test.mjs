@@ -356,3 +356,16 @@ test('orbitLayout & settings: 4 dial styles (thermal default), hue-separated urg
     }
   }
 });
+
+test('v2.0.0: multi-link notes, portfolioHealth RAG, and ProjectDialog single Colour picker', () => {
+  const noteLinksSrc = readFileSync(new URL('../src/lib/noteLinks.ts', import.meta.url), 'utf8');
+  assert.match(noteLinksSrc, /export function getNoteLinks\(/);
+  assert.match(noteLinksSrc, /export function noteLinkPatch\(/);
+  const healthSrc = readFileSync(new URL('../src/lib/portfolioHealth.ts', import.meta.url), 'utf8');
+  assert.match(healthSrc, /export function computePortfolioHealth\(/);
+  const projectDialogSrc = readFileSync(new URL('../src/components/forms/ProjectDialog.tsx', import.meta.url), 'utf8');
+  const colourPickers = (projectDialogSrc.match(/PROJECT_COLORS\.map\(/g) ?? []).length;
+  assert.equal(colourPickers, 1, 'ProjectDialog should have exactly one Colour picker');
+  const teamLibSrc = readFileSync(new URL('../src/lib/team.ts', import.meta.url), 'utf8');
+  assert.match(teamLibSrc, /function localDayOf\(/);
+});

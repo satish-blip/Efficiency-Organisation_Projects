@@ -11,8 +11,16 @@ import { useWorkspace } from '@/hooks/useData';
 import { useSettings } from '@/store/settings';
 import { openTask } from '@/store/ui';
 import { dailyHours, hoursIn, inInterval, periodInterval, plannedVsActual, timeByProject, type Interval, type Period } from '@/lib/metrics';
+import { computePortfolioHealth, type RagStatus } from '@/lib/portfolioHealth';
+import { navigate } from '@/hooks/useRoute';
 import { cn, downloadFile, formatDate, formatHours, parseDate, round, sum } from '@/lib/utils';
 import type { Task } from '@/types/models';
+
+const RAG_META: Record<RagStatus, { label: string; badge: string; dot: string }> = {
+  green: { label: 'On track', badge: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300', dot: 'bg-emerald-500' },
+  amber: { label: 'At risk', badge: 'bg-amber-500/10 text-amber-800 dark:text-amber-300', dot: 'bg-amber-500' },
+  red: { label: 'Off track', badge: 'bg-red-500/10 text-red-700 dark:text-red-300', dot: 'bg-red-500' },
+};
 
 const TITLES: Record<Period, string> = { week: 'Weekly review', month: 'Monthly review', quarter: 'Quarterly review' };
 
@@ -42,7 +50,7 @@ function Delta({ now, prev, invert, suffix = '' }: { now: number; prev: number; 
 
 /** Weekly, monthly and quarterly reviews plus daily/weekly/monthly time reports (the Review page's first tab). */
 export function PeriodReview() {
-  const { tasks, projects, timeEntries, projectById } = useWorkspace();
+  const { tasks, projects, timeEntries, projectById, progress } = useWorkspace();
   const weekStartsOn = useSettings((s) => s.weekStartsOn);
   const theme = useChartTheme();
   const [period, setPeriod] = useState<Period>('week');
@@ -66,9 +74,10 @@ export function PeriodReview() {
         const due = parseDate(t.dueDate);
         return t.status !== 'done' && !!due && due < cutoff;
       });
-      const projectsDone = projects.filter((p) => p.status === 'completed' && inInterval(p.endDate, range));
+      const projectsDone = projects.filter((p) => p.status === 'completed' && inInterval(p.completedAt ?? p.endDate, range));
       const hours = hoursIn(timeEntries, range);
-      const onTime = completed.length ? Math.round(((completed.length - late.length) / completed.length) * 100) : 0;
+      const datedCompleted = completed.filter((t) => !!parseDate(t.dueDate));
+      const onTime = datedCompleted.length ? Math.round(((datedCompleted.length - late.length) / datedCompleted.length) * 100) : null;
       const delivered = sum(completed.map((t) => t.estimatedHours));
       return { completed, late, overdueOpen, projectsDone, hours, onTime, delivered };
     };
@@ -79,11 +88,16 @@ export function PeriodReview() {
   const buckets =
     period === 'week'
       ? dailyHours([], iv).map((d) => ({ label: d.label, start: startOfDay(d.date), end: new Date(startOfDay(d.date).getTime() + 86_399_999) }))
-      : eachWeekOfInterval(iv, { weekStartsOn }).map((w) => ({ label: format(w, 'd MMM'), start: w, end: endOfWeek(w, { weekStartsOn }) }));
+      : eachWeekOfInterval(iv, { weekStartsOn }).map((w) => ({
+          label: format(w, 'd MMM'),
+          start: w < iv.start ? iv.start : w,
+          end: endOfWeek(w, { weekStartsOn }) > iv.end ? iv.end : endOfWeek(w, { weekStartsOn }),
+        }));
   const completedSeries = buckets.map((b) => r.now.completed.filter((t) => inInterval(t.completedAt, b)).length);
   const hoursSeries = buckets.map((b) => round(hoursIn(timeEntries, b), 1));
   const byProject = timeByProject(timeEntries, projects, iv);
   const variance = plannedVsActual(projects, tasks).filter((x) => x.project.status !== 'cancelled');
+  const portfolioHealth = useMemo(() => computePortfolioHealth(projects, tasks, timeEntries, progress), [projects, tasks, timeEntries, progress]);
   const days = differenceInCalendarDays(iv.end, iv.start) + 1;
 
   const exportMarkdown = () => {
@@ -93,10 +107,15 @@ export function PeriodReview() {
       '## Summary',
       `- Tasks completed: **${r.now.completed.length}** (previous: ${r.prev.completed.length})`,
       `- Projects completed: **${r.now.projectsDone.length}**`,
-      `- On-time rate: **${r.now.onTime}%**`,
+      `- On-time rate: **${r.now.onTime == null ? '—' : `${r.now.onTime}%`}**`,
       `- Time tracked: **${formatHours(r.now.hours)}** (${formatHours(r.now.hours / days)} per day)`,
       `- Estimated hours delivered: **${formatHours(r.now.delivered)}**`,
       `- Delayed items: **${delayed.length}**`,
+      '',
+      '## Portfolio Health (RAG)',
+      ...(portfolioHealth.length
+        ? portfolioHealth.map((h) => `- **${h.project.name}** — ${RAG_META[h.rag].label} (${h.progress}% done, ${h.overdueTasks} overdue) · ${h.reasons.join('; ') || 'On schedule'}`)
+        : ['- No active projects']),
       '',
       '## Projects completed',
       ...(r.now.projectsDone.length ? r.now.projectsDone.map((p) => `- ${p.name}`) : ['- None']),
@@ -116,7 +135,11 @@ export function PeriodReview() {
   const kpis = [
     { label: 'Tasks completed', value: r.now.completed.length, delta: <Delta now={r.now.completed.length} prev={r.prev.completed.length} /> },
     { label: 'Projects completed', value: r.now.projectsDone.length, delta: <Delta now={r.now.projectsDone.length} prev={r.prev.projectsDone.length} /> },
-    { label: 'On-time rate', value: `${r.now.onTime}%`, delta: <Delta now={r.now.onTime} prev={r.prev.onTime} suffix="pp" /> },
+    {
+      label: 'On-time rate',
+      value: r.now.onTime == null ? '—' : `${r.now.onTime}%`,
+      delta: r.now.onTime != null && r.prev.onTime != null ? <Delta now={r.now.onTime} prev={r.prev.onTime} suffix="pp" /> : <span className="text-[0.7rem] text-muted-foreground">no dated tasks</span>,
+    },
     { label: 'Time tracked', value: formatHours(r.now.hours), delta: <Delta now={round(r.now.hours, 1)} prev={round(r.prev.hours, 1)} suffix="h" /> },
     { label: 'Hours delivered', value: formatHours(r.now.delivered), delta: <Delta now={round(r.now.delivered, 1)} prev={round(r.prev.delivered, 1)} suffix="h" /> },
     { label: 'Delayed items', value: delayed.length, delta: <Delta now={delayed.length} prev={r.prev.late.length + r.prev.overdueOpen.length} invert /> },
@@ -240,7 +263,7 @@ export function PeriodReview() {
               </div>
             ))}
             {r.now.completed.length === 0 && <p className="px-5 py-6 text-center text-xs text-muted-foreground">Nothing completed in this period.</p>}
-            {r.now.completed
+            {[...r.now.completed]
               .sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''))
               .map((t) => (
                 <button key={t.id} onClick={() => openTask(t.id)} className="flex w-full items-center gap-2 px-5 py-2 text-left text-[0.8rem] hover:bg-accent/40 cursor-pointer">
@@ -273,6 +296,50 @@ export function PeriodReview() {
           </div>
         </Card>
       </div>
+
+      {portfolioHealth.length > 0 && (
+        <Card>
+          <CardHeader>
+            <div>
+              <CardTitle>Portfolio health (RAG)</CardTitle>
+              <CardDescription>Active projects scored by overdue tasks, slipped dates and schedule variance</CardDescription>
+            </div>
+          </CardHeader>
+          <div className="overflow-x-auto border-t">
+            <table className="w-full min-w-[600px] text-[0.8rem]">
+              <thead className="bg-muted/40 text-left text-[0.7rem] text-muted-foreground">
+                <tr>
+                  <th className="px-5 py-2 font-medium">Project</th>
+                  <th className="px-3 py-2 font-medium">Health</th>
+                  <th className="px-3 py-2 text-right font-medium">Progress</th>
+                  <th className="px-3 py-2 text-right font-medium">Overdue</th>
+                  <th className="px-5 py-2 font-medium">Signal</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {portfolioHealth.map((h) => (
+                  <tr key={h.project.id} className="hover:bg-accent/40 cursor-pointer" onClick={() => navigate('projects', h.project.id)}>
+                    <td className="px-5 py-2">
+                      <span className="flex items-center gap-2 font-medium">
+                        <ProjectDot color={h.project.color} /> {h.project.name}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2">
+                      <span className={cn('inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[0.7rem] font-medium', RAG_META[h.rag].badge)}>
+                        <span className={cn('size-1.5 rounded-full', RAG_META[h.rag].dot)} />
+                        {RAG_META[h.rag].label}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2 text-right tabular-nums">{h.progress}%</td>
+                    <td className={cn('px-3 py-2 text-right tabular-nums', h.overdueTasks > 0 && 'font-semibold text-red-600 dark:text-red-400')}>{h.overdueTasks}</td>
+                    <td className="px-5 py-2 text-[0.74rem] text-muted-foreground">{h.reasons.join(' · ') || 'On schedule'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>

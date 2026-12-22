@@ -99,3 +99,31 @@ A full security, malware/supply-chain, data-leak, architecture, and scaling audi
 - **All 4 Orbit Dial Styles in Settings (`settings.ts`, `SettingsPage.tsx`, `HomeLayouts.tsx`):** Added **Orbit dial style** selector in **Settings › Appearance** with **A · Thermal Radar Bands** as default, alongside **B · Sundial Quadrant**, **C · Studio Risograph** (with interactive Ring KPI spotlight bar), and **D · Mission Control Cockpit** (luminous deep-navy dial + Next Up action strip).
 - **Hue-Separated Urgency Palette (`src/lib/orbitLayout.ts`):** Kept Goal & Project colors untouched, and upgraded Urgency mode to 4 sharply contrasting hues across the color wheel: **Critical (`◆` Red)**, **High (`▲` Royal Blue)**, **Medium (`●` Emerald Green)**, **Low (`■` Violet)**, plus a dashed crimson Overdue halo.
 - **Self-Locating Non-Overlapping Label Engine & Sparse Mode (`src/lib/orbitLayout.ts`):** Added dynamic ring-angle spacing (avoiding the 12 o'clock badge corridor) and a 2D AABB collision-avoidance label solver that self-locates callout pills around the Sun, ring badges, and markers, automatically falling back to compact **Sparse** labels when crowded (plus a one-click `Auto / Sparse` toggle on the Orbit card and in Settings).
+
+## 2026-12-22 — `SS-v2.0.0`: Unified 3-Pillar OS (Daily Planner, Note-Making, Team Management & Executive Reports)
+- **Workstream A (Integrity & Correctness)**:
+  - Fixed UTC vs local-time off-by-one bug in `src/lib/team.ts` (`localDayOf`, `doneDay`, `createdDay`).
+  - Fixed `raciGaps()` dead-code bug and added missing-Responsible check; fixed `ProjectRaci` `meId` cycling bug.
+  - Fixed `Feedback.tsx` & `Meetings.tsx` `meId` mismatch (keeping `"Me"` as `null`) and allowed linking any project (not only Team-flagged projects).
+  - Fixed `saveFeedback` reopening already-done follow-up tasks; fixed `OrgChart` dotted-line subtree traversal; added `renameTeamUnit` & `deleteTeamUnit`.
+  - Fixed `nextOccurrence` to clear `scheduledAt`, `scheduledMinutes`, `reminderAt`, `progressCurrent`, `progressTarget`, and reset `subtasks`.
+  - Fixed referential cleanup on `deleteProject`, `deleteGoal`, `deleteTasks`, `removePerson`, and `clearTeam`.
+  - Removed duplicate Colour picker in `ProjectDialog.tsx`; removed zombie `importance`/`urgency` reads from `HomeLayouts.tsx`; kept `Goals` and `Notes` visible in Minimalistic Mode; upgraded `@media print` for light mode and unclipped scroll lists.
+- **Workstream B (Many-to-Many Cross-Pillar Connectivity)**:
+  - Upgraded `Note` schema with optional `projectIds`, `goalIds`, `taskIds`, `personIds`, `teamUnitIds` and `getNoteLinks()` / `noteLinkPatch()` helpers.
+  - Upgraded `LinkPicker.tsx` to a multi-link chip picker across Projects, Goals, Tasks, People, and Team Units (or Standalone).
+  - Fixed `@` (People & Teams) vs `[[` (all entities) in `MarkdownEditor.tsx` and added People/Teams to `noteLinks.ts` and `MindMapView.tsx` ("Team & People" island).
+  - Added **Assigned Teams (`unitIds`)** and **Project Team Members (`members`)** multi-selects in `ProjectTeamFields`.
+  - Added `+` person autocomplete in `SmartTaskInput.tsx`; surfaced linked & `[[Goal]]`-backlinked notes on `GoalsPage.tsx`; wired `MarkdownEditor` links into `TaskDialog.tsx`.
+- **Workstream C (Friction Cut & Pillar Upgrades)**:
+  - Added inline **Subtasks** checklist in `TaskDialog.tsx` (auto-syncing progress); moved cosmetic Colour into `More details`.
+  - Defaulted `newProject` to `status: 'active'` (with `completedAt` auto-stamping) and `newTask` to `estimatedHours: 0`.
+  - Added **"+ Template…"** (1:1, Meeting, Brief, Decision, Daily), **"Promote tasks"** for unchecked `- [ ]` lines, and `recordHistory` undo/redo in `NotesPage.tsx` / `repository.ts`.
+  - Added 1-click **"+ Task"** on open `@Asks`, 1-click **"Roll over N unfinished tasks"**, today's meetings strip, and **My work | My team** scope toggle on `MyDayPage.tsx`.
+  - Added search/person/type filter bars to `FeedbackList` & `MeetingList`.
+- **Workstream D (Executive & People Reports Hub)**:
+  - Created `src/lib/portfolioHealth.ts` for deterministic RAG (`On track` / `At risk` / `Off track`) portfolio scoring and rendered it in `PeriodReview` + Markdown export.
+  - Fixed `onTime` (excluding undated tasks, showing `—` when none), `projectsDone` (`completedAt ?? endDate`), clamped `hoursSeries` buckets, and immutable sort in `ReportsPage.tsx`.
+  - Added `weeklyCapacityHours` on `Person`, Team Summary KPI strip + Capacity/Utilization bars in `team/Reports.tsx`, `"Unassigned"` for missing Accountable, cold-load `rootId` fix, and unfiltered `openFollowUps`.
+  - Added **1-Click "Start 1:1 Note"**, Utilization KPI, attended Meetings list, and `[[Person]]` backlinks in `PersonReport.tsx`.
+  - Unified **"People & Team"** report directly into `ReviewPage.tsx` when Team Mode is enabled.

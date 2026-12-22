@@ -1,7 +1,8 @@
 import { goalProgress } from '@/lib/metrics';
-import { parseNoteLinks, type NoteEntity, type NoteEntityKind } from '@/lib/noteLinks';
+import { getNoteLinks, parseNoteLinks, type NoteEntity, type NoteEntityKind } from '@/lib/noteLinks';
 import { resolveTaskColor } from '@/lib/constants';
 import type { Goal, Note, Priority, Project, Task, TaskStatus } from '@/types/models';
+import type { Person, TeamUnit } from '@/types/team';
 
 export type MindMapLayoutMode = 'balanced' | 'tree';
 
@@ -68,6 +69,8 @@ export interface MindMapLayoutInput {
   projects: Project[];
   tasks: Task[];
   notes: Note[];
+  people?: Person[];
+  teamUnits?: TeamUnit[];
   entities: NoteEntity[];
   progress: Map<string, number>;
   layout: MindMapLayoutMode;
@@ -80,12 +83,15 @@ export interface MindMapLayoutInput {
 }
 
 export const STANDALONE_ISLAND_ID = '__standalone__';
+export const TEAM_ISLAND_ID = '__team__';
 
 const NODE_SIZE: Record<NoteEntityKind, { w: number; h: number }> = {
   goal: { w: 220, h: 66 },
   project: { w: 200, h: 56 },
   task: { w: 196, h: 46 },
   note: { w: 192, h: 54 },
+  person: { w: 184, h: 48 },
+  team: { w: 192, h: 52 },
 };
 
 const V_GAP = 14;
@@ -147,6 +153,8 @@ export function computeMindMapLayout(input: MindMapLayoutInput): MindMapLayoutRe
     projects,
     tasks,
     notes,
+    people = [],
+    teamUnits = [],
     entities,
     progress,
     layout,
@@ -299,13 +307,55 @@ export function computeMindMapLayout(input: MindMapLayoutInput): MindMapLayoutRe
     }
   }
 
+  // 3b. Teams & People (when Team mode is active and not filtered to a single Goal)
+  if (!goalFilterId && showKinds.team) {
+    for (const u of teamUnits) {
+      const key = `team:${u.id}`;
+      draftMap.set(key, {
+        key,
+        kind: 'team',
+        id: u.id,
+        label: u.name,
+        subtitle: 'Team unit',
+        color: '#14b8a6',
+        islandId: TEAM_ISLAND_ID,
+        parentKey: null,
+        depth: 0,
+        ...NODE_SIZE.team,
+        children: [],
+      });
+    }
+  }
+  if (!goalFilterId && showKinds.person) {
+    for (const p of people) {
+      const key = `person:${p.id}`;
+      const parentKey = showHierarchy && p.team_id && draftMap.has(`team:${p.team_id}`) ? `team:${p.team_id}` : null;
+      draftMap.set(key, {
+        key,
+        kind: 'person',
+        id: p.id,
+        label: p.name,
+        subtitle: p.job_title || undefined,
+        color: '#0ea5e9',
+        islandId: TEAM_ISLAND_ID,
+        parentKey,
+        depth: parentKey ? 1 : 0,
+        ...NODE_SIZE.person,
+        children: [],
+      });
+    }
+  }
+
   // 4. Notes
   if (showKinds.note) {
     for (const n of notes) {
+      const nl = getNoteLinks(n);
       let anchorKey: string | null = null;
-      if (n.taskId && draftMap.has(`task:${n.taskId}`)) anchorKey = `task:${n.taskId}`;
-      else if (n.projectId && draftMap.has(`project:${n.projectId}`)) anchorKey = `project:${n.projectId}`;
-      else if (n.goalId && draftMap.has(`goal:${n.goalId}`)) anchorKey = `goal:${n.goalId}`;
+      if (nl.taskIds[0] && draftMap.has(`task:${nl.taskIds[0]}`)) anchorKey = `task:${nl.taskIds[0]}`;
+      else if (nl.projectIds[0] && draftMap.has(`project:${nl.projectIds[0]}`)) anchorKey = `project:${nl.projectIds[0]}`;
+      else if (nl.goalIds[0] && draftMap.has(`goal:${nl.goalIds[0]}`)) anchorKey = `goal:${nl.goalIds[0]}`;
+      else if (nl.personIds[0] && draftMap.has(`person:${nl.personIds[0]}`)) anchorKey = `person:${nl.personIds[0]}`;
+      else if (nl.teamUnitIds[0] && draftMap.has(`team:${nl.teamUnitIds[0]}`)) anchorKey = `team:${nl.teamUnitIds[0]}`;
       else {
         // Fall back to first resolved inline [[...]] target
         const links = noteInlineLinks.get(n.id) ?? [];
@@ -452,8 +502,8 @@ export function computeMindMapLayout(input: MindMapLayoutInput): MindMapLayoutRe
     }
   }
 
-  // Sort children cleanly: projects first, then tasks, then notes
-  const kindRank: Record<NoteEntityKind, number> = { goal: 0, project: 1, task: 2, note: 3 };
+  // Sort children cleanly: projects first, then tasks, then people, then notes
+  const kindRank: Record<NoteEntityKind, number> = { goal: 0, team: 0, project: 1, person: 1, task: 2, note: 3 };
   for (const key of keptKeys) {
     draftMap.get(key)!.children.sort((a, b) => kindRank[a.kind] - kindRank[b.kind] || a.label.localeCompare(b.label));
   }
@@ -638,6 +688,49 @@ export function computeMindMapLayout(input: MindMapLayoutInput): MindMapLayoutRe
         w: islandW,
         h: islandH,
         progress: pct,
+        itemCount: localNodes.length,
+      },
+      localNodes,
+    });
+  }
+
+  // Build Team & People island if any kept roots belong to TEAM_ISLAND_ID
+  const teamRoots: DraftNode[] = [];
+  for (const key of keptKeys) {
+    const n = draftMap.get(key)!;
+    if (n.islandId === TEAM_ISLAND_ID && (!n.parentKey || !keptKeys.has(n.parentKey))) {
+      teamRoots.push(n);
+    }
+  }
+  if (teamRoots.length > 0) {
+    teamRoots.sort((a, b) => kindRank[a.kind] - kindRank[b.kind] || a.label.localeCompare(b.label));
+    const localNodes: MindMapNode[] = [];
+    let yCursor = 0;
+    for (const r of teamRoots) {
+      const h = subtreeHeight(r, collapsed);
+      placeTreeSubtree(r, 0, yCursor + h / 2, 'right', localNodes);
+      yCursor += h + V_GAP;
+    }
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const n of localNodes) {
+      minX = Math.min(minX, n.x - n.w / 2);
+      maxX = Math.max(maxX, n.x + n.w / 2);
+      minY = Math.min(minY, n.y - n.h / 2);
+      maxY = Math.max(maxY, n.y + n.h / 2);
+    }
+    const shiftX = -minX + PAD_X;
+    const shiftY = -minY + PAD_TOP;
+    for (const n of localNodes) { n.x += shiftX; n.y += shiftY; }
+    builtIslands.push({
+      meta: {
+        id: TEAM_ISLAND_ID,
+        title: 'Team & People',
+        subtitle: `${localNodes.length} item${localNodes.length === 1 ? '' : 's'}`,
+        category: 'TEAM',
+        color: '#0ea5e9',
+        isStandalone: false,
+        w: Math.max(290, maxX - minX + PAD_X * 2),
+        h: Math.max(150, maxY - minY + PAD_TOP + PAD_BOTTOM),
         itemCount: localNodes.length,
       },
       localNodes,
