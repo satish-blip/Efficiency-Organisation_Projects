@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react';
 export type RouteName =
   | 'dashboard'
   | 'today'
+  | 'planner'
   | 'briefing'
   | 'projects'
   | 'tasks'
@@ -24,7 +25,7 @@ export interface Route {
   query: URLSearchParams;
 }
 
-const NAMES: RouteName[] = ['dashboard', 'today', 'briefing', 'projects', 'tasks', 'calendar', 'timeline', 'goals', 'notes', 'review', 'focus', 'settings', 'help', 'team', 'wellness'];
+const NAMES: RouteName[] = ['dashboard', 'today', 'planner', 'briefing', 'projects', 'tasks', 'calendar', 'timeline', 'goals', 'notes', 'review', 'focus', 'settings', 'help', 'team', 'wellness'];
 
 /**
  * Pages that were merged keep working from old links and bookmarks:
@@ -32,6 +33,7 @@ const NAMES: RouteName[] = ['dashboard', 'today', 'briefing', 'projects', 'tasks
  */
 const ALIASES: Record<string, { name: RouteName; query?: Record<string, string> }> = {
   day: { name: 'today' },
+  whiteboard: { name: 'planner' },
   board: { name: 'tasks', query: { layout: 'board' } },
   reports: { name: 'review', query: { tab: 'period' } },
   analytics: { name: 'review', query: { tab: 'trends' } },

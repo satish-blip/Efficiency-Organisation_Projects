@@ -4,6 +4,7 @@ import { addDays, nextDay } from 'date-fns';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input, Kbd, NativeSelect } from '@/components/ui/input';
+import { AutoTextarea } from '@/components/ui/auto-textarea';
 import { Switch } from '@/components/ui/checkbox';
 import { PriorityBadge, ProjectDot } from '@/components/common/badges';
 import { SmartTaskInput } from './SmartTaskInput';
@@ -33,6 +34,7 @@ export function QuickAddDialog() {
   const { projects, projectById, tasks, goals } = useWorkspace();
   const goalById = useMemo(() => new Map(goals.map((g) => [g.id, g])), [goals]);
   const [text, setText] = useState('');
+  const [description, setDescription] = useState('');
   const [picks, setPicks] = useState<QuickPicks>({});
   const [added, setAdded] = useState<Task[]>([]);
   // New key: the old default (stay open) trapped single-task users in the box.
@@ -45,6 +47,7 @@ export function QuickAddDialog() {
   useEffect(() => {
     if (!open) return;
     setText('');
+    setDescription(defaults?.description ?? '');
     setAdded([]);
     // Smart default: on a project or goal page, new tasks go to that project or goal.
     const routeProject = route.name === 'projects' && route.param && projectById.has(route.param) ? route.param : undefined;
@@ -65,7 +68,8 @@ export function QuickAddDialog() {
 
   const fieldsFor = (parsed: QuickParse, done = false): Partial<Task> => {
     const f = quickTaskFields(parsed, picks, defaults ?? {});
-    return { ...f, ...(done ? { status: 'done' as const } : {}) };
+    const mergedDesc = [f.description, description.trim()].filter(Boolean).join('\n');
+    return { ...f, description: mergedDesc, ...(done ? { status: 'done' as const } : {}) };
   };
 
   /** `stay`: keep the box open for the next task (Ctrl/⌘+Enter), whatever the Keep open switch says. */
@@ -76,6 +80,7 @@ export function QuickAddDialog() {
     for (const [i, l] of lines.entries()) created.push(await saveTask(newTask({ ...fieldsFor(l.parsed, l.done), order: base + i })));
     if (chain && created.length > 1) await chainTasks(created.map((t) => t.id));
     setText('');
+    setDescription('');
     setAdded((a) => [...created.reverse(), ...a]);
     if (!(stay || keepOpen)) {
       close();
@@ -149,7 +154,7 @@ export function QuickAddDialog() {
             </label>
           </div>
 
-          <div className={cn('rounded-lg border bg-card px-3 py-2.5 focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/15')}>
+          <div className={cn('space-y-2 rounded-lg border bg-card px-3 py-2.5 focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/15')}>
             <SmartTaskInput
               inputRef={inputRef}
               autoFocus
@@ -158,7 +163,19 @@ export function QuickAddDialog() {
               onSubmit={(c) => void create(c)}
               placeholder={minimal ? 'What needs doing?' : 'What needs doing? e.g. Call bank tomorrow !high'}
               className="text-[0.95rem]"
+              maxRows={10}
             />
+            <div className="border-t pt-2">
+              <AutoTextarea
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Description (optional)…"
+                minRows={1}
+                maxHeight={160}
+                className="border-0 bg-transparent px-0 py-0 text-xs text-muted-foreground shadow-none focus-visible:ring-0"
+                aria-label="Task description"
+              />
+            </div>
           </div>
 
           {/* Preview of what will be created. */}

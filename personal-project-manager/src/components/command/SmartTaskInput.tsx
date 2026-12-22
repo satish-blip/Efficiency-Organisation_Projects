@@ -1,4 +1,4 @@
-import { useMemo, useState, type Ref } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react';
 import { Folder, Hash } from 'lucide-react';
 import { ProjectDot } from '@/components/common/badges';
 import { useWorkspace } from '@/hooks/useData';
@@ -99,24 +99,44 @@ export function SmartTaskInput({
     requestAnimationFrame(() => el?.setSelectionRange(pos, pos));
   };
 
-  const rows = Math.min(maxRows, Math.max(1, value.split('\n').length));
+  const innerRef = useRef<HTMLTextAreaElement | null>(null);
+  const setRef = useCallback(
+    (node: HTMLTextAreaElement | null) => {
+      innerRef.current = node;
+      if (typeof inputRef === 'function') inputRef(node);
+      else if (inputRef && 'current' in inputRef) (inputRef as { current: HTMLTextAreaElement | null }).current = node;
+    },
+    [inputRef],
+  );
+  const maxPx = Math.max(1, maxRows) * 26;
+  const resize = useCallback(() => {
+    const el = innerRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, maxPx)}px`;
+    el.style.overflowY = el.scrollHeight > maxPx ? 'auto' : 'hidden';
+  }, [maxPx]);
+  useLayoutEffect(() => {
+    resize();
+  }, [value, resize]);
 
   return (
     <div className="relative">
       <textarea
-        ref={inputRef}
+        ref={setRef}
         autoFocus={autoFocus}
-        rows={rows}
+        rows={1}
         value={value}
         placeholder={placeholder}
         aria-label={ariaLabel}
         aria-autocomplete="list"
-        className={cn('block w-full resize-none bg-transparent outline-none placeholder:text-muted-foreground/60', className)}
+        className={cn('block w-full resize-none bg-transparent leading-snug outline-none placeholder:text-muted-foreground/60', className)}
         onChange={(e) => {
           onChange(e.target.value);
           setCaret(e.target.selectionStart ?? e.target.value.length);
           setActive(-1);
           setDismissed(null);
+          resize();
         }}
         onSelect={(e) => setCaret(e.currentTarget.selectionStart ?? 0)}
         onKeyDown={(e) => {

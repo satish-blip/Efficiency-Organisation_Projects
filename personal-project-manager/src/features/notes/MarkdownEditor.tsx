@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Bold, Code, Columns2, Eye, Heading2, Image, Italic, Link2, List, ListChecks, ListOrdered, Network, Pencil, Quote, Table } from 'lucide-react';
+import { Bold, Code, Columns2, Eye, Heading2, Highlighter, Image, Italic, Link2, List, ListChecks, ListOrdered, Network, Palette, Pencil, Quote, Table, X } from 'lucide-react';
 import { Segmented } from '@/components/ui/tabs';
 import { Tooltip } from '@/components/ui/tooltip';
 import { renderMarkdown, toggleTaskItem } from '@/lib/markdown';
@@ -15,10 +15,33 @@ type Mode = 'write' | 'preview' | 'split';
  * Markdown editor with a formatting toolbar (rich-text style), live preview, clickable
  * checklists, code blocks, links and embedded images (stored as data URLs, max 2 MB).
  */
+const TEXT_COLORS = [
+  { id: 'red', label: 'Red', swatch: '#dc2626' },
+  { id: 'orange', label: 'Orange', swatch: '#ea580c' },
+  { id: 'amber', label: 'Amber', swatch: '#d97706' },
+  { id: 'green', label: 'Green', swatch: '#16a34a' },
+  { id: 'teal', label: 'Teal', swatch: '#0d9488' },
+  { id: 'blue', label: 'Blue', swatch: '#2563eb' },
+  { id: 'violet', label: 'Violet', swatch: '#7c3aed' },
+  { id: 'pink', label: 'Pink', swatch: '#db2777' },
+  { id: 'gray', label: 'Gray', swatch: '#6b7280' },
+] as const;
+
+const HIGHLIGHT_COLORS = [
+  { id: 'yellow', label: 'Yellow', swatch: '#fde047' },
+  { id: 'green', label: 'Green', swatch: '#86efac' },
+  { id: 'blue', label: 'Blue', swatch: '#93c5fd' },
+  { id: 'pink', label: 'Pink', swatch: '#f9a8d4' },
+  { id: 'purple', label: 'Purple', swatch: '#c4b5fd' },
+  { id: 'orange', label: 'Orange', swatch: '#fdba74' },
+  { id: 'red', label: 'Red', swatch: '#fca5a5' },
+] as const;
+
 export function MarkdownEditor({
   value,
   onChange,
   minHeight = 260,
+  fillHeight = false,
   defaultMode = 'write',
   className,
   title,
@@ -29,6 +52,8 @@ export function MarkdownEditor({
   value: string;
   onChange: (v: string) => void;
   minHeight?: number;
+  /** Stretch editor & preview panes to fill all available vertical space to the bottom. */
+  fillHeight?: boolean;
   defaultMode?: Mode;
   className?: string;
   /** The page already shows this title: a first-line "# heading" repeating it is left out of the preview. */
@@ -41,6 +66,8 @@ export function MarkdownEditor({
   onOpenLink?: (kind: NoteEntityKind, id: string) => void;
 }) {
   const [mode, setMode] = useState<Mode>(defaultMode);
+  const [colorMenu, setColorMenu] = useState<'text' | 'hl' | null>(null);
+  const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
   const [ac, setAc] = useState<{ start: number; end: number; query: string; trigger: '[[' | '@' } | null>(null);
   const [acIndex, setAcIndex] = useState(0);
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -195,10 +222,15 @@ export function MarkdownEditor({
   const preview = (
     <div
       ref={previewRef}
-      className="prose-orbit min-w-0 overflow-y-auto px-4 py-3"
-      style={{ minHeight }}
+      className={cn('prose-orbit min-w-0 overflow-y-auto px-4 py-3', fillHeight && 'min-h-0 flex-1 h-full')}
+      style={fillHeight ? undefined : { minHeight }}
       onClick={(e) => {
         const el = e.target as HTMLElement;
+        if (el instanceof HTMLImageElement && el.src) {
+          e.preventDefault();
+          setLightboxSrc(el.src);
+          return;
+        }
         if (el instanceof HTMLInputElement && el.dataset.taskIndex) {
           e.preventDefault();
           onChange(toggleTaskItem(value, Number(el.dataset.taskIndex)));
@@ -215,8 +247,8 @@ export function MarkdownEditor({
   );
 
   return (
-    <div className={cn('overflow-hidden rounded-lg border bg-card', className)}>
-      <div className="flex flex-wrap items-center gap-0.5 border-b bg-muted/40 px-1.5 py-1">
+    <div className={cn('overflow-hidden rounded-lg border bg-card', fillHeight && 'flex flex-1 min-h-0 flex-col', className)}>
+      <div className="relative flex shrink-0 flex-wrap items-center gap-0.5 border-b bg-muted/40 px-1.5 py-1">
         {/* Formatting only applies while writing, so the buttons are not shown in Preview. */}
         {mode !== 'preview' && tools.map((t) => (
           <Tooltip key={t.label} content={t.label}>
@@ -225,6 +257,78 @@ export function MarkdownEditor({
             </button>
           </Tooltip>
         ))}
+        {mode !== 'preview' && (
+          <div className="relative">
+            <Tooltip content="Text color">
+              <button
+                type="button"
+                onClick={() => setColorMenu((m) => (m === 'text' ? null : 'text'))}
+                className={cn('rounded p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer', colorMenu === 'text' && 'bg-accent text-foreground')}
+                aria-label="Text color"
+                aria-expanded={colorMenu === 'text'}
+              >
+                <Palette className="size-3.5" />
+              </button>
+            </Tooltip>
+            {colorMenu === 'text' && (
+              <div className="absolute left-0 top-full z-40 mt-1 w-48 rounded-lg border bg-popover p-2 shadow-lg">
+                <p className="mb-1.5 text-[0.65rem] font-semibold uppercase tracking-wider text-muted-foreground">Text color</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {TEXT_COLORS.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      title={c.label}
+                      aria-label={`Text color ${c.label}`}
+                      onClick={() => {
+                        wrap(`<span data-color="${c.id}">`, '</span>', 'colored text');
+                        setColorMenu(null);
+                      }}
+                      className="size-5 rounded-full border border-black/15 transition-transform hover:scale-110 cursor-pointer"
+                      style={{ background: c.swatch }}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+        {mode !== 'preview' && (
+          <div className="relative">
+            <Tooltip content="Highlight text">
+              <button
+                type="button"
+                onClick={() => setColorMenu((m) => (m === 'hl' ? null : 'hl'))}
+                className={cn('rounded p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer', colorMenu === 'hl' && 'bg-accent text-foreground')}
+                aria-label="Highlight text"
+                aria-expanded={colorMenu === 'hl'}
+              >
+                <Highlighter className="size-3.5" />
+              </button>
+            </Tooltip>
+            {colorMenu === 'hl' && (
+              <div className="absolute left-0 top-full z-40 mt-1 w-44 rounded-lg border bg-popover p-2 shadow-lg">
+                <p className="mb-1.5 text-[0.65rem] font-semibold uppercase tracking-wider text-muted-foreground">Highlight</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {HIGHLIGHT_COLORS.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      title={c.label}
+                      aria-label={`Highlight ${c.label}`}
+                      onClick={() => {
+                        wrap(`<mark data-hl="${c.id}">`, '</mark>', 'highlighted text');
+                        setColorMenu(null);
+                      }}
+                      className="size-5 rounded border border-black/15 transition-transform hover:scale-110 cursor-pointer"
+                      style={{ background: c.swatch }}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
         {mode !== 'preview' && (
         <Tooltip content="Insert image">
           {/* A real button, so the picker opens from the keyboard too (a hidden file input inside a label can't be focused). */}
@@ -247,9 +351,9 @@ export function MarkdownEditor({
           />
         </div>
       </div>
-      <div className={cn('relative', mode === 'split' && 'grid md:grid-cols-2 md:divide-x')}>
+      <div className={cn('relative', fillHeight && 'flex min-h-0 flex-1 flex-col', mode === 'split' && (fillHeight ? 'grid min-h-0 flex-1 md:grid-cols-2 md:divide-x' : 'grid md:grid-cols-2 md:divide-x'))}>
         {mode !== 'preview' && (
-          <div className="relative">
+          <div className={cn('relative', fillHeight && 'flex min-h-0 flex-1 flex-col')}>
           <textarea
             ref={ref}
             value={value}
@@ -257,7 +361,10 @@ export function MarkdownEditor({
               onChange(e.target.value);
               detectAutocomplete(e.target.value, e.target.selectionStart);
             }}
-            onClick={(e) => detectAutocomplete(e.currentTarget.value, e.currentTarget.selectionStart)}
+            onClick={(e) => {
+              setColorMenu(null);
+              detectAutocomplete(e.currentTarget.value, e.currentTarget.selectionStart);
+            }}
             onPaste={(e) => {
               const file = Array.from(e.clipboardData.files).find((f) => f.type.startsWith('image/'));
               if (file) {
@@ -305,8 +412,11 @@ export function MarkdownEditor({
               }
             }}
             placeholder="Write in Markdown: **bold**, - [ ] checklist, [[link to goal/project/task/note]] or @mention…"
-            className="block w-full resize-y bg-transparent px-4 py-3 font-mono text-[0.8rem] leading-relaxed outline-none placeholder:text-muted-foreground/60"
-            style={{ minHeight }}
+            className={cn(
+              'block w-full bg-transparent px-4 py-3 font-mono text-[0.82rem] leading-relaxed outline-none placeholder:text-muted-foreground/60',
+              fillHeight ? 'h-full min-h-0 flex-1 resize-none overflow-y-auto' : 'resize-y',
+            )}
+            style={fillHeight ? undefined : { minHeight }}
             spellCheck
           />
           {ac && acMatches.length > 0 && (
@@ -340,6 +450,24 @@ export function MarkdownEditor({
         )}
         {mode !== 'write' && preview}
       </div>
+      {lightboxSrc && (
+        <div
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/80 p-6 backdrop-blur-xs"
+          onClick={() => setLightboxSrc(null)}
+          role="dialog"
+          aria-label="Image preview"
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxSrc(null)}
+            className="absolute right-4 top-4 rounded-full bg-white/15 p-2 text-white hover:bg-white/25 cursor-pointer"
+            aria-label="Close image preview"
+          >
+            <X className="size-5" />
+          </button>
+          <img src={lightboxSrc} alt="Full size preview" className="max-h-[90vh] max-w-[92vw] rounded-lg object-contain shadow-2xl" onClick={(e) => e.stopPropagation()} />
+        </div>
+      )}
     </div>
   );
 }

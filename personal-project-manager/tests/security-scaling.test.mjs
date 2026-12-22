@@ -388,3 +388,19 @@ test('v2.1.1: AppShell uses fixed inset-0 full-viewport height without max-w-[14
   const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
   assert.match(css, /html,\s*body,\s*#root\s*\{\s*height:\s*100%/);
 });
+
+test('v2.2.0: Planner Canvas, orbit-blob ALLOWED_URI, safe data-color/hl, AutoTextarea, and fullscreenMode', () => {
+  const md = readFileSync(new URL('../src/lib/markdown.ts', import.meta.url), 'utf8');
+  assert.match(md, /ALLOWED_URI_REGEXP/);
+  assert.match(md, /orbit-blob/);
+  assert.match(md, /SAFE_TEXT_COLOR/);
+  assert.match(md, /SAFE_HIGHLIGHT/);
+  assert.match(md, /FORBID_ATTR:\s*\['style'\]/);
+  const planner = readFileSync(new URL('../src/features/planner/PlannerPage.tsx', import.meta.url), 'utf8');
+  assert.match(planner, /export function PlannerPage\(/);
+  assert.match(planner, /parentProjectId/);
+  const ui = readFileSync(new URL('../src/store/ui.ts', import.meta.url), 'utf8');
+  assert.match(ui, /fullscreenMode/);
+  const autoTa = readFileSync(new URL('../src/components/ui/auto-textarea.tsx', import.meta.url), 'utf8');
+  assert.match(autoTa, /export const AutoTextarea/);
+});

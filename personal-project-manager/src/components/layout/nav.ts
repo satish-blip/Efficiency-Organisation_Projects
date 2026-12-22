@@ -14,6 +14,7 @@ import {
   Settings,
   Sun,
   Target,
+  Workflow,
   type LucideIcon,
 } from 'lucide-react';
 import type { RouteName } from '@/hooks/useRoute';
@@ -37,6 +38,7 @@ export interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   { name: 'dashboard', label: 'Home', icon: Home, shortcut: 'G D' },
   { name: 'today', label: 'Today', icon: Sun, shortcut: 'G Y' },
+  { name: 'planner', label: 'Planner', icon: Workflow, shortcut: 'G B' },
   { name: 'tasks', label: 'Tasks', icon: CheckSquare, shortcut: 'G T' },
   { name: 'projects', label: 'Projects', icon: FolderKanban, shortcut: 'G P' },
   { name: 'goals', label: 'Goals', icon: Target, shortcut: 'G O' },
@@ -80,7 +82,7 @@ export interface NavSection {
 
 export const NAV_SECTIONS: NavSection[] = [
   { id: 'start', label: '', items: ['dashboard'] },
-  { id: 'plan', label: 'Plan', items: ['today', 'calendar', 'timeline'] },
+  { id: 'plan', label: 'Plan', items: ['today', 'planner', 'calendar', 'timeline'] },
   { id: 'work', label: 'Work', items: ['tasks', 'projects', 'goals', 'team'] },
   { id: 'personal', label: 'Personal', items: ['notes', 'wellness'] },
   { id: 'review', label: 'Look back', items: ['review'] },

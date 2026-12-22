@@ -145,3 +145,16 @@ A full security, malware/supply-chain, data-leak, architecture, and scaling audi
 - Replaced stale `dvh` height calculations with `vh` across Notes, Today, Mind Map, Task Flow, Team Flow, Timeline, Calendar, LinkPicker, Meetings, and Wellness views.
 - Removed `max-w-[1480px]` in `AppShell.tsx`, `max-w-5xl` in `HelpPage.tsx`, and `max-w-[1080px]` in `OrbitHome` (`HomeLayouts.tsx`) so every page uses the full screen width cleanly.
 - Verified all 12 pages in a live 1440×900 desktop browser audit (0 console errors, 0px bottom/right gaps, 0 horizontal overflow in normal & Minimalistic Mode), and fixed Rust borrow-lifetime semicolon in `desktop/src-tauri/src/lib.rs`.
+
+## 2026-12-22 — `Sundial-v2.2.0`: Whitespace Planner Canvas, Notes Studio Upgrades, Auto-Expanding Inputs, Global Full-Screen Immersion & Animated Help!
+- **Whitespace Planner Canvas (`#/planner`, `G B`)**: Infinite dot-grid whiteboard for designing **Goals → Projects → Sub-projects (`parentProjectId`) → Tasks** with smooth Bézier connectors, drag-to-arrange, drag-and-drop reparenting (with cycle guard), double-click quick creation, Auto-arrange, Zoom/Fit, and a live right-hand Characteristics Inspector.
+- **Notes Studio Upgrades**:
+  - Fixed `orbit-blob://` inline image rendering in Preview/Split (`ALLOWED_URI_REGEXP` in `src/lib/markdown.ts`) + click-to-zoom image lightbox.
+  - Added 9 **Text Colours** and 7 **Highlights** in `MarkdownEditor.tsx` using XSS-safe `data-color`/`data-hl` attributes (light & dark mode aware).
+  - Added 1-click **Minimize/Collapse search & notes list pane** (`PanelLeftClose`/`PanelLeftOpen`) in `NotesPage.tsx`.
+  - Stretched the writing box and preview all the way to the bottom of the screen (`fillHeight`).
+- **Auto-Expanding Inputs & First-Screen Descriptions**:
+  - Added reusable `<AutoTextarea>` and upgraded `SmartTaskInput`, `QuickCaptureBar`, `QuickAddDialog`, `TaskDialog`, and `NotesPage` titles so long titles and descriptions expand automatically and are never clipped to one line.
+  - Added a Description box right on the first screen in both `QuickCaptureBar` and `QuickAddDialog`.
+- **Global Full-Screen Immersion (`Alt+F` / `Esc`)**: Added a top-bar Full Screen button on every layout that hides Sidebar/Topbar/Dock and provides a subtle floating **Plan · Notes · Team · Exit** switcher pill.
+- **Animated Help! Guide**: Added detailed guides with custom CSS-animated SVGs for Planner Canvas, Notes Studio & Mind Map, and Full-Screen Immersion & Shortcuts.

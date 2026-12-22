@@ -5,7 +5,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Copy, Diamond, ExternalLink, FileText, Link2, NotebookPen, Paperclip, Play, Plus, Repeat, Timer, Trash2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Field, Input, NativeSelect, Textarea } from '@/components/ui/input';
+import { Field, Input, NativeSelect } from '@/components/ui/input';
+import { AutoTextarea } from '@/components/ui/auto-textarea';
 import { Switch } from '@/components/ui/checkbox';
 import { TagInput } from './TagInput';
 import { MultiSelect } from '@/components/common/MultiSelect';
@@ -66,7 +67,7 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
     save: !!(draft && (draft.title.trim() || draft.description.trim())),
   });
   const [usedDraft, setUsedDraft] = useState(false);
-  const titleRef = useRef<HTMLInputElement>(null);
+  const titleRef = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   // Every task opens short (title, description, the four fields that matter), so a quick fix is a
   // couple of clicks. The "More details" line says what is tucked away behind it.
@@ -227,17 +228,29 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
       </div>
       {/* Only the body scrolls: the Cancel and Save buttons below always stay in view. */}
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
-        <input
+        <AutoTextarea
           ref={titleRef}
           autoFocus={isNew}
           value={draft.title}
           onChange={(e) => set({ title: e.target.value })}
           placeholder="Task title"
-          className={cn('w-full bg-transparent text-lg font-semibold tracking-tight outline-none placeholder:text-muted-foreground/50', minimal && 'rounded-md border bg-card px-3 py-2')}
+          minRows={1}
+          maxHeight={180}
+          className={cn(
+            'border-0 bg-transparent px-0 py-0 text-lg font-semibold tracking-tight shadow-none focus-visible:ring-0 placeholder:text-muted-foreground/50',
+            minimal && 'rounded-md border bg-card px-3 py-2',
+          )}
           aria-label="Task title"
         />
-        {/* Grows with its text, so an empty description is one line, not a big blank box. */}
-        <Textarea value={draft.description} onChange={(e) => set({ description: e.target.value })} placeholder="Add a description…" rows={1} className="min-h-9 max-h-60 [field-sizing:content]" aria-label="Description" />
+        {/* Auto-expands to show the full description box while adding or editing. */}
+        <AutoTextarea
+          value={draft.description}
+          onChange={(e) => set({ description: e.target.value })}
+          placeholder="Add a description…"
+          minRows={2}
+          maxHeight={360}
+          aria-label="Description"
+        />
 
         <div className={cn('grid grid-cols-2 gap-3', teamMode ? 'lg:grid-cols-5' : 'lg:grid-cols-4')}>
           <Field label="Status">

@@ -1,10 +1,10 @@
-import { Menu, Moon, Plus, Search, Sun } from 'lucide-react';
+import { Maximize2, Menu, Moon, Plus, Search, Sun } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/input';
 import { Tooltip } from '@/components/ui/tooltip';
 import { TimerWidget } from '@/components/timer/TimerWidget';
 import { toggleTheme } from '@/hooks/useShortcuts';
-import { openQuickAdd, uiStore } from '@/store/ui';
+import { openQuickAdd, toggleFullscreenMode, uiStore } from '@/store/ui';
 import { modKey } from '@/lib/utils';
 import { usingMemoryFallback } from '@/db/database';
 import { useMinimalisticMode } from '@/lib/minimalMode';
@@ -46,6 +46,11 @@ export function Topbar() {
             <span className="eo-mm-l">Minimal</span>
             <span className="eo-mm-s">{minimal ? 'On' : 'Off'}</span>
           </button>
+        </Tooltip>
+        <Tooltip content="Full screen immersion (Alt+F)">
+          <Button variant="ghost" size="icon" onClick={toggleFullscreenMode} aria-label="Enter full screen">
+            <Maximize2 className="size-4" />
+          </Button>
         </Tooltip>
         <Tooltip content="Light / dark (Shift D)">
           <Button variant="ghost" size="icon" onClick={toggleTheme} aria-label="Toggle theme">

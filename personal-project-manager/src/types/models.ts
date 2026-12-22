@@ -88,6 +88,8 @@ export interface Project {
   notes: string;
   tags: string[];
   color: string;
+  /** Optional parent project when nested as a sub-project in the Planner hierarchy. */
+  parentProjectId?: ID | null;
   /** Set on the newest project of a repeating series (absent on older data). */
   recurrence?: ProjectRecurrence | null;
   /** Shared by every project of a repeating series. */

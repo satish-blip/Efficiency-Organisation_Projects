@@ -12,6 +12,9 @@ marked.setOptions({ gfm: true, breaks: false });
 const SAFE_HREF = /^(?:https?:|mailto:|#|\/|\.{0,2}\/)/i;
 /** Only pictures stored inside the note (inline data: or out-of-line orbit-blob://) load. Remote images would tell their server who read the note and when. */
 const SAFE_IMG = /^(?:data:image\/(?:png|jpe?g|gif|webp|avif);base64,|orbit-blob:\/\/[a-z0-9-]+$)/i;
+const SAFE_TEXT_COLOR = /^(?:red|orange|amber|green|teal|blue|violet|pink|gray)$/;
+const SAFE_HIGHLIGHT = /^(?:yellow|green|blue|pink|purple|orange|red)$/;
+const ALLOWED_URI = /^(?:(?:https?|mailto|orbit-blob):|data:image\/(?:png|jpe?g|gif|webp|avif);base64,|#|\/|\.{0,2}\/)/i;
 
 DOMPurify.addHook('afterSanitizeAttributes', (node) => {
   if (node.tagName === 'A') {
@@ -29,6 +32,10 @@ DOMPurify.addHook('afterSanitizeAttributes', (node) => {
     link.setAttribute('title', 'Images from other sites are not loaded automatically, for privacy');
     node.parentNode?.replaceChild(link, node);
   }
+  const color = node.getAttribute?.('data-color');
+  if (color !== null && !SAFE_TEXT_COLOR.test(color)) node.removeAttribute('data-color');
+  const hl = node.getAttribute?.('data-hl');
+  if (hl !== null && !SAFE_HIGHLIGHT.test(hl)) node.removeAttribute('data-hl');
   // srcset, background images and the like could still fetch from elsewhere.
   for (const attr of ['srcset', 'background', 'poster', 'ping']) node.removeAttribute?.(attr);
 });
@@ -42,7 +49,9 @@ export function renderMarkdown(source: string): string {
     return html;
   });
   const clean = DOMPurify.sanitize(withTasks, {
-    ADD_ATTR: ['target', 'data-task-index'],
+    ALLOWED_URI_REGEXP: ALLOWED_URI,
+    ADD_TAGS: ['mark'],
+    ADD_ATTR: ['target', 'data-task-index', 'data-color', 'data-hl'],
     ALLOW_DATA_ATTR: true,
     FORBID_TAGS: ['style', 'form', 'video', 'audio', 'source', 'picture', 'object', 'embed', 'link', 'meta'],
     FORBID_ATTR: ['style'],

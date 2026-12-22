@@ -92,6 +92,9 @@ const useEx = () => useContext(ExamplesContext);
 
 const SECTIONS = [
   { id: 'big-picture', label: 'The big picture' },
+  { id: 'planner-canvas', label: 'Planner Canvas' },
+  { id: 'notes-studio', label: 'Notes & Mind Map' },
+  { id: 'immersion', label: 'Full screen & Shortcuts' },
   { id: 'progress', label: 'How progress adds up' },
   { id: 'start', label: 'Start in 5 steps' },
   { id: 'task-life', label: 'Life of a task' },
@@ -128,6 +131,9 @@ export default function HelpPage() {
 
       <div className="space-y-14">
         <BigPicture />
+        <PlannerCanvasGuide />
+        <NotesStudioGuide />
+        <ImmersionAndShortcutsGuide />
         <ProgressFlow />
         <FiveSteps />
         <TaskLife />
@@ -1023,6 +1029,203 @@ function WellnessGuide() {
         </Panel>
       </div>
       <div className="mt-3">{on ? <TryIt onClick={() => navigate('wellness')}>Open Wellness</TryIt> : <TryIt onClick={() => updateSettings({ wellness: true })}>Switch on Wellness</TryIt>}</div>
+    </Section>
+  );
+}
+
+
+/* ----------------------------------------------------- New v2.2 Animated Guides */
+
+function PlannerCanvasGuide() {
+  return (
+    <Section
+      id="planner-canvas"
+      n={2}
+      title="Planner Canvas: design your hierarchy on whitespace"
+      intro="Open Plan → Planner (G B) for an infinite dot-grid whiteboard where you map Goals → Projects → Sub-projects → Tasks visually, drag to arrange or reparent, and edit every characteristic in a live side inspector."
+    >
+      <div className="grid gap-4 lg:grid-cols-[1.25fr_1fr]">
+        <div className="overflow-hidden rounded-2xl border bg-card p-5 shadow-[var(--shadow-soft)]">
+          <svg viewBox="0 0 640 250" className="w-full h-auto" role="img" aria-label="Animated Planner Canvas hierarchy diagram">
+            <defs>
+              <pattern id="help-dot-grid" width="18" height="18" patternUnits="userSpaceOnUse">
+                <circle cx="2" cy="2" r="1" fill="currentColor" opacity="0.14" />
+              </pattern>
+            </defs>
+            <rect width="640" height="250" rx="14" fill="url(#help-dot-grid)" />
+            {/* Animated Bézier hierarchy connectors */}
+            <path d="M 164 125 C 205 125, 205 70, 248 70" fill="none" stroke="#6366f1" strokeWidth="2.5" className="sundial-anim-dash" />
+            <path d="M 164 125 C 205 125, 205 178, 248 178" fill="none" stroke="#0ea5e9" strokeWidth="2.5" className="sundial-anim-dash" />
+            <path d="M 412 70 C 446 70, 446 56, 476 56" fill="none" stroke="#10b981" strokeWidth="2" className="sundial-anim-dash" />
+            <path d="M 412 178 C 446 178, 446 168, 476 168" fill="none" stroke="#f59e0b" strokeWidth="2" className="sundial-anim-dash" />
+
+            {/* Goal Node */}
+            <g className="sundial-anim-float">
+              <rect x="20" y="88" width="144" height="74" rx="12" fill="var(--card)" stroke="#6366f1" strokeWidth="2" />
+              <rect x="20" y="88" width="144" height="6" rx="3" fill="#6366f1" />
+              <text x="34" y="112" fontSize="9" fontWeight="700" fill="#6366f1">GOAL</text>
+              <text x="34" y="130" fontSize="12" fontWeight="600" fill="currentColor">Launch v2.0</text>
+              <text x="34" y="148" fontSize="9" fill="currentColor" opacity="0.6">+ Project · 68%</text>
+            </g>
+
+            {/* Project Node */}
+            <g>
+              <rect x="248" y="34" width="164" height="72" rx="12" fill="var(--card)" stroke="#0ea5e9" strokeWidth="1.8" />
+              <rect x="248" y="34" width="164" height="5" rx="2.5" fill="#0ea5e9" />
+              <text x="262" y="56" fontSize="9" fontWeight="700" fill="#0ea5e9">PROJECT</text>
+              <text x="262" y="74" fontSize="11.5" fontWeight="600" fill="currentColor">Core Platform</text>
+              <text x="262" y="92" fontSize="9" fill="currentColor" opacity="0.6">+ Sub · + Task</text>
+            </g>
+
+            {/* Sub-project Node */}
+            <g>
+              <rect x="248" y="142" width="164" height="72" rx="12" fill="var(--card)" stroke="#8b5cf6" strokeWidth="1.8" strokeDasharray="4 2" />
+              <rect x="248" y="142" width="164" height="5" rx="2.5" fill="#8b5cf6" />
+              <text x="262" y="164" fontSize="9" fontWeight="700" fill="#8b5cf6">SUB-PROJECT</text>
+              <text x="262" y="182" fontSize="11.5" fontWeight="600" fill="currentColor">Mobile &amp; Sync</text>
+              <text x="262" y="200" fontSize="9" fill="currentColor" opacity="0.6">Drop onto Project to nest</text>
+            </g>
+
+            {/* Task Nodes */}
+            <g className="sundial-anim-pulse">
+              <rect x="476" y="28" width="144" height="56" rx="10" fill="var(--card)" stroke="#10b981" strokeWidth="1.5" />
+              <circle cx="492" cy="56" r="6" fill="#10b981" />
+              <text x="506" y="52" fontSize="10.5" fontWeight="600" fill="currentColor">Ship API</text>
+              <text x="506" y="67" fontSize="9" fill="currentColor" opacity="0.6">High · 3h · Due Fri</text>
+            </g>
+            <g>
+              <rect x="476" y="140" width="144" height="56" rx="10" fill="var(--card)" stroke="#f59e0b" strokeWidth="1.5" />
+              <circle cx="492" cy="168" r="6" fill="none" stroke="#f59e0b" strokeWidth="2" />
+              <text x="506" y="164" fontSize="10.5" fontWeight="600" fill="currentColor">Test offline</text>
+              <text x="506" y="179" fontSize="9" fill="currentColor" opacity="0.6">Subtasks 2/4</text>
+            </g>
+          </svg>
+        </div>
+
+        <div className="space-y-2.5 rounded-2xl border bg-card p-5 text-[0.82rem] shadow-[var(--shadow-soft)]">
+          <h3 className="font-semibold">What you can do on the Planner Canvas</h3>
+          <ul className="space-y-2 text-muted-foreground">
+            <li><strong className="text-foreground">Double-click anywhere</strong> on empty space to drop a new Goal, Project, or Task right where you clicked.</li>
+            <li><strong className="text-foreground">Drag &amp; drop to reparent:</strong> drop a Project onto a Goal to link it, onto another Project to make it a <em>Sub-project</em>, or drop a Task onto any Project/Sub-project.</li>
+            <li><strong className="text-foreground">Live Characteristics Inspector:</strong> click any card to edit its full multi-line title, description, dates, priority, subtasks, progress fraction (<code className="rounded bg-muted px-1">20/100</code>), colour, or assignee.</li>
+            <li><strong className="text-foreground">Auto-arrange &amp; Full Screen:</strong> snap everything back into a tidy tree anytime, or expand to full-screen immersion.</li>
+          </ul>
+        </div>
+      </div>
+    </Section>
+  );
+}
+
+function NotesStudioGuide() {
+  return (
+    <Section
+      id="notes-studio"
+      n={3}
+      title="Notes Studio, Rich Colours, Inline Images & Mind Map"
+      intro="Notes connect many-to-many with Goals, Projects, Tasks, People and Teams — with a collapsible search pane, full-height writing box, text colours & highlights, pasted image previews, templates, and a visual Mind Map."
+    >
+      <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
+        <div className="space-y-2.5 rounded-2xl border bg-card p-5 text-[0.82rem] shadow-[var(--shadow-soft)]">
+          <h3 className="font-semibold">Power features for effortless note-taking</h3>
+          <ul className="space-y-2 text-muted-foreground">
+            <li><strong className="text-foreground">Big writing screen:</strong> collapse the left search/list pane with one click, and enjoy a writing box that stretches all the way to the bottom.</li>
+            <li><strong className="text-foreground">Text colours &amp; highlights:</strong> pick from 9 text colours and 7 soft highlights right in the toolbar (light &amp; dark mode aware).</li>
+            <li><strong className="text-foreground">Inline images in Preview:</strong> paste or drop screenshots directly into notes — they render inline in Preview/Split and open in a full-size lightbox on click.</li>
+            <li><strong className="text-foreground">Wiki-links &amp; @Asks:</strong> type <code className="rounded bg-muted px-1">[[</code> to connect any Goal, Project, Task, Person or Note; type <code className="rounded bg-muted px-1">@Name</code> to create a tracked Ask; click <em>Promote tasks</em> to turn <code className="rounded bg-muted px-1">- [ ]</code> lines into tracked tasks.</li>
+          </ul>
+        </div>
+
+        <div className="overflow-hidden rounded-2xl border bg-card p-5 shadow-[var(--shadow-soft)]">
+          <svg viewBox="0 0 600 220" className="w-full h-auto" role="img" aria-label="Animated Notes Studio and Mind Map diagram">
+            {/* Note Card */}
+            <rect x="16" y="18" width="270" height="184" rx="14" fill="var(--card)" stroke="var(--border)" strokeWidth="1.5" />
+            <rect x="28" y="32" width="120" height="10" rx="5" fill="currentColor" opacity="0.75" />
+            <rect x="28" y="54" width="84" height="14" rx="4" fill="#fde047" opacity="0.55" />
+            <text x="34" y="64" fontSize="9" fontWeight="600" fill="currentColor">Key highlight</text>
+            <text x="120" y="64" fontSize="9" fontWeight="600" fill="#2563eb">Colored note</text>
+            {/* Inline image preview box */}
+            <rect x="28" y="78" width="246" height="62" rx="8" fill="var(--muted)" stroke="var(--border)" />
+            <circle cx="52" cy="98" r="7" fill="#f59e0b" className="sundial-anim-pulse" />
+            <path d="M 36 132 L 74 102 L 106 124 L 136 106 L 178 132 Z" fill="#10b981" opacity="0.45" />
+            <text x="188" y="114" fontSize="9" fill="currentColor" opacity="0.65">Inline image</text>
+            {/* Wiki link pill */}
+            <rect x="28" y="152" width="112" height="20" rx="6" fill="#6366f1" opacity="0.16" stroke="#6366f1" strokeOpacity="0.4" />
+            <text x="38" y="165" fontSize="9" fontWeight="600" fill="#6366f1">[[Project: Launch]]</text>
+            <rect x="148" y="152" width="90" height="20" rx="6" fill="#f59e0b" opacity="0.18" />
+            <text x="158" y="165" fontSize="9" fontWeight="600" fill="#b45309">@Priya ask</text>
+
+            {/* Animated connection rays to Mind Map */}
+            <path d="M 286 90 C 335 90, 345 64, 395 64" fill="none" stroke="#6366f1" strokeWidth="2.2" className="sundial-anim-dash" />
+            <path d="M 286 135 C 335 135, 345 156, 395 156" fill="none" stroke="#10b981" strokeWidth="2.2" className="sundial-anim-dash" />
+
+            {/* Mind Map Islands */}
+            <g className="sundial-anim-float">
+              <ellipse cx="486" cy="64" rx="92" ry="38" fill="#6366f1" opacity="0.09" stroke="#6366f1" strokeDasharray="4 3" />
+              <text x="444" y="60" fontSize="10" fontWeight="700" fill="#6366f1">Goal Island</text>
+              <text x="434" y="75" fontSize="8.5" fill="currentColor" opacity="0.65">Projects · Tasks · Notes</text>
+            </g>
+            <g>
+              <ellipse cx="486" cy="156" rx="92" ry="38" fill="#10b981" opacity="0.09" stroke="#10b981" strokeDasharray="4 3" />
+              <text x="438" y="152" fontSize="10" fontWeight="700" fill="#059669">Team &amp; People</text>
+              <text x="436" y="167" fontSize="8.5" fill="currentColor" opacity="0.65">1:1 Notes · @Asks</text>
+            </g>
+          </svg>
+        </div>
+      </div>
+    </Section>
+  );
+}
+
+function ImmersionAndShortcutsGuide() {
+  const shortcuts: [string, string][] = [
+    ['Alt + F', 'Toggle Full-Screen Immersion on any screen (Esc to exit)'],
+    ['Alt + M', 'Toggle Minimalistic Mode'],
+    ['⌘ / Ctrl + K', 'Command palette & instant search'],
+    ['N', 'Quick add task (with auto-expanding title & description)'],
+    ['G B', 'Jump straight to Planner Canvas'],
+    ['⌘ / Ctrl + Z / Y', 'Undo / Redo actions with confirmation toast'],
+    ['⌘ / Ctrl + C / V', 'Copy & paste tasks or projects'],
+    ['⌘ / Ctrl + S', 'Save an instant backup snapshot'],
+  ];
+  return (
+    <Section
+      id="immersion"
+      n={4}
+      title="Full-Screen Immersion, Auto-Expanding Inputs & Shortcuts"
+      intro="Click the Full Screen icon in the top bar (or press Alt+F) on any page — Planning, Notes, or Team — to hide every distraction and immerse completely in that workspace."
+    >
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="rounded-2xl border bg-card p-5 shadow-[var(--shadow-soft)]">
+          <h3 className="mb-3 text-sm font-semibold">Keyboard shortcuts</h3>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {shortcuts.map(([k, desc]) => (
+              <div key={k} className="flex items-start gap-2 rounded-lg border bg-muted/25 px-2.5 py-2 text-xs">
+                <code className="shrink-0 rounded bg-background px-1.5 py-0.5 font-mono text-[0.7rem] font-semibold">{k}</code>
+                <span className="text-muted-foreground">{desc}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="flex flex-col justify-center rounded-2xl border bg-card p-5 shadow-[var(--shadow-soft)]">
+          <svg viewBox="0 0 460 150" className="w-full h-auto" role="img" aria-label="Animated Full Screen Immersion switcher">
+            <rect x="10" y="12" width="440" height="126" rx="14" fill="var(--muted)" opacity="0.45" stroke="var(--border)" />
+            <rect x="26" y="26" width="408" height="98" rx="10" fill="var(--card)" stroke="#6366f1" strokeWidth="1.8" />
+            {/* Floating pillar switcher pill */}
+            <g className="sundial-anim-float">
+              <rect x="240" y="34" width="184" height="24" rx="12" fill="var(--card)" stroke="var(--border)" />
+              <rect x="246" y="38" width="42" height="16" rx="8" fill="#6366f1" opacity="0.18" />
+              <text x="255" y="49" fontSize="8.5" fontWeight="700" fill="#6366f1">Plan</text>
+              <text x="298" y="49" fontSize="8.5" fontWeight="600" fill="currentColor" opacity="0.7">Notes</text>
+              <text x="336" y="49" fontSize="8.5" fontWeight="600" fill="currentColor" opacity="0.7">Team</text>
+              <text x="380" y="49" fontSize="8.5" fontWeight="600" fill="#dc2626">Exit</text>
+            </g>
+            <text x="42" y="64" fontSize="13" fontWeight="700" fill="currentColor">100% Distraction-Free Workspace</text>
+            <text x="42" y="84" fontSize="10" fill="currentColor" opacity="0.65">Switch seamlessly between Plan, Notes, and Team while staying full screen.</text>
+            <rect x="42" y="98" width="140" height="12" rx="6" fill="#6366f1" opacity="0.2" />
+            <rect x="190" y="98" width="90" height="12" rx="6" fill="#10b981" opacity="0.2" />
+          </svg>
+        </div>
+      </div>
     </Section>
   );
 }

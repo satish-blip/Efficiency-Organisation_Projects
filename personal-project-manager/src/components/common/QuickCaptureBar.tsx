@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
-import { CalendarDays, Folder, Plus, SlidersHorizontal, Target } from 'lucide-react';
+import { CalendarDays, FileText, Folder, Plus, SlidersHorizontal, Target } from 'lucide-react';
 import { SmartTaskInput } from '@/components/command/SmartTaskInput';
+import { AutoTextarea } from '@/components/ui/auto-textarea';
 import { PriorityBadge, ProjectDot } from './badges';
 import { useWorkspace } from '@/hooks/useData';
 import { deleteTasks, newTask, saveTask } from '@/db/repository';
@@ -18,6 +19,8 @@ import type { Task } from '@/types/models';
 export function QuickCaptureBar({ defaults, className, placeholder }: { defaults?: Partial<Task>; className?: string; placeholder?: string }) {
   const { projects, projectById, goals } = useWorkspace();
   const [text, setText] = useState('');
+  const [description, setDescription] = useState('');
+  const [showDesc, setShowDesc] = useState(false);
   const teamHint = useSettings((s) => s.teamMode) ? ' · + person' : '';
   const lines = useMemo(() => splitLines(text).map((l) => ({ ...l, parsed: parseQuickAdd(l.text, projects) })).filter((l) => l.parsed.title), [text, projects]);
   const first = lines[0]?.parsed;
@@ -30,9 +33,12 @@ export function QuickCaptureBar({ defaults, className, placeholder }: { defaults
     const base = Date.now();
     for (const [i, l] of lines.entries()) {
       const f = quickTaskFields(l.parsed, {}, defaults ?? {});
-      created.push(await saveTask(newTask({ ...f, order: base + i, ...(l.done ? { status: 'done' as const } : {}) })));
+      const mergedDesc = [f.description, description.trim()].filter(Boolean).join('\n');
+      created.push(await saveTask(newTask({ ...f, description: mergedDesc, order: base + i, ...(l.done ? { status: 'done' as const } : {}) })));
     }
     setText('');
+    setDescription('');
+    setShowDesc(false);
     toast(created.length === 1 ? 'Task added' : `${created.length} tasks added`, {
       description: created.length === 1 ? created[0].title : undefined,
       tone: 'success',
@@ -49,7 +55,16 @@ export function QuickCaptureBar({ defaults, className, placeholder }: { defaults
         </div>
         <button
           type="button"
-          onClick={() => openQuickAdd({ ...defaults })}
+          onClick={() => setShowDesc((s) => !s)}
+          className={cn('-my-1 mt-[1px] rounded p-1.5 hover:bg-accent hover:text-foreground cursor-pointer', showDesc || description ? 'text-primary' : 'text-muted-foreground')}
+          aria-label="Add description"
+          title="Add description"
+        >
+          <FileText className="size-3.5" />
+        </button>
+        <button
+          type="button"
+          onClick={() => openQuickAdd({ ...defaults, ...(description.trim() ? { description: description.trim() } : {}) })}
           className="-my-1 -mr-1 mt-[1px] rounded p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
           aria-label="More ways to add tasks"
           title="Open quick add (N)"
@@ -57,6 +72,19 @@ export function QuickCaptureBar({ defaults, className, placeholder }: { defaults
           <SlidersHorizontal className="size-3.5" />
         </button>
       </div>
+      {(showDesc || text.trim() || description.trim()) && (
+        <div className="mt-1.5 pl-6">
+          <AutoTextarea
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Add description (optional)…"
+            minRows={1}
+            maxHeight={140}
+            className="border-0 bg-muted/35 px-2 py-1 text-xs shadow-none focus-visible:ring-1"
+            aria-label="Task description"
+          />
+        </div>
+      )}
       {text.trim() && (
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5 pl-6 text-[0.7rem] text-muted-foreground">
           {lines.length > 1 ? (

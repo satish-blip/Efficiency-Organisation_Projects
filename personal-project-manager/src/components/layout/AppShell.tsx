@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
+import { Minimize2, Network, NotebookPen, Workflow } from 'lucide-react';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
 import { TopNav } from './TopNav';
@@ -17,8 +18,8 @@ import { DropDock } from '@/components/common/DropDock';
 import { CopyProjectDialog } from '@/components/forms/CopyProjectDialog';
 import { UpdateDialog } from '@/components/common/UpdateDialog';
 import { useGlobalShortcuts } from '@/hooks/useShortcuts';
-import { useRoute } from '@/hooks/useRoute';
-import { uiStore, useUI } from '@/store/ui';
+import { navigate, useRoute } from '@/hooks/useRoute';
+import { setFullscreenMode, uiStore, useUI } from '@/store/ui';
 import { tickPomodoro } from '@/store/timer';
 import { useReminders } from '@/lib/reminders';
 import { useMinimalisticMode } from '@/lib/minimalMode';
@@ -32,9 +33,11 @@ import { usesTopNav } from '@/lib/layouts';
 export function AppShell({ children }: { children: ReactNode }) {
   const route = useRoute();
   const mobileOpen = useUI((s) => s.mobileNavOpen);
+  const immersive = useUI((s) => s.fullscreenMode);
   const focus = route.name === 'focus';
   const [minimal] = useMinimalisticMode();
   const layout = useSettings((s) => s.layout);
+  const teamOn = useSettings((s) => s.teamMode);
   // Bento and Dock put the menu along the top; Minimalistic Mode keeps the calm sidebar.
   const topNav = !minimal && usesTopNav(layout);
   const dock = topNav && layout === 'dock';
@@ -63,14 +66,14 @@ export function AppShell({ children }: { children: ReactNode }) {
     // Minimalistic Mode switches all framer-motion off; otherwise follow the OS reduced-motion setting.
     <MotionConfig reducedMotion={minimal ? 'always' : 'user'}>
     <TooltipProvider delayDuration={300}>
-      <div className="fixed inset-0 flex overflow-hidden">
-        {!focus && !topNav && (
+      <div className="fixed inset-0 flex overflow-hidden" data-immersive={immersive ? 'true' : undefined}>
+        {!focus && !immersive && !topNav && (
           <div className="hidden h-full shrink-0 lg:block no-print">
             <Sidebar />
           </div>
         )}
         <AnimatePresence>
-          {mobileOpen && (
+          {mobileOpen && !immersive && (
             <>
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-40 bg-black/40 lg:hidden" onClick={() => uiStore.set({ mobileNavOpen: false })} />
               <motion.div initial={{ x: -260 }} animate={{ x: 0 }} exit={{ x: -260 }} transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="fixed inset-y-0 left-0 z-50 lg:hidden">
@@ -80,7 +83,47 @@ export function AppShell({ children }: { children: ReactNode }) {
           )}
         </AnimatePresence>
         <div className="flex h-full min-w-0 flex-1 flex-col">
-          {!focus && (topNav ? <TopNav dock={dock} /> : <Topbar />)}
+          {!focus && !immersive && (topNav ? <TopNav dock={dock} /> : <Topbar />)}
+          {!focus && immersive && (
+            <div className="fixed right-3 top-3 z-40 flex items-center gap-1 rounded-full border bg-card/90 px-2 py-1 text-xs shadow-md backdrop-blur no-print">
+              <button
+                type="button"
+                onClick={() => navigate('planner')}
+                className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium transition-colors cursor-pointer', route.name === 'planner' || route.name === 'today' ? 'bg-primary/15 text-primary' : 'text-muted-foreground hover:bg-accent hover:text-foreground')}
+                title="Planning"
+              >
+                <Workflow className="size-3" /> Plan
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('notes')}
+                className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium transition-colors cursor-pointer', route.name === 'notes' ? 'bg-primary/15 text-primary' : 'text-muted-foreground hover:bg-accent hover:text-foreground')}
+                title="Notes"
+              >
+                <NotebookPen className="size-3" /> Notes
+              </button>
+              {teamOn && (
+                <button
+                  type="button"
+                  onClick={() => navigate('team')}
+                  className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium transition-colors cursor-pointer', route.name === 'team' ? 'bg-primary/15 text-primary' : 'text-muted-foreground hover:bg-accent hover:text-foreground')}
+                  title="Team"
+                >
+                  <Network className="size-3" /> Team
+                </button>
+              )}
+              <span className="mx-0.5 h-3.5 w-px bg-border" />
+              <button
+                type="button"
+                onClick={() => setFullscreenMode(false)}
+                className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
+                title="Exit full screen (Alt+F or Esc)"
+                aria-label="Exit full screen"
+              >
+                <Minimize2 className="size-3" /> Exit
+              </button>
+            </div>
+          )}
           <main ref={mainRef} className="flex-1 overflow-y-auto">
             <motion.div
               key={`${route.name}/${route.param ?? ''}`}
@@ -88,14 +131,14 @@ export function AppShell({ children }: { children: ReactNode }) {
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.2, ease: 'easeOut' }}
-              className={focus ? 'h-full' : cn('w-full min-w-0 px-3 py-4 sm:px-6 sm:py-5', dock && 'pb-28 sm:pb-28')}
+              className={focus ? 'h-full' : cn('w-full min-w-0', immersive ? 'min-h-full px-3 py-3 sm:px-5 sm:py-4' : 'px-3 py-4 sm:px-6 sm:py-5', dock && !immersive && 'pb-28 sm:pb-28')}
             >
               {children}
             </motion.div>
           </main>
         </div>
       </div>
-      {!focus && dock && <BottomDock />}
+      {!focus && !immersive && dock && <BottomDock />}
       <CommandPalette />
       <QuickAddDialog />
       <ShortcutsDialog />

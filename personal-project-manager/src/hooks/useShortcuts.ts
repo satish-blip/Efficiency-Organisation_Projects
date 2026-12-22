@@ -11,7 +11,7 @@
  */
 import { useEffect } from 'react';
 import { navigate, type RouteName } from './useRoute';
-import { openQuickAdd, uiStore } from '@/store/ui';
+import { openQuickAdd, setFullscreenMode, toggleFullscreenMode, uiStore } from '@/store/ui';
 import { applyTheme, getSettings, updateSettings } from '@/store/settings';
 import { readMinimal, setMinimal } from '@/lib/minimalMode';
 import { toast } from '@/store/toast';
@@ -26,6 +26,7 @@ export const GOTO_KEYS: Record<string, RouteName> = {
   d: 'dashboard',
   i: 'briefing',
   y: 'today',
+  b: 'planner',
   p: 'projects',
   t: 'tasks',
   c: 'calendar',
@@ -141,12 +142,24 @@ export function useGlobalShortcuts(): void {
         return;
       }
 
-      // Minimalistic Mode lives in Settings now (no header toggle), but Alt+M still switches it.
+      // Minimalistic Mode (Alt+M) and Full-Screen Immersion (Alt+F).
       if (e.altKey && !mod && e.code === 'KeyM' && !typing) {
         e.preventDefault();
         const next = !readMinimal();
         setMinimal(next);
         notifyShortcut(`Minimalistic Mode ${next ? 'on' : 'off'}`, 'Alt+M');
+        return;
+      }
+      if (e.altKey && !mod && e.code === 'KeyF' && !typing) {
+        e.preventDefault();
+        toggleFullscreenMode();
+        const on = uiStore.get().fullscreenMode;
+        notifyShortcut(on ? 'Full-screen immersion on' : 'Exited full screen', 'Alt+F');
+        return;
+      }
+      if (e.key === 'Escape' && !typing && uiStore.get().fullscreenMode && !document.querySelector('[role="dialog"]')) {
+        e.preventDefault();
+        setFullscreenMode(false);
         return;
       }
       if (typing || mod || e.altKey) return;

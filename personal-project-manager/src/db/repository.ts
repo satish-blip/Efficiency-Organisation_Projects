@@ -153,6 +153,10 @@ export async function deleteProject(id: ID, withTasks = false): Promise<ProjectD
     await db.projects.bulkPut(dependents.map((p) => ({ ...p, dependsOn: p.dependsOn!.filter((x) => x !== id) })));
     if (fb.length) await db.feedback.bulkPut(fb.map((f) => ({ ...f, project_id: null })));
     if (mt.length) await db.meetings.bulkPut(mt.map((m) => ({ ...m, project_id: null })));
+    await db.projects.where('parentProjectId').equals(id).modify({ parentProjectId: null }).catch(async () => {
+      const children = (await db.projects.toArray()).filter((p) => p.parentProjectId === id);
+      for (const c of children) await db.projects.update(c.id, { parentProjectId: null });
+    });
     await db.projects.delete(id);
   });
   const snap = snapshot as ProjectDeletion | null;

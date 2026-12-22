@@ -5,7 +5,7 @@
  * menu, as they do in the sidebar. On narrower screens the menu button opens the sidebar as a drawer.
  * The Dock layout shows Home, Plan and Work here; Personal and Look back sit in the dock at the bottom.
  */
-import { ChevronDown, LifeBuoy, Menu, Moon, Plus, Search, Settings, Sun } from 'lucide-react';
+import { ChevronDown, LifeBuoy, Maximize2, Menu, Moon, Plus, Search, Settings, Sun } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tooltip } from '@/components/ui/tooltip';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -14,7 +14,7 @@ import { TimerWidget } from '@/components/timer/TimerWidget';
 import { toggleTheme } from '@/hooks/useShortcuts';
 import { navigate, useRoute } from '@/hooks/useRoute';
 import { useWorkspace } from '@/hooks/useData';
-import { openProject, openQuickAdd, uiStore } from '@/store/ui';
+import { openProject, openQuickAdd, toggleFullscreenMode, uiStore } from '@/store/ui';
 import { isActiveProject } from '@/lib/metrics';
 import { cn } from '@/lib/utils';
 import { Logo } from './Logo';
@@ -130,6 +130,11 @@ export function TopNav({ dock = false }: { dock?: boolean }) {
             <span className="eo-mm-l">Minimal</span>
             <span className="eo-mm-s">{minimal ? 'On' : 'Off'}</span>
           </button>
+        </Tooltip>
+        <Tooltip content="Full screen immersion (Alt+F)">
+          <Button variant="ghost" size="icon" onClick={toggleFullscreenMode} aria-label="Enter full screen">
+            <Maximize2 className="size-4" />
+          </Button>
         </Tooltip>
         <Tooltip content="Light / dark (Shift D)">
           <Button variant="ghost" size="icon" onClick={toggleTheme} aria-label="Toggle theme">

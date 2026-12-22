@@ -151,8 +151,51 @@
 .prose-orbit table { @apply my-3 w-full text-sm border-collapse; }
 .prose-orbit th, .prose-orbit td { @apply border px-3 py-1.5 text-left; }
 .prose-orbit th { @apply bg-muted font-medium; }
-.prose-orbit img { @apply my-3 max-w-full rounded-lg border; }
+.prose-orbit img { @apply my-3 max-w-full rounded-lg border; cursor: zoom-in; max-height: 480px; object-fit: contain; }
 .prose-orbit hr { @apply my-6; }
+.prose-orbit [data-color='red'] { color: #dc2626; }
+.prose-orbit [data-color='orange'] { color: #ea580c; }
+.prose-orbit [data-color='amber'] { color: #b45309; }
+.prose-orbit [data-color='green'] { color: #15803d; }
+.prose-orbit [data-color='teal'] { color: #0f766e; }
+.prose-orbit [data-color='blue'] { color: #2563eb; }
+.prose-orbit [data-color='violet'] { color: #7c3aed; }
+.prose-orbit [data-color='pink'] { color: #db2777; }
+.prose-orbit [data-color='gray'] { color: #6b7280; }
+.dark .prose-orbit [data-color='red'] { color: #f87171; }
+.dark .prose-orbit [data-color='orange'] { color: #fb923c; }
+.dark .prose-orbit [data-color='amber'] { color: #fbbf24; }
+.dark .prose-orbit [data-color='green'] { color: #4ade80; }
+.dark .prose-orbit [data-color='teal'] { color: #2dd4bf; }
+.dark .prose-orbit [data-color='blue'] { color: #60a5fa; }
+.dark .prose-orbit [data-color='violet'] { color: #a78bfa; }
+.dark .prose-orbit [data-color='pink'] { color: #f472b6; }
+.dark .prose-orbit [data-color='gray'] { color: #9ca3af; }
+.prose-orbit mark[data-hl] { border-radius: 0.25rem; padding: 0.05rem 0.25rem; color: inherit; }
+.prose-orbit mark[data-hl='yellow'] { background: rgba(250, 204, 21, 0.35); }
+.prose-orbit mark[data-hl='green'] { background: rgba(74, 222, 128, 0.3); }
+.prose-orbit mark[data-hl='blue'] { background: rgba(96, 165, 250, 0.3); }
+.prose-orbit mark[data-hl='pink'] { background: rgba(244, 114, 182, 0.3); }
+.prose-orbit mark[data-hl='purple'] { background: rgba(167, 139, 250, 0.3); }
+.prose-orbit mark[data-hl='orange'] { background: rgba(251, 146, 60, 0.32); }
+.prose-orbit mark[data-hl='red'] { background: rgba(248, 113, 113, 0.3); }
+.dark .prose-orbit mark[data-hl='yellow'] { background: rgba(250, 204, 21, 0.24); }
+.dark .prose-orbit mark[data-hl='green'] { background: rgba(74, 222, 128, 0.22); }
+.dark .prose-orbit mark[data-hl='blue'] { background: rgba(96, 165, 250, 0.24); }
+.dark .prose-orbit mark[data-hl='pink'] { background: rgba(244, 114, 182, 0.24); }
+.dark .prose-orbit mark[data-hl='purple'] { background: rgba(167, 139, 250, 0.24); }
+.dark .prose-orbit mark[data-hl='orange'] { background: rgba(251, 146, 60, 0.24); }
+.dark .prose-orbit mark[data-hl='red'] { background: rgba(248, 113, 113, 0.24); }
+
+/* Help! SVG micro-animations (automatically paused in Minimalistic Mode & prefers-reduced-motion). */
+@keyframes sundial-dash { to { stroke-dashoffset: -28; } }
+@keyframes sundial-pulse { 0%, 100% { opacity: 0.55; transform: scale(1); } 50% { opacity: 1; transform: scale(1.08); } }
+@keyframes sundial-float { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-4px); } }
+@keyframes sundial-spin { to { transform: rotate(360deg); } }
+.sundial-anim-dash { stroke-dasharray: 5 5; animation: sundial-dash 1.8s linear infinite; }
+.sundial-anim-pulse { transform-box: fill-box; transform-origin: center; animation: sundial-pulse 2.4s ease-in-out infinite; }
+.sundial-anim-float { animation: sundial-float 3.2s ease-in-out infinite; }
+.sundial-anim-spin { transform-box: fill-box; transform-origin: center; animation: sundial-spin 22s linear infinite; }
 .orbit-mention { @apply rounded bg-amber-500/15 px-1 font-medium text-amber-800 dark:text-amber-300; }
 .orbit-wikilink { @apply inline-flex items-center gap-1 rounded-md border border-primary/25 bg-primary/10 px-1.5 py-px text-[0.82em] font-medium text-primary no-underline hover:bg-primary/20 cursor-pointer align-baseline; }
 .orbit-wikilink-missing { @apply border-dashed border-muted-foreground/30 bg-muted text-muted-foreground cursor-default; }

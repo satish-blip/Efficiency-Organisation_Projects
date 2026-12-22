@@ -1,12 +1,13 @@
 import { draggableProps, useDropTarget } from '@/lib/drag';
 import { AddRow } from '@/components/common/AddHere';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CheckSquare, FileText, ListTodo, Network, NotebookPen, Pin, PinOff, Plus, Search, Trash2 } from 'lucide-react';
+import { CheckSquare, FileText, ListTodo, Network, NotebookPen, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Plus, Search, Trash2 } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ProjectDot } from '@/components/common/badges';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { AutoTextarea } from '@/components/ui/auto-textarea';
 import { Segmented } from '@/components/ui/tabs';
 import { EmptyState } from '@/components/ui/empty';
 import { TagInput } from '@/components/forms/TagInput';
@@ -14,7 +15,8 @@ import { MarkdownEditor } from './MarkdownEditor';
 import { MindMapView } from './MindMapView';
 import { buildNoteEntities, getNoteLinks, noteLinkPatch, parseNoteLinks, type NoteEntityKind, type NoteLinks } from '@/lib/noteLinks';
 import { newTask, saveTask } from '@/db/repository';
-import { openTask } from '@/store/ui';
+import { openTask, useUI } from '@/store/ui';
+import { usePersistentState } from '@/hooks/usePersistentState';
 import { useWorkspace } from '@/hooks/useData';
 import { navigate } from '@/hooks/useRoute';
 import { db } from '@/db/database';
@@ -43,6 +45,8 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
   const [view, setView] = useState<'notes' | 'mindmap'>('notes');
   const [mapFocus, setMapFocus] = useState<string | null>(null);
   const [type, setType] = useState<NoteType | 'all'>('all');
+  const [listCollapsed, setListCollapsed] = usePersistentState('notes-list-collapsed', false);
+  const immersive = useUI((s) => s.fullscreenMode);
   const [noteLimit, setNoteLimit] = useState(60);
   const loadMoreRef = useRef<HTMLDivElement>(null);
 
@@ -173,8 +177,9 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
       {view === 'mindmap' ? (
         <MindMapView focusKey={mapFocus} onOpenNote={() => setView('notes')} />
       ) : (
-      <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
-        <Card className={cn('flex flex-col overflow-hidden lg:h-[calc(100vh-170px)]', current && 'hidden lg:flex')}>
+      <div className={cn('grid gap-4', listCollapsed ? 'grid-cols-1' : 'lg:grid-cols-[300px_1fr]')}>
+        {!listCollapsed && (
+        <Card className={cn('flex flex-col overflow-hidden', immersive ? 'lg:h-[calc(100vh-108px)]' : 'lg:h-[calc(100vh-145px)]', current && 'hidden lg:flex')}>
           <div className="space-y-2 border-b p-3">
             <div className="relative">
               <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
@@ -258,11 +263,15 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
             )}
           </div>
         </Card>
+        )}
 
         {current ? (
           <NoteEditor
             key={current.id}
             note={current}
+            listCollapsed={listCollapsed}
+            immersive={immersive}
+            onToggleList={() => setListCollapsed((c) => !c)}
             onShowInMindMap={() => {
               setMapFocus(`note:${current.id}`);
               setView('mindmap');
@@ -270,7 +279,20 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
           />
         ) : (
           <Card className="hidden lg:block">
-            <EmptyState icon={<NotebookPen />} title="Select or create a note" action={<Button onClick={() => void create()}><Plus /> New note</Button>} />
+            <EmptyState
+              icon={<NotebookPen />}
+              title="Select or create a note"
+              action={
+                <div className="flex items-center gap-2">
+                  {listCollapsed && (
+                    <Button variant="outline" onClick={() => setListCollapsed(false)}>
+                      <PanelLeftOpen /> Show notes list
+                    </Button>
+                  )}
+                  <Button onClick={() => void create()}><Plus /> New note</Button>
+                </div>
+              }
+            />
           </Card>
         )}
       </div>
@@ -279,7 +301,19 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
   );
 }
 
-function NoteEditor({ note, onShowInMindMap }: { note: Note; onShowInMindMap: () => void }) {
+function NoteEditor({
+  note,
+  listCollapsed,
+  immersive,
+  onToggleList,
+  onShowInMindMap,
+}: {
+  note: Note;
+  listCollapsed: boolean;
+  immersive: boolean;
+  onToggleList: () => void;
+  onShowInMindMap: () => void;
+}) {
   const { tasks, tags, goals, projects, notes } = useWorkspace();
   const { on: teamOn, team, people, asks } = useAsks();
   const entities = useMemo(
@@ -374,11 +408,21 @@ function NoteEditor({ note, onShowInMindMap }: { note: Note; onShowInMindMap: ()
   const about = teamOn && draft.personId ? team.personById.get(draft.personId) : undefined;
 
   return (
-    <Card className="flex min-w-0 flex-col overflow-hidden lg:h-[calc(100vh-170px)]">
-      <div {...drop.props} data-drop-note-link className={cn('flex flex-wrap items-center gap-2 border-b px-4 py-2.5 transition-colors', drop.active && 'bg-primary/[0.04]', drop.over && 'bg-primary/10 outline-2 -outline-offset-2 outline-dashed outline-primary')}>
+    <Card className={cn('flex min-w-0 flex-col overflow-hidden min-h-[520px]', immersive ? 'h-[calc(100vh-108px)]' : 'lg:h-[calc(100vh-145px)]')}>
+      <div {...drop.props} data-drop-note-link className={cn('flex shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2 transition-colors', drop.active && 'bg-primary/[0.04]', drop.over && 'bg-primary/10 outline-2 -outline-offset-2 outline-dashed outline-primary')}>
         <button onClick={() => navigate('notes')} className="text-xs text-muted-foreground hover:text-foreground lg:hidden cursor-pointer">
           ← Notes
         </button>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="hidden lg:inline-flex"
+          onClick={onToggleList}
+          title={listCollapsed ? 'Show notes search & list' : 'Minimize notes search & list'}
+          aria-label={listCollapsed ? 'Show notes search & list' : 'Minimize notes search & list'}
+        >
+          {listCollapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
+        </Button>
         <span className="text-[0.7rem] text-muted-foreground">About</span>
         <LinkPicker
           value={{
@@ -421,17 +465,30 @@ function NoteEditor({ note, onShowInMindMap }: { note: Note; onShowInMindMap: ()
           <Trash2 />
         </Button>
       </div>
-      <div className="flex-1 space-y-3 overflow-y-auto p-4 sm:p-6">
-        <input value={draft.title} onChange={(e) => set({ title: e.target.value })} placeholder="Untitled" className="w-full bg-transparent text-2xl font-semibold tracking-tight outline-none placeholder:text-muted-foreground/40" aria-label="Note title" />
-        <p className="text-[0.7rem] text-muted-foreground">
-          {NOTE_TYPE_LABEL[draft.type]} · created {formatDate(note.createdAt)} · edited {timeAgo(draft.updatedAt)}
-        </p>
-        {about && <PersonAsks personId={about.id} name={about.name} asks={asks.filter((a) => a.personId === about.id && a.noteId !== note.id)} />}
-        <TagInput value={draft.tags} onChange={(t) => set({ tags: t })} suggestions={tags} className="max-w-md" />
+      <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden p-4 sm:p-5">
+        <div className="shrink-0 space-y-2">
+          <AutoTextarea
+            value={draft.title}
+            onChange={(e) => set({ title: e.target.value })}
+            placeholder="Untitled"
+            minRows={1}
+            maxHeight={120}
+            className="border-0 bg-transparent px-0 py-0 text-2xl font-semibold tracking-tight shadow-none focus-visible:ring-0 placeholder:text-muted-foreground/40"
+            aria-label="Note title"
+          />
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-[0.7rem] text-muted-foreground">
+              {NOTE_TYPE_LABEL[draft.type]} · created {formatDate(note.createdAt)} · edited {timeAgo(draft.updatedAt)}
+            </p>
+            <TagInput value={draft.tags} onChange={(t) => set({ tags: t })} suggestions={tags} className="max-w-md flex-1" />
+          </div>
+          {about && <PersonAsks personId={about.id} name={about.name} asks={asks.filter((a) => a.personId === about.id && a.noteId !== note.id)} />}
+        </div>
         <MarkdownEditor
           value={draft.content}
           onChange={(content) => set({ content })}
-          minHeight={380}
+          fillHeight
+          className="flex-1 min-h-0"
           defaultMode={draft.content ? 'preview' : 'write'}
           title={draft.title}
           people={people}
