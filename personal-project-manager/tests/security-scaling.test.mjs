@@ -284,3 +284,11 @@ test('SettingsPage & OptionDropdown constrain grid tracks with minmax(0,1fr) and
   assert.ok(settingsSrc.includes('ml-auto flex max-w-full flex-wrap items-center justify-end gap-2'), 'Settings Row controls must wrap cleanly');
   assert.ok(dropdownSrc.includes('min-w-0 max-w-full overflow-hidden'), 'OptionDropdown must stay constrained inside its grid cell');
 });
+
+test('desktop lib.rs exits fullscreen before hiding on macOS, yields app focus, and exits fullscreen on Windows close', () => {
+  const rustSrc = readFileSync(join(ROOT, 'desktop/src-tauri/src/lib.rs'), 'utf8');
+  assert.ok(rustSrc.includes('window.is_fullscreen()'), 'checks fullscreen state before hiding/closing');
+  assert.ok(rustSrc.includes('window.set_fullscreen(false)'), 'exits fullscreen before hiding/closing');
+  assert.ok(rustSrc.includes('app.hide()') && rustSrc.includes('window.app_handle().hide()'), 'hides NSApplication on macOS to return focus to other open apps');
+  assert.ok(rustSrc.includes('HIDE_GEN.fetch_add(1, Ordering::SeqCst)'), 'cancels deferred fullscreen hide on Reopen');
+});

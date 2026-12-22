@@ -87,3 +87,7 @@ A full security, malware/supply-chain, data-leak, architecture, and scaling audi
 
 ## v1.4.1 — Fix Minimalistic Mode Settings Offscreen Overflow
 - **Settings grid & dropdown containment (`SettingsPage.tsx`, `OptionDropdown.tsx`, `AppShell.tsx`):** Updated `Section` to use `minmax(0,1fr)` and `min-w-0` on both grid columns, constrained `OptionDropdown` with `min-w-0 max-w-full overflow-hidden`, and enabled `flex-wrap` on `Row`, Orbit preset buttons, and Updates action buttons so Settings never overflows offscreen in Minimalistic Mode (`max-width: 960px`) on Web, Mac, or Windows.
+
+## v1.4.2 — Fix macOS Close Black Screen & Focus Return (and Windows Fullscreen Close)
+- **macOS close lifecycle (`desktop/src-tauri/src/lib.rs`):** On `CloseRequested`, exits macOS native fullscreen first and waits for the Space slide-out transition before hiding the window and calling `app.hide()` (`NSApplication::hide:`), preventing the dark/black fullscreen Space bug and smoothly returning focus to the previously opened app. Cancels any pending deferred hide on Dock `Reopen`.
+- **Windows close lifecycle (`desktop/src-tauri/src/lib.rs`):** Exits fullscreen cleanly before allowing `CloseRequested` to close the app so Windows restores the previous open app without fullscreen artifacts.

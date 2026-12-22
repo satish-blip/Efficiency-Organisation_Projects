@@ -29,6 +29,11 @@ use tauri_plugin_updater::UpdaterExt;
 use std::os::unix::fs::PermissionsExt;
 
 static TMP_COUNTER: AtomicU64 = AtomicU64::new(0);
+static HIDE_GEN: AtomicU64 = AtomicU64::new(0);
+
+fn should_complete_deferred_hide(expected_gen: u64, current_gen: u64) -> bool {
+    expected_gen == current_gen
+}
 
 #[derive(Deserialize)]
 struct BackupHeader {
@@ -561,7 +566,10 @@ pub fn run() {
                     // On a Mac it hides (the Dock icon brings it back). Windows has no Dock to
                     // reopen a hidden window from, so there it starts minimised in the taskbar.
                     #[cfg(target_os = "macos")]
-                    let _ = w.hide();
+                    {
+                        let _ = w.hide();
+                        let _ = app.handle().hide();
+                    }
                     #[cfg(not(target_os = "macos"))]
                     let _ = w.minimize();
                 }
@@ -574,10 +582,44 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
-                let _ = window.hide();
+                let gen = HIDE_GEN.fetch_add(1, Ordering::SeqCst).wrapping_add(1);
+                if window.is_fullscreen().unwrap_or(false) {
+                    // Exit macOS native fullscreen Space first; hiding while still in a fullscreen
+                    // Space leaves the user on a black/dark screen.
+                    let _ = window.set_fullscreen(false);
+                    let win = window.clone();
+                    let app = window.app_handle().clone();
+                    std::thread::spawn(move || {
+                        for _ in 0..30 {
+                            if !should_complete_deferred_hide(gen, HIDE_GEN.load(Ordering::SeqCst)) {
+                                return;
+                            }
+                            if !win.is_fullscreen().unwrap_or(false) {
+                                break;
+                            }
+                            std::thread::sleep(std::time::Duration::from_millis(40));
+                        }
+                        // Allow Cocoa's Space slide-out transition to finish cleanly before hiding.
+                        std::thread::sleep(std::time::Duration::from_millis(180));
+                        if !should_complete_deferred_hide(gen, HIDE_GEN.load(Ordering::SeqCst)) {
+                            return;
+                        }
+                        let _ = win.hide();
+                        // NSApplication::hide hands focus smoothly back to the previous open app.
+                        let _ = app.hide();
+                    });
+                } else {
+                    let _ = window.hide();
+                    let _ = window.app_handle().hide();
+                }
             }
             #[cfg(not(target_os = "macos"))]
-            let _ = (window, event);
+            if let tauri::WindowEvent::CloseRequested { .. } = event {
+                // Exit fullscreen cleanly before closing so Windows restores the previous open app.
+                if window.is_fullscreen().unwrap_or(false) {
+                    let _ = window.set_fullscreen(false);
+                }
+            }
         })
         .invoke_handler(tauri::generate_handler![
             save_backup,
@@ -602,7 +644,11 @@ pub fn run() {
         // Clicking Orbit in the Dock (or a notification) brings the hidden window back.
         #[cfg(target_os = "macos")]
         if let tauri::RunEvent::Reopen { .. } = event {
+            // Cancel any in-flight deferred fullscreen hide if the user clicks the Dock icon.
+            HIDE_GEN.fetch_add(1, Ordering::SeqCst);
+            let _ = handle.show();
             if let Some(w) = handle.get_webview_window("main") {
+                let _ = w.unminimize();
                 let _ = w.show();
                 let _ = w.set_focus();
             }
@@ -686,5 +732,11 @@ mod tests {
         let new_exe = PathBuf::from("/Applications/Sundials and Sticks.app/Contents/MacOS/Sundials and Sticks");
         assert!(!is_legacy_mac_bundle_distinct(&self_exe, &legacy));
         assert!(is_legacy_mac_bundle_distinct(&new_exe, &legacy));
+    }
+
+    #[test]
+    fn deferred_hide_cancels_when_reopened() {
+        assert!(should_complete_deferred_hide(5, 5));
+        assert!(!should_complete_deferred_hide(5, 6));
     }
 }
