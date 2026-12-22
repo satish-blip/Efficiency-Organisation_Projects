@@ -1,5 +1,5 @@
 import type { FlowDiagram } from '@/types/flow';
-import { DOMAIN_PALETTES, NODE_CATALOG_MAP, formatNodeLogicSummary } from '@/domain/nodeCatalog';
+import { DOMAIN_PALETTES, NODE_CATALOG_MAP, formatNodeLogicSummary, hexToExcelColors } from '@/domain/nodeCatalog';
 import { getAbsolutePosition, getNodeDimensions, projectVisibleGraph } from '@/lib/subflow';
 import { escapeXml } from '@/export/ooxmlDrawing';
 import { triggerFileDownload } from '@/export/excelExporter';
@@ -60,13 +60,21 @@ export function buildDiagramSvg(diagram: FlowDiagram, forceExpanded = false): st
 
     const summary = formatNodeLogicSummary(d);
     const shortSummary = summary.length > 44 ? `${summary.slice(0, 41)}…` : summary;
-    const rx = cat?.shape === 'pill' ? Math.round(b.h / 2) : 10;
+    const shape = d.customShape ?? cat?.shape ?? 'rect';
+    const rx = shape === 'pill' ? Math.round(b.h / 2) : 10;
+    const customColors = d.accentColor ? hexToExcelColors(d.accentColor) : null;
+    const fillHex = customColors?.fill ?? pal.excelFill;
+    const borderHex = customColors?.border ?? pal.excelBorder;
+    const accentHex = customColors?.accent ?? pal.excelAccent;
+    const titleHex = customColors?.title ?? pal.excelTitle;
+    const tagText = d.customTag?.trim() || cat?.shortTag || '';
+    const dashAttr = d.borderStyle === 'dashed' || shape === 'callout' ? ' stroke-dasharray="6 4"' : '';
 
     shapesSvg.push(
       `<g>` +
-        `<rect x="${x}" y="${y}" width="${b.w}" height="${b.h}" rx="${rx}" fill="#${pal.excelFill}" stroke="#${pal.excelBorder}" stroke-width="2"/>` +
-        `<text x="${x + b.w / 2}" y="${y + 22}" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="10" font-weight="700" fill="#${pal.excelAccent}">${escapeXml(`${d.stepId} · ${cat?.shortTag ?? ''}`)}</text>` +
-        `<text x="${x + b.w / 2}" y="${y + 44}" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="13" font-weight="700" fill="#${pal.excelTitle}">${escapeXml(d.label)}</text>` +
+        `<rect x="${x}" y="${y}" width="${b.w}" height="${b.h}" rx="${rx}" fill="#${fillHex}" stroke="#${borderHex}" stroke-width="2"${dashAttr}/>` +
+        `<text x="${x + b.w / 2}" y="${y + 22}" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="10" font-weight="700" fill="#${accentHex}">${escapeXml(`${d.stepId} · ${tagText}`)}</text>` +
+        `<text x="${x + b.w / 2}" y="${y + 44}" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="13" font-weight="700" fill="#${titleHex}">${escapeXml(d.label)}</text>` +
         (shortSummary
           ? `<text x="${x + b.w / 2}" y="${y + 66}" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-size="10" fill="#334155">${escapeXml(shortSummary)}</text>`
           : '') +

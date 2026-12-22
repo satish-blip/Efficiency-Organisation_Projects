@@ -25,6 +25,39 @@ export type OoxmlPreset =
   | 'roundRect'
   | 'rect';
 
+export const SHAPE_TO_OOXML_PRESET: Record<VisualShape, OoxmlPreset> = {
+  rect: 'flowChartProcess',
+  diamond: 'flowChartDecision',
+  pill: 'flowChartTerminator',
+  cylinder: 'flowChartInputOutput',
+  parallelogram: 'flowChartInputOutput',
+  document: 'flowChartDocument',
+  'double-border': 'flowChartPredefinedProcess',
+  hexagon: 'flowChartPreparation',
+  callout: 'roundRect',
+  swimlane: 'rect',
+  subflow: 'roundRect',
+};
+
+/**
+ * Converts a CSS `#rrggbb` accent color into clean 6-char uppercase Excel DrawingML RGB hex values
+ * (border = accent, fill = 88% white + 12% accent pastel tint, title = dark slate).
+ */
+export function hexToExcelColors(hex: string): { border: string; fill: string; title: string; accent: string } {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  const clean = m ? m[1].toUpperCase() : '475569';
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  const tint = (c: number) => Math.round(255 * 0.88 + c * 0.12).toString(16).padStart(2, '0').toUpperCase();
+  return {
+    border: clean,
+    accent: clean,
+    fill: `${tint(r)}${tint(g)}${tint(b)}`,
+    title: '0F172A',
+  };
+}
+
 export interface DomainPalette {
   label: string;
   badgeBg: string;
@@ -104,6 +137,26 @@ export interface NodeCatalogEntry {
 }
 
 export const NODE_CATALOG: NodeCatalogEntry[] = [
+  // Custom Blank Node (user defines every characteristic)
+  {
+    kind: 'custom-blank',
+    title: 'Blank / Custom Node',
+    shortTag: 'CUSTOM',
+    domain: 'structure',
+    description: 'Define your own shape, color, badge tag, formula & custom characteristics.',
+    shape: 'rect',
+    ooxmlPreset: 'flowChartProcess',
+    defaultSize: { width: 236, height: 108 },
+    stepPrefix: 'C',
+    defaultData: {
+      customTag: 'CUSTOM',
+      customShape: 'rect',
+      borderStyle: 'solid',
+      accentColor: '#475569',
+      customFields: [],
+    },
+  },
+
   // Data & ETL
   {
     kind: 'source-dataset',
@@ -540,6 +593,14 @@ export function formatNodeLogicSummary(data: ActuarialNodeData): string {
 
   if (data.controlTotal) parts.push(data.controlTotal);
   else if (data.grain) parts.push(`Grain: ${data.grain}`);
+
+  if (data.customFields?.length) {
+    const cfSummary = data.customFields
+      .filter((f) => f.key.trim() || f.value.trim())
+      .map((f) => (f.key.trim() && f.value.trim() ? `${f.key.trim()}: ${f.value.trim()}` : f.key.trim() || f.value.trim()))
+      .join(' · ');
+    if (cfSummary) parts.push(cfSummary);
+  }
 
   if (!parts.length && data.subtitle) parts.push(data.subtitle);
   return parts.join(' | ');

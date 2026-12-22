@@ -153,7 +153,10 @@ export async function exportDiagramToXlsx(
         stepId: d.stepId,
         hierarchy: getHierarchyBreadcrumb(node, nodeMap) || 'Top-Level',
         domain: DOMAIN_PALETTES[d.domain]?.label ?? d.domain,
-        nodeType: NODE_CATALOG_MAP[d.kind]?.title ?? d.kind,
+        nodeType:
+          d.kind === 'custom-blank' && d.customTag?.trim()
+            ? `Custom (${d.customTag.trim()})`
+            : NODE_CATALOG_MAP[d.kind]?.title ?? d.kind,
         label: d.label,
         logic: formatNodeLogicSummary(d) || '—',
         inputs: upstream || '—',

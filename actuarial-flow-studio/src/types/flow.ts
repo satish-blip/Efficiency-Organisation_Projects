@@ -34,10 +34,27 @@ export type ActuarialNodeKind =
   | 'risk-aggregation'
   | 'capital-metric'
   // Hierarchy & Governance
+  | 'custom-blank'
   | 'swimlane'
   | 'subflow'
   | 'control-gate'
   | 'assumption-note';
+
+export type CustomShape =
+  | 'rect'
+  | 'pill'
+  | 'diamond'
+  | 'double-border'
+  | 'cylinder'
+  | 'hexagon'
+  | 'document'
+  | 'callout';
+
+export interface CustomField {
+  id: string;
+  key: string;
+  value: string;
+}
 
 export interface FactorRow {
   id: string;
@@ -90,6 +107,12 @@ export interface ActuarialNodeData extends Record<string, unknown> {
   owner?: string;
   reviewer?: string;
   asopNotes?: string;
+
+  // Custom Blank Node fields
+  customTag?: string;
+  customShape?: CustomShape;
+  borderStyle?: 'solid' | 'dashed';
+  customFields?: CustomField[];
 
   // Container fields (swimlane / subflow)
   orientation?: 'horizontal' | 'vertical';

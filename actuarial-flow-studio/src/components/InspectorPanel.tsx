@@ -1,7 +1,9 @@
 import { Plus, Trash2, Ungroup } from 'lucide-react';
 import { useFlowStore } from '@/store/useFlowStore';
 import { DOMAIN_PALETTES, NODE_CATALOG_MAP } from '@/domain/nodeCatalog';
-import type { ActuarialDomain, FactorRow } from '@/types/flow';
+import type { ActuarialDomain, CustomField, CustomShape, FactorRow } from '@/types/flow';
+
+const CUSTOM_COLOR_SWATCHES = ['#2563eb', '#059669', '#d97706', '#0891b2', '#7c3aed', '#e11d48', '#475569'];
 
 export function InspectorPanel() {
   const nodes = useFlowStore((s) => s.nodes);
@@ -117,6 +119,23 @@ export function InspectorPanel() {
 
     const removeFactorRow = (rowId: string) => {
       updateNodeData(selectedNode.id, { factorRows: (d.factorRows ?? []).filter((r) => r.id !== rowId) });
+    };
+
+    const addCustomField = () => {
+      const fields: CustomField[] = [
+        ...(d.customFields ?? []),
+        { id: `cf-${Date.now().toString(36)}`, key: '', value: '' },
+      ];
+      updateNodeData(selectedNode.id, { customFields: fields });
+    };
+
+    const updateCustomField = (fieldId: string, patch: Partial<CustomField>) => {
+      const fields = (d.customFields ?? []).map((f) => (f.id === fieldId ? { ...f, ...patch } : f));
+      updateNodeData(selectedNode.id, { customFields: fields });
+    };
+
+    const removeCustomField = (fieldId: string) => {
+      updateNodeData(selectedNode.id, { customFields: (d.customFields ?? []).filter((f) => f.id !== fieldId) });
     };
 
     return (
@@ -272,8 +291,132 @@ export function InspectorPanel() {
               </div>
             )}
 
+          {/* Custom Blank Node Designer */}
+          {d.kind === 'custom-blank' && (
+            <div className="space-y-2.5 rounded-lg border border-primary/40 bg-card p-2.5">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-primary">
+                Custom Characteristics &amp; Style
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className={labelCls}>Custom Type Tag</label>
+                  <input
+                    type="text"
+                    value={d.customTag ?? ''}
+                    onChange={(e) => updateNodeData(selectedNode.id, { customTag: e.target.value })}
+                    placeholder="e.g. ML-SCORE, API"
+                    className={`${inputCls} font-mono uppercase`}
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>Border Style</label>
+                  <select
+                    value={d.borderStyle ?? 'solid'}
+                    onChange={(e) =>
+                      updateNodeData(selectedNode.id, { borderStyle: e.target.value as 'solid' | 'dashed' })
+                    }
+                    className={inputCls}
+                  >
+                    <option value="solid">Solid</option>
+                    <option value="dashed">Dashed</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className={labelCls}>Shape (Canvas &amp; Excel)</label>
+                <select
+                  value={d.customShape ?? 'rect'}
+                  onChange={(e) => updateNodeData(selectedNode.id, { customShape: e.target.value as CustomShape })}
+                  className={inputCls}
+                >
+                  <option value="rect">Rectangle (Process)</option>
+                  <option value="pill">Pill (Start / End / Metric)</option>
+                  <option value="diamond">Decision Diamond</option>
+                  <option value="double-border">Double-Border (Table / Sub-Model)</option>
+                  <option value="cylinder">Cylinder (Source / Database)</option>
+                  <option value="hexagon">Hexagon (Gate / Prep)</option>
+                  <option value="document">Document (Report / Output)</option>
+                  <option value="callout">Callout Note</option>
+                </select>
+              </div>
+
+              <div>
+                <label className={labelCls}>Accent Color</label>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {CUSTOM_COLOR_SWATCHES.map((hex) => (
+                    <button
+                      key={hex}
+                      type="button"
+                      onClick={() => updateNodeData(selectedNode.id, { accentColor: hex })}
+                      className={`h-5 w-5 rounded-full border-2 ${
+                        (d.accentColor ?? '#475569').toLowerCase() === hex ? 'border-foreground scale-110' : 'border-transparent'
+                      }`}
+                      style={{ backgroundColor: hex }}
+                      title={hex}
+                      aria-label={`Set color ${hex}`}
+                    />
+                  ))}
+                  <input
+                    type="color"
+                    value={d.accentColor ?? '#475569'}
+                    onChange={(e) => updateNodeData(selectedNode.id, { accentColor: e.target.value })}
+                    className="h-6 w-7 cursor-pointer rounded border border-input bg-transparent p-0"
+                    title="Pick custom color"
+                    aria-label="Pick custom color"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5 pt-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-semibold text-muted-foreground">Custom Attributes</span>
+                  <button
+                    type="button"
+                    onClick={addCustomField}
+                    className="inline-flex items-center gap-1 rounded bg-primary/10 px-1.5 py-0.5 text-[11px] font-semibold text-primary hover:bg-primary/20"
+                  >
+                    <Plus className="h-3 w-3" /> Add Field
+                  </button>
+                </div>
+                {(d.customFields ?? []).length === 0 ? (
+                  <p className="text-[10.5px] text-muted-foreground">
+                    Add any key/value characteristics (e.g. Model, Threshold, SLA, Ref).
+                  </p>
+                ) : (
+                  (d.customFields ?? []).map((field) => (
+                    <div key={field.id} className="grid grid-cols-12 items-center gap-1">
+                      <input
+                        type="text"
+                        value={field.key}
+                        onChange={(e) => updateCustomField(field.id, { key: e.target.value })}
+                        placeholder="Characteristic"
+                        className="col-span-5 rounded border border-input bg-background px-1.5 py-1 text-[11px]"
+                      />
+                      <input
+                        type="text"
+                        value={field.value}
+                        onChange={(e) => updateCustomField(field.id, { value: e.target.value })}
+                        placeholder="Value"
+                        className="col-span-5 rounded border border-input bg-background px-1.5 py-1 font-mono text-[11px]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeCustomField(field.id)}
+                        className="col-span-2 flex justify-center rounded p-1 text-muted-foreground hover:text-destructive"
+                        title="Remove field"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Pricing / Formula fields */}
-          {(d.domain === 'pricing' || d.formula !== undefined || d.kind === 'decision-rule' || d.kind === 'large-loss-cat' || d.kind === 'ldf-selection' || d.kind === 'ibnr-blend' || d.kind === 'risk-aggregation') && (
+          {(d.kind === 'custom-blank' || d.domain === 'pricing' || d.formula !== undefined || d.kind === 'decision-rule' || d.kind === 'large-loss-cat' || d.kind === 'ldf-selection' || d.kind === 'ibnr-blend' || d.kind === 'risk-aggregation') && (
             <div className="space-y-2 rounded-lg border border-border bg-card p-2.5">
               <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Formula &amp; Rating</div>
               <div>

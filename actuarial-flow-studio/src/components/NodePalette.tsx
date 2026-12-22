@@ -66,6 +66,15 @@ export function NodePalette({ onAddNodeClick }: NodePaletteProps) {
       </div>
 
       <div className="space-y-2 border-b border-border p-2.5">
+        <button
+          type="button"
+          onClick={() => onAddNodeClick('custom-blank')}
+          className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-primary/70 bg-primary/5 px-2.5 py-1.5 text-xs font-bold text-primary hover:bg-primary/10"
+          title="Add a blank custom node where you define all characteristics"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          Blank Node
+        </button>
         <div className="relative">
           <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
           <input

@@ -1,5 +1,11 @@
 import type { ActuarialEdge, ActuarialNode } from '@/types/flow';
-import { DOMAIN_PALETTES, NODE_CATALOG_MAP, formatNodeLogicSummary } from '@/domain/nodeCatalog';
+import {
+  DOMAIN_PALETTES,
+  NODE_CATALOG_MAP,
+  SHAPE_TO_OOXML_PRESET,
+  formatNodeLogicSummary,
+  hexToExcelColors,
+} from '@/domain/nodeCatalog';
 import { getAbsolutePosition, getNodeDimensions } from '@/lib/subflow';
 
 export const EMU_PER_PX = 9525;
@@ -182,9 +188,15 @@ export function buildDrawingXml(visibleNodes: ActuarialNode[], visibleEdges: Act
     maxPxY = Math.max(maxPxY, y + h + 48);
 
     const data = item.node.data;
-    const palette = DOMAIN_PALETTES[data.domain] ?? DOMAIN_PALETTES.structure;
+    const basePalette = DOMAIN_PALETTES[data.domain] ?? DOMAIN_PALETTES.structure;
+    const customColors = data.accentColor ? hexToExcelColors(data.accentColor) : null;
+    const excelFill = customColors?.fill ?? basePalette.excelFill;
+    const excelBorder = customColors?.border ?? basePalette.excelBorder;
+    const excelTitle = customColors?.title ?? basePalette.excelTitle;
+    const excelAccent = customColors?.accent ?? basePalette.excelAccent;
     const catalog = NODE_CATALOG_MAP[data.kind];
-    const preset = catalog?.ooxmlPreset ?? 'flowChartProcess';
+    const preset = (data.customShape ? SHAPE_TO_OOXML_PRESET[data.customShape] : undefined) ?? catalog?.ooxmlPreset ?? 'flowChartProcess';
+    const displayTag = data.customTag?.trim() || catalog?.shortTag || data.kind.toUpperCase();
 
     const offX = Math.round(x * EMU_PER_PX);
     const offY = Math.round(y * EMU_PER_PX);
@@ -203,12 +215,12 @@ export function buildDrawingXml(visibleNodes: ActuarialNode[], visibleEdges: Act
           <a:ext cx="${extCx}" cy="${extCy}"/>
         </a:xfrm>
         <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
-        <a:solidFill><a:srgbClr val="${palette.excelFill}"><a:alpha val="60000"/></a:srgbClr></a:solidFill>
+        <a:solidFill><a:srgbClr val="${excelFill}"><a:alpha val="60000"/></a:srgbClr></a:solidFill>
         <a:ln w="12700">
-          <a:solidFill><a:srgbClr val="${palette.excelBorder}"/></a:solidFill>
+          <a:solidFill><a:srgbClr val="${excelBorder}"/></a:solidFill>
         </a:ln>
       </xdr:spPr>
-${buildTextBody([{ text: `${data.stepId} · ${data.label}`, sizePt: 10, bold: true, color: palette.excelTitle }], 'l', 't')}
+${buildTextBody([{ text: `${data.stepId} · ${data.label}`, sizePt: 10, bold: true, color: excelTitle }], 'l', 't')}
     </xdr:sp>`;
       anchors.push(twoCellAnchorXml(x, y, w, h, spXml));
       shapeCount++;
@@ -218,8 +230,8 @@ ${buildTextBody([{ text: `${data.stepId} · ${data.label}`, sizePt: 10, bold: tr
     if (data.kind === 'subflow') {
       const isCollapsed = Boolean(data.collapsed);
       const lines: TextRunLine[] = [
-        { text: `${data.stepId} · SUBFLOW${isCollapsed && data._hiddenCount ? ` (${data._hiddenCount} steps)` : ''}`, sizePt: 8, bold: true, color: palette.excelAccent },
-        { text: data.label, sizePt: 10, bold: true, color: palette.excelTitle },
+        { text: `${data.stepId} · SUBFLOW${isCollapsed && data._hiddenCount ? ` (${data._hiddenCount} steps)` : ''}`, sizePt: 8, bold: true, color: excelAccent },
+        { text: data.label, sizePt: 10, bold: true, color: excelTitle },
       ];
       if (isCollapsed && data.summaryMetric) {
         lines.push({ text: data.summaryMetric, sizePt: 8.5, color: '334155', font: 'Consolas' });
@@ -235,9 +247,9 @@ ${buildTextBody([{ text: `${data.stepId} · ${data.label}`, sizePt: 10, bold: tr
           <a:ext cx="${extCx}" cy="${extCy}"/>
         </a:xfrm>
         <a:prstGeom prst="roundRect"><a:avLst/></a:prstGeom>
-        <a:solidFill><a:srgbClr val="${isCollapsed ? palette.excelFill : 'FFFFFF'}"><a:alpha val="${isCollapsed ? '100000' : '82000'}"/></a:srgbClr></a:solidFill>
+        <a:solidFill><a:srgbClr val="${isCollapsed ? excelFill : 'FFFFFF'}"><a:alpha val="${isCollapsed ? '100000' : '82000'}"/></a:srgbClr></a:solidFill>
         <a:ln w="19050">
-          <a:solidFill><a:srgbClr val="${palette.excelBorder}"/></a:solidFill>
+          <a:solidFill><a:srgbClr val="${excelBorder}"/></a:solidFill>
           ${isCollapsed ? '' : '<a:prstDash val="dash"/>'}
         </a:ln>
       </xdr:spPr>
@@ -252,14 +264,17 @@ ${buildTextBody(lines, isCollapsed ? 'ctr' : 'l', isCollapsed ? 'ctr' : 't')}
     const summary = formatNodeLogicSummary(data);
     const trimmedSummary = summary.length > 78 ? `${summary.slice(0, 75)}…` : summary;
     const lines: TextRunLine[] = [
-      { text: `${data.stepId} · ${catalog?.shortTag ?? data.kind.toUpperCase()}`, sizePt: 7.5, bold: true, color: palette.excelAccent },
-      { text: data.label, sizePt: 9.5, bold: true, color: palette.excelTitle },
+      { text: `${data.stepId} · ${displayTag}`, sizePt: 7.5, bold: true, color: excelAccent },
+      { text: data.label, sizePt: 9.5, bold: true, color: excelTitle },
     ];
     if (trimmedSummary) {
       lines.push({ text: trimmedSummary, sizePt: 8, color: '334155', font: 'Consolas' });
     }
 
-    const dashXml = data.kind === 'assumption-note' ? '<a:prstDash val="dash"/>' : '';
+    const dashXml =
+      data.borderStyle === 'dashed' || data.kind === 'assumption-note' || data.customShape === 'callout'
+        ? '<a:prstDash val="dash"/>'
+        : '';
     const spXml = `    <xdr:sp macro="" textlink="">
       <xdr:nvSpPr>
         <xdr:cNvPr id="${shapeId}" name="${escapeXml(`${data.stepId} ${data.label}`)}" />
@@ -271,9 +286,9 @@ ${buildTextBody(lines, isCollapsed ? 'ctr' : 'l', isCollapsed ? 'ctr' : 't')}
           <a:ext cx="${extCx}" cy="${extCy}"/>
         </a:xfrm>
         <a:prstGeom prst="${preset}"><a:avLst/></a:prstGeom>
-        <a:solidFill><a:srgbClr val="${palette.excelFill}"/></a:solidFill>
+        <a:solidFill><a:srgbClr val="${excelFill}"/></a:solidFill>
         <a:ln w="19050">
-          <a:solidFill><a:srgbClr val="${palette.excelBorder}"/></a:solidFill>
+          <a:solidFill><a:srgbClr val="${excelBorder}"/></a:solidFill>
           ${dashXml}
         </a:ln>
       </xdr:spPr>
