@@ -184,7 +184,18 @@ main { scrollbar-gutter: stable; }
 .note-page .ProseMirror-selectednode { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 0.25rem; }
 .note-page .is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; pointer-events: none; color: var(--muted-foreground); opacity: 0.8; }
 .note-page .note-raw { cursor: default; }
-.note-page-wrap { min-height: 100%; }
+.note-page-wrap { position: relative; min-height: 100%; }
+/* Line numbers (LineNumbers.tsx): one per line on the page, drawn in the left margin. */
+.note-numbered .note-page { padding-left: 3.25rem; }
+.note-lines { position: absolute; inset: 0 auto 0 0; width: 2.5rem; border-right: 1px solid var(--border); pointer-events: none; user-select: none; -webkit-user-select: none; }
+.note-lines > div { position: absolute; right: 0.5rem; white-space: pre; text-align: right; font-size: 0.68rem; font-variant-numeric: tabular-nums; color: var(--muted-foreground); }
+@media (max-width: 639px) {
+  .note-numbered .note-page { padding-left: 2.6rem; }
+  .note-lines { width: 2.1rem; }
+  .note-lines > div { right: 0.35rem; }
+}
+/* Paper wraps the text at another width, so the numbers would be wrong there. */
+@media print { .note-lines { display: none; } .note-numbered .note-page { padding-left: 1rem; } }
 .prose-orbit [data-color='red'] { color: #dc2626; }
 .prose-orbit [data-color='orange'] { color: #ea580c; }
 .prose-orbit [data-color='amber'] { color: #b45309; }

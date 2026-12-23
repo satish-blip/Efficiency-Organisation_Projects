@@ -243,3 +243,10 @@ A full security, malware/supply-chain, data-leak, architecture, and scaling audi
 - **Spreadsheets:** goal tasks lost their goal; a sheet with few columns reset the rest; a project's budget was wiped.
 - **Automatic backup** missed edits to goals, notes and people; it now watches every table.
 - Tests: 19 more in `security-scaling.test.mjs` (some on an in-memory IndexedDB) and `tests/e2e-interactivity.test.mjs`.
+
+## 2026-12-23 — `Sundial-v2.8.0`: Notes at Full Width, Line Numbers & Full Screen
+- **Full width:** Minimalistic Mode held note text to `72ch`; it now runs to the right edge.
+- **Line numbers** (`LineNumbers.tsx`): one per line as shown, as in Word; `#` in the toolbar hides them.
+- **Full screen** for one note, on phones too. Esc goes back.
+- **Also fixed:** in full screen charts (`FullscreenWrap`), dialogs and menus opened behind the chart, and Esc closed both at once.
+- Tests: 12 more checks in the `notes` part of `tests/e2e-interactivity.test.mjs`.

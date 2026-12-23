@@ -13,6 +13,8 @@ export interface UIState {
   goalDialog: { id: ID | null } | null;
   mobileNavOpen: boolean;
   fullscreenMode: boolean;
+  /** The open note fills the whole window. */
+  noteFullscreen: boolean;
   welcomeQuoteOpen: boolean;
   /** A specific Daily Wisdom entry to open on (from the quiet pin); null = pick one. */
   welcomeQuoteId: string | null;
@@ -31,6 +33,7 @@ export const uiStore = createStore<UIState>({
   goalDialog: null,
   mobileNavOpen: false,
   fullscreenMode: false,
+  noteFullscreen: false,
   welcomeQuoteOpen: false,
   welcomeQuoteId: null,
   calendarsOpen: false,
@@ -44,6 +47,7 @@ export const openGoal = (id: ID | null) => uiStore.set({ goalDialog: { id } });
 export const openQuickAdd = (defaults?: Partial<Task>) => uiStore.set({ quickAddOpen: true, quickAddDefaults: defaults ?? null });
 export const openStartFresh = () => uiStore.set({ startFreshOpen: true });
 export const toggleFullscreenMode = () => uiStore.set({ fullscreenMode: !uiStore.get().fullscreenMode });
+export const setNoteFullscreen = (v: boolean) => uiStore.set({ noteFullscreen: v });
 export const setFullscreenMode = (v: boolean) => uiStore.set({ fullscreenMode: v });
 export const openWelcomeQuote = (id?: string) => uiStore.set({ welcomeQuoteOpen: true, welcomeQuoteId: id ?? null });
 export const openCalendars = () => uiStore.set({ calendarsOpen: true });

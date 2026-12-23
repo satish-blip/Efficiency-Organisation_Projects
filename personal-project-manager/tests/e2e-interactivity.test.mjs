@@ -309,7 +309,7 @@ const parts = {
 
   async notes() {
     const bad = '<script>window.XSS=1</script>\n\n<img src=x onerror="window.XSS=2">\n\n[click](javascript:window.XSS=3)\n\n<span style="position:fixed">styled</span>\n\n![r](https://evil.example/x.png)\n\n<svg onload="window.XSS=4"></svg>\n\n<iframe srcdoc="<script>parent.XSS=5</script>"></iframe>';
-    const page = await open({ data: { goals: [goal('g', { title: 'Read Books' })], notes: [note('xss', { title: 'XSS', content: bad }), note('big', { title: 'Big', content: Array.from({ length: 120 }, (_, i) => `Line ${i} words here`).join('\n\n') }), note('empty', { title: 'Empty' }), note('list', { title: 'List', type: 'goal', goalId: 'g', goalIds: ['g'], content: '- [ ] Buy milk\n- [x] old\n- [ ] Call Bob\n' })] } });
+    const page = await open({ data: { goals: [goal('g', { title: 'Read Books' })], notes: [note('xss', { title: 'XSS', content: bad }), note('big', { title: 'Big', content: Array.from({ length: 120 }, (_, i) => `Line ${i} words here`).join('\n\n') }), note('empty', { title: 'Empty' }), note('wide', { title: 'Wide', content: Array.from({ length: 4 }, () => 'Plain words that run on until they reach the edge of the page and wrap. '.repeat(5).trim()).join('\n\n') }), note('list', { title: 'List', type: 'goal', goalId: 'g', goalIds: ['g'], content: '- [ ] Buy milk\n- [x] old\n- [ ] Call Bob\n' })] } });
     const editor = page.locator('.note-page');
     const pressed = (name) => page.locator(`[role=toolbar] [aria-label="${name}"]`).first();
     await go(page, 'notes/xss');
@@ -359,6 +359,53 @@ const parts = {
     await page.keyboard.press('Escape');
     await page.waitForTimeout(250);
     check((await page.locator('[aria-label="Image preview"]').count()) === 0, 'Notes: Escape closes it');
+
+    // Line numbers: one for each line as it shows, whatever the width.
+    const numbers = () => page.locator('.note-lines').innerText().then((t) => t.trim().split(/\s+/).map(Number));
+    const onPage = () => editor.evaluate((el) => [...el.querySelectorAll('p')].reduce((n, p) => {
+      const r = document.createRange();
+      r.selectNodeContents(p);
+      return n + Math.max(1, new Set([...r.getClientRects()].filter((x) => x.width).map((x) => Math.round(x.bottom))).size);
+    }, 0));
+    await go(page, 'notes/wide');
+    const narrow = await numbers();
+    check(narrow.every((n, i) => n === i + 1) && narrow.length === (await onPage()) && narrow.length > 5, 'Notes: every line on the page has its number', `${narrow.length} ${await onPage()}`);
+    await editor.locator('p').last().click();
+    await page.keyboard.press('Control+End');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('Added line');
+    await page.waitForTimeout(150);
+    check((await numbers()).length === narrow.length + 1, 'Notes: a new line gets the next number');
+    const before = await editor.boundingBox();
+    await page.locator('[aria-label="Full screen note"]').click();
+    await page.waitForTimeout(250);
+    const full = await page.locator('[data-note-fullscreen]').boundingBox();
+    check(full.x === 0 && full.y === 0 && full.width === 1360 && full.height === 860, 'Notes: full screen fills the window', JSON.stringify(full));
+    check((await editor.boundingBox()).width > before.width + 200 && (await numbers()).length === (await onPage()) && (await numbers()).length < narrow.length + 1, 'Notes: the text uses the extra width and the numbers follow');
+    await page.keyboard.press('Control+z');
+    check(!(await editor.innerText()).includes('Added line'), 'Notes: undo still works after going full screen');
+    await page.locator('[aria-label="Text color"]').click();
+    await page.locator('[aria-label="Text color Red"]').click({ trial: true });
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(200);
+    check((await page.locator('[data-note-fullscreen]').count()) === 1, 'Notes: Escape closes an open menu before full screen');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(200);
+    check((await page.locator('[data-note-fullscreen]').count()) === 0, 'Notes: Escape leaves full screen');
+    await page.locator('[aria-label="Full screen note"]').click();
+    await page.evaluate(() => document.activeElement.blur());
+    await page.keyboard.press('Alt+f');
+    await page.waitForTimeout(200);
+    check((await page.locator('[data-note-fullscreen], [data-immersive]').count()) === 0, 'Notes: Alt+F leaves full screen too');
+    await page.evaluate(() => document.documentElement.setAttribute('data-minimalistic-mode', 'true'));
+    check(await editor.evaluate((el) => { const p = el.querySelector('p'); return p.getBoundingClientRect().right > el.getBoundingClientRect().right - 20; }), 'Notes: text runs to the right edge in Minimalistic Mode');
+    await page.evaluate(() => document.documentElement.removeAttribute('data-minimalistic-mode'));
+    await page.getByRole('button', { name: 'Line numbers', exact: true }).click();
+    await page.reload();
+    await page.waitForSelector('.note-page');
+    check((await page.locator('.note-lines').count()) === 0, 'Notes: line numbers stay off once switched off');
+    await page.getByRole('button', { name: 'Line numbers', exact: true }).click();
+    check((await numbers()).length > 5, 'Notes: and come back');
 
     await go(page, 'notes/list');
     await page.getByText('Promote tasks').click();

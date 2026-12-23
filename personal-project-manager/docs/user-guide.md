@@ -362,6 +362,9 @@ A note is a page, as in Word or OneNote: click and type.
 - Typing `- `, `1. ` or `[ ] ` at the start of a line begins a list. `Tab` moves a line in, `Shift Tab` out.
 - Click in a table, link or picture and its own buttons appear: add rows, change the link, remove it.
 - Paste or drop pictures (up to 2 MB each). Double-click one to see it full size.
+- **Line numbers** down the left count the lines as they show on the page, as in Word, so they change
+  with the width of the window. A table row counts as one line. The `#` button hides or shows them.
+- **Full screen** (the arrows at the top right of a note) fills the whole window. `Esc` goes back.
 - Type `[[` to link a goal, project, task or note, and `@` to mention someone.
 
 Notes written before 2.6.0 open with their formatting, and stay as they were until you change them.

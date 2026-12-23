@@ -1,7 +1,7 @@
 import { draggableProps, useDropTarget } from '@/lib/drag';
 import { AddRow } from '@/components/common/AddHere';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CheckSquare, FileText, ListTodo, Network, NotebookPen, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Plus, Search, Trash2 } from 'lucide-react';
+import { CheckSquare, FileText, ListTodo, Maximize2, Minimize2, Network, NotebookPen, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Plus, Search, Trash2 } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ProjectDot } from '@/components/common/badges';
 import { Card } from '@/components/ui/card';
@@ -15,7 +15,7 @@ import { NoteTextEditor } from './NoteTextEditor';
 import { MindMapView } from './MindMapView';
 import { buildNoteEntities, getNoteLinks, noteLinkPatch, parseNoteLinks, type NoteEntityKind, type NoteLinks } from '@/lib/noteLinks';
 import { newTask, saveTask } from '@/db/repository';
-import { openTask, useUI } from '@/store/ui';
+import { openTask, setNoteFullscreen, uiStore, useUI } from '@/store/ui';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { useWorkspace } from '@/hooks/useData';
 import { navigate } from '@/hooks/useRoute';
@@ -53,6 +53,10 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
   const [type, setType] = useState<NoteType | 'all'>('all');
   const [listCollapsed, setListCollapsed] = usePersistentState('notes-list-collapsed', false);
   const immersive = useUI((s) => s.fullscreenMode);
+  // Following a link to another note keeps full screen; leaving Notes ends it.
+  useEffect(() => () => {
+    if (!/^#\/notes\//.test(window.location.hash)) setNoteFullscreen(false);
+  }, []);
   const [noteLimit, setNoteLimit] = useState(60);
   const loadMoreRef = useRef<HTMLDivElement>(null);
 
@@ -370,6 +374,18 @@ function NoteEditor({
     else if (kind === 'person') navigate('team', id);
     else if (kind === 'team') navigate('team');
   };
+  const fullscreen = useUI((s) => s.noteFullscreen);
+  useEffect(() => {
+    if (!fullscreen) return;
+    const onKey = (e: KeyboardEvent) => {
+      // A dialog, menu or picture open on top takes Esc first.
+      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || document.querySelector('[role="dialog"]')) return;
+      e.preventDefault();
+      setNoteFullscreen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [fullscreen]);
   const [draft, setDraft] = useState(note);
   const [saved, setSaved] = useState(true);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -480,20 +496,31 @@ function NoteEditor({
   const about = teamOn && draft.personId ? team.personById.get(draft.personId) : undefined;
 
   return (
-    <Card className={cn('flex min-w-0 flex-col overflow-hidden min-h-[520px]', immersive ? 'h-[calc(100vh-108px)]' : 'lg:h-[calc(100vh-145px)]')}>
+    <Card
+      data-note-fullscreen={fullscreen || undefined}
+      className={cn(
+        'flex min-w-0 flex-col overflow-hidden',
+        // Under dialogs, menus and messages, over everything else.
+        fullscreen ? 'fixed inset-0 z-45 rounded-none border-0 print:static' : cn('min-h-[520px]', immersive ? 'h-[calc(100vh-108px)]' : 'lg:h-[calc(100vh-145px)]'),
+      )}
+    >
       <div {...drop.props} data-drop-note-link className={cn('flex shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2 transition-colors', drop.active && 'bg-primary/[0.04]', drop.over && 'bg-primary/10 outline-2 -outline-offset-2 outline-dashed outline-primary')}>
-        <button onClick={() => navigate('notes')} className="text-xs text-muted-foreground hover:text-foreground lg:hidden cursor-pointer">
-          ← Notes
-        </button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          onClick={onToggleList}
-          title={listCollapsed ? 'Show notes search & list' : 'Minimize notes search & list'}
-          aria-label={listCollapsed ? 'Show notes search & list' : 'Minimize notes search & list'}
-        >
-          {listCollapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
-        </Button>
+        {!fullscreen && (
+          <>
+            <button onClick={() => navigate('notes')} className="text-xs text-muted-foreground hover:text-foreground lg:hidden cursor-pointer">
+              ← Notes
+            </button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={onToggleList}
+              title={listCollapsed ? 'Show notes search & list' : 'Minimize notes search & list'}
+              aria-label={listCollapsed ? 'Show notes search & list' : 'Minimize notes search & list'}
+            >
+              {listCollapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
+            </Button>
+          </>
+        )}
         <span className="text-[0.7rem] text-muted-foreground">About</span>
         <LinkPicker
           value={{
@@ -538,6 +565,17 @@ function NoteEditor({
         >
           <Trash2 />
         </Button>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          // The cursor stays in the text.
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => setNoteFullscreen(!uiStore.get().noteFullscreen)}
+          aria-label={fullscreen ? 'Exit full screen' : 'Full screen note'}
+          title={fullscreen ? 'Exit full screen (Esc)' : 'Full screen'}
+        >
+          {fullscreen ? <Minimize2 /> : <Maximize2 />}
+        </Button>
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden p-4 sm:p-5">
         <div className="shrink-0 space-y-2">
@@ -562,6 +600,8 @@ function NoteEditor({
           value={draft.content}
           onChange={(content) => set({ content })}
           fillHeight
+          lineNumbers
+          onEscape={fullscreen ? () => setNoteFullscreen(false) : undefined}
           className="flex-1 min-h-0"
           title={draft.title}
           people={people}
