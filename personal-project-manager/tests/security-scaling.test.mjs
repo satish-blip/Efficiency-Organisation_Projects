@@ -781,3 +781,20 @@ test('executive brief: one page of capped lists, personal work left out, 20,000 
   for (const heading of ['Portfolio health', 'Completed milestones', 'Next 14 days', 'Top risks and blockers', 'Team load']) assert.ok(text.includes(heading));
   assert.ok(!b.briefToMarkdown(b.buildExecutiveBrief({ ...input, people: null })).includes('Team load'));
 });
+
+test('updates: a release without its installer yet is never offered', async () => {
+  const { newestRelease } = await load('desktop');
+  const rel = (v, assets, extra = {}) => ({ tag_name: `Sundial-v${v}`, html_url: `page-${v}`, draft: false, prerelease: false, assets: assets.map((name) => ({ name, browser_download_url: `${v}/${name}` })), ...extra });
+  const list = [rel('2.4.0', []), rel('2.3.2', ['Sundial-mac.dmg']), rel('2.10.0', ['Sundial-mac.dmg'], { draft: true }), rel('2.3.1', ['Sundial-mac.dmg'])];
+  assert.equal(newestRelease(list, '2.3.1', 'Sundial-mac.dmg').url, '2.3.2/Sundial-mac.dmg');
+  assert.equal(newestRelease(list, '2.3.2', 'Sundial-mac.dmg'), null);
+  assert.equal(newestRelease(list, '2.3.2', null).url, 'page-2.4.0');
+  assert.equal(newestRelease([...list, rel('2.10.0', ['Sundial-mac.dmg'])], '2.4.1', 'Sundial-mac.dmg').version, '2.10.0');
+});
+
+test('release workflow fills a draft and publishes it last', () => {
+  const yml = readFileSync(join(ROOT, '../.github/workflows/orbit-mac-app.yml'), 'utf8');
+  assert.ok(!/types: \[published\]/.test(yml));
+  const at = ['gh release create "$RELEASE_TAG" --draft', 'gh release upload "$RELEASE_TAG" files/*', 'is missing, so the draft was not published', '--draft=false --latest'].map((x) => yml.indexOf(x));
+  assert.ok(at.every((x, i) => x > (at[i - 1] ?? 0)), String(at));
+});

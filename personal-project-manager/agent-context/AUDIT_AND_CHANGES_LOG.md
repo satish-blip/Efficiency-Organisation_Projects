@@ -196,3 +196,8 @@ A full security, malware/supply-chain, data-leak, architecture, and scaling audi
 - **Backups** now carry custom routines, saved quotes, the active routine and check-ins. Older backups restore as before and leave settings alone.
 - **Defects fixed on the way**: the routine overlay never appeared on Calendar (padded range over 14 days); page buttons sat under the floating pill in Full-Screen Immersion; Focus mode was cut off on the right on phones; `flow-asks` and `team-wellness` browser tests were blocked by the welcome quote since 2.3.0.
 - **Tests**: 15 new unit tests run the real TypeScript modules (34 in total), 3 new Rust tests, and a two-browser sync check (preview, merge, undo, wrong and right passphrase).
+
+## 2026-12-23 — `Sundial-v2.4.1`: Release Repair & Honest Update Card
+- `Sundial-v2.4.0` was published by hand before its installers were built. Releases in this repository are immutable, so it stays empty for good; 2.4.1 carries all of its features.
+- **Release workflow:** fills a draft, checks the installers and `latest.json` are there, then publishes. It stops early when the version is already published, no longer runs on `release: published`, and can be started with one click (Run workflow), which creates the tag.
+- **Update check (`newestRelease` in `desktop.ts`):** when `latest.json` cannot be reached, a release is only offered once it holds this computer's installer, and the link goes to that exact release. The card no longer promises an in-place install when only the installer is available.

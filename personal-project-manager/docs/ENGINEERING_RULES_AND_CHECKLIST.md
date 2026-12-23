@@ -84,6 +84,6 @@ cargo test --manifest-path desktop/src-tauri/Cargo.toml
 - [ ] Bump `"version"` in `personal-project-manager/package.json` (Tauri reads `../../package.json` automatically).
 - [ ] Update `personal-project-manager/agent-context/AUDIT_AND_CHANGES_LOG.md` with the release summary.
 - [ ] Commit, run `git pull --rebase origin main`, and push `main` (`git -c http.version=HTTP/1.1 push origin main`).
-- [ ] Tag `Sundial-vX.Y.Z` and push the tag to trigger `.github/workflows/orbit-mac-app.yml`.
+- [ ] Start the release: push the tag `Sundial-vX.Y.Z`, **or** open Actions › Sundial desktop apps › **Run workflow** (it reads the version and creates the tag). **Never publish a release by hand on the Releases page:** releases here are immutable, so an empty one can never receive its installers and its tag is used up.
 - [ ] Verify GitHub Actions workflow completes green (`mac` + `windows` jobs).
 - [ ] Verify live `latest.json` and installer URLs return HTTP 200 and match `X.Y.Z`.

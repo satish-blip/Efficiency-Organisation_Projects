@@ -922,7 +922,9 @@ function UpdatesSection() {
           <div className="min-w-0 flex-1">
             <p className="font-medium">Version {update.version} is ready</p>
             <p className="text-[0.72rem] text-muted-foreground">
-              Saves a pre-update backup to disk, installs the signed update in place, and restarts automatically.
+              {update.canAutoInstall
+                ? 'Saves a pre-update backup to disk, installs the signed update in place, and restarts automatically.'
+                : 'One-click update could not be reached just now. Check again in a few minutes, or download the installer. Your data stays.'}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">

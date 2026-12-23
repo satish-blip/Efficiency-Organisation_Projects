@@ -1,4 +1,4 @@
-# Sundial — System Architecture & Product Specification (`v2.4.0`)
+# Sundial — System Architecture & Product Specification (`v2.4.1`)
 
 > **Complete reproducibility blueprint.** Every data model, IndexedDB table, route, store, algorithm, formula, desktop IPC command, and CI/CD release step required to reproduce Sundial `v2.2.2` from scratch.
 
@@ -20,7 +20,7 @@ Sundial is an offline-first, client-only personal & team work operating system b
 
 ## 2. Tech Stack, Build Targets & Directory Map
 
-### 2.1 Core Dependencies (`personal-project-manager/package.json`, `v2.4.0`)
+### 2.1 Core Dependencies (`personal-project-manager/package.json`, `v2.4.1`)
 - **UI & Build:** React `19.3.1`, TypeScript `7.0.2`, Vite `8.4.2`, Tailwind CSS `4.3.5` (`@tailwindcss/vite`), `lucide-react` `1.91.0`, `framer-motion` `15.0.2`, `cmdk` `1.1.1`, `class-variance-authority`, `clsx`, `tailwind-merge`
 - **Radix Primitives:** `@radix-ui/react-checkbox`, `dialog`, `dropdown-menu`, `popover`, `slot`, `switch`, `tabs`, `tooltip`
 - **Data & Offline:** `dexie` `4.4.7`, `dexie-react-hooks` `4.4.0`, `fake-indexeddb` `6.2.9`, `vite-plugin-pwa` `2.0.0`, `vite-plugin-singlefile` `2.3.4`
@@ -256,7 +256,8 @@ One pass over projects, tasks and time entries, with capped lists. RAG comes fro
 - **macOS Fullscreen-Safe Close:** Uses `HIDE_GEN` + `app.hide()` (exiting fullscreen cleanly before hiding) so closing the window never leaves a black screen on macOS.
 
 ### 7.3 CI/CD Release Pipeline (`.github/workflows/orbit-mac-app.yml`)
-- Triggered on tags `Sundial-v*` (plus legacy `SS-v*`, `orbit-v*`), `release: published`, PRs touching `personal-project-manager/**`, and `workflow_dispatch`.
+- Triggered on tags `Sundial-v*` (plus legacy `SS-v*`, `orbit-v*`), PRs touching `personal-project-manager/**`, and `workflow_dispatch` (publishes the version in `package.json` unless **publish** is off).
+- **Immutable releases:** all files go into a draft, the installers and `latest.json` are checked, and only then is it published. A version that is already published stops the build at once.
 - **Tag-version guard:** Aborts if tag version does not match `personal-project-manager/package.json`.
 - **Matrix:**
   - `macos-latest`: builds Universal `.dmg` (`Sundial-mac.dmg` + `Sundial-vX.Y.Z-mac.dmg`) AND split `aarch64-apple-darwin` + `x86_64-apple-darwin` signed updater tarballs (~50% smaller download than Universal).

@@ -2,15 +2,24 @@
 # - Fast hybrid flow (recommended): run `./desktop/scripts/release-mac-local.sh` on a Mac to build
 #   & upload Mac installers in ~1 min, then this workflow builds Windows and signs/publishes all
 #   assets on ubuntu-latest with zero GitHub macOS queue (`skip_mac=true`).
+# - One click: Actions > Sundial desktop apps > Run workflow. Builds the version in package.json on
+#   main and publishes it, creating the tag.
 # - Full cloud flow: on a release tag `Sundial-vX.Y.Z` (or PR), builds Windows + Mac (macos-15
 #   primary with automatic macos-15-intel fallback) and publishes the GitHub Release.
+# Releases in this repository are immutable: once published, no file can be added and the tag cannot
+# be used again. So never publish one by hand; this workflow fills a draft first, then publishes it.
 name: Sundial desktop apps
 
 on:
   workflow_dispatch:
     inputs:
+      publish:
+        description: 'Publish the release when the builds pass (off = test build only)'
+        required: false
+        default: true
+        type: boolean
       tag:
-        description: 'Optional release tag to publish (e.g. Sundial-v2.3.0)'
+        description: 'Leave empty to use the version in package.json'
         required: false
         type: string
       skip_mac:
@@ -20,8 +29,6 @@ on:
         type: boolean
   push:
     tags: ['Sundial-v*', 'SS-v*', 'orbit-v*']
-  release:
-    types: [published]
   pull_request:
     paths:
       - 'personal-project-manager/**'
@@ -37,12 +44,28 @@ permissions:
 jobs:
   build-windows:
     runs-on: windows-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     defaults:
       run:
         shell: bash
         working-directory: personal-project-manager
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Read the version, and stop if it is already published
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PUBLISHES: ${{ startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.publish) }}
+        run: |
+          v="$(node -p "require('./package.json').version")"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if [ "$PUBLISHES" = "true" ] && [ "$(gh release view "Sundial-v$v" --json isDraft --jq .isDraft 2>/dev/null)" = "false" ]; then
+            echo "::error::Sundial-v$v is already published and cannot be changed. Raise the version in package.json and release that."
+            exit 1
+          fi
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
@@ -321,8 +344,10 @@ jobs:
 
   release:
     needs: [build-windows, build-mac, build-mac-fallback]
-    if: always() && (startsWith(github.ref, 'refs/tags/Sundial-v') || startsWith(github.ref, 'refs/tags/SS-v') || startsWith(github.ref, 'refs/tags/orbit-v') || inputs.tag != '') && needs.build-windows.result == 'success' && (inputs.skip_mac == true || needs.build-mac.result == 'success' || needs.build-mac-fallback.result == 'success')
+    if: always() && (startsWith(github.ref, 'refs/tags/Sundial-v') || startsWith(github.ref, 'refs/tags/SS-v') || startsWith(github.ref, 'refs/tags/orbit-v') || (github.event_name == 'workflow_dispatch' && inputs.publish)) && needs.build-windows.result == 'success' && (inputs.skip_mac == true || needs.build-mac.result == 'success' || needs.build-mac-fallback.result == 'success')
     runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ inputs.tag || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || format('Sundial-v{0}', needs.build-windows.outputs.version) }}
     permissions:
       contents: write
     steps:
@@ -347,7 +372,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: |
           VERSION="${RELEASE_TAG#Sundial-v}"; VERSION="${VERSION#SS-v}"; VERSION="${VERSION#orbit-v}"
@@ -362,8 +386,6 @@ jobs:
           ls -l files
 
       - name: Generate updater manifest (latest.json)
-        env:
-          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           node -e '
             const fs = require("fs");
@@ -406,7 +428,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           ls -l files
           printf '%s\n' \
@@ -419,11 +440,18 @@ jobs:
             "- **Windows:** Download \`Sundial-windows-setup.exe\` and run it." \
             > release-notes.md
           TITLE="Sundial $(v="${RELEASE_TAG#Sundial-v}"; v="${v#SS-v}"; echo "${v#orbit-v}")"
-          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" files/* --clobber
-            gh release edit "$RELEASE_TAG" --draft=false --latest --title "$TITLE" --notes-file release-notes.md
-          else
-            gh release create "$RELEASE_TAG" files/* \
-              --title "$TITLE" \
-              --notes-file release-notes.md
+          # Everything goes into a draft; publishing comes last because it locks the release.
+          state="$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft 2>/dev/null || true)"
+          if [ "$state" = "false" ]; then
+            echo "::error::$RELEASE_TAG is already published and cannot be changed. Raise the version in package.json and release that."
+            exit 1
           fi
+          if [ -z "$state" ]; then
+            gh release create "$RELEASE_TAG" --draft --target "$GITHUB_SHA" --title "$TITLE" --notes-file release-notes.md
+          fi
+          gh release upload "$RELEASE_TAG" files/* --clobber
+          names="$(gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name')"
+          for f in latest.json Sundial-mac.dmg Sundial-windows-setup.exe Sundial-mac-universal-updater.app.tar.gz; do
+            grep -qx "$f" <<< "$names" || { echo "::error::$f is missing, so the draft was not published."; exit 1; }
+          done
+          gh release edit "$RELEASE_TAG" --draft=false --latest --title "$TITLE" --notes-file release-notes.md

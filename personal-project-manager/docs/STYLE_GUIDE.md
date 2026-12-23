@@ -1,4 +1,4 @@
-# Sundial — Design System & Visual Style Guide (`v2.4.0`)
+# Sundial — Design System & Visual Style Guide (`v2.4.1`)
 
 > **Authoritative visual & interaction specification.** Consult this document before every UI, CSS, layout, or component change in `personal-project-manager/`. Together with [`ARCHITECTURE_AND_PRODUCT_SPEC.md`](ARCHITECTURE_AND_PRODUCT_SPEC.md) and [`ENGINEERING_RULES_AND_CHECKLIST.md`](ENGINEERING_RULES_AND_CHECKLIST.md), it defines every design choice needed to reproduce or extend Sundial cleanly.
 

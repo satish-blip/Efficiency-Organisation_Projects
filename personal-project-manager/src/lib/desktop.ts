@@ -194,6 +194,34 @@ export function directInstallerUrl(): string {
   return 'https://github.com/satish-blip/Efficiency-Organisation_Projects/releases/latest';
 }
 
+/** The file a person needs from a release on this computer; null when any release will do (web). */
+const installerName = desktopOS === 'mac' ? 'Sundial-mac.dmg' : desktopOS === 'windows' ? 'Sundial-windows-setup.exe' : null;
+
+export interface GitHubRelease {
+  tag_name: string;
+  html_url: string;
+  body?: string;
+  published_at?: string;
+  draft: boolean;
+  prerelease: boolean;
+  assets?: { name: string; browser_download_url: string }[];
+}
+
+/**
+ * The newest release above `current`. With an installer name, only releases that already hold that
+ * file count: a release still being built must not be offered, since its download does not exist yet.
+ */
+export function newestRelease(releases: readonly GitHubRelease[], current: string, installer: string | null): { version: string; url: string; release: GitHubRelease } | null {
+  let best: { version: string; url: string; release: GitHubRelease } | null = null;
+  for (const r of releases) {
+    if (r.draft || r.prerelease || !/^(Sundial|SS|orbit)-v\d/.test(r.tag_name)) continue;
+    const version = r.tag_name.replace(/^(Sundial|SS|orbit)-v/, '');
+    const url = installer ? r.assets?.find((a) => a.name === installer)?.browser_download_url : r.html_url;
+    if (url && compareVersions(version, best?.version ?? current) > 0) best = { version, url, release: r };
+  }
+  return best;
+}
+
 export interface DesktopUpdateInfo {
   version: string;
   currentVersion: string;
@@ -321,26 +349,8 @@ export async function checkForUpdate(opts?: { includeWeb?: boolean }): Promise<D
   try {
     const res = await fetch(RELEASES_API, { headers: { Accept: 'application/vnd.github+json' }, signal: ctrl.signal });
     if (!res.ok) return null;
-    const releases = (await res.json()) as {
-      tag_name: string;
-      html_url: string;
-      body?: string;
-      published_at?: string;
-      draft: boolean;
-      prerelease: boolean;
-    }[];
-    const newest = releases
-      .filter((r) => !r.draft && !r.prerelease && /^(Sundial|SS|orbit)-v\d/.test(r.tag_name))
-      .map((r) => ({
-        version: r.tag_name.replace(/^(Sundial|SS|orbit)-v/, ''),
-        currentVersion: APP_VERSION,
-        notes: r.body ?? '',
-        pubDate: r.published_at ?? null,
-        url: isDesktop ? directInstallerUrl() : r.html_url,
-        canAutoInstall: false,
-      }))
-      .sort((a, b) => compareVersions(b.version, a.version))[0];
-    return newest && compareVersions(newest.version, APP_VERSION) > 0 ? newest : null;
+    const found = newestRelease((await res.json()) as GitHubRelease[], APP_VERSION, isDesktop ? installerName : null);
+    return found && { version: found.version, currentVersion: APP_VERSION, notes: found.release.body ?? '', pubDate: found.release.published_at ?? null, url: found.url, canAutoInstall: false };
   } catch {
     return null;
   } finally {
