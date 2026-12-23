@@ -1139,7 +1139,8 @@ function NotesStudioGuide() {
           <h3 className="font-semibold">What the page can do</h3>
           <ul className="space-y-2 text-muted-foreground">
             <li><strong className="text-foreground">Headings, lists and tables:</strong> pick Heading in the style box, or press a list, checklist or table button. Tick a checklist box right on the page. Press Tab to move a line in.</li>
-            <li><strong className="text-foreground">Big writing screen:</strong> collapse the left search/list pane with one click, and enjoy a writing box that stretches all the way to the bottom.</li>
+            <li><strong className="text-foreground">Full screen:</strong> press the arrows at the top right of a note and it fills the whole window. Press Esc to go back. You can also just fold away the list on the left.</li>
+            <li><strong className="text-foreground">Line numbers:</strong> each line on the page has a number, handy when you talk about a note with someone. The # button hides or shows them.</li>
             <li><strong className="text-foreground">Text colours &amp; highlights:</strong> pick from 9 text colours and 7 soft highlights right in the toolbar (light &amp; dark mode aware).</li>
             <li><strong className="text-foreground">Pictures:</strong> paste or drop a screenshot onto the page. Double-click it to see it full size.</li>
             <li><strong className="text-foreground">Links to your work:</strong> press the link button, or type <code className="rounded bg-muted px-1">[[</code>, to connect a goal, project, task, person or note. Type <code className="rounded bg-muted px-1">@</code> and a name to ask someone something. <em>Promote tasks</em> turns unticked checklist lines into tasks.</li>

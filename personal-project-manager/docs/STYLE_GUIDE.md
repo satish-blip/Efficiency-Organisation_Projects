@@ -203,6 +203,9 @@ Any layout works with any design theme. Minimalistic Mode always forces `classic
 - **Collapsible Search/List Pane:** `PanelLeftClose` toggle sits directly beside the `Search notes…` input; collapsing gives full-width writing immersion.
 - **Type Filter:** Uses `<NativeSelect>` (`All`, `Project`, `Goal`, `Task`, `People`, `Personal`).
 - **Full-Height Editor:** `fillHeight` stretches the page to the bottom of the viewport.
+- **Full Width:** text runs to the right edge in every mode. Never give `.note-page` a reading-width limit (Minimalistic Mode's `72ch` paragraphs are switched off there).
+- **Line Numbers (`LineNumbers.tsx`):** one per line as shown, in the left margin, on by default, toggled with `#` (`orbit:ui:note-line-numbers`). Drawn beside the text: never selected, copied, saved or printed.
+- **Full Screen:** `noteFullscreen` in `ui.ts` pins the same card over the window (`z-45`, under dialogs, menus and toasts), so the text, cursor and undo are kept. `Esc` leaves (`Alt+F` too, when not typing).
 - **What you see is what you get:** one page, no Preview, no codes. Toolbar: Undo, Redo, style box, Bold, Italic, Underline, Strikethrough, Text colour, Highlight, Bullets, Numbers, Checklist, Web link, Link to your work, Image, Table, Quote, Line, Code, Code block, Clear formatting. On phones it is one row that scrolls sideways. Links, tables and pictures show their own bar when selected. Typed `*`, `_`, `#` and `>` stay as typed; only `- `, `1. ` and `[ ] ` start a list.
 - **Editor Undo/Redo:** The editor's own history (`Ctrl/⌘+Z`, `Ctrl/⌘+Y`, `⇧⌘Z`, toolbar buttons), kept apart from the app-wide one while you type.
 - **Images & Lightbox:** Pasted/uploaded images (max 2 MB) save to Dexie `blobs` as `orbit-blob://<id>`, show on the page, and open full size on a double-click.

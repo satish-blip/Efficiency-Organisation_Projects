@@ -28,7 +28,8 @@ export function FullscreenWrap({
   useEffect(() => {
     if (!fullscreen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      // A dialog, menu or tip open on top takes Esc first.
+      if (e.key === 'Escape' && !e.defaultPrevented) {
         e.preventDefault();
         toggle(false);
       }
@@ -53,7 +54,7 @@ export function FullscreenWrap({
   return (
     <div
       className={cn(
-        fullscreen && 'fixed inset-0 z-[85] flex flex-col overflow-auto bg-background p-5 sm:p-6',
+        fullscreen && 'fixed inset-0 z-45 flex flex-col overflow-auto bg-background p-5 sm:p-6',
         className,
       )}
     >

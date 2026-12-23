@@ -11,7 +11,7 @@
  */
 import { useEffect } from 'react';
 import { navigate, type RouteName } from './useRoute';
-import { openQuickAdd, setFullscreenMode, toggleFullscreenMode, uiStore } from '@/store/ui';
+import { openQuickAdd, setFullscreenMode, setNoteFullscreen, toggleFullscreenMode, uiStore } from '@/store/ui';
 import { applyTheme, getSettings, updateSettings } from '@/store/settings';
 import { readMinimal, setMinimal } from '@/lib/minimalMode';
 import { toast } from '@/store/toast';
@@ -203,12 +203,14 @@ export function useGlobalShortcuts(): void {
       }
       if (e.altKey && !mod && e.code === 'KeyF' && !typing) {
         e.preventDefault();
+        // A note that fills the window hides everything else: the same keys bring the page back.
+        if (uiStore.get().noteFullscreen) return setNoteFullscreen(false);
         toggleFullscreenMode();
         const on = uiStore.get().fullscreenMode;
         notifyShortcut(on ? 'Full-screen immersion on' : 'Exited full screen', 'Alt+F');
         return;
       }
-      if (e.key === 'Escape' && !typing && uiStore.get().fullscreenMode && !document.querySelector('[role="dialog"]')) {
+      if (e.key === 'Escape' && !typing && uiStore.get().fullscreenMode && !uiStore.get().noteFullscreen && !document.querySelector('[role="dialog"]')) {
         e.preventDefault();
         setFullscreenMode(false);
         return;

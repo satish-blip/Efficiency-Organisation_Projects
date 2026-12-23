@@ -4,7 +4,7 @@ import { EditorState, Selection } from '@tiptap/pm/state';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { Slice, Fragment } from '@tiptap/pm/model';
 import {
-  Bold, Code, Columns3, ExternalLink, Highlighter, Image, Italic, Link2, List, ListChecks, ListOrdered, Maximize2, Minus, Network, Palette, Quote, Redo2,
+  Bold, Code, Columns3, ExternalLink, Hash, Highlighter, Image, Italic, Link2, List, ListChecks, ListOrdered, Maximize2, Minus, Network, Palette, Quote, Redo2,
   RemoveFormatting, Rows3, SquareCode, Strikethrough, Table, Trash2, Underline, Undo2, X,
 } from 'lucide-react';
 import { Tooltip } from '@/components/ui/tooltip';
@@ -18,7 +18,9 @@ import { saveBlob } from '@/db/blobs';
 import { toast } from '@/store/toast';
 import { getSettings } from '@/store/settings';
 import { cn, readFileAsDataURL } from '@/lib/utils';
+import { usePersistentState } from '@/hooks/usePersistentState';
 import { emptyContext, noteExtensions } from './noteExtensions';
+import { LineNumbers } from './LineNumbers';
 
 /**
  * The notes page: what you see is what you write, like Word or OneNote. No formatting codes are
@@ -82,6 +84,10 @@ export interface NoteTextEditorProps {
   /** The title already shown above the page. */
   title?: string;
   placeholder?: string;
+  /** Offer line numbers down the left margin (on until switched off, remembered). */
+  lineNumbers?: boolean;
+  /** Esc in the text, when no menu is open. The editor uses the key itself, so the page can't hear it. */
+  onEscape?: () => void;
   /** Team members: their @mentions are highlighted. */
   people?: { id: string; name: string }[];
   /** Goals, projects, tasks, notes and people that can be linked in the text. */
@@ -112,16 +118,20 @@ function openWebLink(href: string): void {
   a.click();
 }
 
-export function NoteTextEditor({ value, onChange, minHeight = 260, fillHeight = false, className, title, placeholder = 'Start typing here…', people, entities, onOpenLink }: NoteTextEditorProps) {
+export function NoteTextEditor({ value, onChange, minHeight = 260, fillHeight = false, className, title, placeholder = 'Start typing here…', lineNumbers = false, onEscape, people, entities, onOpenLink }: NoteTextEditorProps) {
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
   const [suggest, setSuggest] = useState<Suggest | null>(null);
   const [active, setActive] = useState(0);
+  const [numbersOn, setNumbersOn] = usePersistentState('note-line-numbers', true);
+  const numbered = lineNumbers && numbersOn;
   const box = useRef<HTMLDivElement>(null);
   const [ctx] = useState(emptyContext);
   Object.assign(ctx, { people: people ?? [], entities: entities ?? [], placeholder, openLink: onOpenLink, openImage: setLightboxSrc });
 
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const onEscapeRef = useRef(onEscape);
+  onEscapeRef.current = onEscape;
   /** The text as stored now, the hidden title line, and the page it was opened as. */
   const stored = useRef({ value, hidden: repeatedTitle(value, title) });
   const opened = useRef<{ doc: PMNode | null; text: string }>({ doc: null, text: '' });
@@ -209,6 +219,10 @@ export function NoteTextEditor({ value, onChange, minHeight = 260, fillHeight = 
         if (!ed || e.altKey) return false;
         const key = e.key.toLowerCase();
         const mod = e.metaKey || e.ctrlKey;
+        if (e.key === 'Escape' && onEscapeRef.current && !e.isComposing) {
+          onEscapeRef.current();
+          return true;
+        }
         // Handled here for ⌘ and for Ctrl on a Mac, and kept from the app-wide undo.
         const dir = mod && key === 'z' ? (e.shiftKey ? 'redo' : 'undo') : mod && !e.shiftKey && key === 'y' ? 'redo' : null;
         if (dir) {
@@ -347,7 +361,7 @@ export function NoteTextEditor({ value, onChange, minHeight = 260, fillHeight = 
   if (!editor) return null;
   return (
     <div ref={box} data-note-editor className={cn('relative rounded-lg border bg-card', fillHeight && 'flex min-h-0 flex-1 flex-col', className)}>
-      <NoteToolbar editor={editor} entities={entities} onImage={(f) => void addImage(editor, f)} onEntity={(e) => pick(e)} onHistory={(d) => history(editor, d)} />
+      <NoteToolbar editor={editor} entities={entities} onImage={(f) => void addImage(editor, f)} onEntity={(e) => pick(e)} onHistory={(d) => history(editor, d)} numbers={lineNumbers ? { on: numbersOn, toggle: () => setNumbersOn((v) => !v) } : undefined} />
       <div
         className={cn('note-scroll cursor-text overflow-y-auto', fillHeight && 'min-h-0 flex-1')}
         style={fillHeight ? undefined : { minHeight }}
@@ -360,7 +374,10 @@ export function NoteTextEditor({ value, onChange, minHeight = 260, fillHeight = 
           else editor.commands.focus('end');
         }}
       >
-        <EditorContent editor={editor} className="note-page-wrap" />
+        <div className={cn('note-page-wrap', numbered && 'note-numbered')}>
+          {numbered && <LineNumbers editor={editor} />}
+          <EditorContent editor={editor} className="note-page-wrap" />
+        </div>
       </div>
       <ContextBar editor={editor} onOpenImage={setLightboxSrc} />
       {open && (
@@ -466,7 +483,7 @@ function ToolMenu({ icon, label, on, editor, className, children }: { icon: Reac
 
 const Divider = () => <span className="mx-0.5 h-4 w-px shrink-0 bg-border" />;
 
-function NoteToolbar({ editor, entities, onImage, onEntity, onHistory }: { editor: Editor; entities?: NoteEntity[]; onImage: (f: File | undefined) => void; onEntity: (e: NoteEntity) => void; onHistory: (d: 'undo' | 'redo') => void }) {
+function NoteToolbar({ editor, entities, onImage, onEntity, onHistory, numbers }: { editor: Editor; entities?: NoteEntity[]; onImage: (f: File | undefined) => void; onEntity: (e: NoteEntity) => void; onHistory: (d: 'undo' | 'redo') => void; numbers?: { on: boolean; toggle: () => void } }) {
   const imageInput = useRef<HTMLInputElement>(null);
   const s = useEditorState({
     editor,
@@ -584,6 +601,12 @@ function NoteToolbar({ editor, entities, onImage, onEntity, onHistory }: { edito
       <Tool icon={<Code />} label="Code" on={s.code} onClick={() => run().toggleCode().run()} />
       <Tool icon={<SquareCode />} label="Code block" on={s.codeBlock} onClick={() => run().toggleCodeBlock().run()} />
       <Tool icon={<RemoveFormatting />} label="Clear formatting" onClick={() => run().unsetAllMarks().clearNodes().run()} />
+      {numbers && (
+        <>
+          <Divider />
+          <Tool icon={<Hash />} label="Line numbers" on={numbers.on} onClick={numbers.toggle} />
+        </>
+      )}
     </div>
   );
 }
