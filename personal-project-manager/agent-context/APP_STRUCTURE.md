@@ -62,6 +62,8 @@ personal-project-manager/
 │   │   ├── folderBackup.ts      File System Access API folder backups (Chromium web)
 │   │   ├── attachments.ts       URL/MIME sanitization & safe download helpers for task attachments
 │   │   ├── markdown.ts          GFM rendering + DOMPurify (blocks remote images) + fast excerpts
+│   │   ├── noteDoc.ts / plainText.ts  Notes: stored Markdown <-> editor page, plain lines
+│   │   ├── deleteActions.ts     Warning, delete and Undo message for every delete (with db/removal.ts)
 │   │   ├── asks.ts              @mention extraction & DOM-safe mention highlighting
 │   │   ├── metrics.ts           Linear-time KPIs, progress maps, burndown, velocity, time analytics
 │   │   ├── briefing.ts          Offline daily briefing & at-risk project detection
@@ -74,6 +76,8 @@ personal-project-manager/
 └── tests/
     ├── flow-asks.test.mjs       Playwright browser tests (Team flowchart & @mentions)
     ├── team-wellness.test.mjs   Playwright browser tests (Team & Wellness)
+    ├── delete-undo.test.mjs     Playwright: every delete warns, Ctrl+Z restores every table; notes editor
+    ├── note-doc.test.mjs        Node unit tests: stored notes survive the editor
     └── security-scaling.test.mjs  Node unit tests (XSS/URL sanitization, metrics/briefing, 20k-task benchmark)
 ```
 

@@ -27,8 +27,9 @@
 ### Inputs, Editing & Universal Shortcuts
 13. **`<AutoTextarea>` everywhere:** Use `<AutoTextarea>` (`src/components/ui/auto-textarea.tsx`) for all titles, names, descriptions, and notes in dialogs and inline forms. Never use fixed-row `<Textarea>` or clipped single-line `<Input>` for titles/descriptions.
 14. **First-screen Description:** Every task creation surface must include a Description field on the initial screen.
-15. **Preserve cursor & `scrollTop` on programmatic edits:** Any toolbar or autocomplete insertion in `MarkdownEditor` must use `restoreCursor(start, end, scrollTop)` so the editor never jumps to the bottom.
-16. **Universal `Ctrl/⌘ + Z, Y, C, V, S`:** Never break undo/redo/copy/paste/snapshot in Markdown, Notes, Planner, Tasks, Projects, or standard inputs (including macOS physical `Ctrl` fallback and `⌘Y` redo). Trigger bottom-right confirmation toasts respecting `settings.shortcutToasts`.
+15. **Notes are one page, stored as Markdown:** `NoteTextEditor` shows formatted text only; people never see codes. `src/lib/noteDoc.ts` reads and writes the stored Markdown: blocks that were not edited go back character for character, so older versions, backups and `[[links]]` keep working. A new kind of formatting needs a round trip in `tests/note-doc.test.mjs`. Programmatic edits must keep the cursor and scroll position.
+16. **Universal `Ctrl/⌘ + Z, Y, C, V, S`:** Never break undo/redo/copy/paste/snapshot in Notes, Planner, Tasks, Projects, or standard inputs (including macOS physical `Ctrl` fallback and `⌘Y` redo). Trigger bottom-right confirmation toasts respecting `settings.shortcutToasts`.
+16a. **Every delete warns and can be undone:** Go through `askDelete` / `askDeleteGoal|Project|Note|Tasks` (or `useDraftDelete` inside an unsaved form), never a bare `db.x.delete()`. The delete itself uses `removeWithUndo` (`src/db/removal.ts`), listing every row it drops or edits, so Ctrl+Z restores all links. `tests/delete-undo.test.mjs` compares every table before and after. Promise Ctrl+Z only where it works.
 
 ### Progress Math, Dates & Scaling
 17. **Partial `%` roll-up & local dates:**
@@ -53,7 +54,7 @@
 Examples from Sundial's history:
 - Fixing a clipped title input in one dialog → sweep every dialog and replace with `<AutoTextarea>`.
 - Fixing a scrollbar overlapping text in Notes → audit all `[role="tablist"]`, tables, and panes across the app.
-- Fixing `Ctrl+Z` in Markdown → ensure universal `Ctrl/⌘+Z/Y/C/V` across Notes, Planner, and all inputs.
+- Fixing `Ctrl+Z` in Notes → ensure universal `Ctrl/⌘+Z/Y/C/V` across Notes, Planner, and all inputs.
 
 ---
 

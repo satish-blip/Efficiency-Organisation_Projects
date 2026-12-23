@@ -1,4 +1,4 @@
-# Sundial — System Architecture & Product Specification (`v2.5.0`)
+# Sundial — System Architecture & Product Specification (`v2.6.0`)
 
 > **Complete reproducibility blueprint.** Every data model, IndexedDB table, route, store, algorithm, formula, desktop IPC command, and CI/CD release step required to reproduce Sundial `v2.2.2` from scratch.
 
@@ -12,7 +12,7 @@ Sundial is an offline-first, client-only personal & team work operating system b
    `Goals → Projects → Sub-projects (parentProjectId) → Tasks → Subtasks (subtasks[])`
    Views: Home (Classic / Bento / Orbits / Dock), Today (hour-by-hour timeblocking + 1-click Rollover + Today's meetings), Morning Briefing, Planner Canvas whiteboard (`#/planner`), Tasks (Table / Kanban Board / Flow chart), Timeline (Gantt with Day→Year zoom & 2-year configurable horizon), Calendar (FullCalendar), and Focus Mode (Pomodoro).
 2. **Pillar 2 — Multi-Link Note-Making & Knowledge Graph:**
-   Markdown notes with **many-to-many links** (`projectIds`, `goalIds`, `taskIds`, `personIds`, `teamUnitIds`), `[[wikilink]]` entity autocomplete, `@Person` mentions (`@Asks` with 1-click `+ Task`), Templates (1:1, Meeting, Brief, Decision, Daily), `Promote tasks`, `orbit-blob://` inline images with lightbox, and an XMind/Miro-inspired **Mind Map** (Goal islands + Team & People island).
+   Word-like notes (stored as Markdown) with **many-to-many links** (`projectIds`, `goalIds`, `taskIds`, `personIds`, `teamUnitIds`), `[[wikilink]]` entity autocomplete, `@Person` mentions (`@Asks` with 1-click `+ Task`), Templates (1:1, Meeting, Brief, Decision, Daily), `Promote tasks`, `orbit-blob://` inline images with lightbox, and an XMind/Miro-inspired **Mind Map** (Goal islands + Team & People island).
 3. **Pillar 3 — Team Management & Executive Reports:**
    People (with `weeklyCapacityHours`, default `40h`), Team Units, Org Chart & Flowchart (with dotted-line `ReportingLine`s), Project RACI (`Accountable`, `Consulted`, `Informed`, `unitIds`, `members`), Feedback, Meetings (with action items that sync to tasks), Team & Person Utilization Reports, and the **Executive Review Hub** (`ReviewPage`: Period Review + deterministic **Portfolio Health RAG** + Trends + People & Team).
 
@@ -20,7 +20,7 @@ Sundial is an offline-first, client-only personal & team work operating system b
 
 ## 2. Tech Stack, Build Targets & Directory Map
 
-### 2.1 Core Dependencies (`personal-project-manager/package.json`, `v2.5.0`)
+### 2.1 Core Dependencies (`personal-project-manager/package.json`, `v2.6.0`)
 - **UI & Build:** React `19.3.1`, TypeScript `7.0.2`, Vite `8.4.2`, Tailwind CSS `4.3.5` (`@tailwindcss/vite`), `lucide-react` `1.91.0`, `framer-motion` `15.0.2`, `cmdk` `1.1.1`, `class-variance-authority`, `clsx`, `tailwind-merge`
 - **Radix Primitives:** `@radix-ui/react-checkbox`, `dialog`, `dropdown-menu`, `popover`, `slot`, `switch`, `tabs`, `tooltip`
 - **Data & Offline:** `dexie` `4.4.7`, `dexie-react-hooks` `4.4.0`, `fake-indexeddb` `6.2.9`, `vite-plugin-pwa` `2.0.0`, `vite-plugin-singlefile` `2.3.4`
@@ -43,11 +43,11 @@ src/
 ├── design-themes.css        12 non-Classic themes (Light & Dark)
 ├── minimal-mode.css         Minimalistic Mode tokens, progressive disclosure, zero-motion
 ├── types/                   models.ts, team.ts, wellness.ts
-├── db/                      database.ts, blobs.ts, repository.ts, teamRepo.ts, backup.ts, seed.ts
-├── store/                   createStore.ts, settings.ts, ui.ts, timer.ts, toast.ts, history.ts, clipboard.ts, updater.ts
+├── db/                      database.ts, blobs.ts, repository.ts, removal.ts, teamRepo.ts, backup.ts, seed.ts
+├── store/                   createStore.ts, settings.ts, ui.ts, timer.ts, toast.ts, history.ts, confirm.ts, clipboard.ts, updater.ts
 ├── hooks/                   useData.tsx, useTeam.ts, useRoute.ts, useShortcuts.ts, usePersistentState.ts, useNow.ts
 ├── lib/                     metrics.ts, orbitLayout.ts, mindMapLayout.ts, portfolioHealth.ts, briefing.ts,
-│                            criticalPath.ts, dependencies.ts, markdown.ts, noteLinks.ts, asks.ts, quickParse.ts,
+│                            criticalPath.ts, dependencies.ts, markdown.ts, noteDoc.ts, plainText.ts, deleteActions.ts, noteLinks.ts, asks.ts, quickParse.ts,
 │                            priority.ts, progressInput.ts, team.ts, teamos.ts, desktop.ts, folderBackup.ts,
 │                            attachments.ts, constants.ts, designThemes.ts, layouts.ts, minimalMode.tsx,
 │                            filters.ts, csv.ts, dayPlan.ts, drag.ts, dropActions.ts, notifications.ts,
@@ -141,7 +141,7 @@ Optional, off by default, no account and no network request: Sundial only reads 
 |---|---|---|
 | `Ctrl/⌘ + K` or `/` | Open Command Palette / Search | Global |
 | `Ctrl/⌘ + S` | Snapshot now (LocalStorage + native disk + folder) | Always prevents browser Save Page |
-| `Ctrl/⌘ + Z` / `Ctrl/⌘ + Y` / `⇧⌘Z` | Undo / Redo | Universal: works in MarkdownEditor, standard inputs (incl. macOS physical `Ctrl` fallback & `⌘Y`), and app-level history |
+| `Ctrl/⌘ + Z` / `Ctrl/⌘ + Y` / `⇧⌘Z` | Undo / Redo | Universal: works in the notes editor, standard inputs (incl. macOS physical `Ctrl` fallback & `⌘Y`), and app-level history |
 | `Ctrl/⌘ + C` / `Ctrl/⌘ + V` | Copy / Paste active task, project, note, or text | Respects text selection; includes macOS physical `Ctrl` fallback |
 | `Alt + M` | Toggle Minimalistic Mode | Global |
 | `Alt + F` / `Esc` | Toggle / Exit Full-Screen Immersion | `Esc` exits when no dialog is open |
@@ -213,6 +213,12 @@ One pass over projects, tasks and time entries, with capped lists. RAG comes fro
 ### 5.12 Completed Tasks (`src/lib/completed.ts`, `CompletedTasks.tsx`)
 `completedItems()` filters done tasks by their local completion day (`doneDay()`, never UTC) in one pass, newest first. Days late = completion day minus due day, never below 0. Done tasks with no `completedAt` only show in **All time**. The export is a CSV with a byte-order mark, so Excel reads accents correctly, and formula-like text is escaped. The Tasks CSV in Settings has `completedDate`; importing it keeps the exact time when the day is unchanged.
 
+### 5.13 Notes Editor (`src/lib/noteDoc.ts`, `noteExtensions.ts`, `NoteTextEditor.tsx`)
+TipTap (ProseMirror) on one page. `Note.content` and `Task.notes` stay Markdown strings, so nothing migrates and older versions, backups and sync read them. `parseNote` turns the text into a document and remembers the source of each block; `serializeNote` writes unedited blocks back word for word and escapes typed characters that would otherwise turn into formatting. HTML it has no button for is kept as a locked block. Pasted content passes through the schema, remote images are not loaded, and links are limited to the safe schemes.
+
+### 5.14 Deleting & Exact Undo (`src/db/removal.ts`, `src/store/confirm.ts`, `src/lib/deleteActions.ts`)
+`askDelete` warns, deletes and shows the message. `removeWithUndo(label, tables, work)` runs in one Dexie transaction and records the rows it drops and the fields it changes elsewhere. Undo puts the rows back and resets only those fields, so later edits are kept. The message's Undo button and Ctrl+Z share one history entry (`undoEntry`), so nothing is undone twice.
+
 ---
 
 ## 6. Screen-by-Screen Summary (All 18 Routes)
@@ -224,7 +230,7 @@ One pass over projects, tasks and time entries, with capped lists. RAG comes fro
 5. **Tasks (`tasks`):** Table (grouped, inline-editable, bulk edit, saved views), Kanban Board, Flow dependency chart, and **Completed** (`#/tasks?layout=completed`: finished tasks by period, with an Excel export).
 6. **Projects (`projects` & `projects/:id`):** Grid/List view, templates, Copy Project, repeating projects; Detail page with Board, Table, Timeline, Notes, and Accountability (RACI) tabs.
 7. **Goals (`goals`):** Reorderable goal cards with progress rings (partial `%` roll-up), inline quick edit, linked projects & direct tasks, linked notes.
-8. **Notes (`notes`):** Collapsible search/list pane, `NativeSelect` type filter, multi-link `LinkPicker` chips, `MarkdownEditor` (Write/Split/Preview, 200-step undo/redo, colors/highlights, images + lightbox, `[[` & `@` autocomplete, templates, `Promote tasks`), Mind Map toggle.
+8. **Notes (`notes`):** Collapsible search/list pane, `NativeSelect` type filter, multi-link `LinkPicker` chips, `NoteTextEditor` (one Word-like page, own undo/redo, tables, checklists, colors/highlights, images + lightbox, `[[` & `@` autocomplete, templates, `Promote tasks`), Mind Map toggle.
 9. **Calendar (`calendar`):** FullCalendar Month/Week/Day/Agenda with drag-to-reschedule/resize Today timeblocks, the routine overlay, read-only imported calendars, and `.ics` import/export.
 10. **Timeline (`timeline`):** Gantt chart with Day→Year zoom, configurable 2+ year horizon, ongoing goals full range, empty goals shown, dependencies, critical path (Advanced), legend, fullscreen.
 11. **Review (`review`):** Unified executive hub: Period Review (weekly/monthly/quarterly + Markdown/Print), **Portfolio Health RAG**, Trends (Chart.js burndown, velocity, distribution), People & Team tab, and the one-page **Executive Brief** (Markdown, print or PDF).

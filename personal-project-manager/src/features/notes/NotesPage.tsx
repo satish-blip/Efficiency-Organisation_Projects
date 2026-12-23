@@ -278,7 +278,7 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
                 </button>
                 <DeleteButton
                   label={`Delete the note ${n.title || 'Untitled'}`}
-                  className="absolute bottom-2 right-1.5"
+                  className="absolute bottom-1.5 right-1.5"
                   onClick={() => void askDeleteNote(n.id, { after: () => n.id === noteId && navigate('notes') })}
                 />
                 </div>

@@ -135,7 +135,7 @@ function PersonEditor({ initial, onClose }: { initial: Person; onClose: () => vo
                 const reports = team.people.filter((p) => p.manager_id === draft.id).length;
                 void askDelete({
                   title: `Remove ${draft.name} from the team?`,
-                  detail: `Their tasks become unassigned${reports ? ` and their ${pluralize(reports, 'report')} move${reports === 1 ? 's' : ''} up a level` : ''}. Notes about them are kept.`,
+                  detail: `Their tasks become unassigned${reports ? ` and their ${reports === 1 ? 'report' : pluralize(reports, 'report')} move${reports === 1 ? 's' : ''} up a level` : ''}. Notes about them are kept.`,
                   verb: 'Remove',
                   run: () => removePerson(draft.id),
                   done: `${draft.name} removed`,

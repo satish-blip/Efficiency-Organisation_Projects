@@ -56,7 +56,9 @@ const counted = (pairs: [number, string][]): string => listed(pairs.filter(([n])
 const kept = (pairs: [number, string][], without: string): string | undefined => {
   const things = counted(pairs);
   if (!things) return undefined;
-  return `Its ${things} ${pairs.reduce((n, [x]) => n + x, 0) === 1 ? 'is' : 'are'} kept, ${without}.`;
+  // "Its project is kept", not "Its 1 project is kept".
+  const one = pairs.reduce((n, [x]) => n + x, 0) === 1;
+  return `Its ${one ? things.replace(/^1 /, '') : things} ${one ? 'is' : 'are'} kept, ${without}.`;
 };
 
 export async function askDeleteGoal(id: ID, hooks: Hooks = {}): Promise<boolean> {
@@ -108,7 +110,7 @@ export async function askDeleteTasks(ids: ID[], hooks: Hooks = {}): Promise<bool
   ]);
   const one = tasks.length === 1;
   const lines = [
-    notes ? `${one ? 'Its' : 'Their'} ${pluralize(notes, 'note')} ${notes === 1 ? 'is' : 'are'} kept.` : '',
+    notes ? `${one ? 'Its' : 'Their'} ${notes === 1 ? 'note' : pluralize(notes, 'note')} ${notes === 1 ? 'is' : 'are'} kept.` : '',
     waiting ? `${pluralize(waiting, 'other task')} will no longer wait for ${one ? 'it' : 'them'}.` : '',
   ].filter(Boolean);
   return askDelete({

@@ -13,7 +13,7 @@
 | `Shift D` | Toggle dark mode |
 | `G` then `D` `Y` `I` `P` `T` `C` `L` `O` `N` `R` `S` `H` | Go to Home, Today, Briefing, Projects, Tasks, Calendar, Timeline, Goals, Notes, Review, Settings, Help! |
 | `Ctrl/⌘ Enter` | Save in the task editor |
-| `Ctrl/⌘ B` / `I` | Bold / italic in the notes editor |
+| `Ctrl/⌘ B` / `I` / `U` | Bold / italic / underline in a note |
 
 ## Adding tasks fast
 
@@ -234,6 +234,18 @@ before it), **My day** (the next free slot today), **Focus** (adds it to the spr
 | Timeline | Bars, their edges, and the dot after each bar | Drag the dot onto another bar to make that one come after it |
 | Files | Files from your computer | A task's **Attachments**, a note (images), or **Import** in Settings |
 
+## Deleting, and bringing it back
+
+Every goal, project and note has a bin: on its card or row, on a project's page, and on each card in
+the Planner. Tasks have **Delete** in their form, and in the bar when several are selected.
+
+- Sundial always asks first and says what happens around it. Deleting a goal keeps its projects,
+  tasks and notes; deleting a project keeps its tasks, notes and logged time.
+- `Ctrl/⌘ Z` straight after, or **Undo** in the message, brings it all back, links included. If you are
+  typing in a box, `Ctrl/⌘ Z` undoes the typing instead; click outside it first.
+- Undo works until Sundial is closed or reloaded. After that, use a restore point (see Backups).
+- **Delete everything** in Settings is the one delete that Undo can't reverse. It has its own warning.
+
 ## Merging goals or projects
 
 Drop one goal on another and pick **Merge into**, or drop one project on another. The **Merge** button
@@ -317,6 +329,20 @@ a weekday to make that day different. Sundial saves a routine once it has at lea
 **Review → Executive Brief** makes a one-page summary: project health, completed milestones, the next
 14 days, top risks and, in Team mode, team load. Copy it as Markdown for Slack or email, or print it or
 save it as a PDF. Personal projects are left out unless you include them.
+
+## Writing notes
+
+A note is a page, as in Word or OneNote: click and type.
+
+- **Style box**: normal text or a heading. **Buttons**: bold, italic, underline, strikethrough, text
+  colour, highlight, bullets, numbers, checklist, web link, link to your work, picture, table, quote,
+  line, code, and clear formatting.
+- Typing `- `, `1. ` or `[ ] ` at the start of a line begins a list. `Tab` moves a line in, `Shift Tab` out.
+- Click in a table, link or picture and its own buttons appear: add rows, change the link, remove it.
+- Paste or drop pictures (up to 2 MB each). Double-click one to see it full size.
+- Type `[[` to link a goal, project, task or note, and `@` to mention someone.
+
+Notes written before 2.6.0 open with their formatting, and stay as they were until you change them.
 
 ## Notes on projects and tasks
 

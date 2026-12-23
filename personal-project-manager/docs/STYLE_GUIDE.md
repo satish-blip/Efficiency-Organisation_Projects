@@ -1,4 +1,4 @@
-# Sundial — Design System & Visual Style Guide (`v2.5.0`)
+# Sundial — Design System & Visual Style Guide (`v2.6.0`)
 
 > **Authoritative visual & interaction specification.** Consult this document before every UI, CSS, layout, or component change in `personal-project-manager/`. Together with [`ARCHITECTURE_AND_PRODUCT_SPEC.md`](ARCHITECTURE_AND_PRODUCT_SPEC.md) and [`ENGINEERING_RULES_AND_CHECKLIST.md`](ENGINEERING_RULES_AND_CHECKLIST.md), it defines every design choice needed to reproduce or extend Sundial cleanly.
 
@@ -199,14 +199,19 @@ Any layout works with any design theme. Minimalistic Mode always forces `classic
 - **Color Modes:** `Project`, `Goal`, or `Urgency` (hue-separated Red/Blue/Green/Violet).
 - **Collision-Free Labels (`placeOrbitLabels`):** 2D AABB solver guarantees zero overlap with the Sun, ring badges, markers, or other labels; `auto` mode automatically drops secondary metadata (`sparse`) when crowded.
 
-### 5.5 Notes Studio (`NotesPage.tsx` & `MarkdownEditor.tsx`)
+### 5.5 Notes (`NotesPage.tsx` & `NoteTextEditor.tsx`)
 - **Collapsible Search/List Pane:** `PanelLeftClose` toggle sits directly beside the `Search notes…` input; collapsing gives full-width writing immersion.
 - **Type Filter:** Uses `<NativeSelect>` (`All`, `Project`, `Goal`, `Task`, `People`, `Personal`).
-- **Full-Height Editor:** `fillHeight` stretches the writing/preview box to the bottom of the viewport.
-- **Toolbar & Cursor Preservation:** Every toolbar action (Bold, Italic, Heading, Quote, Code, Lists, Checklist, Table, Link, Image, Text Color, Highlight, `[[` Link, Undo, Redo) uses `restoreCursor(start, end, scrollTop)` so inserting a table or formatting never jumps to the bottom of the note.
-- **Editor Undo/Redo:** Dedicated 200-snapshot stack (`undoStackRef` / `redoStackRef`) supporting `Ctrl/⌘+Z`, `Ctrl/⌘+Y`, `⇧⌘Z`, and toolbar buttons.
-- **Images & Lightbox:** Pasted/uploaded images (max 2 MB) save to Dexie `blobs` as `orbit-blob://<id>`, render inline in Preview, and open in a click-to-zoom lightbox.
+- **Full-Height Editor:** `fillHeight` stretches the page to the bottom of the viewport.
+- **What you see is what you get:** one page, no Preview, no codes. Toolbar: Undo, Redo, style box, Bold, Italic, Underline, Strikethrough, Text colour, Highlight, Bullets, Numbers, Checklist, Web link, Link to your work, Image, Table, Quote, Line, Code, Code block, Clear formatting. On phones it is one row that scrolls sideways. Links, tables and pictures show their own bar when selected. Typed `*`, `_`, `#` and `>` stay as typed; only `- `, `1. ` and `[ ] ` start a list.
+- **Editor Undo/Redo:** The editor's own history (`Ctrl/⌘+Z`, `Ctrl/⌘+Y`, `⇧⌘Z`, toolbar buttons), kept apart from the app-wide one while you type.
+- **Images & Lightbox:** Pasted/uploaded images (max 2 MB) save to Dexie `blobs` as `orbit-blob://<id>`, show on the page, and open full size on a double-click.
 - **Knowledge Graph:** `[[` autocomplete links Goals, Projects, Tasks, People, Teams, and Notes; `@` mentions populate `@Asks` with 1-click `+ Task`; `Promote tasks` converts `- [ ]` lines into real tasks.
+
+### 5.5a Deleting
+- **Bin:** `<DeleteButton label onClick>` on every card and row of a goal, project or note, and on Planner cards. Always visible (phones have no hover), muted, red when pointed at. A card that is itself a button gets the bin as a sibling, never inside.
+- **Warning:** always `ConfirmDialog`, opened through `askDelete…` in `src/lib/deleteActions.ts`. Title names the thing (`Delete the goal “X”?`), one line says what is kept, one line says `Ctrl+Z` (`⌘Z` on a Mac) or Undo brings it back. Cancel has the focus; Delete is `variant="destructive"`.
+- **Message:** `Deleted …`, `Press Ctrl+Z to bring it back`, and an Undo button, for 12 seconds.
 
 ### 5.6 Planner Canvas & Mind Map
 - **Planner Canvas (`#/planner`, `G B`):** Infinite dot-grid whitespace whiteboard with Goals → Projects → Sub-projects → Tasks cards, smooth Bézier hierarchy connectors, drag-to-position, drag-to-reparent (with cycle guard), double-click quick add, and a live Characteristics Inspector.

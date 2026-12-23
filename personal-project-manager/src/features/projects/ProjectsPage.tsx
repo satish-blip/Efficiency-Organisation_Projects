@@ -66,9 +66,9 @@ function ProjectDrop({ project, row, onClick, children }: { project: Project; ro
       </tr>
     );
   return (
-    <div {...props} className={cn('relative rounded-xl transition-all [&>button]:h-full', ring, drop.over && 'scale-[1.01]')}>
+    <div {...props} className={cn('relative min-w-0 rounded-xl transition-all [&>button:first-child]:h-full [&>button:first-child]:w-full', ring, drop.over && 'scale-[1.01]')}>
       {children}
-      <DeleteButton label={`Delete ${project.name}`} className="absolute right-1.5 top-[4.1rem] z-10" onClick={() => void askDeleteProject(project.id)} />
+      <DeleteButton label={`Delete ${project.name}`} className="absolute bottom-3.5 right-1.5 z-10" onClick={() => void askDeleteProject(project.id)} />
       {merging && (
         <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-1.5 rounded-xl bg-primary/90 p-3 text-center text-xs font-semibold text-primary-foreground" data-merge-hint>
           <Merge className="size-5" />
@@ -111,7 +111,7 @@ function InlineProjectName({ project, className }: { project: Project; className
     );
   }
   return (
-    <span className={cn('group/pn inline-flex min-w-0 items-center gap-1', className)}>
+    <span className={cn('group/pn inline-flex min-w-0 max-w-full items-center gap-1', className)}>
       <span className="truncate">{project.name}</span>
       <span
         role="button"
@@ -275,7 +275,7 @@ export function ProjectsPage() {
                   <RepeatBadge project={p} />
                   <TagList tags={p.tags} max={2} />
                 </div>
-                <div className="mt-4 grid grid-cols-3 gap-2 border-t pt-3 text-[0.7rem]">
+                <div className="mt-4 grid grid-cols-3 gap-2 border-t pr-5 pt-3 text-[0.7rem]">
                   <div>
                     <p className="text-muted-foreground">Left</p>
                     <p className="font-semibold tabular-nums">

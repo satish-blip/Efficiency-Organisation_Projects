@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
-import { ArrowDown, ArrowRight, Calendar, Check, CheckSquare, ChevronDown, Copy, Crosshair, FileText, FolderKanban, GanttChartSquare, GripVertical, Home, Keyboard, LifeBuoy, LineChart, MousePointerClick, Newspaper, NotebookPen, PartyPopper, Settings, Sun, Target, Trash2, Workflow, MoonStar, Repeat } from 'lucide-react';
+import { ArrowDown, ArrowRight, Calendar, Check, CheckSquare, ChevronDown, Copy, Crosshair, FileText, FolderKanban, GanttChartSquare, GripVertical, Home, Keyboard, LifeBuoy, LineChart, MousePointerClick, Newspaper, NotebookPen, PartyPopper, Settings, Sun, Target, Workflow, MoonStar, Repeat } from 'lucide-react';
 import { navigate, type RouteName } from '@/hooks/useRoute';
 import { openGoal, openProject, openQuickAdd } from '@/store/ui';
 import { cn } from '@/lib/utils';
@@ -655,7 +655,6 @@ function DragGuide() {
     { icon: <Sun className="size-3.5" />, label: 'Plan today', tone: 'text-orange-600 dark:text-orange-400' },
     { icon: <Crosshair className="size-3.5" />, label: 'Focus now', tone: 'text-primary' },
     { icon: <Copy className="size-3.5" />, label: 'Copy', tone: 'text-sky-600 dark:text-sky-400' },
-    { icon: <Trash2 className="size-3.5" />, label: 'Delete', tone: 'text-red-600 dark:text-red-400' },
   ];
   return (
     <Section id="drag" n={7} title="Drag and drop" intro="Grab any task or project card and a small menu appears right beside it. Drop the card on what you want to happen.">
@@ -707,7 +706,7 @@ function DragGuide() {
             </li>
             <li className="flex gap-2">
               <Dot className="bg-zinc-400" />
-              <span>Made a mistake? Press <b>Undo</b> on the message at the bottom of the screen.</span>
+              <span>Made a mistake? Press <b>Undo</b> on the message at the bottom of the screen, or Ctrl+Z (⌘Z on a Mac).</span>
             </li>
           </ul>
         </div>
@@ -808,6 +807,10 @@ const faqFor = (ex: Examples): { q: string; a: ReactNode }[] => [
   {
     q: 'Can I hide routines?',
     a: 'Yes. Switch off Use routines in Settings → Routines. The page and everything it adds to Today, Calendar and Evening shutdown go away. Your own routines and check-ins are kept, so you can switch it back on any time.',
+  },
+  {
+    q: 'How do I delete something, and can I get it back?',
+    a: 'Press the bin on any goal, project or note, or on a card in the Planner. Tasks have a Delete button inside. Sundial asks first and tells you what happens to the things around it: deleting a goal keeps its projects, and deleting a project keeps its tasks and notes. To bring it back, press Ctrl+Z (⌘Z on a Mac) straight after, or Undo in the message. Everything returns as it was, links included. This works until you close Sundial; after that, use a restore point in Settings → Data & backups.',
   },
   {
     q: 'How do I merge two goals or two projects?',
@@ -1124,17 +1127,18 @@ function NotesStudioGuide() {
     <Section
       id="notes-studio"
       n={3}
-      title="Notes Studio, Rich Colours, Inline Images & Mind Map"
-      intro="Notes connect many-to-many with Goals, Projects, Tasks, People and Teams — with a collapsible search pane, full-height writing box, text colours & highlights, pasted image previews, templates, and a visual Mind Map."
+      title="Notes: write as you would in Word"
+      intro="Click and type. The buttons above the page make headings, lists, checklists, tables and colours, and what you see is what you get. Notes link to your goals, projects, tasks and people, and the Mind Map shows how it all connects."
     >
       <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
         <div className="space-y-2.5 rounded-2xl border bg-card p-5 text-[0.82rem] shadow-[var(--shadow-soft)]">
-          <h3 className="font-semibold">Power features for effortless note-taking</h3>
+          <h3 className="font-semibold">What the page can do</h3>
           <ul className="space-y-2 text-muted-foreground">
+            <li><strong className="text-foreground">Headings, lists and tables:</strong> pick Heading in the style box, or press a list, checklist or table button. Tick a checklist box right on the page. Press Tab to move a line in.</li>
             <li><strong className="text-foreground">Big writing screen:</strong> collapse the left search/list pane with one click, and enjoy a writing box that stretches all the way to the bottom.</li>
             <li><strong className="text-foreground">Text colours &amp; highlights:</strong> pick from 9 text colours and 7 soft highlights right in the toolbar (light &amp; dark mode aware).</li>
-            <li><strong className="text-foreground">Inline images in Preview:</strong> paste or drop screenshots directly into notes — they render inline in Preview/Split and open in a full-size lightbox on click.</li>
-            <li><strong className="text-foreground">Wiki-links &amp; @Asks:</strong> type <code className="rounded bg-muted px-1">[[</code> to connect any Goal, Project, Task, Person or Note; type <code className="rounded bg-muted px-1">@Name</code> to create a tracked Ask; click <em>Promote tasks</em> to turn <code className="rounded bg-muted px-1">- [ ]</code> lines into tracked tasks.</li>
+            <li><strong className="text-foreground">Pictures:</strong> paste or drop a screenshot onto the page. Double-click it to see it full size.</li>
+            <li><strong className="text-foreground">Links to your work:</strong> press the link button, or type <code className="rounded bg-muted px-1">[[</code>, to connect a goal, project, task, person or note. Type <code className="rounded bg-muted px-1">@</code> and a name to ask someone something. <em>Promote tasks</em> turns unticked checklist lines into tasks.</li>
           </ul>
         </div>
 
@@ -1153,7 +1157,7 @@ function NotesStudioGuide() {
             <text x="188" y="114" fontSize="9" fill="currentColor" opacity="0.65">Inline image</text>
             {/* Wiki link pill */}
             <rect x="28" y="152" width="112" height="20" rx="6" fill="#6366f1" opacity="0.16" stroke="#6366f1" strokeOpacity="0.4" />
-            <text x="38" y="165" fontSize="9" fontWeight="600" fill="#6366f1">[[Project: Launch]]</text>
+            <text x="38" y="165" fontSize="9" fontWeight="600" fill="#6366f1">● Launch</text>
             <rect x="148" y="152" width="90" height="20" rx="6" fill="#f59e0b" opacity="0.18" />
             <text x="158" y="165" fontSize="9" fontWeight="600" fill="#b45309">@Priya ask</text>
 
@@ -1186,7 +1190,7 @@ function ImmersionAndShortcutsGuide() {
     ['⌘ / Ctrl + K', 'Command palette & instant search'],
     ['N', 'Quick add task (with auto-expanding title & description)'],
     ['G B', 'Jump straight to Planner Canvas'],
-    ['⌘ / Ctrl + Z / Y', 'Undo / Redo actions with confirmation toast'],
+    ['⌘ / Ctrl + Z / Y', 'Undo / Redo, deletes included'],
     ['⌘ / Ctrl + C / V', 'Copy & paste tasks or projects'],
     ['⌘ / Ctrl + S', 'Save an instant backup snapshot'],
   ];
