@@ -134,6 +134,7 @@ export function CommandPalette() {
                 ] },
                 { heading: 'Navigate', items: [...NAV_ITEMS, ...EXTRA_ITEMS].map((n) => ({ id: `go-${n.name}`, label: `Go to ${n.label}`, icon: n.icon, hint: n.shortcut, fn: () => navigate(n.name) })) },
                 { heading: 'Actions', items: [
+                  { id: 'completed', label: 'Completed tasks (reporting, Excel)', icon: CheckSquare, fn: () => navigate('tasks', null, { layout: 'completed' }) },
                   { id: 'timer', label: 'Start timer (unassigned)', icon: Play, fn: () => startTracking(null) },
                   { id: 'theme', label: 'Toggle dark mode', icon: Moon, hint: '⇧D', fn: toggleTheme },
                   { id: 'sidebar', label: 'Toggle sidebar', icon: PanelLeft, hint: '[', fn: () => updateSettings({ sidebarCollapsed: !getSettings().sidebarCollapsed }) },

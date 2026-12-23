@@ -854,3 +854,62 @@ test('merging projects: dates, status, sub-projects and links without loops', as
 
   assert.equal(renameWikiLinks('See [[Goal: Read Books]] and [[Project: Read Books]]', 'goal', 'read books', 'Read $& more'), 'See [[Goal: Read $& more]] and [[Project: Read Books]]');
 });
+
+const doneTask = (id, completedAt, x = {}) => ({ id, title: id, description: '', status: 'done', projectId: null, goalId: null, priority: 'medium', dueDate: null, estimatedHours: 1, actualHours: 0, tags: [], completedAt, ...x });
+
+test('Completed view: ranges, local days, order, on-time and filters', async () => {
+  const { completedRange, completedItems } = await load('completed');
+  const none = { from: null, to: null };
+  const now = new Date(2026, 0, 14, 12); // Wednesday 14 January 2026
+  const r = (key, custom = none, week = 1) => Object.values(completedRange(key, custom, week, now));
+  assert.deepEqual(r('this-week'), ['2026-01-12', '2026-01-18']);
+  assert.deepEqual(r('this-week', none, 0), ['2026-01-11', '2026-01-17']);
+  assert.deepEqual(r('last-week'), ['2026-01-05', '2026-01-11']);
+  assert.deepEqual(r('last-month'), ['2025-12-01', '2025-12-31']);
+  assert.deepEqual(r('last-quarter'), ['2025-10-01', '2025-12-31']);
+  assert.deepEqual(r('this-year'), ['2026-01-01', '2026-01-14']);
+  assert.deepEqual(r('all'), [null, null]);
+  assert.deepEqual(r('custom', { from: '2026-02-01', to: '2026-01-01' }), ['2026-01-01', '2026-02-01']);
+
+  const at = (d, h, m) => new Date(2026, 0, d, h, m).toISOString();
+  const tasks = [
+    doneTask('early', at(1, 0, 5), { dueDate: '2026-01-01' }),
+    doneTask('late', at(31, 23, 55), { dueDate: '2026-01-29', projectId: 'p' }),
+    doneTask('next', at(32, 0, 5)),
+    doneTask('undated', null),
+    { ...doneTask('open', null), status: 'todo' },
+  ];
+  // The first and last minutes of a month belong to it, in the person's own time zone.
+  const jan = completedItems(tasks, { from: '2026-01-01', to: '2026-01-31' });
+  assert.deepEqual(jan.map((i) => [i.task.id, i.day, i.lateDays]), [['late', '2026-01-31', 2], ['early', '2026-01-01', 0]]);
+  assert.deepEqual(completedItems(tasks, none).map((i) => i.task.id), ['next', 'late', 'early', 'undated']);
+  assert.deepEqual(completedItems(tasks, none, { projectId: 'p' }).map((i) => i.task.id), ['late']);
+  assert.deepEqual(completedItems(tasks, none, { projectId: 'none', search: 'EAR' }).map((i) => i.task.id), ['early']);
+
+  const many = Array.from({ length: 20_000 }, (_, i) => doneTask(`t${i}`, at(1 + (i % 28), i % 24, i % 60), { dueDate: '2026-01-10' }));
+  completedItems(many, none);
+  const t0 = performance.now();
+  assert.equal(completedItems(many, none).length, 20_000);
+  assert.ok(performance.now() - t0 < 500, 'stays fast at 20,000 tasks');
+});
+
+test('Completed export: completion dates, no formulas, Assignee only in Team mode, dates survive an import', async () => {
+  const { completedItems, completedSheet, completedAtFromDay } = await load('completed');
+  const { toCSV, parseCSV, EXCEL_BOM } = await load('csv');
+  const items = completedItems([doneTask('=1+1', new Date(2026, 0, 5, 9).toISOString(), { projectId: 'p', dueDate: '2026-01-04', tags: ['a', 'b'] })], { from: null, to: null });
+  const { columns, rows } = completedSheet(items, [{ id: 'p', name: 'Café, Q1' }], []);
+  assert.ok(!columns.includes('Assignee'));
+  const text = EXCEL_BOM + toCSV(rows, columns);
+  assert.ok(text.includes(",'=1+1,"), 'a title cannot run as a formula');
+  const [row] = parseCSV(text);
+  assert.deepEqual([row.Completed, row.Project, row['On time'], row.Tags], ['2026-01-05', 'Café, Q1', '1 day late', 'a; b']);
+  const team = completedSheet(items, [], [], () => 'Asha');
+  assert.ok(team.columns.includes('Assignee'));
+  assert.equal(team.rows[0].Assignee, 'Asha');
+
+  const known = new Date(2026, 0, 5, 9).toISOString();
+  assert.equal(completedAtFromDay('2026-01-05', known), known);
+  assert.equal(completedAtFromDay('2026-01-06', known), new Date(2026, 0, 6, 12).toISOString());
+  assert.equal(completedAtFromDay(null, known), known);
+  assert.ok(readFileSync(join(ROOT, 'src/db/backup.ts'), 'utf8').includes("'completedDate'"));
+});

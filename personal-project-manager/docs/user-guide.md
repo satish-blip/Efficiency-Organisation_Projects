@@ -185,6 +185,15 @@ task's estimate. Without a set length a block lasts the estimate, up to two hour
 Review and Done, or within a column to reorder them (mouse, touch or keyboard). The filters work
 as on the Tasks page. The Done column shows the 12 most recent and can show the rest.
 
+## Completed: what got done, for reporting
+
+**Tasks → Completed** lists every task you ticked off, newest first, with the date it was completed
+and whether it was on time. Pick a period (this or last week, month or quarter, this year, all time,
+or your own dates), and narrow it by project or search. **Export to Excel** downloads exactly that
+list as a CSV file that opens in Excel, Numbers or Sheets, with completion dates. Tasks imported
+without a completion date only show under **All time**. The same view opens from **Review → Period
+review → Completed**. **Settings → Data & backups → Tasks CSV** also has a `completedDate` column.
+
 ## Calendar: drag to change dates
 
 - Drag a task to another day to move it (with anything that comes after it). Drag its edges to

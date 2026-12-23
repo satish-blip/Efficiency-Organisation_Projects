@@ -3,6 +3,9 @@
 /** Cells a spreadsheet would run as a formula (CWE-1236): =, +, -, @, tab or carriage return first. */
 const FORMULA_START = /^[=+\-@\t\r]/;
 
+/** Put before a CSV file's text: without it Excel misreads accents, dashes and other non-English letters. */
+export const EXCEL_BOM = '\uFEFF';
+
 export function toCSV(rows: Record<string, unknown>[], columns: string[]): string {
   const esc = (v: unknown): string => {
     let s = v === null || v === undefined ? '' : Array.isArray(v) ? v.join('; ') : String(v);
