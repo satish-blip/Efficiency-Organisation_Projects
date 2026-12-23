@@ -13,7 +13,8 @@ import { MultiSelect } from '@/components/common/MultiSelect';
 import { useWorkspace } from '@/hooks/useData';
 import type { TeamData } from '@/hooks/useTeam';
 import { deleteMeeting, saveMeeting } from '@/db/teamRepo';
-import { shortDate, todayISO, uid } from '@/lib/utils';
+import { askDelete, useDraftDelete } from '@/lib/deleteActions';
+import { putBack, shortDate, todayISO, uid } from '@/lib/utils';
 import { toast } from '@/store/toast';
 import { DateChips } from './ui';
 import { MEETING_TYPES, type ActionItem, type Meeting, type MeetingType } from '@/types/team';
@@ -36,6 +37,19 @@ function MeetingEditor({ initial, team, onClose }: { initial: Meeting; team: Tea
   const set = (p: Partial<Meeting>) => setD((x) => ({ ...x, ...p }));
   const setItem = (i: number, p: Partial<ActionItem>) => set({ action_items: d.action_items.map((a, j) => (j === i ? { ...a, ...p } : a)) });
   const isNew = !team.meetings.some((m) => m.id === d.id);
+  const draftDelete = useDraftDelete();
+  const removeItem = (item: ActionItem, i: number) => {
+    const remove = () => setD((x) => ({ ...x, action_items: x.action_items.filter((_, j) => j !== i) }));
+    // An empty line holds nothing to lose.
+    if (!item.description.trim()) return remove();
+    void draftDelete({
+      title: `Delete the action “${item.description.trim()}”?`,
+      detail: item.taskId ? 'Its task stays in Tasks.' : undefined,
+      done: 'Action deleted',
+      remove,
+      restore: () => setD((x) => ({ ...x, action_items: putBack(x.action_items, item, i) })),
+    });
+  };
   const people = team.people.map((p) => ({ value: p.id, label: p.name }));
   return (
     <DialogContent className="max-w-2xl" aria-describedby={undefined}>
@@ -71,7 +85,7 @@ function MeetingEditor({ initial, team, onClose }: { initial: Meeting; team: Tea
                 <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={a.done} onChange={(e) => setItem(i, { done: e.target.checked })} aria-label="Done" />
                 <AutoTextarea minRows={1} maxHeight={120} className="min-w-40 flex-1" value={a.description} onChange={(e) => setItem(i, { description: e.target.value })} placeholder="What needs doing" aria-label="Action" />
                 <NativeSelect aria-label="Owner" className="w-36" value={a.owner_id ?? ''} onChange={(v) => setItem(i, { owner_id: v || null })} options={[{ value: '', label: 'Me' }, ...people.filter((p) => p.value !== team.meId)]} />
-                <Button variant="ghost" size="icon-sm" aria-label="Remove action" onClick={() => set({ action_items: d.action_items.filter((_, j) => j !== i) })}>
+                <Button variant="ghost" size="icon-sm" aria-label="Remove action" onClick={() => removeItem(a, i)}>
                   <X />
                 </Button>
                 <div className="basis-full pl-5">
@@ -91,11 +105,7 @@ function MeetingEditor({ initial, team, onClose }: { initial: Meeting; team: Tea
             <Button
               variant="ghost"
               className="text-red-700 hover:bg-red-500/10 hover:text-red-700 dark:text-red-300 dark:hover:text-red-300"
-              onClick={async () => {
-                await deleteMeeting(d.id);
-                onClose();
-                toast('Meeting deleted', { description: 'Its tasks stay in Tasks.', action: { label: 'Undo', onClick: () => void saveMeeting(initial) } });
-              }}
+              onClick={() => void askDelete({ title: `Delete the meeting “${initial.title}”?`, detail: 'Its notes and decisions go too. Tasks made from its actions stay in Tasks.', run: () => deleteMeeting(d.id), done: 'Meeting deleted', after: onClose })}
             >
               <Trash2 /> Delete
             </Button>

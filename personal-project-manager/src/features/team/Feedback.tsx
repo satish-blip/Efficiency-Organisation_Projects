@@ -13,6 +13,7 @@ import { useWorkspace } from '@/hooks/useData';
 import type { TeamData } from '@/hooks/useTeam';
 import { navigate } from '@/hooks/useRoute';
 import { deleteFeedback, saveFeedback } from '@/db/teamRepo';
+import { askDelete } from '@/lib/deleteActions';
 import { shortDate, todayISO, uid } from '@/lib/utils';
 import { toast } from '@/store/toast';
 import { openTask } from '@/store/ui';
@@ -95,11 +96,7 @@ function FeedbackEditor({ initial, team, onClose }: { initial: Feedback; team: T
             <Button
               variant="ghost"
               className="text-red-700 hover:bg-red-500/10 hover:text-red-700 dark:text-red-300 dark:hover:text-red-300"
-              onClick={async () => {
-                await deleteFeedback(d.id);
-                onClose();
-                toast('Feedback deleted', { action: { label: 'Undo', onClick: () => void saveFeedback(initial) } });
-              }}
+              onClick={() => void askDelete({ title: 'Delete this feedback?', detail: d.taskId ? 'Its follow-up task stays in Tasks.' : undefined, run: () => deleteFeedback(d.id), done: 'Feedback deleted', after: onClose })}
             >
               <Trash2 /> Delete
             </Button>

@@ -10,7 +10,8 @@ import { ProjectDot } from '@/components/common/badges';
 import { useWorkspace } from '@/hooks/useData';
 import { uiStore, useUI } from '@/store/ui';
 import { db } from '@/db/database';
-import { deleteGoal, newGoal, saveGoal } from '@/db/repository';
+import { newGoal, saveGoal } from '@/db/repository';
+import { askDeleteGoal } from '@/lib/deleteActions';
 import { categoryColor, PROJECT_COLORS } from '@/lib/constants';
 import { PROJECT_CATEGORIES, type Goal, type ProjectCategory } from '@/types/models';
 import { cn } from '@/lib/utils';
@@ -123,11 +124,7 @@ function GoalEditor({ id, onClose }: { id: string | null; onClose: () => void })
             <Button
               variant="ghost"
               className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-              onClick={async () => {
-                await deleteGoal(id);
-                onClose();
-                toast('Goal deleted');
-              }}
+              onClick={() => void askDeleteGoal(id, { after: onClose })}
             >
               <Trash2 /> Delete
             </Button>

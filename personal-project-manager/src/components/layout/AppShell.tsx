@@ -22,6 +22,7 @@ import { MergeDialog } from '@/components/forms/MergeDialog';
 import { UpdateDialog } from '@/components/common/UpdateDialog';
 import { WelcomeQuoteDialog } from '@/components/common/WelcomeQuoteDialog';
 import { CalendarsDialog } from '@/components/common/CalendarsDialog';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { SyncDialog } from '@/components/common/SyncDialog';
 import { useGlobalShortcuts } from '@/hooks/useShortcuts';
 import { navigate, useRoute } from '@/hooks/useRoute';
@@ -152,6 +153,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <ProjectDialog />
       <GoalDialog />
       <StartFreshDialog />
+      <ConfirmDialog />
       <Toaster />
       <DropDock />
       <CopyProjectDialog />

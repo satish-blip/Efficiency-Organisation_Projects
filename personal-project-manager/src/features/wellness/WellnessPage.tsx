@@ -23,6 +23,8 @@ import { ACTIVITY_KINDS, activeMinutes, caloriesBurned, intensityOf, kindById, p
 import { cn, todayISO, toISODate, uid, nowISO } from '@/lib/utils';
 import { updateSettings, useSettings } from '@/store/settings';
 import { toast } from '@/store/toast';
+import { deleteRow } from '@/db/removal';
+import { askDelete } from '@/lib/deleteActions';
 import { MEAL_SLOTS, type Activity, type Macros, type Meal, type MealItem, type MealSlot, type MyFood } from '@/types/wellness';
 import { MiniBars } from '@/features/team/ui';
 import { useWeekActivity, useWellnessDay } from './WellnessStrip';
@@ -126,10 +128,7 @@ function DayView({ day }: { day: string }) {
                       variant="ghost"
                       size="icon-sm"
                       aria-label={`Delete ${m.text}`}
-                      onClick={async () => {
-                        await db.meals.delete(m.id);
-                        toast('Meal removed', { action: { label: 'Undo', onClick: () => void db.meals.put(m) } });
-                      }}
+                      onClick={() => void askDelete({ title: `Delete “${m.text}”?`, detail: 'It comes off the day’s totals.', run: () => deleteRow(db.meals, m.id, 'delete meal'), done: 'Meal deleted' })}
                     >
                       <Trash2 />
                     </Button>
@@ -375,10 +374,7 @@ function ActivityLogger({ day, activities }: { day: string; activities: Activity
                   variant="ghost"
                   size="icon-sm"
                   aria-label="Delete activity"
-                  onClick={async () => {
-                    await db.activities.delete(a.id);
-                    toast('Activity removed', { action: { label: 'Undo', onClick: () => void db.activities.put(a) } });
-                  }}
+                  onClick={() => void askDelete({ title: 'Delete this activity?', detail: 'It comes off the day’s totals.', run: () => deleteRow(db.activities, a.id, 'delete activity'), done: 'Activity deleted' })}
                 >
                   <Trash2 />
                 </Button>
@@ -526,7 +522,7 @@ function FoodsView() {
                   <b>{m.name}</b>{' '}
                   <span className="text-muted-foreground">{m.mealText ? `meal: ${m.mealText}` : `${Math.round((m.per100g.kcal * m.serving.grams) / 100)} kcal per ${m.serving.unit}`}</span>
                 </span>
-                <Button variant="ghost" size="icon-sm" aria-label={`Delete ${m.name}`} onClick={() => void db.foods.delete(m.id)}>
+                <Button variant="ghost" size="icon-sm" aria-label={`Delete ${m.name}`} onClick={() => void askDelete({ title: `Delete your food “${m.name}”?`, detail: 'Meals already logged with it keep their numbers.', run: () => deleteRow(db.foods, m.id, 'delete your food'), done: `Deleted “${m.name}”` })}>
                   <Trash2 />
                 </Button>
               </div>

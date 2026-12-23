@@ -19,7 +19,8 @@ import { useSettings } from '@/store/settings';
 import { useWorkspace } from '@/hooks/useData';
 import { openTask, uiStore, useUI } from '@/store/ui';
 import { db } from '@/db/database';
-import { dayShift, deleteTasks, deleteTimeEntry, logTime, newNote, newTask, saveNote, saveTask } from '@/db/repository';
+import { dayShift, deleteTimeEntry, logTime, newNote, newTask, saveNote, saveTask } from '@/db/repository';
+import { askDelete, askDeleteTasks, useDraftDelete } from '@/lib/deleteActions';
 import { navigate } from '@/hooks/useRoute';
 import { excerpt } from '@/lib/markdown';
 import { PRIORITY_META, PROJECT_COLORS, TASK_STATUS_META } from '@/lib/constants';
@@ -28,11 +29,11 @@ import { findLoop, upstreamOf } from '@/lib/dependencies';
 import { downloadAttachment, isSafeFileUrl, isSafeLinkUrl } from '@/lib/attachments';
 import { saveBlob } from '@/db/blobs';
 import { openHandover } from './HandoverDialog';
-import { MAX_ESTIMATE_HOURS, formatDate, formatHours, modKey, parseDate, readFileAsDataURL, round, toISODate, uid } from '@/lib/utils';
+import { MAX_ESTIMATE_HOURS, formatDate, formatHours, modKey, parseDate, putBack, readFileAsDataURL, round, toISODate, uid } from '@/lib/utils';
 import { addDays } from 'date-fns';
 import { startTracking } from '@/store/timer';
 import { toast } from '@/store/toast';
-import { MarkdownEditor } from '@/features/notes/MarkdownEditor';
+import { NoteTextEditor } from '@/features/notes/NoteTextEditor';
 import { SavedIndicator, useMinimalisticMode, useToolAutosave } from '@/lib/minimalMode';
 import { cn } from '@/lib/utils';
 import { AssigneeField, TaskRaciFields, useTeamMode } from '@/features/team/TeamFields';
@@ -50,6 +51,13 @@ export function TaskDialog() {
       {state && <TaskEditor key={state.id ?? 'new'} id={state.id} defaults={state.defaults} onClose={close} />}
     </Dialog>
   );
+}
+
+/** Subtasks set the task's progress: 2 of 4 done is 50%. */
+function withSubtasks(subtasks: NonNullable<Task['subtasks']>): Partial<Task> {
+  const total = subtasks.length;
+  const done = subtasks.filter((s) => s.done).length;
+  return { subtasks, ...(total ? { progress: Math.round((done / total) * 100), progressCurrent: done, progressTarget: total } : { progressCurrent: null, progressTarget: null }) };
 }
 
 function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: Partial<Task>; onClose: () => void }) {
@@ -89,14 +97,25 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
     else if (kind === 'person') navigate('team', targetId);
     else if (kind === 'team') navigate('team');
   };
-  const setSubtasks = (nextList: NonNullable<Task['subtasks']>) => {
-    const total = nextList.length;
-    const done = nextList.filter((s) => s.done).length;
-    set({
-      subtasks: nextList,
-      ...(total > 0
-        ? { progress: Math.round((done / total) * 100), progressCurrent: done, progressTarget: total }
-        : { progressCurrent: null, progressTarget: null }),
+  const setSubtasks = (nextList: NonNullable<Task['subtasks']>) => set(withSubtasks(nextList));
+  const draftDelete = useDraftDelete();
+  const removeSubtask = (st: NonNullable<Task['subtasks']>[number]) => {
+    const at = (draft?.subtasks ?? []).findIndex((x) => x.id === st.id);
+    void draftDelete({
+      title: `Delete the subtask “${st.title}”?`,
+      done: `Deleted the subtask “${st.title}”`,
+      remove: () => setDraft((d) => d && { ...d, ...withSubtasks((d.subtasks ?? []).filter((x) => x.id !== st.id)) }),
+      restore: () => setDraft((d) => d && { ...d, ...withSubtasks(putBack(d.subtasks ?? [], st, at)) }),
+    });
+  };
+  const removeAttachment = (a: Attachment) => {
+    const at = (draft?.attachments ?? []).findIndex((x) => x.id === a.id);
+    void draftDelete({
+      title: `Remove “${a.name}” from this task?`,
+      verb: 'Remove',
+      done: `Removed “${a.name}”`,
+      remove: () => setDraft((d) => d && { ...d, attachments: d.attachments.filter((x) => x.id !== a.id) }),
+      restore: () => setDraft((d) => d && { ...d, attachments: putBack(d.attachments, a, at) }),
     });
   };
   const addSubtask = () => {
@@ -120,6 +139,16 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
   }, [id, defaults]);
 
   const entries = useMemo(() => (id ? timeEntries.filter((e) => e.taskId === id).sort((a, b) => b.start.localeCompare(a.start)) : []), [id, timeEntries]);
+
+  // Time logged or deleted while the form is open (here, by a timer, or by Undo) moves "time spent" by the same amount.
+  const storedHours = id ? tasks.find((t) => t.id === id)?.actualHours : undefined;
+  const seenHours = useRef(storedHours);
+  useEffect(() => {
+    const before = seenHours.current;
+    seenHours.current = storedHours;
+    if (before === undefined || storedHours === undefined || before === storedHours) return;
+    setDraft((d) => d && { ...d, actualHours: round(Math.max(0, d.actualHours + storedHours - before), 2) });
+  }, [storedHours]);
 
   // Before the loading return: hooks must run on every render.
   const fileDrop = useDropTarget({ accept: [], files: (f) => addFiles(f) });
@@ -299,7 +328,7 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
               <span className={cn('min-w-0 flex-1 truncate', st.done && 'line-through text-muted-foreground')}>{st.title}</span>
               <button
                 type="button"
-                onClick={() => setSubtasks((draft.subtasks ?? []).filter((x) => x.id !== st.id))}
+                onClick={() => removeSubtask(st)}
                 className="text-muted-foreground hover:text-destructive cursor-pointer"
                 aria-label={`Remove subtask ${st.title}`}
               >
@@ -457,8 +486,8 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
             </div>
 
             <div>
-              <p className="mb-1.5 text-xs font-medium text-muted-foreground">Notes (supports [[links]] and @mentions)</p>
-              <MarkdownEditor
+              <p className="mb-1.5 text-xs font-medium text-muted-foreground">Notes</p>
+              <NoteTextEditor
                 value={draft.notes}
                 onChange={(notes) => set({ notes })}
                 minHeight={120}
@@ -556,7 +585,7 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
                     )}
                     {a.type !== 'link' && <span className="text-muted-foreground">{Math.max(1, Math.round(a.size / 1024))} KB</span>}
                     {a.type === 'link' && <ExternalLink className="size-3 text-muted-foreground" />}
-                    <button onClick={() => set({ attachments: draft.attachments.filter((x) => x.id !== a.id) })} className="text-muted-foreground hover:text-destructive cursor-pointer" aria-label={`Remove ${a.name}`}>
+                    <button type="button" onClick={() => removeAttachment(a)} className="text-muted-foreground hover:text-destructive cursor-pointer" aria-label={`Remove ${a.name}`}>
                       <Trash2 className="size-3.5" />
                     </button>
                   </div>
@@ -595,7 +624,7 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
                       <span className="flex-1">{formatDate(e.start, 'EEE d MMM, HH:mm')}</span>
                       <span className="text-muted-foreground">{e.source}</span>
                       <span className="w-12 text-right tabular-nums">{e.minutes}m</span>
-                      <button onClick={() => void deleteTimeEntry(e.id).then(async () => setDraft((d) => d && { ...d, actualHours: round(Math.max(0, d.actualHours - e.minutes / 60), 2) }))} className="text-muted-foreground hover:text-destructive cursor-pointer" aria-label="Delete entry">
+                      <button type="button" onClick={() => void askDelete({ title: `Delete ${e.minutes} minutes of logged time?`, detail: 'It also comes off the time spent on this task.', run: () => deleteTimeEntry(e.id), done: `Deleted ${e.minutes} minutes of logged time` })} className="text-muted-foreground hover:text-destructive cursor-pointer" aria-label="Delete entry">
                         <Trash2 className="size-3" />
                       </button>
                     </div>
@@ -612,7 +641,6 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
                       const m = Number(manualMinutes);
                       const end = new Date();
                       await logTime({ taskId: draft.id, projectId: draft.projectId, start: new Date(end.getTime() - m * 60000).toISOString(), end: end.toISOString(), minutes: m, source: 'manual', note: '' });
-                      setDraft((d) => d && { ...d, actualHours: round(d.actualHours + m / 60, 2) });
                       setManualMinutes('');
                     }}
                   >
@@ -630,12 +658,7 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
             <Button
               variant="ghost"
               className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-              onClick={async () => {
-                const snapshot = draft;
-                await deleteTasks([draft.id]);
-                onClose();
-                toast('Task deleted', { description: snapshot.title, action: { label: 'Undo', onClick: () => void db.tasks.put(snapshot) } });
-              }}
+              onClick={() => void askDeleteTasks([draft.id], { after: onClose })}
             >
               <Trash2 /> Delete
             </Button>

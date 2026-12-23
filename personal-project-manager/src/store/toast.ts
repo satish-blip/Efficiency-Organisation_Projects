@@ -14,7 +14,7 @@ export interface Toast {
 
 const store = createStore<{ toasts: Toast[] }>({ toasts: [] });
 
-export function toast(title: string, opts: Omit<Partial<Toast>, 'id' | 'title'> = {}): void {
+export function toast(title: string, opts: Omit<Partial<Toast>, 'title'> = {}): void {
   const t: Toast = { id: uid(), title, tone: 'default', ...opts };
   store.set((s) => ({ toasts: [...s.toasts.slice(-3), t] }));
   if (t.duration !== 0) setTimeout(() => dismissToast(t.id), t.duration ?? 4500);

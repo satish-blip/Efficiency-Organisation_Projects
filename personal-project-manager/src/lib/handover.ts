@@ -182,6 +182,10 @@ export function plainText(source: string): string {
     .replace(/(^|[\s(])\*(?=\S)([^*\n]*\S)\*(?=$|[\s).,;:!?])/gm, '$1$2')
     .replace(/^```.*\n?/gm, '')
     .replace(/`([^`\n]+)`/g, '$1')
+    // Typed characters the notes editor stored with a backslash, and its separator between two lists.
+    .replace(/\\([\\`*_{}[\]()#+\-.!~|<>])/g, '$1')
+    .replace(/^<!-- -->\n?/gm, '')
+    .replace(/&nbsp;/g, ' ')
     .trim();
 }
 

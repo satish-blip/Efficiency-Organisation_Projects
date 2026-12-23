@@ -11,7 +11,7 @@ import { AutoTextarea } from '@/components/ui/auto-textarea';
 import { Segmented } from '@/components/ui/tabs';
 import { EmptyState } from '@/components/ui/empty';
 import { TagInput } from '@/components/forms/TagInput';
-import { MarkdownEditor } from './MarkdownEditor';
+import { NoteTextEditor } from './NoteTextEditor';
 import { MindMapView } from './MindMapView';
 import { buildNoteEntities, getNoteLinks, noteLinkPatch, parseNoteLinks, type NoteEntityKind, type NoteLinks } from '@/lib/noteLinks';
 import { newTask, saveTask } from '@/db/repository';
@@ -20,8 +20,11 @@ import { usePersistentState } from '@/hooks/usePersistentState';
 import { useWorkspace } from '@/hooks/useData';
 import { navigate } from '@/hooks/useRoute';
 import { db } from '@/db/database';
-import { deleteNote, newNote, saveNote } from '@/db/repository';
+import { newNote, saveNote } from '@/db/repository';
+import { askDeleteNote } from '@/lib/deleteActions';
+import { DeleteButton } from '@/components/common/DeleteButton';
 import { checklistStats, excerpt } from '@/lib/markdown';
+import { plainLine } from '@/lib/plainText';
 import { NOTE_TYPE_LABEL } from '@/lib/constants';
 import type { Note, NoteType } from '@/types/models';
 import { LinkPicker } from './LinkPicker';
@@ -145,7 +148,7 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
       <PageHeader
         icon={<NotebookPen />}
         title="Notes"
-        description="Project, task and personal notes in Markdown with checklists, code, images and links"
+        description="Write as you would in Word: headings, checklists, tables, pictures, and links to your goals and tasks"
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {view === 'notes' && listCollapsed && (
@@ -229,14 +232,15 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
               const who = teamOn && n.personId ? team.personById.get(n.personId) : undefined;
               const waits = teamOn ? waitingOn.get(n.id) ?? [] : [];
               return (
-                <button key={n.id} {...draggableProps({ kind: 'note', id: n.id, label: n.title || 'Untitled' })} onClick={() => navigate('notes', n.id)} className={cn('mb-0.5 block w-full rounded-lg px-3 py-2.5 text-left transition-colors cursor-pointer', n.id === noteId ? 'bg-accent' : 'hover:bg-accent/50')}>
+                <div key={n.id} className="group/note relative">
+                <button {...draggableProps({ kind: 'note', id: n.id, label: n.title || 'Untitled' })} onClick={() => navigate('notes', n.id)} className={cn('mb-0.5 block w-full rounded-lg px-3 py-2.5 text-left transition-colors cursor-pointer', n.id === noteId ? 'bg-accent' : 'hover:bg-accent/50')}>
                   <div className="flex items-center gap-1.5">
                     {n.pinned && <Pin className="size-3 shrink-0 text-primary" />}
                     <span className="flex-1 truncate text-[0.82rem] font-medium">{n.title || 'Untitled'}</span>
                     <span className="shrink-0 text-[0.65rem] text-muted-foreground">{timeAgo(n.updatedAt)}</span>
                   </div>
                   <p className="mt-0.5 line-clamp-2 text-[0.72rem] text-muted-foreground">{excerpt(n.content, 120) || 'Empty note'}</p>
-                  <div className="mt-1.5 flex items-center gap-2 text-[0.65rem] text-muted-foreground">
+                  <div className="mt-1.5 flex items-center gap-2 pr-6 text-[0.65rem] text-muted-foreground">
                     <span className="inline-flex items-center gap-1">
                       <FileText className="size-3" /> {NOTE_TYPE_LABEL[n.type].replace(" note", "")}
                     </span>
@@ -272,6 +276,12 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
                     </div>
                   )}
                 </button>
+                <DeleteButton
+                  label={`Delete the note ${n.title || 'Untitled'}`}
+                  className="absolute bottom-1.5 right-1.5"
+                  onClick={() => void askDeleteNote(n.id, { after: () => n.id === noteId && navigate('notes') })}
+                />
+                </div>
               );
             })}
             {shownNotes.length < list.length && (
@@ -403,7 +413,9 @@ function NoteEditor({
     const unchecked = draft.content
       .split(/\r?\n/)
       .map((l) => /^\s*-\s*\[\s\]\s+(.+)$/.exec(l)?.[1]?.trim())
-      .filter((x): x is string => !!x);
+      .filter((x): x is string => !!x)
+      .map(plainLine)
+      .filter(Boolean);
     if (!unchecked.length) return;
     const links = getNoteLinks(draft);
     const createdIds: string[] = [];
@@ -472,7 +484,7 @@ function NoteEditor({
         />
         <span className="ml-auto text-[0.68rem] text-muted-foreground">{saved ? 'Saved' : 'Saving…'}</span>
         {/^\s*-\s*\[\s\]\s+\S/m.test(draft.content) && (
-          <Button variant="outline" size="sm" className="h-7 px-2 text-xs" onClick={() => void promoteChecklist()} title="Create tracked tasks from unchecked - [ ] items in this note">
+          <Button variant="outline" size="sm" className="h-7 px-2 text-xs" onClick={() => void promoteChecklist()} title="Create tasks from the unticked checklist lines in this note">
             <ListTodo className="size-3.5" /> Promote tasks
           </Button>
         )}
@@ -485,13 +497,16 @@ function NoteEditor({
           size="icon-sm"
           className="text-destructive hover:bg-destructive/10 hover:text-destructive"
           aria-label="Delete note"
+          title="Delete note"
           onClick={async () => {
+            // Save what was just typed first, so Undo brings back all of it.
             clearTimeout(timer.current);
-            dirty.current = false;
-            const snapshot = latest.current;
-            await deleteNote(note.id);
-            navigate('notes');
-            toast('Note deleted', { action: { label: 'Undo', onClick: () => void db.notes.put(snapshot) } });
+            if (dirty.current) {
+              dirty.current = false;
+              await saveNote(latest.current);
+              setSaved(true);
+            }
+            await askDeleteNote(note.id, { after: () => navigate('notes'), onUndo: () => navigate('notes', note.id) });
           }}
         >
           <Trash2 />
@@ -516,12 +531,11 @@ function NoteEditor({
           </div>
           {about && <PersonAsks personId={about.id} name={about.name} asks={asks.filter((a) => a.personId === about.id && a.noteId !== note.id)} />}
         </div>
-        <MarkdownEditor
+        <NoteTextEditor
           value={draft.content}
           onChange={(content) => set({ content })}
           fillHeight
           className="flex-1 min-h-0"
-          defaultMode={draft.content ? 'preview' : 'write'}
           title={draft.title}
           people={people}
           entities={entities}
@@ -548,7 +562,7 @@ function NoteEditor({
                   >
                     <span className="size-2 shrink-0 rounded-full" style={{ background: l.target!.color }} />
                     <span className="shrink-0 font-medium">{l.target!.label}</span>
-                    <span className="truncate text-[0.7rem] text-muted-foreground">· {l.lineText}</span>
+                    <span className="truncate text-[0.7rem] text-muted-foreground">· {plainLine(l.lineText)}</span>
                     <span className="ml-auto shrink-0 rounded bg-muted px-1 py-0.5 text-[0.6rem] capitalize text-muted-foreground">{l.target!.kind}</span>
                   </button>
                 ))}
@@ -566,7 +580,7 @@ function NoteEditor({
                   >
                     <FileText className="size-3 shrink-0 text-muted-foreground" />
                     <span className="shrink-0 font-medium">{b.note.title || 'Untitled'}</span>
-                    <span className="truncate text-[0.7rem] text-muted-foreground">· {b.lineText}</span>
+                    <span className="truncate text-[0.7rem] text-muted-foreground">· {plainLine(b.lineText)}</span>
                   </button>
                 ))}
               </div>

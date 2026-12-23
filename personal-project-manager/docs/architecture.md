@@ -45,7 +45,7 @@ personal-project-manager/
     │   ├── filters.ts         task filtering, sorting, smart views, focus buckets
     │   ├── templates.ts       six project templates and their instantiation
     │   ├── quickParse.ts      quick-add natural syntax (@project #tag !high ~2h friday)
-    │   ├── markdown.ts        GFM rendering, sanitising, checklist toggling, excerpts
+    │   ├── markdown.ts        GFM rendering, sanitising, excerpts
     │   ├── csv.ts             RFC 4180 CSV parse/serialise
     │   ├── notifications.ts   local notifications (service worker or page)
     │   ├── constants.ts       status/priority metadata, colours
@@ -71,7 +71,7 @@ personal-project-manager/
         ├── calendar/          CalendarPage (FullCalendar)
         ├── timeline/          TimelinePage, GanttChart
         ├── goals/             GoalsPage
-        ├── notes/             NotesPage, MarkdownEditor
+        ├── notes/             NotesPage, NoteTextEditor, noteExtensions, MindMapView
         ├── review/            ReviewPage (tabs: PeriodReview from reports/, Trends from analytics/)
         ├── reports/           PeriodReview (+ time reports)
         ├── analytics/         Trends
@@ -96,7 +96,7 @@ personal-project-manager/
          │   ├─ CalendarPage            FullCalendar (month/week/day/agenda)
          │   ├─ TimelinePage            GanttChart (zoom, deps SVG, critical path, drag)
          │   ├─ GoalsPage               goal cards with Ring + linked project progress
-         │   ├─ NotesPage               list + NoteEditor → MarkdownEditor
+         │   ├─ NotesPage               list + NoteEditor → NoteTextEditor
          │   ├─ ReportsPage             KPIs + deltas, trend, completed, delayed, variance, TimeReports
          │   ├─ AnalyticsPage           burndown, velocity, completion rate, distributions, progress
          │   ├─ FocusPage               Pomodoro ring, Overdue / Today / Next up (each task in one list)

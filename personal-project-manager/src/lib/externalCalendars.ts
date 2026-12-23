@@ -1,6 +1,8 @@
 /** Imported calendars: storing them, showing them on a day, and exporting Sundial's own dates. */
 import { addDays } from 'date-fns';
 import { db } from '@/db/database';
+import { removeWithUndo } from '@/db/removal';
+import type { HistoryEntry } from '@/store/history';
 import { nowISO, parseDate, uid } from '@/lib/utils';
 import type { ExternalCalendar, ExternalEvent } from '@/types/external';
 import { expandIcsEvents, MAX_ICS_BYTES, parseIcs, type IcsOccurrence } from './ics';
@@ -60,21 +62,16 @@ export async function setCalendarVisible(id: string, visible: boolean): Promise<
   await db.externalCalendars.update(id, { visible, updatedAt: nowISO() });
 }
 
-/** Remove a calendar and its events; the returned function puts them back. */
-export async function removeCalendar(id: string): Promise<() => Promise<void>> {
-  const calendar = await db.externalCalendars.get(id);
-  const events = await db.externalEvents.where('calendarId').equals(id).toArray();
-  await db.transaction('rw', db.externalCalendars, db.externalEvents, async () => {
-    await db.externalEvents.where('calendarId').equals(id).delete();
-    await db.externalCalendars.delete(id);
+/** Remove a calendar and its events. */
+export async function removeCalendar(id: string): Promise<HistoryEntry | null> {
+  let name = '';
+  return removeWithUndo(() => `remove calendar “${name}”`, [db.externalCalendars, db.externalEvents], async (r) => {
+    const calendar = await db.externalCalendars.get(id);
+    if (!calendar) return false;
+    name = calendar.name;
+    await r.drop(db.externalEvents, await db.externalEvents.where('calendarId').equals(id).toArray());
+    await r.drop(db.externalCalendars, [calendar]);
   });
-  return async () => {
-    if (!calendar) return;
-    await db.transaction('rw', db.externalCalendars, db.externalEvents, async () => {
-      await db.externalCalendars.put({ ...calendar, updatedAt: nowISO() });
-      await db.externalEvents.bulkPut(events);
-    });
-  };
 }
 
 export type ShownOccurrence = IcsOccurrence<ExternalEvent> & { calendar: ExternalCalendar; key: string };

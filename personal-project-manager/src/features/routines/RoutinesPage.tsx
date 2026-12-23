@@ -32,7 +32,9 @@ import { getSettings, updateSettings, useSettings } from '@/store/settings';
 import { openQuickAdd } from '@/store/ui';
 import { toast } from '@/store/toast';
 import { atOf } from '@/lib/dayPlan';
-import { cn, nowISO, toISODate, uid } from '@/lib/utils';
+import { cn, nowISO, putBack, toISODate, uid } from '@/lib/utils';
+import { askDelete } from '@/lib/deleteActions';
+import { recordHistory } from '@/store/history';
 import { blankRoutine, duplicateRoutine, MAX_CUSTOM_ROUTINES } from '@/lib/customRoutines';
 import {
   BASIS_META,
@@ -209,24 +211,30 @@ export default function RoutinesPage() {
   };
 
   const deleteRoutine = (r: CustomRoutine) => {
-    const { activeRoutine: active, customRoutines: list } = getSettings();
-    const at = list.findIndex((x) => x.id === r.id);
-    const wasActive = active?.routineId === r.id;
-    updateSettings({ customRoutines: list.filter((x) => x.id !== r.id), ...(wasActive ? { activeRoutine: null } : {}) });
-    selectRoutine(ROUTINES[0]);
-    toast(`Deleted ${r.name}`, {
-      duration: 8000,
-      action: {
-        label: 'Undo',
-        onClick: () => {
-          const now = getSettings();
-          if (now.customRoutines.some((x) => x.id === r.id)) return;
-          const back = [...now.customRoutines];
-          back.splice(at, 0, r);
-          updateSettings({ customRoutines: back, ...(wasActive && !now.activeRoutine ? { activeRoutine: active } : {}) });
-          setSelectedId(r.id);
-        },
+    const inUse = getSettings().activeRoutine?.routineId === r.id;
+    void askDelete({
+      title: `Delete the routine “${r.name}”?`,
+      detail: inUse ? 'You are using it now, so Today will show no routine.' : undefined,
+      run: () => {
+        const { activeRoutine: active, customRoutines: list } = getSettings();
+        const at = list.findIndex((x) => x.id === r.id);
+        if (at < 0) return null;
+        const wasActive = active?.routineId === r.id;
+        const remove = () => updateSettings({ customRoutines: getSettings().customRoutines.filter((x) => x.id !== r.id), ...(wasActive ? { activeRoutine: null } : {}) });
+        remove();
+        return recordHistory({
+          label: `delete routine “${r.name}”`,
+          undo: async () => {
+            const now = getSettings();
+            if (now.customRoutines.some((x) => x.id === r.id)) return;
+            updateSettings({ customRoutines: putBack(now.customRoutines, r, at), ...(wasActive && !now.activeRoutine ? { activeRoutine: active } : {}) });
+          },
+          redo: async () => remove(),
+        });
       },
+      done: `Deleted the routine “${r.name}”`,
+      after: () => selectRoutine(ROUTINES[0]),
+      onUndo: () => setSelectedId(r.id),
     });
   };
 

@@ -13,17 +13,20 @@ export interface HistoryEntry {
 const MAX_HISTORY = 30;
 const past: HistoryEntry[] = [];
 const future: HistoryEntry[] = [];
+/** Entries undone at the moment, so a message's Undo button and Ctrl+Z never undo the same change twice. */
+const undone = new WeakSet<HistoryEntry>();
 let replaying = false;
 
 export function isReplayingHistory(): boolean {
   return replaying;
 }
 
-export function recordHistory(entry: HistoryEntry): void {
-  if (replaying) return;
+export function recordHistory(entry: HistoryEntry): HistoryEntry {
+  if (replaying) return entry;
   past.push(entry);
   if (past.length > MAX_HISTORY) past.shift();
   future.length = 0;
+  return entry;
 }
 
 export function canUndo(): boolean {
@@ -34,28 +37,52 @@ export function canRedo(): boolean {
   return future.length > 0;
 }
 
-export async function undoLast(): Promise<string | null> {
-  const entry = past.pop();
-  if (!entry) return null;
+/** Undo or redo one entry and move it to the other list. If that fails, it goes back where it was. */
+async function replay(from: HistoryEntry[], entry: HistoryEntry, dir: 'undo' | 'redo'): Promise<void> {
+  const at = from.indexOf(entry);
+  if (at >= 0) from.splice(at, 1);
   replaying = true;
   try {
-    await entry.undo();
-    future.push(entry);
-    return entry.label;
+    await entry[dir]();
+    if (dir === 'undo') undone.add(entry);
+    else undone.delete(entry);
+    (dir === 'undo' ? future : past).push(entry);
+  } catch (err) {
+    if (at >= 0) from.splice(at, 0, entry);
+    throw err;
   } finally {
     replaying = false;
   }
 }
 
+export async function undoLast(): Promise<string | null> {
+  const entry = past.at(-1);
+  if (!entry || replaying) return null;
+  await replay(past, entry, 'undo');
+  return entry.label;
+}
+
 export async function redoLast(): Promise<string | null> {
-  const entry = future.pop();
-  if (!entry) return null;
-  replaying = true;
-  try {
-    await entry.redo();
-    past.push(entry);
-    return entry.label;
-  } finally {
-    replaying = false;
+  const entry = future.at(-1);
+  if (!entry || replaying) return null;
+  await replay(future, entry, 'redo');
+  return entry.label;
+}
+
+/** Undo one change, whatever came after it (the Undo button of its message). False when it was undone already. */
+export async function undoEntry(entry: HistoryEntry): Promise<boolean> {
+  if (undone.has(entry) || replaying) return false;
+  await replay(past, entry, 'undo');
+  return true;
+}
+
+/** Drop entries that can no longer be replayed, such as edits in a form that has closed. */
+export function forgetHistory(entries: Iterable<HistoryEntry>): void {
+  for (const entry of entries) {
+    undone.add(entry);
+    for (const list of [past, future]) {
+      const at = list.indexOf(entry);
+      if (at >= 0) list.splice(at, 1);
+    }
   }
 }

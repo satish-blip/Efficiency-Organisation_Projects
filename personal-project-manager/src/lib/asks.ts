@@ -9,6 +9,7 @@
  * their own: the note text is the single source, so editing the note updates every place at once.
  */
 import type { ID, Note } from '@/types/models';
+import { plainLine } from './plainText';
 
 export interface Ask {
   noteId: ID;
@@ -72,7 +73,7 @@ export function findAsks(notes: Note[], people: Who[]): Ask[] {
       if (code || !raw.includes('@')) return;
       const m = CHECK.exec(raw);
       const done = !!m && m[2] !== ' ';
-      const text = raw.replace(m ? CHECK : BULLET, '').trim();
+      const text = plainLine(raw.replace(m ? CHECK : BULLET, ''));
       const seen = new Set<ID>();
       for (const hit of raw.matchAll(re)) {
         const id = idByName.get(hit[1].toLowerCase());

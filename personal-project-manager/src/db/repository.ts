@@ -12,7 +12,8 @@ import { categoryColor } from '@/lib/constants';
 import { cascadeOn, getSettings } from '@/store/settings';
 import { celebrate } from '@/lib/confetti';
 import { toast } from '@/store/toast';
-import { recordHistory } from '@/store/history';
+import { recordHistory, type HistoryEntry } from '@/store/history';
+import { removeWithUndo } from './removal';
 
 /* ----------------------------------------------------------------------------- Projects */
 
@@ -112,74 +113,47 @@ export async function followParentDates(parent: { projectId?: ID; goalId?: ID },
   return n;
 }
 
-/** Everything a project delete changes, so Undo can put it back exactly. */
-export interface ProjectDeletion {
-  project: Project;
-  tasks: Task[];
-  goals: Goal[];
-  notes: Note[];
-  timeEntries: TimeEntry[];
-  dependents: Project[];
+/** A note's links to goals, projects or tasks that are being deleted; without any left it becomes a personal note. */
+function unlinkNote(n: Note, kind: 'goal' | 'project' | 'task', gone: ReadonlySet<ID>): Partial<Note> {
+  const one = `${kind}Id` as const;
+  const many = `${kind}Ids` as const;
+  const left = (n[many] ?? []).filter((x) => !gone.has(x));
+  const type = n.type === kind && !left.length ? 'personal' : n.type;
+  return { [one]: left[0] ?? null, [many]: left, type };
 }
 
-/** Delete a project. Its tasks are kept as unassigned unless `withTasks` is set. Returns what Undo needs. */
-export async function deleteProject(id: ID, withTasks = false): Promise<ProjectDeletion | null> {
-  let snapshot: ProjectDeletion | null = null;
-  await db.transaction('rw', [db.projects, db.tasks, db.goals, db.notes, db.timeEntries, db.feedback, db.meetings], async () => {
-    const project = await db.projects.get(id);
-    if (!project) return;
+const noteLinksTo = (n: Note, kind: 'goal' | 'project' | 'task', gone: ReadonlySet<ID>): boolean => {
+  const one = n[`${kind}Id`];
+  return (!!one && gone.has(one)) || !!n[`${kind}Ids`]?.some((x) => gone.has(x));
+};
+
+/** Delete a project. Its tasks, notes and logged time are kept without it, unless `withTasks` is set. */
+export async function deleteProject(id: ID, withTasks = false): Promise<HistoryEntry | null> {
+  let name = '';
+  return removeWithUndo(() => `delete project “${name}”`, [db.projects, db.tasks, db.goals, db.notes, db.timeEntries, db.feedback, db.meetings], async (r) => {
+    const projects = await db.projects.toArray();
+    const project = projects.find((p) => p.id === id);
+    if (!project) return false;
+    name = project.name;
+    const gone = new Set([id]);
     const tasks = await db.tasks.where('projectId').equals(id).toArray();
-    const goals = await db.goals.where('projectIds').equals(id).toArray();
-    const notes = (await db.notes.toArray()).filter((n) => n.projectId === id || n.projectIds?.includes(id));
-    const timeEntries = await db.timeEntries.where('projectId').equals(id).toArray();
-    const dependents = (await db.projects.toArray()).filter((p) => p.dependsOn?.includes(id));
-    const fb = await db.feedback.where('project_id').equals(id).toArray();
-    const mt = await db.meetings.where('project_id').equals(id).toArray();
-    snapshot = { project, tasks, goals, notes, timeEntries, dependents };
-    if (withTasks) {
-      await db.tasks.bulkDelete(tasks.map((t) => t.id));
-    } else {
-      await db.tasks.bulkPut(tasks.map((t) => ({ ...t, projectId: null })));
-    }
-    await db.goals.bulkPut(goals.map((g) => ({ ...g, projectIds: g.projectIds.filter((x) => x !== id) })));
+    if (withTasks) await r.drop(db.tasks, tasks);
+    else await r.edit(db.tasks, tasks, () => ({ projectId: null }));
+    await r.edit(db.goals, await db.goals.where('projectIds').equals(id).toArray(), (g) => ({ projectIds: g.projectIds.filter((x) => x !== id) }));
     // A project note without its project becomes a personal note (a task note stays with its task).
-    await db.notes.bulkPut(
-      notes.map((n) => {
-        const nextPids = (n.projectIds ?? []).filter((x) => x !== id);
-        return { ...n, projectId: nextPids[0] ?? null, projectIds: nextPids, type: n.type === 'project' && !nextPids.length ? 'personal' : n.type };
+    await r.edit(db.notes, await db.notes.filter((n) => noteLinksTo(n, 'project', gone)).toArray(), (n) => unlinkNote(n, 'project', gone));
+    await r.edit(db.timeEntries, await db.timeEntries.where('projectId').equals(id).toArray(), () => ({ projectId: null }));
+    await r.edit(db.feedback, await db.feedback.where('project_id').equals(id).toArray(), () => ({ project_id: null }));
+    await r.edit(db.meetings, await db.meetings.where('project_id').equals(id).toArray(), () => ({ project_id: null }));
+    await r.edit(
+      db.projects,
+      projects.filter((p) => p.id !== id && (p.parentProjectId === id || p.dependsOn?.includes(id))),
+      (p) => ({
+        ...(p.parentProjectId === id ? { parentProjectId: null } : {}),
+        ...(p.dependsOn?.includes(id) ? { dependsOn: p.dependsOn.filter((x) => x !== id) } : {}),
       }),
     );
-    await db.timeEntries.bulkPut(timeEntries.map((e) => ({ ...e, projectId: null })));
-    await db.projects.bulkPut(dependents.map((p) => ({ ...p, dependsOn: p.dependsOn!.filter((x) => x !== id) })));
-    if (fb.length) await db.feedback.bulkPut(fb.map((f) => ({ ...f, project_id: null })));
-    if (mt.length) await db.meetings.bulkPut(mt.map((m) => ({ ...m, project_id: null })));
-    await db.projects.where('parentProjectId').equals(id).modify({ parentProjectId: null }).catch(async () => {
-      const children = (await db.projects.toArray()).filter((p) => p.parentProjectId === id);
-      for (const c of children) await db.projects.update(c.id, { parentProjectId: null });
-    });
-    await db.projects.delete(id);
-  });
-  const snap = snapshot as ProjectDeletion | null;
-  if (snap) {
-    recordHistory({
-      label: `delete project “${snap.project.name}”`,
-      undo: async () => restoreProject(snap),
-      redo: async () => {
-        await deleteProject(snap.project.id, withTasks);
-      },
-    });
-  }
-  return snap;
-}
-
-/** Undo a project delete. */
-export async function restoreProject(s: ProjectDeletion): Promise<void> {
-  await db.transaction('rw', [db.projects, db.tasks, db.goals, db.notes, db.timeEntries], async () => {
-    await db.projects.bulkPut([s.project, ...s.dependents]);
-    await db.tasks.bulkPut(s.tasks);
-    await db.goals.bulkPut(s.goals);
-    await db.notes.bulkPut(s.notes);
-    await db.timeEntries.bulkPut(s.timeEntries);
+    await r.drop(db.projects, [project]);
   });
 }
 
@@ -489,36 +463,19 @@ export async function bulkUpdateTasks(ids: ID[], changes: Partial<Task>): Promis
   for (const id of ids) await updateTask(id, changes);
 }
 
-export async function deleteTasks(ids: ID[]): Promise<void> {
-  const deleted = (await db.tasks.bulkGet(ids)).filter((t): t is Task => !!t);
-  await db.transaction('rw', [db.tasks, db.notes, db.timeEntries], async () => {
-    await db.tasks.bulkDelete(ids);
-    const set = new Set(ids);
-    const dependents = await db.tasks.filter((t) => t.dependencies.some((d) => set.has(d))).toArray();
-    await db.tasks.bulkPut(dependents.map((t) => ({ ...t, dependencies: t.dependencies.filter((d) => !set.has(d)) })));
-    const affectedNotes = (await db.notes.toArray()).filter((n) => (n.taskId && set.has(n.taskId)) || n.taskIds?.some((x) => set.has(x)));
-    if (affectedNotes.length) {
-      await db.notes.bulkPut(
-        affectedNotes.map((n) => {
-          const nextTids = (n.taskIds ?? []).filter((x) => !set.has(x));
-          const nextTaskId = nextTids[0] ?? null;
-          return { ...n, taskId: nextTaskId, taskIds: nextTids, type: n.type === 'task' && !nextTaskId ? 'personal' : n.type };
-        }),
-      );
-    }
-    await db.timeEntries.where('taskId').anyOf(ids).modify({ taskId: null });
+/** Delete tasks. Tasks that waited for them no longer do; their notes and logged time are kept. */
+export async function deleteTasks(ids: ID[]): Promise<HistoryEntry | null> {
+  let label = '';
+  return removeWithUndo(() => label, [db.tasks, db.notes, db.timeEntries], async (r) => {
+    const tasks = (await db.tasks.bulkGet(ids)).filter((t): t is Task => !!t);
+    if (!tasks.length) return false;
+    label = tasks.length === 1 ? `delete “${tasks[0].title}”` : `delete ${tasks.length} tasks`;
+    const gone = new Set(tasks.map((t) => t.id));
+    await r.edit(db.tasks, await db.tasks.filter((t) => !gone.has(t.id) && t.dependencies.some((d) => gone.has(d))).toArray(), (t) => ({ dependencies: t.dependencies.filter((d) => !gone.has(d)) }));
+    await r.edit(db.notes, await db.notes.filter((n) => noteLinksTo(n, 'task', gone)).toArray(), (n) => unlinkNote(n, 'task', gone));
+    await r.edit(db.timeEntries, await db.timeEntries.where('taskId').anyOf([...gone]).toArray(), () => ({ taskId: null }));
+    await r.drop(db.tasks, tasks);
   });
-  if (deleted.length) {
-    recordHistory({
-      label: deleted.length === 1 ? `delete “${deleted[0].title}”` : `delete ${deleted.length} tasks`,
-      undo: async () => {
-        await db.tasks.bulkPut(deleted);
-      },
-      redo: async () => {
-        await db.tasks.bulkDelete(deleted.map((t) => t.id));
-      },
-    });
-  }
 }
 
 /** Reorder / move a task on the Kanban board. */
@@ -585,33 +542,20 @@ export async function reorderGoals(orderedIds: ID[]): Promise<void> {
   });
 }
 
-export async function deleteGoal(id: ID): Promise<void> {
-  const before = await db.goals.get(id);
-  await db.transaction('rw', [db.goals, db.tasks, db.notes], async () => {
-    await db.goals.delete(id);
-    const gTasks = (await db.tasks.toArray()).filter((t) => t.goalId === id);
-    if (gTasks.length) await db.tasks.bulkPut(gTasks.map((t) => ({ ...t, goalId: null })));
-    const gNotes = (await db.notes.toArray()).filter((n) => n.goalId === id || n.goalIds?.includes(id));
-    if (gNotes.length) {
-      await db.notes.bulkPut(
-        gNotes.map((n) => {
-          const nextGids = (n.goalIds ?? []).filter((x) => x !== id);
-          return { ...n, goalId: nextGids[0] ?? null, goalIds: nextGids, type: n.type === 'goal' && !nextGids.length ? 'personal' : n.type };
-        }),
-      );
-    }
+/** Delete a goal. Its projects, tasks and notes are kept without it. */
+export async function deleteGoal(id: ID): Promise<HistoryEntry | null> {
+  let title = '';
+  return removeWithUndo(() => `delete goal “${title}”`, [db.goals, db.tasks, db.notes, db.feedback, db.meetings], async (r) => {
+    const goal = await db.goals.get(id);
+    if (!goal) return false;
+    title = goal.title;
+    const gone = new Set([id]);
+    await r.edit(db.tasks, await db.tasks.filter((t) => t.goalId === id).toArray(), () => ({ goalId: null }));
+    await r.edit(db.notes, await db.notes.filter((n) => noteLinksTo(n, 'goal', gone)).toArray(), (n) => unlinkNote(n, 'goal', gone));
+    await r.edit(db.feedback, await db.feedback.filter((f) => f.goal_id === id).toArray(), () => ({ goal_id: null }));
+    await r.edit(db.meetings, await db.meetings.filter((m) => m.goal_id === id).toArray(), () => ({ goal_id: null }));
+    await r.drop(db.goals, [goal]);
   });
-  if (before) {
-    recordHistory({
-      label: `delete goal “${before.title}”`,
-      undo: async () => {
-        await db.goals.put(before);
-      },
-      redo: async () => {
-        await db.goals.delete(before.id);
-      },
-    });
-  }
 }
 
 /* -------------------------------------------------------------------------------- Notes */
@@ -649,20 +593,14 @@ export async function saveNote(n: Note): Promise<void> {
   });
 }
 
-export async function deleteNote(id: ID): Promise<void> {
-  const before = await db.notes.get(id);
-  await db.notes.delete(id);
-  if (before) {
-    recordHistory({
-      label: `delete note “${before.title}”`,
-      undo: async () => {
-        await db.notes.put(before);
-      },
-      redo: async () => {
-        await db.notes.delete(before.id);
-      },
-    });
-  }
+export async function deleteNote(id: ID): Promise<HistoryEntry | null> {
+  let title = '';
+  return removeWithUndo(() => `delete note “${title}”`, [db.notes], async (r) => {
+    const note = await db.notes.get(id);
+    if (!note) return false;
+    title = note.title || 'Untitled note';
+    await r.drop(db.notes, [note]);
+  });
 }
 
 /* -------------------------------------------------------------------------- Time entries */
@@ -687,17 +625,14 @@ export async function logTime(entry: Omit<TimeEntry, 'id'>): Promise<void> {
   });
 }
 
-export async function deleteTimeEntry(id: ID): Promise<void> {
-  await db.transaction('rw', [db.timeEntries, db.tasks], async () => {
+/** Delete logged time and take it off the task's actual hours. */
+export async function deleteTimeEntry(id: ID): Promise<HistoryEntry | null> {
+  return removeWithUndo('delete logged time', [db.timeEntries, db.tasks], async (r) => {
     const e = await db.timeEntries.get(id);
-    if (!e) return;
-    if (e.taskId) {
-      const task = await db.tasks.get(e.taskId);
-      if (task) {
-        await db.tasks.put({ ...task, actualHours: Math.max(0, Math.round((task.actualHours - e.minutes / 60) * 100) / 100) });
-      }
-    }
-    await db.timeEntries.delete(id);
+    if (!e) return false;
+    const task = e.taskId ? await db.tasks.get(e.taskId) : undefined;
+    if (task) await r.edit(db.tasks, [task], (t) => ({ actualHours: Math.max(0, Math.round((t.actualHours - e.minutes / 60) * 100) / 100) }));
+    await r.drop(db.timeEntries, [e]);
   });
 }
 
@@ -707,8 +642,14 @@ export async function saveView(v: SavedView): Promise<void> {
   await db.savedViews.put(v);
 }
 
-export async function deleteView(id: ID): Promise<void> {
-  await db.savedViews.delete(id);
+export async function deleteView(id: ID): Promise<HistoryEntry | null> {
+  let name = '';
+  return removeWithUndo(() => `delete saved filter “${name}”`, [db.savedViews], async (r) => {
+    const view = await db.savedViews.get(id);
+    if (!view) return false;
+    name = view.name;
+    await r.drop(db.savedViews, [view]);
+  });
 }
 
 /* ------------------------------------------------------------------------------- Copying */

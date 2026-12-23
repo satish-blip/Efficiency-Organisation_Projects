@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { NativeSelect } from '@/components/ui/input';
 import { useExternalCalendars } from '@/hooks/useExternalCalendars';
 import { useWorkspace } from '@/hooks/useData';
+import { askDelete } from '@/lib/deleteActions';
 import { importIcsFile, isIcsFile, removeCalendar, setCalendarVisible } from '@/lib/externalCalendars';
 import { useDropTarget } from '@/lib/drag';
 import { buildIcs } from '@/lib/ics';
@@ -59,10 +60,14 @@ function Body() {
 
   const out = collectIcsEvents({ tasks, projects, goals, routine, routineConfig: activeRoutine }, options, new Date());
 
-  const remove = async (c: ExternalCalendar) => {
-    const undo = await removeCalendar(c.id);
-    toast(`Removed ${c.name}`, { duration: 8000, action: { label: 'Undo', onClick: () => void undo() } });
-  };
+  const remove = (c: ExternalCalendar) =>
+    askDelete({
+      title: `Remove the calendar “${c.name}”?`,
+      detail: `Its ${pluralize(c.eventCount, 'event')} will no longer show in Sundial. The calendar file itself is not touched.`,
+      verb: 'Remove',
+      run: () => removeCalendar(c.id),
+      done: `Removed ${c.name}`,
+    });
 
   const exportFile = () => {
     downloadFile(`sundial-${toISODate(new Date())}.ics`, buildIcs(out, { name: 'Sundial', now: new Date() }), 'text/calendar');
