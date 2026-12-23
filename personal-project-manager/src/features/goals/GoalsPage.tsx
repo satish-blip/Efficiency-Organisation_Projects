@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AddTile } from '@/components/common/AddHere';
 import { motion } from 'framer-motion';
-import { ArrowDown, ArrowUp, ArrowUpDown, CalendarDays, FileText, Flag, GripVertical, Layers, Merge, Pencil, Plus, Search, Target, Workflow, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, CalendarDays, FileOutput, FileText, Flag, GripVertical, Layers, Merge, Pencil, Plus, Search, Target, Workflow, X } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ProjectStatusBadge } from '@/components/common/badges';
 import { MultiSelect } from '@/components/common/MultiSelect';
@@ -20,6 +20,7 @@ import { GoalQuickEdit } from './GoalQuickEdit';
 import { cn, daysUntil, formatDate, formatHours, pluralize, shortDate, sum } from '@/lib/utils';
 import { draggableProps, useDragging, useDropTarget } from '@/lib/drag';
 import { moveToPlaceOf } from '@/lib/combine';
+import { openHandover } from '@/components/forms/HandoverDialog';
 import { openMerge } from '@/components/forms/MergeDialog';
 import { linkProjectToGoal, setTaskField, setTaskStatus, unlinkProjectFromGoal } from '@/lib/dropActions';
 import { newNote, reorderGoals, saveGoal, saveNote, updateTask } from '@/db/repository';
@@ -293,6 +294,9 @@ export function GoalsPage({ highlight }: { highlight: string | null }) {
                           <Merge />
                         </Button>
                       )}
+                      <Button variant="ghost" size="icon-sm" onClick={() => openHandover({ kind: 'goal', ids: [g.id] })} aria-label={`Hand over ${g.title}`} title="Hand over: Excel or text file with everything in this goal">
+                        <FileOutput />
+                      </Button>
                       <GoalQuickEdit goal={g} linked={linked} progress={progress} />
                     </div>
                   </div>

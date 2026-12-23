@@ -35,6 +35,7 @@ import { notificationPermission, notificationsSupported, requestNotificationPerm
 import { useInstallPrompt } from '@/hooks/useInstallPrompt';
 import { formatDate, readFileAsText, timeAgo } from '@/lib/utils';
 import { toast } from '@/store/toast';
+import { openHandoverFile } from '@/components/forms/HandoverImportDialog';
 import { useWorkspace } from '@/hooks/useData';
 import type { BackupFile } from '@/types/models';
 import { useMinimalisticMode } from '@/lib/minimalMode';
@@ -380,6 +381,10 @@ export function SettingsPage() {
   const onFile = async (file: File | undefined) => {
     if (!file) return;
     try {
+      if (/\.xlsx$/i.test(file.name)) {
+        await openHandoverFile(file);
+        return;
+      }
       const text = await readFileAsText(file);
       if (file.name.toLowerCase().endsWith('.csv')) {
         const r = await importCSV(text);
@@ -714,8 +719,8 @@ export function SettingsPage() {
           </Button>
         </Row>
         <div {...importDrop.props} data-drop-files className={cn('rounded-lg transition-colors', importDrop.over && 'bg-primary/5 outline-2 outline-dashed outline-primary')}>
-        <Row label="Import" hint="Sundial JSON backup, or a CSV with a title column (tasks) or name column (projects). You can also drop the file here.">
-          <input ref={fileRef} type="file" accept=".json,.csv,application/json,text/csv" className="hidden" onChange={(e) => void onFile(e.target.files?.[0])} />
+        <Row label="Import" hint="A handover (.xlsx) someone sent you, a Sundial JSON backup, or a CSV with a title column (tasks) or name column (projects). You can also drop the file here.">
+          <input ref={fileRef} type="file" accept=".xlsx,.json,.csv,application/json,text/csv" className="hidden" onChange={(e) => void onFile(e.target.files?.[0])} />
           <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()}>
             <Upload /> Import file
           </Button>

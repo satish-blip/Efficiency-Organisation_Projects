@@ -263,6 +263,26 @@ in Settings turns it off.
 - **Tasks**: **Duplicate** in the task editor, drag a task onto **Copy** in the dock, or select
   several in the table and press **Copy** (the copies are then selected, ready to move or edit).
 
+## Handing work over
+
+**Hand over** is on every goal card, project page and task, and in the bar that appears when you tick
+tasks in the table. It gathers everything beneath: sub-projects, tasks, subtasks, notes and attached files.
+
+1. Check the notes. Your daily reviews, notes about people and notes that only mention the goal start unticked.
+2. Press **Excel file** and send it on. **Text file** and **Copy text** are for reading or an email; they
+   can't be imported.
+3. The other person opens **Settings → Data & backups → Import file** (or **Import handover** on Projects),
+   sees what will be added, and presses **Import**. A task can go straight into one of their projects, and
+   a project into one of their goals.
+
+Importing only adds. Anything already there stays as it is, so opening the same file twice makes no
+doubles, and **Undo** takes the import out again. Your tasks become theirs. Names of other people are kept
+when they use Team mode. Your reminders and time slots are not in the file.
+
+You can correct names, statuses, priorities, dates, progress, hours, descriptions and task notes in Excel
+before you send the file, and the import keeps them. New rows and changes to the Notes sheet are not
+imported, and the preview says so. The file is not encrypted: anyone who has it can read it.
+
 ## Reminders on your computer
 
 Give any task or project a reminder under **Remind me** in its editor: one click for **In 1 hour**,

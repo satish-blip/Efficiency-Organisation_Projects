@@ -214,3 +214,10 @@ A full security, malware/supply-chain, data-leak, architecture, and scaling audi
 - **Export to Excel:** a CSV of the list on screen with completion dates, on-time result, hours and tags.
 - **Tasks CSV (Settings):** new last column `completedDate`, read back on import. Before, importing a finished task that was not already in Sundial stamped it as completed today.
 - CSV files from Tasks, Projects and Completed start with a byte-order mark, so Excel no longer garbles accents and dashes.
+
+## 2026-12-23 — Handover Files: Excel & Text Export, Excel Import (ships in the next release)
+- **Hand over** on goals, projects, tasks and selected tasks: one Excel file with sub-projects, tasks, subtasks, notes and attached files, or a plain-text report. Private kinds of notes start unticked.
+- **Import** of that Excel file (Settings, Projects, command palette) with a preview, a place to put loose tasks or projects, and Undo. It only adds, never overwrites, and keeps corrections made in Excel.
+- New dependency-free Excel writer and reader (`xlsx.ts`, `xlsxRead.ts`). Checked with openpyxl and with a file saved again by LibreOffice.
+- **Desktop:** `save_download` also saves `.xlsx` (base64 in, zip signature checked). `base64` was already in the dependency tree.
+- Tests: `tests/handover.test.mjs`.
