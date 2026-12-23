@@ -18,7 +18,7 @@ import { openProject, openQuickAdd, toggleFullscreenMode, uiStore } from '@/stor
 import { isActiveProject } from '@/lib/metrics';
 import { cn } from '@/lib/utils';
 import { Logo } from './Logo';
-import { BRIEFING_ITEM, DOCK_BAR_SECTIONS, FOCUS_ITEM, FOOT_ITEMS, groupNav, useNavItems, type NavItem } from './nav';
+import { DOCK_BAR_SECTIONS, EXTRA_ITEMS, FOOT_ITEMS, groupNav, useNavItems, type NavItem } from './nav';
 import { useMinimalisticMode } from '@/lib/minimalMode';
 
 const pill = (on: boolean) =>
@@ -32,7 +32,7 @@ function PagePill({ item }: { item: NavItem }) {
   const route = useRoute();
   const { projects, progress } = useWorkspace();
   const hasSubs = item.name === 'today' || item.name === 'projects';
-  const subActive = item.name === 'today' && (route.name === 'briefing' || route.name === 'focus');
+  const subActive = item.name === 'today' && EXTRA_ITEMS.some((i) => i.name === route.name);
   const on = route.name === item.name || subActive;
   if (!hasSubs)
     return (
@@ -54,7 +54,7 @@ function PagePill({ item }: { item: NavItem }) {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="min-w-[13rem]">
           {item.name === 'today' ? (
-            [BRIEFING_ITEM, FOCUS_ITEM].map((i) => (
+            EXTRA_ITEMS.map((i) => (
               <DropdownMenuItem key={i.name} onSelect={() => navigate(i.name)} className={cn(route.name === i.name && 'bg-accent')}>
                 <i.icon /> <span className="flex-1">{i.label}</span>
                 <span className="text-[0.65rem] text-muted-foreground">{i.shortcut}</span>

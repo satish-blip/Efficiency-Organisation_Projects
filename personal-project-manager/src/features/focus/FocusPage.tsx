@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { format } from 'date-fns';
 import { AlarmClock, ArrowUpRight, Check, Coffee, Flame, Pause, Play, RotateCcw, Shuffle, Timer, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { PinnedWisdom } from '@/components/common/PinnedWisdom';
 import { TaskPicker } from '@/components/common/TaskPicker';
 import { Ring } from '@/components/ui/progress';
 import { DueLabel, PriorityBadge, ProjectDot } from '@/components/common/badges';
@@ -198,17 +199,18 @@ export function FocusPage() {
   return (
     <div className="relative flex h-full flex-col overflow-hidden bg-gradient-to-b from-primary/[0.06] via-background to-background">
       <div className="pointer-events-none absolute -top-40 left-1/2 h-80 w-[60rem] -translate-x-1/2 rounded-full bg-primary/10 blur-3xl" />
-      <header className="relative flex items-center justify-between px-5 py-4 sm:px-8">
-        <div>
+      <header className="relative flex items-center justify-between gap-4 px-5 py-4 sm:px-8">
+        <div className="min-w-0">
           <p className="text-[0.7rem] font-medium uppercase tracking-[0.18em] text-muted-foreground">Focus mode</p>
           <p className="text-lg font-semibold tabular-nums">{format(now, 'EEEE · HH:mm')}</p>
+          <PinnedWisdom place="focus" className="mt-0.5" />
         </div>
         <Button variant="outline" onClick={() => navigate('today')}>
           <X /> Exit <span className="hidden text-muted-foreground sm:inline">Esc</span>
         </Button>
       </header>
 
-      <div className="relative grid min-h-0 flex-1 gap-6 overflow-y-auto px-5 pb-6 sm:px-8 lg:grid-cols-[340px_1fr] lg:overflow-hidden">
+      <div className="relative grid min-h-0 flex-1 gap-6 overflow-y-auto px-5 pb-6 sm:px-8 [&>*]:min-w-0 grid-cols-[minmax(0,1fr)] lg:grid-cols-[340px_minmax(0,1fr)] lg:overflow-hidden">
         <div className="glass order-2 flex flex-col items-center rounded-2xl border p-6 shadow-[var(--shadow-float)] lg:order-1 lg:self-start">
           <div className="mb-4 flex gap-1 rounded-lg bg-muted p-0.5">
             {(['work', 'break', 'longBreak'] as PomodoroPhase[]).map((p) => (

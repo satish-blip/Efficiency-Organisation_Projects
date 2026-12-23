@@ -1,4 +1,4 @@
-# Sundial — System Architecture & Product Specification (`v2.2.2`)
+# Sundial — System Architecture & Product Specification (`v2.4.0`)
 
 > **Complete reproducibility blueprint.** Every data model, IndexedDB table, route, store, algorithm, formula, desktop IPC command, and CI/CD release step required to reproduce Sundial `v2.2.2` from scratch.
 
@@ -20,7 +20,7 @@ Sundial is an offline-first, client-only personal & team work operating system b
 
 ## 2. Tech Stack, Build Targets & Directory Map
 
-### 2.1 Core Dependencies (`personal-project-manager/package.json`, `v2.2.2`)
+### 2.1 Core Dependencies (`personal-project-manager/package.json`, `v2.4.0`)
 - **UI & Build:** React `19.3.1`, TypeScript `7.0.2`, Vite `8.4.2`, Tailwind CSS `4.3.5` (`@tailwindcss/vite`), `lucide-react` `1.91.0`, `framer-motion` `15.0.2`, `cmdk` `1.1.1`, `class-variance-authority`, `clsx`, `tailwind-merge`
 - **Radix Primitives:** `@radix-ui/react-checkbox`, `dialog`, `dropdown-menu`, `popover`, `slot`, `switch`, `tabs`, `tooltip`
 - **Data & Offline:** `dexie` `4.4.7`, `dexie-react-hooks` `4.4.0`, `fake-indexeddb` `6.2.9`, `vite-plugin-pwa` `2.0.0`, `vite-plugin-singlefile` `2.3.4`
@@ -68,7 +68,7 @@ src/
 
 ## 3. Complete Data Model & Persistence Layer
 
-### 3.1 IndexedDB Schema (`src/db/database.ts`, `OrbitDB`, `SCHEMA_VERSION = 3`)
+### 3.1 IndexedDB Schema (`src/db/database.ts`, `OrbitDB`, `SCHEMA_VERSION = 4`)
 Database name: `"orbit"`. Falls back automatically to `fake-indexeddb` in memory hydrated from LocalStorage if `indexedDB` is blocked (`file://` or private mode).
 
 - **v1 tables:**
@@ -89,6 +89,8 @@ Database name: `"orbit"`. Falls back automatically to `fake-indexeddb` in memory
   - `meals`: `id, date` · `activities`: `id, date` · `foods`: `id, name`
 - **v3 tables (additive):**
   - `blobs`: `id, mime, size, createdAt` (out-of-line binary/image storage referenced via `orbit-blob://<id>` with LRU cache in `src/db/blobs.ts`).
+- **v4 tables (additive):**
+  - `externalCalendars`: `id` (imported `.ics` files) · `externalEvents`: `id, calendarId` (their read-only events, never tasks).
 
 ### 3.2 Domain Entities (`src/types/models.ts` & `src/types/team.ts`)
 - **Dates:** Calendar dates stored as local ISO `yyyy-MM-dd`; timestamps as full ISO strings; time slots & reminders as local `yyyy-MM-ddTHH:mm`.
@@ -103,17 +105,30 @@ Database name: `"orbit"`. Falls back automatically to `fake-indexeddb` in memory
 - **`Feedback`:** `id, date, employee_id, reviewer_id, feedback_type, comments, rating, follow_up_actions, follow_up_status, project_id, goal_id?, taskId?`.
 - **`Meeting`:** `id, date, meeting_type, title, project_id, goal_id?, attendee_ids[], notes, decisions, action_items: ActionItem[]`.
 - **`ProjectTeam`:** `accountableId, consulted[], informed[], unitIds?[], client?, members?, milestones?, teamosStatus?`.
-- **`BackupFile`:** `{ app: 'orbit', schemaVersion: 3, exportedAt, projects, tasks, goals, notes, timeEntries, savedViews, blobs?, people?, teamUnits?, reportingLines?, feedback?, meetings?, meals?, activities?, foods? }`.
+- **`BackupFile`:** `{ app: 'orbit', schemaVersion: 4, exportedAt, projects, tasks, goals, notes, timeEntries, savedViews, blobs?, people?, teamUnits?, reportingLines?, feedback?, meetings?, meals?, activities?, foods?, externalCalendars?, externalEvents?, preferences? }`. `preferences` holds `customRoutines, wisdomFavorites, activeRoutine, routineCheckins`. v1–v3 backups have none and leave settings untouched.
+- **`CustomRoutine`:** a `RoutineTemplate` plus `custom: true, sourceName, createdAt, updatedAt`.
+- **`ExternalCalendar` / `ExternalEvent` (`src/types/external.ts`):** name, color, visibility and import time; title, location, wall-clock start with its zone, length, `rrule`, exceptions, `busy`. Descriptions, guests and links in a file are never read.
 
 ### 3.3 Settings Store (`src/store/settings.ts`, key `orbit:settings`)
 Key defaults: `theme: 'system'`, `design: 'classic'`, `layout: 'bento'`, `weekStartsOn: 1`, `density: 'comfortable'`, `dailyHours: 6`, `briefingTime: '08:30'`, `advanced: false`, `teamMode: false`, `wellness: false`, `remoteFonts: !(isDesktop || __STANDALONE__)`, `autoCheckUpdates: true`, `shortcutToasts: true`, `timelineHorizonYears: 2`, `orbitTimeWeight: 50`, `orbitCriticalityWeight: 50`, `orbitDialStyle: 'thermal'`, `orbitLabelMode: 'auto'`.
+
+Added in 2.4.0: `customRoutines: []` (max 50), `wisdomFavorites: []`, `wisdomFormat: 'all'`, `wisdomPin: 'off'`, `wisdomPinId: null`. The Sync Folder keeps its own per-device settings in `orbit:sync` and what it remembers of each record in the Dexie `meta` table (`sync-state`); neither is part of a backup.
+
+### 3.4 Sync Folder (`src/lib/syncFolder.ts`, `merge.ts`, `cryptoBox.ts`)
+Optional, off by default, no account and no network request: Sundial only reads and writes files in a folder the person picked, and their cloud app moves them.
+- **Files:** each device writes only `orbit-sync-<deviceId>.json` and only reads the others', so a cloud app never has a conflict. Backups in the same folder get a `-<deviceId>` suffix.
+- **When:** on start and when the window comes back (at most every 15 s), files whose date and size changed are read. Sample data is never shared.
+- **Smart Merge:** records match by `id`; the later `updatedAt` wins as a whole; ties keep the local one. Records without `updatedAt` (people, meals, time entries…) use the time a device saw them change. Deletions travel only as explicit marks (180 days), and a later edit beats one. The deletions checkbox starts off when more than 10% of records would go.
+- **Safety:** the plan is shown first, planned again when applied, and applied only after a restore point is saved (browser, folder, or `before-sync` on disk). Undo puts back every record.
+- **Encryption:** optional PBKDF2-SHA-256 (600,000 rounds, random salt) and AES-256-GCM with a fresh nonce per file and the header authenticated. Browsers keep a non-extractable key; the desktop app asks once per start. A missing passphrase means nothing is written, never plain text. The passphrase cannot be recovered.
+- **Where:** Chrome and Edge (File System Access API, the backup folder) and the desktop app (Rust `sync_*` commands).
 
 ---
 
 ## 4. Routing, State Stores & Keyboard Shortcut Matrix
 
 ### 4.1 Hash Router (`src/hooks/useRoute.ts`)
-- **16 Routes:** `dashboard`, `today`, `planner`, `briefing`, `projects` (`#/projects/:id`), `tasks`, `calendar`, `timeline`, `goals`, `notes`, `review`, `focus`, `settings`, `help`, `team`, `wellness`.
+- **18 Routes:** `dashboard`, `today`, `routines`, `shutdown`, `planner`, `briefing`, `projects` (`#/projects/:id`), `tasks`, `calendar`, `timeline`, `goals`, `notes`, `review`, `focus`, `settings`, `help`, `team`, `wellness`.
 - **5 Legacy Aliases:** `day → today`, `whiteboard → planner`, `board → tasks?layout=board`, `reports → review?tab=period`, `analytics → review?tab=trends`.
 
 ### 4.2 Observable Stores (`src/store/`)
@@ -133,7 +148,7 @@ Key defaults: `theme: 'system'`, `design: 'classic'`, `layout: 'bento'`, `weekSt
 | `[` | Collapse / expand sidebar | Outside inputs |
 | `F` | Open Focus Mode | Outside inputs |
 | `Shift + D` | Toggle Light / Dark mode | Outside inputs |
-| `G` then `D/Y/B/I/P/T/C/L/O/N/R/F/S/H/M/W` | Navigate to Dashboard / Today / Planner / Briefing / Projects / Tasks / Calendar / Timeline / Goals / Notes / Review / Focus / Settings / Help / Team / Wellness | 1200ms chord window |
+| `G` then `D/Y/U/E/B/I/P/T/C/L/O/N/R/F/S/H/M/W` | Navigate to Dashboard / Today / Routines / Shutdown / Planner / Briefing / Projects / Tasks / Calendar / Timeline / Goals / Notes / Review / Focus / Settings / Help / Team / Wellness | 1200ms chord window |
 
 ---
 
@@ -181,9 +196,18 @@ Node sizes: `goal 220×66`, `project 200×56`, `task 196×46`, `note 192×54`, `
 - **Quick-add tokens:** `@project`, `^goal`, `#tag`, `!critical|!high|!medium|!low`, `~2h|30m`, `+person`, `// notes`, natural dates (`today`, `tomorrow`, `friday`, `next week`), recurrence (`every week`).
 - **Markdown sanitization:** `marked` (GFM) → `DOMPurify.sanitize` with `FORBID_ATTR: ['style']`, `FORBID_TAGS: ['style','form','video','audio','source','picture','object','embed','link','meta']`, `ALLOWED_URI_REGEXP` allowing only `https:`, `mailto:`, `orbit-blob:`, `data:image/(png|jpeg|gif|webp|avif);base64,`, and relative paths. Remote `<img>` tags are replaced with safe text links (`🖼 alt (not loaded)`) so no external tracking pixel ever fires.
 
+### 5.8 Routines (`src/lib/routines.ts`, `customRoutines.ts`)
+A day is a gapless `00:00–24:00` list of blocks. `validateDay()` refuses gaps, overlaps, unnamed blocks and under 7h of sleep, for the everyday schedule and for every weekday that differs. The editor only moves shared boundaries, splits or merges blocks. `getRoutineById(id, custom)` is the one lookup, so Today, Calendar, Focus and Briefing treat custom routines like the built-in ten. Routines from a file go through `sanitizeCustomRoutine()`.
+
+### 5.9 iCalendar (`src/lib/ics.ts`, `icsExport.ts`, `externalCalendars.ts`)
+RFC 5545 in plain TypeScript. Import keeps wall clock plus zone (IANA, Windows and fixed-offset names), so a 09:00 meeting stays at 09:00 across a clock change. Recurrence (`DAILY` to `YEARLY` with `INTERVAL, COUNT, UNTIL, BYDAY, BYMONTHDAY, BYMONTH, BYSETPOS, WKST`), `EXDATE`, `RDATE` and moved occurrences are expanded only for the days on screen. Limits: 10 MB, 20,000 events. Unsupported rules are reported, not guessed. Busy events count when Sundial looks for a free slot.
+
+### 5.10 Executive Brief (`src/lib/executiveBrief.ts`)
+One pass over projects, tasks and time entries, with capped lists. RAG comes from `portfolioHealth.ts`. "Upcoming" is always the next 14 days. Personal projects and tasks without a project are left out unless included. Team load needs Team mode: estimated hours due in 7 days against `weeklyCapacityHours`.
+
 ---
 
-## 6. Screen-by-Screen Summary (All 16 Routes)
+## 6. Screen-by-Screen Summary (All 18 Routes)
 
 1. **Home (`dashboard`):** Renders Classic, Bento, Orbits, or Dock home + `QuickCaptureBar` + Morning Briefing entry.
 2. **Today (`today`):** Hour-by-hour timeblocking, drag/reorder tasks, 1-click Rollover of unfinished tasks, Today's meetings, `My work | My team` scope, Focus Mode launch.
@@ -193,14 +217,16 @@ Node sizes: `goal 220×66`, `project 200×56`, `task 196×46`, `note 192×54`, `
 6. **Projects (`projects` & `projects/:id`):** Grid/List view, templates, Copy Project, repeating projects; Detail page with Board, Table, Timeline, Notes, and Accountability (RACI) tabs.
 7. **Goals (`goals`):** Reorderable goal cards with progress rings (partial `%` roll-up), inline quick edit, linked projects & direct tasks, linked notes.
 8. **Notes (`notes`):** Collapsible search/list pane, `NativeSelect` type filter, multi-link `LinkPicker` chips, `MarkdownEditor` (Write/Split/Preview, 200-step undo/redo, colors/highlights, images + lightbox, `[[` & `@` autocomplete, templates, `Promote tasks`), Mind Map toggle.
-9. **Calendar (`calendar`):** FullCalendar Month/Week/Day/Agenda with drag-to-reschedule/resize and Today timeblocks.
+9. **Calendar (`calendar`):** FullCalendar Month/Week/Day/Agenda with drag-to-reschedule/resize Today timeblocks, the routine overlay, read-only imported calendars, and `.ics` import/export.
 10. **Timeline (`timeline`):** Gantt chart with Day→Year zoom, configurable 2+ year horizon, ongoing goals full range, empty goals shown, dependencies, critical path (Advanced), legend, fullscreen.
-11. **Review (`review`):** Unified executive hub: Period Review (weekly/monthly/quarterly + Markdown/Print), **Portfolio Health RAG**, Trends (Chart.js burndown, velocity, distribution), and People & Team tab.
-12. **Focus (`focus`):** Full-screen Pomodoro timer, active task, next 4 tasks, overdue count.
+11. **Review (`review`):** Unified executive hub: Period Review (weekly/monthly/quarterly + Markdown/Print), **Portfolio Health RAG**, Trends (Chart.js burndown, velocity, distribution), People & Team tab, and the one-page **Executive Brief** (Markdown, print or PDF).
+12. **Focus (`focus`):** Full-screen Pomodoro timer, optional pinned quote, active task, next 4 tasks, overdue count.
 13. **Team (`team`):** Org Chart, Flowchart (pan/zoom, fold, dotted-line managers), People & Units, Feedback, Meetings, Team & Person Reports (CSV/Print, 1-click `Start 1:1 Note`), Team OS import/export.
 14. **Wellness (`wellness`):** Optional private meal (~200 foods, North Indian first) & activity tracker (WHO 150 min/week).
 15. **Settings (`settings`):** Profile, Appearance (4 layouts, 13 design themes, Light/Dark/System, Minimalistic Mode, `remoteFonts`, `shortcutToasts`), Planning (`dailyHours`, `timelineHorizonYears`, Orbit weights/style/labels, Advanced planning), Team & Wellness toggles, Data & Backups (JSON/CSV, Folder backup, Native backups, Restore points, Start fresh), Desktop Updates.
 16. **Help! (`help`):** Illustrated guide with SVG micro-animations and Personal / Professional example switcher.
+17. **Routines (`routines`):** 10 built-in routines plus the person's own: duplicate and edit, start from scratch, change single weekdays, delete with Undo.
+18. **Evening Shutdown (`shutdown`):** 4 steps: what got done, roll over or unschedule, a two-line note saved as a Personal note tagged `#daily-review` and linked to the day's projects, and tomorrow's first anchor with 3 priorities.
 
 ---
 
@@ -213,12 +239,12 @@ Node sizes: `goal 220×66`, `project 200×56`, `task 196×46`, `note 192×54`, `
 - **Updater:** Minisign public key verified against `https://github.com/satish-blip/Efficiency-Organisation_Projects/releases/latest/download/latest.json`.
 
 ### 7.2 Rust IPC Commands (`desktop/src-tauri/src/lib.rs` & `reminders.rs`)
-1. `save_backup` *(async)* — validates `{"app":"orbit"}`, atomic write (`0600` on Unix), prunes to 30 daily / 20 pre-update.
+1. `save_backup` *(async)* — validates `{"app":"orbit"}`, atomic write (`0600` on Unix), prunes to 30 daily / 20 pre-update / 10 before a merge.
 2. `list_backups` *(async)* — lists daily & pre-update `.json` backups.
 3. `read_backup` *(async)* — reads validated backup file.
 4. `clear_backups` *(async)* — clears disk backups & `reminders-shown.json`.
 5. `open_backup_folder` — opens `Backups/` in Finder / Explorer.
-6. `save_download` *(async)* — allowlisted `.json`, `.csv`, `.md`, `.txt` export to `~/Downloads`.
+6. `save_download` *(async)* — allowlisted `.json`, `.csv`, `.md`, `.txt`, `.ics` export to `~/Downloads`.
 7. `open_release_page` — opens strictly validated GitHub Releases URL.
 8. `check_app_update` *(async)* — 15s timeout, caches `PendingUpdate` in memory so Install skips re-fetching manifest.
 9. `get_update_progress` — returns live download bytes, total, speed, and phase.
@@ -226,6 +252,7 @@ Node sizes: `goal 220×66`, `project 200×56`, `task 196×46`, `note 192×54`, `
 11. `install_app_update` *(async)* — downloads signed update with live progress & cancellation, installs in place, restarts.
 12. `check_legacy_app` / `remove_legacy_app` — detects & cleans up legacy `Sundials and Sticks.app` / `SS.app` on macOS.
 13. `schedule_reminders` / `notify_now` — 10s background reminder polling thread & native OS notifications.
+14. `sync_choose_folder` / `sync_folder` / `sync_forget_folder` / `sync_list` / `sync_read` / `sync_write` — the Sync Folder. The folder comes only from the native picker, never from the page, and only `orbit-sync-*.json` names are accepted.
 - **macOS Fullscreen-Safe Close:** Uses `HIDE_GEN` + `app.hide()` (exiting fullscreen cleanly before hiding) so closing the window never leaves a black screen on macOS.
 
 ### 7.3 CI/CD Release Pipeline (`.github/workflows/orbit-mac-app.yml`)

@@ -193,6 +193,9 @@ as on the Tasks page. The Done column shows the 12 most recent and can show the 
 - In week and day views, My day blocks appear at their times. Drag or resize them to replan.
   Dropping a task onto a time plans it on My day for that time.
 - Click a day or a time to add a task there.
+- **Import / export**: drop an `.ics` file from Outlook, Google Calendar or Apple Calendar to see your
+  meetings on Calendar and Today. They are read-only and never become tasks. Export saves your time
+  blocks, milestones and deadlines (and your routine, if you like) as an `.ics` file.
 
 Charts in Analytics and Reports are read-only summaries, so they have no drag editing.
 
@@ -270,6 +273,25 @@ running for reminders through the day.
 With notifications on, the briefing also arrives as a notification each morning at the time set
 under **Morning briefing** in Settings (8:30 by default). Clicking it opens the Briefing.
 
+## Evening shutdown
+
+**Shutdown** (`G` `E`, or the button on Today and Briefing) closes the day in four short steps: see
+what got done, move unfinished tasks to tomorrow or back to the tray, write two lines, and look at how
+tomorrow starts. The two lines are saved as a personal note tagged `#daily-review`, linked to the
+projects you worked on.
+
+## Your own routines
+
+On **Routines** (`G` `U`), **Duplicate & edit** copies a built-in routine and **New routine** starts from
+an empty day. Moving a time also moves the block beside it, so the day always adds up to 24 hours. Pick
+a weekday to make that day different. Sundial saves a routine once it has at least 7 hours of sleep.
+
+## Executive Brief
+
+**Review → Executive Brief** makes a one-page summary: project health, completed milestones, the next
+14 days, top risks and, in Team mode, team load. Copy it as Markdown for Slack or email, or print it or
+save it as a PDF. Personal projects are left out unless you include them.
+
 ## Notes on projects and tasks
 
 In a note, pick a **Project** and optionally a **Task** to link it; the note type follows. In a
@@ -303,3 +325,20 @@ folder; there SS reminds you once a week to download a JSON backup.
 SS writes a snapshot to LocalStorage a few seconds after every change, plus an hourly restore
 point (five kept). Use **Settings → Data & backups** to export JSON/CSV, import, restore a
 snapshot, or make storage persistent so the browser does not evict it.
+
+## Sync between devices
+
+**Settings → Data & backups → Sync between devices** keeps computers in step through a folder they share
+in iCloud Drive, Google Drive, OneDrive or Dropbox. There is no account and it is off until you set it up.
+
+1. Pick the folder on the first computer, and the same folder on the second.
+2. When Sundial opens, or you come back to it, it looks for newer changes and shows them.
+3. Press **Smart Merge**. For each record, the version changed last wins. A restore point is saved first,
+   and **Undo** puts everything back.
+
+Records deleted on the other device are listed, and you can untick them to keep yours. Turn on **Encrypt
+with a passphrase** so the cloud service cannot read the files; use the same passphrase on every device.
+It is never stored, so it cannot be recovered. Backups saved before you turned encryption on stay
+readable until they are replaced or you delete them. To change the passphrase, turn encryption off on
+every device first. The Mac and Windows apps ask for it once each time they start. Sync works in Chrome,
+Edge and the desktop apps.

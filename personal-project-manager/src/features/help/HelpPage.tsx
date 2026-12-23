@@ -1,30 +1,5 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
-import {
-  ArrowDown,
-  ArrowRight,
-  Calendar,
-  Check,
-  CheckSquare,
-  ChevronDown,
-  Copy,
-  Crosshair,
-  FileText,
-  FolderKanban,
-  GanttChartSquare,
-  GripVertical,
-  Home,
-  Keyboard,
-  LifeBuoy,
-  LineChart,
-  MousePointerClick,
-  Newspaper,
-  NotebookPen,
-  PartyPopper,
-  Settings,
-  Sun,
-  Target,
-  Trash2,
-} from 'lucide-react';
+import { ArrowDown, ArrowRight, Calendar, Check, CheckSquare, ChevronDown, Copy, Crosshair, FileText, FolderKanban, GanttChartSquare, GripVertical, Home, Keyboard, LifeBuoy, LineChart, MousePointerClick, Newspaper, NotebookPen, PartyPopper, Settings, Sun, Target, Trash2, MoonStar, Repeat } from 'lucide-react';
 import { navigate, type RouteName } from '@/hooks/useRoute';
 import { openGoal, openProject, openQuickAdd } from '@/store/ui';
 import { cn } from '@/lib/utils';
@@ -641,7 +616,7 @@ function GoodDay() {
     { time: 'Morning', icon: <Newspaper className="size-4" />, title: 'Read the briefing', text: 'What is due, what is late and a suggested plan.', go: 'briefing', tone: 'text-amber-500 bg-amber-500/10' },
     { time: 'Morning', icon: <Sun className="size-4" />, title: 'Plan today', text: 'Pick 3 to 5 tasks. Fewer is better.', go: 'today', tone: 'text-orange-500 bg-orange-500/10' },
     { time: 'Daytime', icon: <Crosshair className="size-4" />, title: 'Focus mode', text: 'One task, one timer, nothing else on screen.', go: 'focus', tone: 'text-primary bg-primary/10' },
-    { time: 'Evening', icon: <Check className="size-4" />, title: 'Tick off and tidy', text: 'Mark tasks done. Move the rest to tomorrow.', go: 'tasks', tone: 'text-emerald-500 bg-emerald-500/10' },
+    { time: 'Evening', icon: <MoonStar className="size-4" />, title: 'Evening shutdown', text: 'See what got done, move the rest to tomorrow, write two lines.', go: 'shutdown', tone: 'text-emerald-500 bg-emerald-500/10' },
     { time: 'Weekly', icon: <LineChart className="size-4" />, title: 'Review', text: 'See what you finished and what slipped.', go: 'review', tone: 'text-violet-500 bg-violet-500/10' },
   ];
   return (
@@ -754,7 +729,9 @@ const PAGES: { name: RouteName; label: string; icon: ReactNode; q: string; key: 
   { name: 'projects', label: 'Projects', icon: <FolderKanban />, q: 'How is each project going?', key: 'G P' },
   { name: 'goals', label: 'Goals', icon: <Target />, q: 'Am I moving towards what matters?', key: 'G O' },
   { name: 'notes', label: 'Notes', icon: <NotebookPen />, q: 'Where did I write that down?', key: 'G N' },
-  { name: 'calendar', label: 'Calendar', icon: <Calendar />, q: 'What is due on which day?', key: 'G C' },
+  { name: 'calendar', label: 'Calendar', icon: <Calendar />, q: 'What is due, and which meetings do I have?', key: 'G C' },
+  { name: 'routines', label: 'Routines', icon: <Repeat />, q: 'What shape should my day have?', key: 'G U' },
+  { name: 'shutdown', label: 'Shutdown', icon: <MoonStar />, q: 'How do I close the day calmly?', key: 'G E' },
   { name: 'timeline', label: 'Timeline', icon: <GanttChartSquare />, q: 'How do my projects line up over weeks?', key: 'G L' },
   { name: 'review', label: 'Review', icon: <LineChart />, q: 'What did I get done, and what slipped?', key: 'G R' },
   { name: 'settings', label: 'Settings', icon: <Settings />, q: 'Theme, backups, reminders and more.', key: 'G S' },
@@ -813,6 +790,22 @@ const faqFor = (ex: Examples): { q: string; a: ReactNode }[] => [
   {
     q: 'Where are my backups and restore points?',
     a: 'All in one place: Settings → Data & backups. The list there shows every restore point, from this browser and from your backup folder, for the planner, Team mode, Wellness and Team OS on this device. With a backup folder set, restore points are saved there too, so they survive a cleared browser.',
+  },
+  {
+    q: 'Can I use Sundial on two computers?',
+    a: 'Yes, without an account. In Settings → Data & backups → Sync between devices, pick a folder in iCloud Drive, Google Drive or OneDrive, and pick the same folder on the other computer. Each time you open Sundial it looks for newer changes, shows you what they are, and merges them when you press Smart Merge. The version changed last wins, a restore point is saved first, and you can undo. Add a passphrase if you want the files encrypted. It works in Chrome, Edge and the Mac and Windows apps.',
+  },
+  {
+    q: 'Can I see my work meetings in Sundial?',
+    a: 'Yes. Export a calendar file (.ics) from Outlook, Google Calendar or Apple Calendar and drop it on Calendar or Today. Meetings show as read-only and never become tasks. The same button, Import / export, saves your time blocks and deadlines as a file for your other calendar. Import a new file to refresh it.',
+  },
+  {
+    q: 'Can I make my own daily routine?',
+    a: 'Yes. On Routines, press Duplicate & edit on any routine, or New routine to start empty. Move a time and the block next to it follows, so the day always adds up to 24 hours. Sundial asks for at least 7 hours of sleep before it saves. Press Use this routine to see it on Today and Calendar.',
+  },
+  {
+    q: 'How do I send a one-page update?',
+    a: 'On Review, press Executive Brief. It puts project health, milestones and risks on one page. Copy it into a message, or print it or save it as a PDF. Personal projects are left out unless you include them.',
   },
   {
     q: 'Can a task belong to a goal without a project?',

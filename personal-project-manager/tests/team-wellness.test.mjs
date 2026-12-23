@@ -41,6 +41,8 @@ const browser = await chromium.launch();
 const page = await (await browser.newContext({ viewport: { width: 1360, height: 900 } })).newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
+// The welcome quote opens over the page on every start; these tests are about what is behind it.
+await page.addInitScript(() => { if (!localStorage.getItem('orbit:settings')) localStorage.setItem('orbit:settings', JSON.stringify({ welcomeQuote: false })); });
 // Team OS loads SheetJS from a CDN; the tests do not need it.
 await page.route('**/cdn.sheetjs.com/**', (r) => r.abort());
 
@@ -137,7 +139,7 @@ try {
   await seen(page.getByRole('button', { name: 'Amusing Ourselves to Death' }), 'the goal lists its own tasks');
   // A goal can be ongoing (no end date): its tasks that only had its date become undated.
   await page.locator(`#goal-${goal.id}`).getByRole('button', { name: 'Edit goal' }).click();
-  await page.getByRole('tab', { name: 'Ongoing', exact: true }).click();
+  await page.getByRole('dialog').getByRole('tab', { name: 'Ongoing', exact: true }).click();
   await page.keyboard.press('Escape');
   await page.waitForTimeout(400);
   const g2 = (await idb(page, 'goals')).find((g) => g.id === goal.id);
@@ -163,18 +165,22 @@ try {
   check((await idb(page, 'tasks')).find((t) => t.title === 'Thinking, Fast and Slow')?.goalId === goal.id, 'the Add task row under a goal adds the task to that goal');
   await page.keyboard.press('Escape');
 
-  // Notes: one picker for project, goal or task; a goal opens to show its tasks.
+  // Notes: one picker connects any number of projects, goals and tasks (since 2.0.0).
   await page.goto(`${ORBIT}#/notes`);
   await page.getByRole('button', { name: 'New note' }).first().click();
-  await page.getByRole('button', { name: /^Linked to:/ }).click();
-  await page.getByRole('button', { name: `Show tasks in Goal · ${goal.title}` }).click();
-  await page.getByRole('listbox').getByRole('button', { name: 'Thinking, Fast and Slow' }).click();
+  const connect = page.getByRole('button', { name: /^Connect note to/ });
+  const find = page.getByPlaceholder(/^Connect project, goal/);
+  await connect.click();
+  await find.fill('Thinking, Fast');
+  await page.getByRole('button', { name: /^Thinking, Fast and Slow/ }).last().click();
   await page.waitForTimeout(900);
   let note = (await idb(page, 'notes')).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
   const thinking = (await idb(page, 'tasks')).find((t) => t.title === 'Thinking, Fast and Slow');
-  check(note.taskId === thinking.id && note.goalId === goal.id && note.type === 'task', 'a note links to a goal\'s task from the grouped picker');
-  await page.getByRole('button', { name: /^Linked to:/ }).click();
-  await page.getByRole('listbox').getByRole('button', { name: new RegExp(`^Goal · ${goal.title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) }).click();
+  check(note.taskId === thinking.id && note.type === 'task', 'a note links to a goal\'s task from the picker');
+  await find.fill(goal.title);
+  await page.getByRole('button', { name: goal.title }).last().click();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Unlink Thinking, Fast and Slow' }).click();
   await page.waitForTimeout(900);
   note = (await idb(page, 'notes')).find((n) => n.id === note.id);
   check(note.type === 'goal' && note.goalId === goal.id && !note.taskId, 'a note can be about a goal');

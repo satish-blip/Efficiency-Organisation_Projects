@@ -1,4 +1,4 @@
-# Sundial — Design System & Visual Style Guide (`v2.2.2`)
+# Sundial — Design System & Visual Style Guide (`v2.4.0`)
 
 > **Authoritative visual & interaction specification.** Consult this document before every UI, CSS, layout, or component change in `personal-project-manager/`. Together with [`ARCHITECTURE_AND_PRODUCT_SPEC.md`](ARCHITECTURE_AND_PRODUCT_SPEC.md) and [`ENGINEERING_RULES_AND_CHECKLIST.md`](ENGINEERING_RULES_AND_CHECKLIST.md), it defines every design choice needed to reproduce or extend Sundial cleanly.
 
@@ -214,3 +214,30 @@ Any layout works with any design theme. Minimalistic Mode always forces `classic
 
 ### 5.7 Toasts & Shortcut Confirmation (`Toaster.tsx`)
 - Bottom-right toast notifications confirm every applied keyboard shortcut (`shortcutToasts` setting, default `true`, `2400ms` duration). Users can disable shortcut toasts in **Settings → Appearance**.
+
+### 5.8 Routines & Routine Editor (`RoutinesPage.tsx`, `RoutineEditor.tsx`)
+- Built-in and custom routines use the same 8 categories, fixed Okabe-Ito hexes and icons (`ROUTINE_CATEGORIES`). There is no color picker: colors carry meaning.
+- Evidence labels are `D / A / R`; anything the person edits or writes becomes `Y` (**Yours**), so no edit ever carries a historical claim.
+- Times are picked from lists in five-minute steps, never typed. A time is one line shared by two blocks, so the day cannot get a gap. Under 7h of sleep shows a plain warning and disables **Save routine**.
+
+### 5.9 Read-Only Calendar Events
+- Imported events are neutral surfaces with a **dashed** border and the calendar's color as a thin left edge. They must never look like a task: no checkbox, no drag handle, no priority dot. Events are opaque so routine bands do not show through their text.
+- All-day events are one row of chips above the Today grid.
+
+### 5.10 Daily Wisdom Pop-Up & Quiet Pin (`WelcomeQuoteDialog.tsx`, `PinnedWisdom.tsx`)
+- Heart button (`aria-pressed`), **Daily wisdom | Saved favorites** switch, and a `<NativeSelect>` format filter. The main button stays **Let's go!!!**.
+- The pin is one line of small muted italic text, cut off with an ellipsis, in the Today header or Focus mode. Off by default; never shown in Minimalistic Mode or in print.
+
+### 5.11 Evening Shutdown (`#/shutdown`)
+- Four steps in one card, one filled button (**Next**, then **Close the day**), any step reachable at any time. No scores or streaks, and an empty day is worded kindly. Roll-over always offers Undo.
+
+### 5.12 Executive Brief & Print Sheets (`ExecutiveBriefDialog.tsx`)
+- The brief is paper: fixed light colors in every theme. RAG status always pairs a **shape and a word** with its color (circle On track, triangle At risk, square Off track). Lists are capped (`BRIEF_LIMITS`) so it fits one A4 page.
+- For any page made for paper, render it into a `.print-sheet` portal and set `data-print-sheet` on `<html>` while its dialog is open; everything else is hidden in print.
+
+### 5.13 Sync Folder Review (`SyncDialog.tsx`)
+- Nothing merges before the person has seen it. Each record gets a pill with a word (**New / Changed / Deleted**), its title, and what changed ("Due: 21 Feb → 5 Jan").
+- One filled button (**Smart Merge**), a quiet **Not now**, and a checkbox for deletions. A toast with **Undo** follows every merge.
+
+### 5.14 Full-Screen Immersion & Page Actions
+- `PageHeader` keeps its buttons clear of the floating Plan / Notes / Exit pill. Pages with their own header must do the same.

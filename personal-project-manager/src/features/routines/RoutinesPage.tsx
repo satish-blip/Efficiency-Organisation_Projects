@@ -5,14 +5,17 @@ import {
   CalendarClock,
   Check,
   Clock,
+  Copy,
   Flame,
   Footprints,
   Info,
   Moon,
   PenLine,
+  Pencil,
   Plus,
   Sparkles,
   Sun,
+  Trash2,
   Users,
   Utensils,
   X,
@@ -25,24 +28,29 @@ import { Switch } from '@/components/ui/checkbox';
 import { NativeSelect } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/tabs';
 import { navigate } from '@/hooks/useRoute';
-import { updateSettings, useSettings } from '@/store/settings';
+import { getSettings, updateSettings, useSettings } from '@/store/settings';
 import { openQuickAdd } from '@/store/ui';
 import { toast } from '@/store/toast';
 import { atOf } from '@/lib/dayPlan';
-import { cn, toISODate } from '@/lib/utils';
+import { cn, nowISO, toISODate, uid } from '@/lib/utils';
+import { blankRoutine, duplicateRoutine, MAX_CUSTOM_ROUTINES } from '@/lib/customRoutines';
 import {
   BASIS_META,
   fmtMin,
+  getRoutineById,
+  isCustomRoutine,
   resolveRoutineDay,
   ROUTINE_CATEGORIES,
   ROUTINES,
   routineWeekInfo,
   type ActiveRoutineConfig,
+  type CustomRoutine,
   type RoutineBasis,
   type RoutineCategory,
   type RoutineGenre,
   type RoutineTemplate,
 } from '@/lib/routines';
+import { RoutineEditor } from './RoutineEditor';
 
 export const ROUTINE_CATEGORY_ICONS: Record<RoutineCategory, LucideIcon> = {
   sleep: Moon,
@@ -56,7 +64,7 @@ export const ROUTINE_CATEGORY_ICONS: Record<RoutineCategory, LucideIcon> = {
 };
 
 const WEEKDAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
-const GENRES: ('All' | RoutineGenre)[] = ['All', 'Creative', 'Scholarly', 'Monastic', 'Expedition', 'Athletic'];
+const GENRES: ('All' | RoutineGenre)[] = ['All', 'Custom', 'Creative', 'Scholarly', 'Monastic', 'Expedition', 'Athletic'];
 
 /** Build wake-time options from 04:00 to 10:00 in 15-minute steps. */
 const WAKE_OPTIONS = Array.from({ length: 25 }, (_, i) => 4 * 60 + i * 15);
@@ -90,6 +98,7 @@ function BasisPill({ basis }: { basis: RoutineBasis }) {
         'inline-flex shrink-0 items-center rounded px-1.5 py-0.5 text-[0.64rem] font-semibold uppercase tracking-wide',
         basis === 'documented' && 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
         basis === 'adapted' && 'bg-amber-500/15 text-amber-800 dark:text-amber-300',
+        basis === 'custom' && 'bg-primary/10 text-primary',
         basis === 'reconstructed' && 'bg-zinc-500/15 text-zinc-700 dark:text-zinc-300',
       )}
     >
@@ -100,22 +109,22 @@ function BasisPill({ basis }: { basis: RoutineBasis }) {
 
 export default function RoutinesPage() {
   const activeRoutine = useSettings((s) => s.activeRoutine);
+  const customRoutines = useSettings((s) => s.customRoutines);
+  const [editing, setEditing] = useState<{ routine: CustomRoutine; isNew: boolean } | null>(null);
   const [genre, setGenre] = useState<'All' | RoutineGenre>('All');
   const [selectedId, setSelectedId] = useState<string>(() => activeRoutine?.routineId ?? ROUTINES[3].id);
   const [tab, setTab] = useState<'day' | 'week' | 'month'>('day');
 
-  const filtered = useMemo(
-    () => (genre === 'All' ? ROUTINES : ROUTINES.filter((r) => r.genre === genre)),
-    [genre],
-  );
-  const selected: RoutineTemplate = useMemo(
-    () => ROUTINES.find((r) => r.id === selectedId) ?? ROUTINES[0],
-    [selectedId],
-  );
+  const filtered = useMemo(() => {
+    const all: RoutineTemplate[] = [...customRoutines, ...ROUTINES];
+    return genre === 'All' ? all : all.filter((r) => r.genre === genre);
+  }, [genre, customRoutines]);
+  const selected: RoutineTemplate = useMemo(() => getRoutineById(selectedId, customRoutines) ?? ROUTINES[0], [selectedId, customRoutines]);
+  const custom = isCustomRoutine(selected) ? selected : null;
 
   const isSelectedActive = activeRoutine?.routineId === selected.id;
   const [draftWake, setDraftWake] = useState<number>(selected.defaultWakeMinutes);
-  const [draftMode, setDraftMode] = useState<'anchors' | 'full'>('anchors');
+  const [draftMode, setDraftMode] = useState<'anchors' | 'full'>(custom ? 'full' : 'anchors');
   const [draftWeek, setDraftWeek] = useState<1 | 2 | 3 | 4>(1);
 
   const selectRoutine = (r: RoutineTemplate) => {
@@ -126,7 +135,8 @@ export default function RoutinesPage() {
       setDraftWeek(activeRoutine.weekNumber);
     } else {
       setDraftWake(r.defaultWakeMinutes);
-      setDraftMode('anchors');
+      // Your own routine starts with the whole day you wrote; a historical one is phased in.
+      setDraftMode(isCustomRoutine(r) ? 'full' : 'anchors');
       setDraftWeek(1);
     }
   };
@@ -172,6 +182,54 @@ export default function RoutinesPage() {
     toast('Routine turned off', { description: 'Your tasks and schedule are untouched.' });
   };
 
+  const startNew = (from?: RoutineTemplate) => {
+    if (customRoutines.length >= MAX_CUSTOM_ROUTINES) {
+      toast(`You have ${MAX_CUSTOM_ROUTINES} routines of your own`, { description: 'Delete one you no longer use first.', tone: 'error' });
+      return;
+    }
+    const id = `custom-${uid()}`;
+    const taken = [...ROUTINES, ...customRoutines].map((r) => r.name);
+    setEditing({ routine: from ? duplicateRoutine(from, id, nowISO(), taken) : blankRoutine(id, nowISO()), isNew: true });
+  };
+
+  const saveRoutine = (r: CustomRoutine) => {
+    const before = customRoutines.find((x) => x.id === r.id);
+    const active = getSettings().activeRoutine;
+    updateSettings({
+      customRoutines: before ? customRoutines.map((x) => (x.id === r.id ? r : x)) : [r, ...customRoutines],
+      // The chosen wake shift is kept relative to the edited times; switched-off blocks may no longer exist.
+      ...(before && active?.routineId === r.id
+        ? { activeRoutine: { ...active, wakeMinutes: (((active.wakeMinutes + r.defaultWakeMinutes - before.defaultWakeMinutes) % 1440) + 1440) % 1440, disabledBlockIds: [] } }
+        : {}),
+    });
+    setEditing(null);
+    if (genre !== 'All' && genre !== 'Custom') setGenre('All');
+    if (active?.routineId !== r.id) selectRoutine(r);
+    toast(`Saved ${r.name}`, { description: before ? undefined : 'Choose Use this routine to see it on Today.', tone: 'success' });
+  };
+
+  const deleteRoutine = (r: CustomRoutine) => {
+    const { activeRoutine: active, customRoutines: list } = getSettings();
+    const at = list.findIndex((x) => x.id === r.id);
+    const wasActive = active?.routineId === r.id;
+    updateSettings({ customRoutines: list.filter((x) => x.id !== r.id), ...(wasActive ? { activeRoutine: null } : {}) });
+    selectRoutine(ROUTINES[0]);
+    toast(`Deleted ${r.name}`, {
+      duration: 8000,
+      action: {
+        label: 'Undo',
+        onClick: () => {
+          const now = getSettings();
+          if (now.customRoutines.some((x) => x.id === r.id)) return;
+          const back = [...now.customRoutines];
+          back.splice(at, 0, r);
+          updateSettings({ customRoutines: back, ...(wasActive && !now.activeRoutine ? { activeRoutine: active } : {}) });
+          setSelectedId(r.id);
+        },
+      },
+    });
+  };
+
   const patchActive = (patch: Partial<ActiveRoutineConfig>) => {
     if (isSelectedActive) {
       updateSettings({ activeRoutine: { ...activeRoutine, ...patch } });
@@ -191,13 +249,16 @@ export default function RoutinesPage() {
   };
 
   const todayISO = toISODate(today);
+  const yoursHours = custom ? Math.round(custom.baseDay.reduce((n, x) => (x.basis === 'custom' ? n + x.endMin - x.startMin : n), 0) / 6) / 10 : 0;
+  // The routine's own wake time (04:55, or anything in a custom routine) is always in the list.
+  const wakeOptions = [...new Set([...WAKE_OPTIONS, selected.defaultWakeMinutes, effectiveConfig.wakeMinutes])].sort((a, b) => a - b);
 
   return (
     <div className="space-y-4">
       <PageHeader
         icon={<CalendarClock />}
         title="Routines"
-        description="Ten pre-approved 24-hour routines with honest evidence labels, fixed color-blind-safe categories, and seamless Today integration."
+        description="Ten ready-made 24-hour routines, plus your own. Copy one and change it, or start from scratch."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {activeRoutine && (
@@ -205,24 +266,35 @@ export default function RoutinesPage() {
                 <Sun className="size-3.5" /> Open in Today
               </Button>
             )}
+            <Button variant="outline" size="sm" onClick={() => startNew()}>
+              <Plus className="size-3.5" /> New routine
+            </Button>
           </div>
         }
       />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
-        {/* Left: 10 Routines Gallery */}
+        {/* Left: Gallery: your own first, then the ten built-in ones */}
         <Card className="flex flex-col overflow-hidden">
           <div className="flex items-center justify-between gap-2 border-b p-3">
-            <span className="text-xs font-semibold">10 Pre-approved routines</span>
+            <span className="text-xs font-semibold">{customRoutines.length ? `${customRoutines.length} of yours, 10 built in` : '10 built-in routines'}</span>
             <NativeSelect
               value={genre}
               onChange={(v) => setGenre(v as 'All' | RoutineGenre)}
               aria-label="Filter routines by category"
               className="h-7 w-32 text-xs"
-              options={GENRES.map((g) => ({ value: g, label: g === 'All' ? 'All types' : g }))}
+              options={GENRES.map((g) => ({ value: g, label: g === 'All' ? 'All types' : g === 'Custom' ? 'Yours' : g }))}
             />
           </div>
           <div className="max-h-[70vh] space-y-1.5 overflow-y-auto p-2 lg:max-h-[calc(100vh-195px)]">
+            {filtered.length === 0 && (
+              <div className="space-y-2 px-2 py-6 text-center text-xs text-muted-foreground">
+                <p>You have no routines of your own yet.</p>
+                <Button variant="outline" size="sm" onClick={() => startNew()}>
+                  <Plus className="size-3.5" /> New routine
+                </Button>
+              </div>
+            )}
             {filtered.map((r) => {
               const isSel = r.id === selected.id;
               const isAct = activeRoutine?.routineId === r.id;
@@ -303,6 +375,19 @@ export default function RoutinesPage() {
                     <Check className="size-3.5" /> Use this routine
                   </Button>
                 )}
+                {custom && (
+                  <Button variant="outline" size="sm" onClick={() => setEditing({ routine: custom, isNew: false })}>
+                    <Pencil className="size-3.5" /> Edit
+                  </Button>
+                )}
+                <Button variant="outline" size="sm" onClick={() => startNew(selected)}>
+                  <Copy className="size-3.5" /> {custom ? 'Duplicate' : 'Duplicate & edit'}
+                </Button>
+                {custom && (
+                  <Button variant="ghost" size="icon-sm" onClick={() => deleteRoutine(custom)} aria-label={`Delete ${custom.name}`} title="Delete this routine">
+                    <Trash2 />
+                  </Button>
+                )}
               </div>
             </div>
 
@@ -316,7 +401,7 @@ export default function RoutinesPage() {
                   value={String(effectiveConfig.wakeMinutes)}
                   onChange={(v) => patchActive({ wakeMinutes: Number(v) })}
                   className="h-8 w-full text-xs"
-                  options={WAKE_OPTIONS.map((m) => ({
+                  options={wakeOptions.map((m) => ({
                     value: String(m),
                     label: `${fmtMin(m)}${m === selected.defaultWakeMinutes ? ' (template default)' : ''}`,
                   }))}
@@ -412,11 +497,11 @@ export default function RoutinesPage() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-medium">Evidence & adaptation</span>
                 <span className="tabular-nums text-[0.7rem] text-muted-foreground">
-                  Documented {selected.darHours.d}h · Adapted {selected.darHours.a}h · Reconstructed {selected.darHours.r}h
+                  Documented {selected.darHours.d}h · Adapted {selected.darHours.a}h · Reconstructed {selected.darHours.r}h{yoursHours > 0 && ` · Yours ${yoursHours}h`}
                 </span>
               </div>
               <p className="text-muted-foreground">{selected.evidenceSummary}</p>
-              <p className="text-muted-foreground">{selected.adaptedNote}</p>
+              {selected.adaptedNote && <p className="text-muted-foreground">{selected.adaptedNote}</p>}
             </div>
           </Card>
 
@@ -594,6 +679,7 @@ export default function RoutinesPage() {
           </Card>
         </div>
       </div>
+      {editing && <RoutineEditor key={editing.routine.id} routine={editing.routine} isNew={editing.isNew} onSave={saveRoutine} onClose={() => setEditing(null)} />}
     </div>
   );
 }

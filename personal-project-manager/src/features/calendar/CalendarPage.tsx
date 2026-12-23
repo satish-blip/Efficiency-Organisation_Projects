@@ -8,7 +8,7 @@ import type { EventClickArg, EventDropArg, EventInput } from '@fullcalendar/core
 import { addDays, format } from 'date-fns';
 import type { EventResizeDoneArg } from '@fullcalendar/interaction';
 import { TASK_STATUSES, type Task, type TaskStatus } from '@/types/models';
-import { Calendar as CalendarIcon, CircleDot, Folder, GripVertical, PanelRight, Search, Target, X } from 'lucide-react';
+import { Calendar as CalendarIcon, CalendarPlus, CircleDot, Folder, GripVertical, PanelRight, Search, Target, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/tabs';
@@ -24,7 +24,12 @@ import { useWorkspace } from '@/hooks/useData';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { navigate } from '@/hooks/useRoute';
 import { announceMove, moveProject, updateProject, updateTask } from '@/db/repository';
-import { openQuickAdd, openTask } from '@/store/ui';
+import { openCalendars, openQuickAdd, openTask } from '@/store/ui';
+import { toast } from '@/store/toast';
+import { importCalendars } from '@/components/common/CalendarsDialog';
+import { useExternalCalendars } from '@/hooks/useExternalCalendars';
+import { useDropTarget } from '@/lib/drag';
+import { occurrencesBetween } from '@/lib/externalCalendars';
 import { updateSettings, useSettings } from '@/store/settings';
 import { getRoutineById, resolveRoutineDay, ROUTINE_CATEGORIES } from '@/lib/routines';
 import { PRIORITY_META, resolveTaskColor, TASK_STATUS_META } from '@/lib/constants';
@@ -36,14 +41,17 @@ export default function CalendarPage() {
   const goalById = useMemo(() => new Map(goals.map((g) => [g.id, g])), [goals]);
   const weekStartsOn = useSettings((s) => s.weekStartsOn);
   const activeRoutine = useSettings((s) => s.activeRoutine);
-  const routineTemplate = useMemo(() => getRoutineById(activeRoutine?.routineId), [activeRoutine?.routineId]);
+  const customRoutines = useSettings((s) => s.customRoutines);
+  const routineTemplate = useMemo(() => getRoutineById(activeRoutine?.routineId, customRoutines), [activeRoutine?.routineId, customRoutines]);
+  const external = useExternalCalendars();
+  const fileDrop = useDropTarget({ accept: [], files: importCalendars });
   const [search, setSearch] = useState('');
   const [goalIds, setGoalIds] = usePersistentState<string[]>('calendar-goals', []);
   const [projectIds, setProjectIds] = usePersistentState<string[]>('calendar-projects', []);
   const [statuses, setStatuses] = usePersistentState<TaskStatus[]>('calendar-statuses', []);
   const [showSpans, setShowSpans] = usePersistentState('calendar-spans', false);
   const [showDone, setShowDone] = usePersistentState('calendar-done', true);
-  const [visibleRange, setVisibleRange] = useState<{ start: string; end: string } | null>(null);
+  const [visibleRange, setVisibleRange] = useState<{ start: string; end: string; viewStart: string; viewEnd: string } | null>(null);
   const ref = useRef<FullCalendar>(null);
   const calWrapRef = useRef<HTMLDivElement>(null);
   const trayRef = useRef<HTMLDivElement>(null);
@@ -171,8 +179,9 @@ export default function CalendarPage() {
     });
     // Optional active routine overlay in Week / Day / short Agenda ranges (<= 14 days).
     if (routineTemplate && activeRoutine?.showOnCalendar && visibleRange) {
-      const startD = parseDate(visibleRange.start);
-      const endD = parseDate(visibleRange.end);
+      // The days on screen, not the padded range tasks are loaded for (which is never this short).
+      const startD = parseDate(visibleRange.viewStart);
+      const endD = parseDate(visibleRange.viewEnd);
       if (startD && endD) {
         const spanDays = Math.round((endD.getTime() - startD.getTime()) / 86_400_000);
         if (spanDays > 0 && spanDays <= 14) {
@@ -203,12 +212,36 @@ export default function CalendarPage() {
         }
       }
     }
+    // Imported calendars: read-only, in their own color.
+    if (visibleRange) {
+      for (const o of occurrencesBetween(external.calendars, external.events, parseDate(visibleRange.start)!, parseDate(visibleRange.end)!)) {
+        if (q && !`${o.event.title} ${o.event.location}`.toLowerCase().includes(q)) continue;
+        out.push({
+          id: `external:${o.key}`,
+          title: o.event.title,
+          start: o.event.allDay ? toISODate(o.start) : o.start,
+          end: o.event.allDay ? toISODate(o.end) : o.end,
+          allDay: o.event.allDay,
+          editable: false,
+          backgroundColor: `${o.calendar.color}26`,
+          borderColor: o.calendar.color,
+          textColor: 'var(--foreground)',
+          extendedProps: { kind: 'external', id: o.event.id, calendar: o.calendar.name, location: o.event.location },
+          classNames: ['!border-dashed'],
+        });
+      }
+    }
     return out;
-  }, [tasks, projects, projectById, goalById, projectIds, goalIds, goalProjectIds, statuses, search, showSpans, showDone, visibleRange, routineTemplate, activeRoutine]);
+  }, [tasks, projects, projectById, goalById, projectIds, goalIds, goalProjectIds, statuses, search, showSpans, showDone, visibleRange, routineTemplate, activeRoutine, external]);
 
   const onClick = (arg: EventClickArg) => {
     const { kind, id } = arg.event.extendedProps as { kind: string; id: string };
-    if (kind === 'routine') navigate('today');
+    if (kind === 'external') {
+      const { start, end, allDay, title } = arg.event;
+      const { calendar, location } = arg.event.extendedProps as { calendar: string; location: string };
+      const when = start && (allDay ? format(start, 'EEE d MMM') : `${format(start, 'EEE d MMM, HH:mm')}${end ? `–${format(end, 'HH:mm')}` : ''}`);
+      toast(title, { description: [when, location, `${calendar} (read-only)`].filter(Boolean).join(' · ') });
+    } else if (kind === 'routine') navigate('today');
     else if (kind === 'task' || kind === 'slot') openTask(id);
     else navigate('projects', id);
   };
@@ -259,8 +292,14 @@ export default function CalendarPage() {
   const activeFilters = (search.trim() ? 1 : 0) + (goalIds.length ? 1 : 0) + (projectIds.length ? 1 : 0) + (statuses.length ? 1 : 0);
 
   return (
-    <div>
-      <PageHeader icon={<CalendarIcon />} title="Calendar" description="Tasks, deadlines, milestones and Today's time slots · drag to move, drag an edge to change dates or length, click a day or time to add" />
+    <div {...fileDrop.props} className={cn('rounded-lg', fileDrop.over && 'ring-2 ring-primary/50 ring-offset-4 ring-offset-background')}>
+      <PageHeader icon={<CalendarIcon />} title="Calendar" description="Tasks, deadlines, milestones and Today's time slots · drag to move, drag an edge to change dates or length, click a day or time to add"
+        actions={
+          <Button variant="outline" size="sm" onClick={openCalendars} title="Import or export calendar files (.ics)">
+            <CalendarPlus /> Import / export
+          </Button>
+        }
+      />
       <FullscreenWrap title="Calendar" onToggle={() => setTimeout(() => ref.current?.getApi().updateSize(), 50)}>
         {({ fullscreen, toggleButton }) => (
           <>
@@ -332,7 +371,7 @@ export default function CalendarPage() {
           height="auto"
           dayMaxEvents={4}
           events={events}
-          datesSet={(arg) => setVisibleRange({ start: toISODate(addDays(arg.start, -7)), end: toISODate(addDays(arg.end, 7)) })}
+          datesSet={(arg) => setVisibleRange({ start: toISODate(addDays(arg.start, -7)), end: toISODate(addDays(arg.end, 7)), viewStart: toISODate(arg.start), viewEnd: toISODate(arg.end) })}
           editable
           eventResizableFromStart
           eventClick={onClick}

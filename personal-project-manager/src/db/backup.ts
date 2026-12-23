@@ -11,11 +11,12 @@
 import { liveQuery } from 'dexie';
 import { db, EXTRA_TABLES, SCHEMA_VERSION, usingMemoryFallback } from './database';
 import { newProject, newTask } from './repository';
-import type { BackupFile, Priority, Project, ProjectCategory, ProjectStatus, Task, TaskStatus } from '@/types/models';
+import type { BackupFile, BackupPreferences, Priority, Project, ProjectCategory, ProjectStatus, Task, TaskStatus } from '@/types/models';
 import { PRIORITIES, PROJECT_CATEGORIES, PROJECT_STATUSES, TASK_STATUSES } from '@/types/models';
 import { parseCSV, toCSV } from '@/lib/csv';
 import { downloadFile, nowISO, parseTags, toISODate } from '@/lib/utils';
-import { getSettings } from '@/store/settings';
+import { mergePreferences } from '@/lib/preferences';
+import { getSettings, settingsStore, updateSettings } from '@/store/settings';
 import { format } from 'date-fns';
 import { noteBackupDownloaded, writeFolderBackup, writeFolderRestorePoint } from '@/lib/folderBackup';
 import { isDesktop, writeNativeBackup } from '@/lib/desktop';
@@ -51,6 +52,7 @@ export async function exportBackup(): Promise<BackupFile> {
     savedViews,
     ...(blobs.length ? { blobs } : {}),
     ...extra,
+    preferences: exportPreferences(),
   };
 }
 
@@ -87,7 +89,14 @@ export async function importBackup(b: BackupFile, mode: 'replace' | 'merge'): Pr
     await db.timeEntries.bulkPut(b.timeEntries ?? []);
     await db.savedViews.bulkPut(b.savedViews ?? []);
   });
+  // Settings are not part of the database transaction: they follow once the records are safely in.
+  updateSettings(mergePreferences(getSettings(), b.preferences, mode));
 }
+
+const exportPreferences = (): BackupPreferences => {
+  const { customRoutines, wisdomFavorites, activeRoutine, routineCheckins } = getSettings();
+  return { customRoutines, wisdomFavorites, activeRoutine, routineCheckins };
+};
 
 export async function downloadJSONBackup(): Promise<void> {
   const b = await exportBackup();
@@ -290,6 +299,9 @@ export function lastBackupTime(): string | null {
   }
 }
 
+/** Also run with every automatic backup (the Sync Folder writes this device's file here). */
+export const afterBackup = new Set<() => Promise<unknown>>();
+
 /** Watch every table and write a debounced snapshot after changes. Returns an unsubscribe. */
 export function startAutoBackup(): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -301,7 +313,12 @@ export function startAutoBackup(): () => void {
       writeSnapshot(false, { backup, json }),
       writeFolderBackup(backup),
       writeNativeBackup(json),
+      ...[...afterBackup].map((run) => run()),
     ]);
+  };
+  const soon = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => void runAll(), 2500);
   };
   const sub = liveQuery(() =>
     Promise.all([
@@ -313,6 +330,7 @@ export function startAutoBackup(): () => void {
       db.goals.count(),
       db.timeEntries.count(),
       db.savedViews.count(),
+      db.externalCalendars.toArray(),
       db.blobs.count(),
       ...EXTRA_TABLES.map((n) => db.table(n).count()),
     ]),
@@ -322,11 +340,16 @@ export function startAutoBackup(): () => void {
         first = false;
         return;
       }
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        void runAll();
-      }, 2500);
+      soon();
     },
+  });
+  // Routines, favorites and check-ins live in settings but belong in every backup.
+  let kept = exportPreferences();
+  const unsubscribeSettings = settingsStore.subscribe(() => {
+    const now = exportPreferences();
+    if (now.customRoutines === kept.customRoutines && now.wisdomFavorites === kept.wisdomFavorites && now.routineCheckins === kept.routineCheckins && now.activeRoutine === kept.activeRoutine) return;
+    kept = now;
+    soon();
   });
   const onHide = () => {
     if (document.visibilityState !== 'hidden') return;
@@ -335,6 +358,7 @@ export function startAutoBackup(): () => void {
   document.addEventListener('visibilitychange', onHide);
   return () => {
     sub.unsubscribe();
+    unsubscribeSettings();
     clearTimeout(timer);
     document.removeEventListener('visibilitychange', onHide);
   };

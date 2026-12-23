@@ -28,6 +28,7 @@ import { LinkPicker } from './LinkPicker';
 import { cn, formatDate, timeAgo } from '@/lib/utils';
 import { toast } from '@/store/toast';
 import { setActiveSelection } from '@/store/clipboard';
+import { DAILY_REVIEW_TAG } from '@/lib/shutdown';
 import { appendLine, askLine } from '@/lib/asks';
 import { AskButton, AskList, useAsks } from './Asks';
 import { Avatar } from '@/features/team/ui';
@@ -66,7 +67,8 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
                   ? l.taskIds.length > 0 || n.type === 'task'
                   : type === 'person'
                     ? l.personIds.length > 0 || l.teamUnitIds.length > 0 || n.type === 'person'
-                    : n.type === 'personal' && !l.projectIds.length && !l.goalIds.length && !l.taskIds.length && !l.personIds.length && !l.teamUnitIds.length;
+                    : // A daily review is personal even though it links the day's projects.
+                      n.type === 'personal' && (n.tags.includes(DAILY_REVIEW_TAG) || (!l.projectIds.length && !l.goalIds.length && !l.taskIds.length && !l.personIds.length && !l.teamUnitIds.length));
           if (!matchType) return false;
         }
         return !q || `${n.title} ${n.content} ${n.tags.join(' ')}`.toLowerCase().includes(q);

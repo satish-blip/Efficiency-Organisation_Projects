@@ -5,6 +5,7 @@ import {
   Brain,
   Briefcase,
   CalendarClock,
+  CalendarDays,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -20,6 +21,7 @@ import {
   GripVertical,
   Heart,
   Moon,
+  MoonStar,
   Play,
   Plus,
   Rocket,
@@ -44,7 +46,11 @@ import { updateTask } from '@/db/repository';
 import { isOverdue } from '@/lib/metrics';
 import { PRIORITY_RANK } from '@/lib/priority';
 import { cn, formatHours, parseDate, pluralize, toISODate } from '@/lib/utils';
-import { draggableProps, droppedItem, endDrag, getDragging, TASK_MIME } from '@/lib/drag';
+import { importCalendars } from '@/components/common/CalendarsDialog';
+import { PinnedWisdom } from '@/components/common/PinnedWisdom';
+import { useExternalDay } from '@/hooks/useExternalCalendars';
+import { busyRanges, type ExternalDayEvent } from '@/lib/externalCalendars';
+import { draggableProps, droppedItem, endDrag, getDragging, TASK_MIME, useDropTarget } from '@/lib/drag';
 import { atOf, clampStart, clock, END_HOUR, findFreeSlot, lengthOf, MIN_MINUTES, minutesOf, snap, SNAP, START_HOUR } from '@/lib/dayPlan';
 import { openQuickAdd, openTask, useUI } from '@/store/ui';
 import { pomodoroStore, startPomodoro } from '@/store/timer';
@@ -52,7 +58,7 @@ import { toast } from '@/store/toast';
 import { useMinimalisticMode } from '@/lib/minimalMode';
 import { MyTeamStrip } from '@/features/team/MyTeamStrip';
 import { WellnessStrip } from '@/features/wellness/WellnessStrip';
-import { updateSettings, useSettings } from '@/store/settings';
+import { toggleRoutineCheckin, updateSettings, useSettings } from '@/store/settings';
 import { useTeam } from '@/hooks/useTeam';
 import { responsibleId } from '@/lib/team';
 import { BASIS_META, fmtMin, getRoutineById, resolveRoutineDay, ROUTINE_CATEGORIES } from '@/lib/routines';
@@ -73,19 +79,17 @@ const CATEGORY_ICON: Record<ProjectCategory, LucideIcon> = {
   Personal: Heart,
 };
 
-interface Placed {
-  task: Task;
+interface Slot {
   start: number;
   length: number;
-  lane: number;
-  lanes: number;
 }
+type Placed<T extends Slot> = T & { lane: number; lanes: number };
 
 /** Put overlapping items side by side. */
-function layout(items: { task: Task; start: number; length: number }[]): Placed[] {
+function layout<T extends Slot>(items: T[]): Placed<T>[] {
   const sorted = [...items].sort((a, b) => a.start - b.start || b.length - a.length);
-  const out: Placed[] = [];
-  let group: Placed[] = [];
+  const out: Placed<T>[] = [];
+  let group: Placed<T>[] = [];
   let groupEnd = -1;
   const flush = () => {
     const lanes = Math.max(1, ...group.map((g) => g.lane + 1));
@@ -122,6 +126,7 @@ export function MyDayPage() {
   const [minimal] = useMinimalisticMode();
   const [day, setDay] = useState(() => toISODate(new Date()));
   const [trayTab, setTrayTab] = usePersistentState<'day' | 'all'>('myday-tray', 'day');
+  const customRoutines = useSettings((s) => s.customRoutines);
   const [scope, setScope] = usePersistentState<'mine' | 'team'>('myday-scope', 'mine');
   const [trayOrder, setTrayOrder] = usePersistentState<string[]>('myday-tray-order', []);
   const [trayOverId, setTrayOverId] = useState<string | null>(null);
@@ -136,7 +141,7 @@ export function MyDayPage() {
   const date = parseDate(day)!;
   const today = isToday(date);
 
-  const routineTemplate = useMemo(() => getRoutineById(activeRoutine?.routineId), [activeRoutine?.routineId]);
+  const routineTemplate = useMemo(() => getRoutineById(activeRoutine?.routineId, customRoutines), [activeRoutine?.routineId, customRoutines]);
   const resolvedRoutine = useMemo(
     () => (routineTemplate && activeRoutine?.showOnToday ? resolveRoutineDay(routineTemplate, date, activeRoutine) : null),
     [routineTemplate, activeRoutine, date],
@@ -146,29 +151,25 @@ export function MyDayPage() {
     [resolvedRoutine],
   );
   const dayChecked = useMemo(() => new Set(routineCheckins[day] ?? []), [routineCheckins, day]);
-  const toggleRoutineCheck = (blockId: string) => {
-    const next = new Set(routineCheckins[day] ?? []);
-    if (next.has(blockId)) next.delete(blockId);
-    else next.add(blockId);
-    const updated: Record<string, string[]> = { ...routineCheckins, [day]: [...next] };
-    // Prune check-ins older than 60 days so LocalStorage stays lean.
-    const keys = Object.keys(updated).sort();
-    if (keys.length > 60) {
-      for (const k of keys.slice(0, keys.length - 60)) delete updated[k];
-    }
-    updateSettings({ routineCheckins: updated });
-  };
+  const toggleRoutineCheck = (blockId: string) => toggleRoutineCheckin(day, blockId);
+
+  // Meetings from imported calendars: read-only, beside the tasks.
+  const external = useExternalDay(day);
+  const timedEvents = useMemo(() => external.filter((e) => !e.allDay), [external]);
+  const allDayEvents = useMemo(() => external.filter((e) => e.allDay), [external]);
 
   const gridStartHour = useMemo(() => {
     let minH = START_HOUR;
-    for (const b of wakingRoutineBlocks) minH = Math.min(minH, Math.floor(b.startMin / 60));
-    return Math.max(4, minH);
-  }, [wakingRoutineBlocks]);
+    for (const b of wakingRoutineBlocks) minH = Math.min(minH, Math.max(4, Math.floor(b.startMin / 60)));
+    for (const e of timedEvents) minH = Math.min(minH, Math.floor(e.from / 60));
+    return minH;
+  }, [wakingRoutineBlocks, timedEvents]);
   const gridEndHour = useMemo(() => {
     let maxH = END_HOUR;
     for (const b of wakingRoutineBlocks) maxH = Math.max(maxH, Math.ceil(b.endMin / 60));
+    for (const e of timedEvents) maxH = Math.max(maxH, Math.ceil(e.to / 60));
     return Math.min(24, maxH);
-  }, [wakingRoutineBlocks]);
+  }, [wakingRoutineBlocks, timedEvents]);
 
   const dynamicBands = useMemo(
     () => [
@@ -192,7 +193,15 @@ export function MyDayPage() {
   }, [day, gridStartHour]);
 
   const scheduled = useMemo(() => tasks.filter((t) => t.scheduledAt?.startsWith(day)), [tasks, day]);
-  const placed = useMemo(() => layout(scheduled.map((t) => ({ task: t, start: clampStart(minutesOf(t.scheduledAt!), lengthOf(t)), length: lengthOf(t) }))), [scheduled]);
+  const { placed, placedEvents } = useMemo(() => {
+    const items: (Slot & ({ task: Task; event?: undefined } | { task?: undefined; event: ExternalDayEvent }))[] = [
+      ...scheduled.map((t) => ({ task: t, start: clampStart(minutesOf(t.scheduledAt!), lengthOf(t)), length: lengthOf(t) })),
+      ...timedEvents.map((e) => ({ event: e, start: Math.min(e.from, 1440 - SNAP), length: Math.max(SNAP, e.to - e.from) })),
+    ];
+    const laid = layout(items);
+    return { placed: laid.filter((x) => x.task !== undefined), placedEvents: laid.filter((x) => x.event !== undefined) };
+  }, [scheduled, timedEvents]);
+  const fileDrop = useDropTarget({ accept: [], files: importCalendars });
 
   const rolloverTasks = useMemo(
     () => (today ? tasks.filter((t) => t.status !== 'done' && t.scheduledAt && t.scheduledAt.slice(0, 10) < day) : []),
@@ -276,7 +285,7 @@ export function MyDayPage() {
       });
   };
 
-  const nextFree = (task: Task) => findFreeSlot(tasks, day, task, today ? now : null);
+  const nextFree = (task: Task) => findFreeSlot(tasks, day, task, today ? now : null, busyRanges(external));
 
   const placeNext = (task: Task) => {
     const slot = nextFree(task);
@@ -338,7 +347,7 @@ export function MyDayPage() {
   const height = (gridEndHour - gridStartHour) * HOUR_PX;
 
   return (
-    <div onPointerMove={onPointerMove} onPointerUp={() => void onPointerUp()}>
+    <div onPointerMove={onPointerMove} onPointerUp={() => void onPointerUp()} {...fileDrop.props} className={cn('rounded-lg', fileDrop.over && 'ring-2 ring-primary/50 ring-offset-4 ring-offset-background')}>
       <PageHeader
         icon={<Sun />}
         title={today ? 'Today' : format(date, 'EEEE')}
@@ -358,6 +367,9 @@ export function MyDayPage() {
             <Button variant="outline" size="sm" onClick={() => navigate('briefing')} title="Morning briefing (G I)">
               <Newspaper /> Briefing
             </Button>
+            <Button variant="outline" size="sm" onClick={() => navigate('shutdown')} title="Evening shutdown (G E)">
+              <MoonStar /> Shutdown
+            </Button>
             {routineTemplate && activeRoutine ? (
               <Button
                 variant={activeRoutine.showOnToday ? 'secondary' : 'outline'}
@@ -368,7 +380,7 @@ export function MyDayPage() {
                 <CalendarClock /> {routineTemplate.name}
               </Button>
             ) : (
-              <Button variant="outline" size="sm" onClick={() => navigate('routines')} title="Browse 10 pre-approved daily routines (G U)">
+              <Button variant="outline" size="sm" onClick={() => navigate('routines')} title="Browse daily routines, or build your own (G U)">
                 <CalendarClock /> Routines
               </Button>
             )}
@@ -387,6 +399,7 @@ export function MyDayPage() {
         }
       />
 
+      <PinnedWisdom place="today" className="-mt-2 mb-3" />
       <MyTeamStrip />
       <WellnessStrip />
       {routineTemplate && activeRoutine && resolvedRoutine && (
@@ -455,6 +468,17 @@ export function MyDayPage() {
             >
               {m.title}
             </button>
+          ))}
+        </div>
+      )}
+      {allDayEvents.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border bg-card px-3 py-2 text-xs">
+          <span className="font-medium text-muted-foreground">All day:</span>
+          {allDayEvents.map((e) => (
+            <span key={e.key} className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-md bg-muted px-2 py-0.5 font-medium" title={`${e.title} (${e.calendar.name})`}>
+              <span className="size-2 shrink-0 rounded-full" style={{ background: e.calendar.color }} />
+              <span className="truncate">{e.title}</span>
+            </span>
           ))}
         </div>
       )}
@@ -716,6 +740,40 @@ export function MyDayPage() {
                     <span className="m-1 inline-block rounded bg-primary px-1 text-[0.65rem] font-semibold text-primary-foreground">{clock(hover)}</span>
                   </div>
                 )}
+
+                {placedEvents.map(({ event: e, start, length, lane, lanes }) => {
+                  const compact = length < 45;
+                  const time = `${clock(e.from)}–${e.to === 1440 ? '24:00' : clock(e.to)}`;
+                  return (
+                    <div
+                      key={e.key}
+                      className="absolute z-[9] overflow-hidden rounded-lg border border-dashed bg-muted"
+                      style={{
+                        top: (start - gridStartHour * 60) * PX_PER_MIN + 1,
+                        height: length * PX_PER_MIN - 2,
+                        left: `calc(${(lane / lanes) * 100}% + 6px)`,
+                        width: `calc(${100 / lanes}% - 10px)`,
+                        borderColor: e.calendar.color,
+                      }}
+                      title={`${e.title} · ${time}${e.location ? ` · ${e.location}` : ''} · ${e.calendar.name} (read-only)`}
+                    >
+                      <span className="absolute inset-y-0 left-0 w-1" style={{ background: e.calendar.color }} />
+                      <div className={cn('flex h-full gap-1.5 pl-3 pr-2', compact ? 'items-center' : 'items-start py-1.5')}>
+                        <CalendarDays className="size-3.5 shrink-0 text-muted-foreground" />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-[0.78rem] font-medium leading-tight">{e.title}</p>
+                          {!compact && (
+                            <p className="mt-0.5 truncate text-[0.68rem] tabular-nums text-muted-foreground">
+                              {time}
+                              {e.location && ` · ${e.location}`}
+                            </p>
+                          )}
+                        </div>
+                        {compact && <span className="shrink-0 text-[0.65rem] tabular-nums text-muted-foreground">{clock(e.from)}</span>}
+                      </div>
+                    </div>
+                  );
+                })}
 
                 {placed.map(({ task: t, start, length, lane, lanes }) => {
                   const p = t.projectId ? projectById.get(t.projectId) : undefined;

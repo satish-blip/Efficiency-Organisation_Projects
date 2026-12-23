@@ -78,6 +78,53 @@ function idb<T>(mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBRequest
   });
 }
 
+/* ------------------------------------------------------------------- how files are written */
+
+/**
+ * Set by the Sync Folder (lib/syncFolder). `suffix` keeps the daily files of several devices apart
+ * in one folder; `seal` and `open` encrypt and decrypt when a passphrase is on. `seal` throws while
+ * the passphrase is still missing, so nothing is ever written unencrypted by mistake.
+ */
+export interface FolderCodec {
+  suffix: string;
+  seal: ((text: string) => Promise<string>) | null;
+  open: (parsed: unknown) => Promise<unknown>;
+}
+let codec: FolderCodec = { suffix: '', seal: null, open: async (x) => x };
+export const setFolderCodec = (c: FolderCodec): void => {
+  codec = c;
+};
+
+/** The parts of the folder the Sync Folder needs: its own small files, by name. */
+export const syncFiles = {
+  async list(): Promise<{ name: string; modified: number; bytes: number }[]> {
+    if (!handle || (state.status !== 'on' && state.status !== 'error')) return [];
+    const out: { name: string; modified: number; bytes: number }[] = [];
+    for await (const entry of handle.values()) {
+      if (entry.kind !== 'file' || !SYNC_NAME.test(entry.name)) continue;
+      const f = await (await handle.getFileHandle(entry.name)).getFile();
+      out.push({ name: entry.name, modified: f.lastModified, bytes: f.size });
+    }
+    return out;
+  },
+  async read(name: string): Promise<string> {
+    if (!handle || !SYNC_NAME.test(name)) throw new Error('No folder');
+    return (await (await handle.getFileHandle(name)).getFile()).text();
+  },
+  async write(name: string, text: string): Promise<void> {
+    if (!handle || !SYNC_NAME.test(name)) throw new Error('No folder');
+    await writeRaw(handle, name, text);
+  },
+};
+const SYNC_NAME = /^orbit-sync-[a-z0-9-]{1,64}\.json$/;
+
+/** Remember a small value beside the folder handle (used for the encryption key, which cannot be read back out). */
+export const keepWithFolder = {
+  get: <T,>(key: string): Promise<T | undefined> => idb<T | undefined>('readonly', (s) => s.get(key)),
+  set: (key: string, value: unknown): Promise<unknown> => idb('readwrite', (s) => s.put(value, key)),
+  remove: (key: string): Promise<unknown> => idb('readwrite', (s) => s.delete(key)),
+};
+
 const savedAt = () => {
   try {
     return localStorage.getItem(LAST_KEY);
@@ -141,10 +188,10 @@ export async function writeFolderBackup(backup: (() => Promise<unknown>) | unkno
     }
     const day = format(new Date(), 'yyyy-MM-dd');
     const data = typeof backup === 'function' ? await (backup as () => Promise<unknown>)() : backup;
-    await writeFile(handle, `${PREFIX}${day}.json`, JSON.stringify(data, null, 2));
+    await writeFile(handle, `${PREFIX}${day}${codec.suffix}.json`, JSON.stringify(data, null, 2));
     // Team OS keeps its data in this browser too: its copy goes in the same folder.
     const teamos = readTeamOS();
-    if (teamos) await writeFile(handle, `${TEAMOS_PREFIX}${day}.json`, teamos);
+    if (teamos) await writeFile(handle, `${TEAMOS_PREFIX}${day}${codec.suffix}.json`, teamos);
     const now = new Date().toISOString();
     try {
       localStorage.setItem(LAST_KEY, now);
@@ -161,6 +208,10 @@ export async function writeFolderBackup(backup: (() => Promise<unknown>) | unkno
 }
 
 async function writeFile(dir: DirHandle, name: string, text: string) {
+  await writeRaw(dir, name, codec.seal ? await codec.seal(text) : text);
+}
+
+async function writeRaw(dir: DirHandle, name: string, text: string) {
   const file = await dir.getFileHandle(name, { create: true });
   const w = await file.createWritable();
   await w.write(text);
@@ -169,11 +220,13 @@ async function writeFile(dir: DirHandle, name: string, text: string) {
 
 const TEAMOS_PREFIX = 'teamos-backup-';
 const RESTORE_PREFIX = 'orbit-restore-point-';
-const PATTERNS: [RegExp, number][] = [
-  [/^orbit-backup-\d{4}-\d{2}-\d{2}\.json$/, KEEP],
-  [/^teamos-backup-\d{4}-\d{2}-\d{2}\.json$/, KEEP],
-  [/^orbit-restore-point-\d{4}-\d{2}-\d{2}-\d{4}\.json$/, 10],
-];
+/** This device's own files only: another device sharing the folder looks after its own. */
+const patterns = (): [RegExp, number][] =>
+  [...new Set(['', codec.suffix])].flatMap((suffix): [RegExp, number][] => [
+    [new RegExp(`^orbit-backup-\\d{4}-\\d{2}-\\d{2}${suffix}\\.json$`), KEEP],
+    [new RegExp(`^teamos-backup-\\d{4}-\\d{2}-\\d{2}${suffix}\\.json$`), KEEP],
+    [new RegExp(`^orbit-restore-point-\\d{4}-\\d{2}-\\d{2}-\\d{4}${suffix}\\.json$`), 10],
+  ]);
 
 function readTeamOS(): string | null {
   try {
@@ -188,14 +241,14 @@ async function prune(dir: DirHandle) {
   const names: string[] = [];
   for await (const entry of dir.values()) if (entry.kind === 'file') names.push(entry.name);
   // Dated names sort by date; only SS's own files are ever removed.
-  for (const [re, keep] of PATTERNS) for (const name of names.filter((n) => re.test(n)).sort().reverse().slice(keep)) await dir.removeEntry(name).catch(() => undefined);
+  for (const [re, keep] of patterns()) for (const name of names.filter((n) => re.test(n)).sort().reverse().slice(keep)) await dir.removeEntry(name).catch(() => undefined);
 }
 
 /** A restore point also goes to the folder, so the list in Settings is the same on any computer. */
 export async function writeFolderRestorePoint(backup: unknown): Promise<boolean> {
   if (!handle || state.status !== 'on') return false;
   try {
-    await writeFile(handle, `${RESTORE_PREFIX}${format(new Date(), 'yyyy-MM-dd-HHmm')}.json`, JSON.stringify(backup, null, 2));
+    await writeFile(handle, `${RESTORE_PREFIX}${format(new Date(), 'yyyy-MM-dd-HHmm')}${codec.suffix}.json`, JSON.stringify(backup, null, 2));
     await prune(handle);
     return true;
   } catch {
@@ -217,7 +270,7 @@ export async function listFolderFiles(): Promise<FolderFile[]> {
   try {
     for await (const entry of handle.values()) {
       if (entry.kind !== 'file') continue;
-      const m = /^(orbit-backup|teamos-backup|orbit-restore-point)-(\d{4})-(\d{2})-(\d{2})(?:-(\d{2})(\d{2}))?\.json$/.exec(entry.name);
+      const m = /^(orbit-backup|teamos-backup|orbit-restore-point)-(\d{4})-(\d{2})-(\d{2})(?:-(\d{2})(\d{2}))?(?:-[a-z0-9]{8})?\.json$/.exec(entry.name);
       if (!m) continue;
       const at = new Date(+m[2], +m[3] - 1, +m[4], m[5] ? +m[5] : 23, m[6] ? +m[6] : 59);
       out.push({ name: entry.name, kind: m[1] === 'orbit-backup' ? 'daily' : m[1] === 'teamos-backup' ? 'teamos' : 'restore', at });
@@ -231,7 +284,7 @@ export async function listFolderFiles(): Promise<FolderFile[]> {
 export async function readFolderFile(name: string): Promise<unknown> {
   if (!handle) return null;
   const file = await (await handle.getFileHandle(name)).getFile();
-  return JSON.parse(await file.text());
+  return codec.open(JSON.parse(await file.text()));
 }
 
 /* ------------------------------------------------------------ weekly nudge for other browsers */

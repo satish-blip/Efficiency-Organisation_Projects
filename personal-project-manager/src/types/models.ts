@@ -3,6 +3,8 @@
  * Dates without time are stored as ISO `yyyy-MM-dd` strings; timestamps as full ISO strings.
  */
 
+import type { ExternalCalendar, ExternalEvent } from './external';
+import type { ActiveRoutineConfig, CustomRoutine } from '@/lib/routines';
 import type { Feedback, Meeting, Person, ProjectTeam, ReportingLine, TaskRaci, TeamUnit } from './team';
 import type { Activity, Meal, MyFood } from './wellness';
 
@@ -307,4 +309,17 @@ export interface BackupFile {
   meals?: Meal[];
   activities?: Activity[];
   foods?: MyFood[];
+  /** Imported .ics calendars (added in schemaVersion 4; absent in older backups). */
+  externalCalendars?: ExternalCalendar[];
+  externalEvents?: ExternalEvent[];
+  /** Personal content kept with the settings rather than in a table (absent before 2.4.0). */
+  preferences?: BackupPreferences;
+}
+
+/** Things the person made or collected that live in settings, so a restore brings them back too. */
+export interface BackupPreferences {
+  customRoutines?: CustomRoutine[];
+  wisdomFavorites?: string[];
+  activeRoutine?: ActiveRoutineConfig | null;
+  routineCheckins?: Record<string, string[]>;
 }

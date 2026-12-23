@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { format } from 'date-fns';
-import { AlarmClock, Bell, CalendarCheck2, CalendarClock, Check, ChevronDown, ChevronUp, GripVertical, Hourglass, Newspaper, PauseCircle, Play, TrendingDown } from 'lucide-react';
+import { AlarmClock, Bell, CalendarCheck2, CalendarClock, Check, ChevronDown, ChevronUp, GripVertical, Hourglass, MoonStar, Newspaper, PauseCircle, Play, TrendingDown } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { PriorityBadge, ProjectDot, ProjectStatusBadge } from '@/components/common/badges';
 import { Button } from '@/components/ui/button';
@@ -180,7 +180,13 @@ export function BriefingPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader icon={<Newspaper />} title="Briefing" description={`${format(now, 'EEEE d MMMM')} · what is going on, what is waiting, and what to do first`} />
+      <PageHeader icon={<Newspaper />} title="Briefing" description={`${format(now, 'EEEE d MMMM')} · what is going on, what is waiting, and what to do first`}
+        actions={
+          <Button variant="outline" size="sm" onClick={() => navigate('shutdown')} title="Evening shutdown (G E)">
+            <MoonStar /> Evening shutdown
+          </Button>
+        }
+      />
 
       <Card className="overflow-hidden">
         <div className="flex flex-wrap items-center gap-4 p-5" style={{ background: 'linear-gradient(135deg, color-mix(in oklab, var(--primary) 9%, transparent), transparent 65%)' }}>

@@ -3,7 +3,8 @@ import { createStore, useStore } from './createStore';
 import { DESIGN_STORAGE_KEY, DESIGN_THEMES } from '@/lib/designThemes';
 import { isLayout, type LayoutId } from '@/lib/layouts';
 import { isDesktop } from '@/lib/desktop';
-import type { ActiveRoutineConfig } from '@/lib/routines';
+import type { ActiveRoutineConfig, CustomRoutine } from '@/lib/routines';
+import type { WisdomFormat, WisdomPin } from '@/lib/wisdomPrefs';
 
 declare const __STANDALONE__: boolean;
 
@@ -83,6 +84,16 @@ export interface Settings {
   activeRoutine: ActiveRoutineConfig | null;
   /** Calm daily routine check-ins keyed by local yyyy-MM-dd (no streak resets on missed days). */
   routineCheckins: Record<string, string[]>;
+  /** Routines the person duplicated or built (kept in backups; see lib/preferences.ts). */
+  customRoutines: CustomRoutine[];
+  /** Ids of Daily Wisdom entries saved with the heart. */
+  wisdomFavorites: string[];
+  /** Which kind of Daily Wisdom to show. */
+  wisdomFormat: WisdomFormat;
+  /** Where a quiet one-line quote is pinned (never in Minimalistic Mode). */
+  wisdomPin: WisdomPin;
+  /** The pinned saved entry; null = a short quote that changes each day. */
+  wisdomPinId: string | null;
 }
 
 const KEY = 'orbit:settings';
@@ -129,6 +140,11 @@ export const DEFAULT_SETTINGS: Settings = {
   welcomeQuote: true,
   activeRoutine: null,
   routineCheckins: {},
+  customRoutines: [],
+  wisdomFavorites: [],
+  wisdomFormat: 'all',
+  wisdomPin: 'off',
+  wisdomPinId: null,
 };
 
 export function readDesign(): string {
@@ -151,6 +167,8 @@ function load(): Settings {
       layout: isLayout(saved.layout) ? saved.layout : DEFAULT_SETTINGS.layout,
       orbitDialStyle: ORBIT_STYLES.has(saved.orbitDialStyle) ? saved.orbitDialStyle : DEFAULT_SETTINGS.orbitDialStyle,
       orbitLabelMode: ORBIT_LABEL_MODES.has(saved.orbitLabelMode) ? saved.orbitLabelMode : DEFAULT_SETTINGS.orbitLabelMode,
+      customRoutines: Array.isArray(saved.customRoutines) ? saved.customRoutines : [],
+      wisdomFavorites: Array.isArray(saved.wisdomFavorites) ? saved.wisdomFavorites : [],
     };
   } catch {
     return DEFAULT_SETTINGS;
@@ -175,6 +193,15 @@ export const updateSettings = (patch: Partial<Settings>): void => settingsStore.
 export function toggleFavorite(kind: 'favoriteDesigns' | 'favoriteLayouts', id: string): void {
   const list = getSettings()[kind] as string[];
   updateSettings({ [kind]: list.includes(id) ? list.filter((x) => x !== id) : [...list, id] } as Partial<Settings>);
+}
+
+/** Tick or untick a routine block for a local day. Days older than the last 60 are dropped to keep storage small. */
+export function toggleRoutineCheckin(day: string, blockId: string): void {
+  const { routineCheckins } = getSettings();
+  const done = routineCheckins[day] ?? [];
+  const next: Record<string, string[]> = { ...routineCheckins, [day]: done.includes(blockId) ? done.filter((x) => x !== blockId) : [...done, blockId] };
+  for (const old of Object.keys(next).sort().slice(0, -60)) delete next[old];
+  updateSettings({ routineCheckins: next });
 }
 
 export function useSettings<S>(selector: (s: Settings) => S): S {

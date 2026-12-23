@@ -227,6 +227,14 @@ main { scrollbar-gutter: stable; }
 .fc .fc-list-day-cushion { background: var(--muted) !important; }
 .fc-theme-standard td, .fc-theme-standard th { border-color: var(--border); }
 
+/* A page made for paper (the Executive Brief): never on screen, and alone on the page in print. */
+.print-sheet { display: none; }
+@page sheet { size: A4; margin: 13mm 14mm; }
+@media print {
+  html[data-print-sheet] body > *:not(.print-sheet) { display: none !important; }
+  html[data-print-sheet] .print-sheet { display: block; page: sheet; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}
+
 @media print {
   :root, .dark {
     color-scheme: light !important;

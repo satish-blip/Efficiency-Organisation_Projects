@@ -25,6 +25,7 @@ import { modKey } from '@/lib/utils';
 export const GOTO_KEYS: Record<string, RouteName> = {
   d: 'dashboard',
   i: 'briefing',
+  e: 'shutdown',
   y: 'today',
   u: 'routines',
   b: 'planner',

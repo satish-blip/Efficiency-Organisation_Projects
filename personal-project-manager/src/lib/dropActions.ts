@@ -2,6 +2,7 @@ import { addDays, nextMonday } from 'date-fns';
 import { db } from '@/db/database';
 import { saveGoal, saveNote, updateProject, updateTask } from '@/db/repository';
 import { celebrate } from '@/lib/confetti';
+import { busyOn } from '@/lib/externalCalendars';
 import { atOf, clock, findFreeSlot, lengthOf } from '@/lib/dayPlan';
 import { parseDate, toISODate } from '@/lib/utils';
 import { toast } from '@/store/toast';
@@ -89,7 +90,7 @@ export async function planToday(taskId: ID) {
   if (!task) return;
   const day = toISODate(new Date());
   const all = await db.tasks.toArray();
-  const slot = findFreeSlot(all, day, task, new Date());
+  const slot = findFreeSlot(all, day, task, new Date(), await busyOn(day));
   if (!slot) return void toast('No free time left today', { description: 'Open Today to fit it in by hand.' });
   await changeTask(
     taskId,
@@ -204,12 +205,13 @@ export async function planManyToday(ids: ID[]) {
   const day = toISODate(new Date());
   const all = await db.tasks.toArray();
   const working = new Map(all.map((t) => [t.id, t]));
+  const blocked = await busyOn(day);
   const before: Task[] = [];
   let placed = 0;
   for (const id of ids) {
     const t = working.get(id);
     if (!t || t.scheduledAt?.startsWith(day)) continue;
-    const slot = findFreeSlot([...working.values()], day, t, new Date());
+    const slot = findFreeSlot([...working.values()], day, t, new Date(), blocked);
     if (!slot) break;
     before.push(t);
     const next = { ...t, scheduledAt: atOf(day, slot.start), ...(slot.length < lengthOf(t) ? { scheduledMinutes: slot.length } : {}) };

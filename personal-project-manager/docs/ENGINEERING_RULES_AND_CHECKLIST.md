@@ -9,7 +9,7 @@
 ### Identity & Data Safety
 1. **Never change `identifier`:** `io.github.satishblip.orbit` in `desktop/src-tauri/tauri.conf.json` and IndexedDB name `"orbit"` in `src/db/database.ts` are permanent. Changing them orphans existing users' IndexedDB and `Backups/` folders.
 2. **Additive Dexie schema only:** Never rename or delete tables or fields in place. Always add a new `.version(N)` block in `database.ts`.
-3. **Backward-compatible backups:** `importBackup()` must always accept v1, v2, and v3 backups, including legacy inline `data:` image URLs and absent Team/Wellness tables.
+3. **Backward-compatible backups:** `importBackup()` must always accept v1, v2, v3, and v4 backups, including legacy inline `data:` image URLs and absent Team/Wellness tables.
 4. **Brand hygiene:** Every user-facing string, heading, title, tooltip, and release note must say **Sundial** — never `SS`, `Sundials and Sticks`, or `Orbit` (except in legacy-app migration notices).
 
 ### Layout, Viewport & Modes
@@ -78,7 +78,7 @@ cargo test --manifest-path desktop/src-tauri/Cargo.toml
 ```
 - [ ] `npm run typecheck` passes with 0 errors.
 - [ ] `npm run build:all` updates both `app/` (Web PWA) and `download/orbit-standalone.html` (Standalone + Desktop source) — both committed to Git.
-- [ ] All tests in `tests/security-scaling.test.mjs` pass (17/17+).
+- [ ] All tests in `tests/security-scaling.test.mjs` pass (34/34+).
 
 ### 3. Release & Live Verification Checklist (when shipping a new version)
 - [ ] Bump `"version"` in `personal-project-manager/package.json` (Tauri reads `../../package.json` automatically).

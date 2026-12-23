@@ -8,11 +8,13 @@
 //!   ~/Library/Application Support/io.github.satishblip.orbit/Backups/
 //!     orbit-backup-YYYY-MM-DD.json            one a day, rewritten during the day, last 30 kept
 //!     orbit-before-update-from-A-to-B.json    written the first time a new version starts, last 20 kept
+//!     orbit-before-sync-YYYY-MM-DD-HHmmss.json  written before a Smart Merge from the sync folder, last 10 kept
 //!
 //! NEVER change `identifier` in tauri.conf.json: it names both folders above, so a new identifier
 //! would start an empty Orbit (the old data would still be on disk, but the app would not see it).
 
 mod reminders;
+mod sync;
 
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -42,8 +44,10 @@ struct BackupHeader {
 
 const DAILY_PREFIX: &str = "orbit-backup-";
 const PRE_UPDATE_PREFIX: &str = "orbit-before-update-";
+const PRE_SYNC_PREFIX: &str = "orbit-before-sync-";
 const KEEP_DAILY: usize = 30;
 const KEEP_PRE_UPDATE: usize = 20;
+const KEEP_PRE_SYNC: usize = 10;
 /// Only this repository's pages may be opened from the app (used for "a new version is out").
 const RELEASES_PREFIX: &str = "https://github.com/satish-blip/Efficiency-Organisation_Projects/releases";
 
@@ -96,7 +100,7 @@ fn is_valid_backup_json(json: &str) -> Result<(), String> {
 fn is_valid_backup_name(name: &str) -> bool {
     clean(name) == name
         && name.ends_with(".json")
-        && (name.starts_with(DAILY_PREFIX) || name.starts_with(PRE_UPDATE_PREFIX))
+        && (name.starts_with(DAILY_PREFIX) || name.starts_with(PRE_UPDATE_PREFIX) || name.starts_with(PRE_SYNC_PREFIX))
 }
 
 fn has_allowed_export_ext(name: &str) -> bool {
@@ -106,7 +110,7 @@ fn has_allowed_export_ext(name: &str) -> bool {
     if stem.is_empty() || stem.chars().all(|c| c == '.') {
         return false;
     }
-    matches!(ext.to_ascii_lowercase().as_str(), "json" | "csv" | "md" | "txt")
+    matches!(ext.to_ascii_lowercase().as_str(), "json" | "csv" | "md" | "txt" | "ics")
 }
 
 fn is_safe_release_url(url: &str) -> bool {
@@ -155,6 +159,8 @@ async fn save_backup(app: AppHandle, kind: String, label: String, json: String) 
         let dir = backup_dir(&app)?;
         let (prefix, keep) = if kind == "pre-update" {
             (PRE_UPDATE_PREFIX, KEEP_PRE_UPDATE)
+        } else if kind == "before-sync" {
+            (PRE_SYNC_PREFIX, KEEP_PRE_SYNC)
         } else {
             (DAILY_PREFIX, KEEP_DAILY)
         };
@@ -204,6 +210,8 @@ async fn list_backups(app: AppHandle) -> Result<Vec<BackupInfo>, String> {
                 "daily"
             } else if name.starts_with(PRE_UPDATE_PREFIX) {
                 "pre-update"
+            } else if name.starts_with(PRE_SYNC_PREFIX) {
+                "before-sync"
             } else {
                 continue;
             };
@@ -283,13 +291,13 @@ fn open_backup_folder(app: AppHandle) -> Result<(), String> {
     r.map(|_| ()).map_err(|e| e.to_string())
 }
 
-/// Exports (JSON, CSV, Markdown, text) go to ~/Downloads, never over an existing file.
+/// Exports (JSON, CSV, Markdown, text, calendar) go to ~/Downloads, never over an existing file.
 #[tauri::command]
 async fn save_download(app: AppHandle, filename: String, content: String) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let name = clean(&filename);
         if name.is_empty() || !has_allowed_export_ext(&name) {
-            return Err("Only .json, .csv, .md, and .txt exports can be saved".into());
+            return Err("Only .json, .csv, .md, .txt and .ics exports can be saved".into());
         }
         let dir = app.path().download_dir().map_err(|e| e.to_string())?;
         let (stem, ext) = match name.rsplit_once('.') {
@@ -684,6 +692,8 @@ pub fn run() {
             Some(vec![HIDDEN_ARG]),
         ))
         .plugin(tauri_plugin_updater::Builder::new().build())
+        // Used only from Rust, for the sync folder picker: the window gets no dialog permissions.
+        .plugin(tauri_plugin_dialog::init())
         .manage(reminders::Reminders::default())
         .manage(UpdateState::default())
         .manage(PendingUpdate::default())
@@ -764,6 +774,12 @@ pub fn run() {
             install_app_update,
             check_legacy_app,
             remove_legacy_app,
+            sync::sync_choose_folder,
+            sync::sync_folder,
+            sync::sync_forget_folder,
+            sync::sync_list,
+            sync::sync_read,
+            sync::sync_write,
             reminders::schedule_reminders,
             reminders::notify_now
         ])
@@ -811,6 +827,7 @@ mod tests {
         assert!(has_allowed_export_ext("tasks.CSV"));
         assert!(has_allowed_export_ext("report.md"));
         assert!(has_allowed_export_ext("notes.txt"));
+        assert!(has_allowed_export_ext("sundial-2026-12-23.ics"));
         assert!(!has_allowed_export_ext("payload.command"));
         assert!(!has_allowed_export_ext("run.bat"));
         assert!(!has_allowed_export_ext("install.exe"));
@@ -822,6 +839,7 @@ mod tests {
     fn backup_name_prefix_validation() {
         assert!(is_valid_backup_name("orbit-backup-2026-12-21.json"));
         assert!(is_valid_backup_name("orbit-before-update-from-1.0.0-to-1.1.0.json"));
+        assert!(is_valid_backup_name("orbit-before-sync-2026-12-23-101500.json"));
         assert!(!is_valid_backup_name("other.json"));
         assert!(!is_valid_backup_name("../orbit-backup-2026-12-21.json"));
         assert!(!is_valid_backup_name("orbit-backup-2026-12-21.txt"));

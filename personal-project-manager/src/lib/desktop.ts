@@ -102,7 +102,7 @@ export function nativeBackupSavedAt(): string | null {
 
 export interface NativeBackupFile {
   name: string;
-  kind: 'daily' | 'pre-update';
+  kind: 'daily' | 'pre-update' | 'before-sync';
   modified: string;
   bytes: number;
 }
@@ -256,6 +256,25 @@ export function writePreUpdateBackup(targetVersion: string, json: string): Promi
     json,
   });
 }
+
+/** The restore point kept on disk before a Smart Merge. */
+export async function writeBeforeSyncBackup(json: string): Promise<boolean> {
+  if (!isDesktop) return false;
+  return invoke<string>('save_backup', { kind: 'before-sync', label: format(new Date(), 'yyyy-MM-dd-HHmmss'), json }).then(
+    () => true,
+    () => false,
+  );
+}
+
+/** The Sync Folder on disk. The Rust side only opens the folder picked in the system's own picker. */
+export const nativeSync = {
+  choose: () => invoke<string | null>('sync_choose_folder'),
+  folder: () => invoke<string | null>('sync_folder'),
+  forget: () => invoke<void>('sync_forget_folder'),
+  list: async () => (await invoke<{ name: string; modified: string; bytes: number }[]>('sync_list')).map((f) => ({ ...f, modified: Date.parse(f.modified) })),
+  read: (name: string) => invoke<string>('sync_read', { name }),
+  write: (name: string, json: string) => invoke<void>('sync_write', { name, json }),
+};
 
 const RELEASES_API = 'https://api.github.com/repos/satish-blip/Efficiency-Organisation_Projects/releases?per_page=20';
 

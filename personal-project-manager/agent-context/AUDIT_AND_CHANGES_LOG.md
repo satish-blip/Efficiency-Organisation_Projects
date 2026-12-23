@@ -183,3 +183,16 @@ A full security, malware/supply-chain, data-leak, architecture, and scaling audi
 - **Pre-Approved Historical Routines (`src/lib/routines.ts`, `RoutinesPage.tsx`, `#/routines`, `G U`):**
   - Added all 10 full 24h / 7-day / 4-week routines (*High Desert Studio*, *Hotel Room Writer*, *Dawn Poet*, *Fixed-Hour Scholar*, *Lamplight Stoic*, *Hours of the Abbey*, *Zen Temple Day*, *Polar Winter Camp*, *After-Work Intervals*, *Golden Era Iron*) with fixed Okabe-Ito color-blind-safe category colors, honest `Documented / Adapted / Reconstructed` evidence labels, wake-time clock shifter, Anchors (Week 1–4 phase-in) vs Full day mode, clinician safety prompts, and zero streak penalties.
   - **Seamless `Today` & `Calendar` integration:** Active routine renders as non-blocking Okabe-Ito anchor bands behind `Today`'s dynamic hour grid (with 1-click `+` task scheduling into any block and calm daily check-off) and optional read-only Week/Day overlay on `Calendar`.
+
+---
+
+## 2026-12-23 — `Sundial-v2.4.0`: Your Own Routines, Sync Folder, Calendar Files, Evening Shutdown & Executive Brief
+- **Custom Routine Builder** (`customRoutines.ts`, `RoutineEditor.tsx`): duplicate any of the 10 routines or start blank; edit times, names, categories and single weekdays; gapless 24h and 7h sleep checks; saved in settings and in backups; works on Today, Calendar, Focus and Briefing like the built-in ten.
+- **Sync Folder** (`syncFolder.ts`, `merge.ts`, `cryptoBox.ts`, `SyncDialog.tsx`, `desktop/src-tauri/src/sync.rs`): optional and without an account. One file per device, a preview of every change, Smart Merge by `id` and `updatedAt`, explicit deletions, a restore point first, Undo, and optional AES-256-GCM encryption. New Rust dependency: `tauri-plugin-dialog` (native folder picker).
+- **Calendar files** (`ics.ts`, `icsExport.ts`, `externalCalendars.ts`): RFC 5545 import of read-only events (time zones, recurrence, exceptions) and export of time blocks, milestones, deadlines and routine anchors. Dexie schema v4 (additive) adds `externalCalendars` and `externalEvents`.
+- **Daily Wisdom** (`wisdomPrefs.ts`, `PinnedWisdom.tsx`): favorites, Saved favorites view, format filter, and an optional quiet pin on Today or in Focus, hidden in Minimalistic Mode.
+- **Evening Shutdown** (`#/shutdown`, `G E`): completed work, roll over or unschedule with Undo, a two-line `#daily-review` note, and tomorrow's start.
+- **Executive Brief** (`executiveBrief.ts`): one page with RAG table, milestones, next 14 days, risks and team load; copy as Markdown, print or save as PDF. Personal work is left out by default.
+- **Backups** now carry custom routines, saved quotes, the active routine and check-ins. Older backups restore as before and leave settings alone.
+- **Defects fixed on the way**: the routine overlay never appeared on Calendar (padded range over 14 days); page buttons sat under the floating pill in Full-Screen Immersion; Focus mode was cut off on the right on phones; `flow-asks` and `team-wellness` browser tests were blocked by the welcome quote since 2.3.0.
+- **Tests**: 15 new unit tests run the real TypeScript modules (34 in total), 3 new Rust tests, and a two-browser sync check (preview, merge, undo, wrong and right passphrase).

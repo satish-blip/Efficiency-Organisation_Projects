@@ -14,6 +14,7 @@ import { SettingsPage } from '@/features/settings/SettingsPage';
 import { TimelinePage } from '@/features/timeline/TimelinePage';
 
 // Heavier pages (FullCalendar, Chart.js-heavy views) load on demand in the PWA build.
+import { ShutdownPage } from '@/features/shutdown/ShutdownPage';
 import { MyDayPage } from '@/features/day/MyDayPage';
 import { PlannerPage } from '@/features/planner/PlannerPage';
 const CalendarPage = lazy(() => import('@/features/calendar/CalendarPage'));
@@ -47,6 +48,8 @@ export default function App() {
         return route.param ? <ProjectDetailPage id={route.param} /> : <ProjectsPage />;
       case 'briefing':
         return <BriefingPage />;
+      case 'shutdown':
+        return <ShutdownPage />;
       case 'today':
         return <MyDayPage />;
       case 'routines':

@@ -39,6 +39,8 @@ const browser = await chromium.launch();
 const page = await (await browser.newContext({ viewport: { width: 1360, height: 900 } })).newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
+// The welcome quote opens over the page on every start; these tests are about what is behind it.
+await page.addInitScript(() => { if (!localStorage.getItem('orbit:settings')) localStorage.setItem('orbit:settings', JSON.stringify({ welcomeQuote: false })); });
 // Team OS loads SheetJS from a CDN; the tests do not need it.
 await page.route('**/cdn.sheetjs.com/**', (r) => r.abort());
 

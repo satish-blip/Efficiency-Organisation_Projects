@@ -21,17 +21,19 @@ export const lengthOf = (t: Task) => Math.max(MIN_MINUTES, slotMinutes(t));
 /**
  * First free gap on `day` for `task`, from `now` (when planning today) or 9:00, never overlapping
  * other open blocks. If no gap fits its full length, the first gap of at least 30 minutes is used
- * and the block shortened to fit. Null when the day is full.
+ * and the block shortened to fit. `blocked` adds times taken by something else, such as meetings from
+ * an imported calendar. Null when the day is full.
  */
-export function findFreeSlot(tasks: Task[], day: string, task: Task, now: Date | null): { start: number; length: number } | null {
+export function findFreeSlot(tasks: Task[], day: string, task: Task, now: Date | null, blocked: readonly (readonly [number, number])[] = []): { start: number; length: number } | null {
   const len = lengthOf(task);
   const from = snap(now ? Math.max(START_HOUR * 60, now.getHours() * 60 + now.getMinutes() + 5) : 9 * 60);
-  const busy = tasks
+  const busy: (readonly [number, number])[] = tasks
     .filter((t) => t.id !== task.id && t.status !== 'done' && t.scheduledAt?.startsWith(day))
     .map((t) => {
       const s = clampStart(minutesOf(t.scheduledAt!), lengthOf(t));
       return [s, s + lengthOf(t)] as const;
     })
+    .concat(blocked)
     .sort((a, b) => a[0] - b[0]);
   const gaps: { start: number; length: number }[] = [];
   let t = from;

@@ -12,9 +12,10 @@
 import { differenceInCalendarDays, parseISO } from 'date-fns';
 
 export type RoutineCategory = 'sleep' | 'work' | 'study' | 'move' | 'meals' | 'reflect' | 'chores' | 'social';
-export type RoutineBasis = 'documented' | 'adapted' | 'reconstructed';
+/** 'custom' = written or changed by the person using Sundial; it never claims a historical source. */
+export type RoutineBasis = 'documented' | 'adapted' | 'reconstructed' | 'custom';
 export type RoutineGroup = 'Rest' | 'Focus' | 'Body' | 'Life';
-export type RoutineGenre = 'Creative' | 'Scholarly' | 'Monastic' | 'Expedition' | 'Athletic';
+export type RoutineGenre = 'Creative' | 'Scholarly' | 'Monastic' | 'Expedition' | 'Athletic' | 'Custom';
 
 export interface RoutineCategoryMeta {
   id: RoutineCategory;
@@ -40,10 +41,11 @@ export const ROUTINE_CATEGORIES: Record<RoutineCategory, RoutineCategoryMeta> = 
   social: { id: 'social', label: 'Social', fill: '#F0E442', text: '#000000', paleOnLight: true, group: 'Life', covers: 'Friends, family, play, free time' },
 };
 
-export const BASIS_META: Record<RoutineBasis, { short: 'D' | 'A' | 'R'; label: string; help: string }> = {
+export const BASIS_META: Record<RoutineBasis, { short: 'D' | 'A' | 'R' | 'Y'; label: string; help: string }> = {
   documented: { short: 'D', label: 'Documented', help: 'A source supports the activity at about this time.' },
   adapted: { short: 'A', label: 'Adapted', help: 'Activity is documented; time, length, or content adjusted for health or modern life.' },
   reconstructed: { short: 'R', label: 'Reconstructed', help: 'Filled in to complete the 24-hour clock. Never shown as history.' },
+  custom: { short: 'Y', label: 'Yours', help: 'Written or changed by you.' },
 };
 
 export interface RoutineBlock {
@@ -95,6 +97,15 @@ export interface RoutineTemplate {
   baseDay: RoutineBlock[];
   week: RoutineDayOverride[];
   month: RoutineMonthWeek[];
+}
+
+/** A routine the person duplicated or built from scratch. Same shape as the built-in ten, so every view treats them alike. */
+export interface CustomRoutine extends RoutineTemplate {
+  custom: true;
+  /** Built-in or custom routine it was duplicated from (null when built from scratch). */
+  sourceName: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface ActiveRoutineConfig {
@@ -959,9 +970,13 @@ export const ROUTINES: RoutineTemplate[] = [
   },
 ];
 
-export function getRoutineById(id: string | null | undefined): RoutineTemplate | undefined {
-  return id ? ROUTINES.find((r) => r.id === id) : undefined;
+/** Look a routine up by id: the ten built-in ones, then the person's own. */
+export function getRoutineById(id: string | null | undefined, custom: readonly CustomRoutine[] = []): RoutineTemplate | undefined {
+  if (!id) return undefined;
+  return ROUTINES.find((r) => r.id === id) ?? custom.find((r) => r.id === id);
 }
+
+export const isCustomRoutine = (r: RoutineTemplate): r is CustomRoutine => (r as CustomRoutine).custom === true;
 
 /** Replace time ranges in `base` with `overrides`, splitting any partially overlapping base blocks cleanly. */
 export function applyOverrides(base: RoutineBlock[], overrides: RoutineBlock[]): RoutineBlock[] {

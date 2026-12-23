@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Command } from 'cmdk';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import {
+import { CalendarPlus,
   CheckSquare,
   Download,
   FolderKanban,
@@ -23,7 +23,7 @@ import { ProjectDot, TaskStatusBadge } from '@/components/common/badges';
 import { useWorkspace } from '@/hooks/useData';
 import { navigate } from '@/hooks/useRoute';
 import { toggleTheme } from '@/hooks/useShortcuts';
-import { openGoal, openProject, openQuickAdd, openStartFresh, openTask, openWelcomeQuote, uiStore, useUI } from '@/store/ui';
+import { openCalendars, openGoal, openProject, openQuickAdd, openStartFresh, openTask, openWelcomeQuote, uiStore, useUI } from '@/store/ui';
 import { getSettings, updateSettings } from '@/store/settings';
 import { downloadJSONBackup } from '@/db/backup';
 import { newNote, saveNote } from '@/db/repository';
@@ -139,7 +139,8 @@ export function CommandPalette() {
                   { id: 'sidebar', label: 'Toggle sidebar', icon: PanelLeft, hint: '[', fn: () => updateSettings({ sidebarCollapsed: !getSettings().sidebarCollapsed }) },
                   { id: 'export', label: 'Export backup (JSON)', icon: Download, fn: () => void downloadJSONBackup() },
                   { id: 'import', label: 'Import data…', icon: Upload, fn: () => navigate('settings') },
-                  { id: 'wisdom', label: 'Daily wisdom (welcome quote)', icon: Sparkles, fn: openWelcomeQuote },
+                  { id: 'wisdom', label: 'Daily wisdom (welcome quote)', icon: Sparkles, fn: () => openWelcomeQuote() },
+                  { id: 'ics', label: 'Import or export a calendar (.ics)', icon: CalendarPlus, fn: openCalendars },
                   { id: 'fresh', label: 'Start fresh (clear sample data)', icon: Sparkles, fn: openStartFresh },
                   { id: 'shortcuts', label: 'Keyboard shortcuts', icon: Keyboard, hint: '?', fn: () => uiStore.set({ shortcutsOpen: true }) },
                 ] },

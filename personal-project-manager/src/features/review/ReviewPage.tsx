@@ -1,5 +1,7 @@
-import { LineChart } from 'lucide-react';
+import { useState } from 'react';
+import { FileText, LineChart } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
+import { Button } from '@/components/ui/button';
 import { Segmented } from '@/components/ui/tabs';
 import { navigate, useRoute } from '@/hooks/useRoute';
 import { usePersistentState } from '@/hooks/usePersistentState';
@@ -8,6 +10,7 @@ import { useSettings } from '@/store/settings';
 import { PeriodReview } from '@/features/reports/ReportsPage';
 import { Trends } from '@/features/analytics/AnalyticsPage';
 import { Reports as TeamReports } from '@/features/team/Reports';
+import { ExecutiveBriefDialog } from './ExecutiveBriefDialog';
 
 type Tab = 'period' | 'trends' | 'team';
 
@@ -20,6 +23,7 @@ export default function ReviewPage() {
   const route = useRoute();
   const teamMode = useSettings((s) => s.teamMode);
   const team = useTeam();
+  const [brief, setBrief] = useState(false);
   const [saved, setSaved] = usePersistentState<Tab>('review-tab', 'period');
   const fromLink = route.query.get('tab');
   const rawTab: Tab = fromLink === 'trends' || fromLink === 'period' || fromLink === 'team' ? fromLink : saved;
@@ -39,9 +43,17 @@ export default function ReviewPage() {
         icon={<LineChart />}
         title="Review"
         description="Look back on what you finished, portfolio health, trends and team workload"
-        actions={<Segmented<Tab> value={tab} onChange={choose} options={options} />}
+        actions={
+          <>
+            <Segmented<Tab> value={tab} onChange={choose} options={options} />
+            <Button variant="outline" onClick={() => setBrief(true)}>
+              <FileText /> Executive Brief
+            </Button>
+          </>
+        }
       />
       {tab === 'period' ? <PeriodReview /> : tab === 'trends' ? <Trends /> : <TeamReports team={team} />}
+      {brief && <ExecutiveBriefDialog onClose={() => setBrief(false)} />}
     </div>
   );
 }

@@ -11,6 +11,7 @@ import {
   Network,
   LifeBuoy,
   LineChart,
+  MoonStar,
   NotebookPen,
   Settings,
   Sun,
@@ -34,7 +35,8 @@ export interface NavItem {
  *  as a table or a board · Projects, Goals, Notes · Calendar and Timeline: work over time ·
  *  Review: looking back (period review and trends).
  * Settings and Help! sit at the foot of the sidebar.
- * The morning Briefing opens from Home and Today (G I); Focus mode from Today (F).
+ * The morning Briefing opens from Home and Today (G I); Focus mode from Today (F); the Evening
+ * shutdown from Today and Briefing (G E).
  */
 export const NAV_ITEMS: NavItem[] = [
   { name: 'dashboard', label: 'Home', icon: Home, shortcut: 'G D' },
@@ -55,7 +57,9 @@ export const NAV_ITEMS: NavItem[] = [
 /** Reached from Home and Today (and the shortcuts and ⌘K), not the sidebar. */
 export const BRIEFING_ITEM: NavItem = { name: 'briefing', label: 'Morning briefing', icon: Newspaper, shortcut: 'G I' };
 export const FOCUS_ITEM: NavItem = { name: 'focus', label: 'Focus mode', icon: Crosshair, shortcut: 'F' };
-export const EXTRA_ITEMS: NavItem[] = [BRIEFING_ITEM, FOCUS_ITEM];
+export const SHUTDOWN_ITEM: NavItem = { name: 'shutdown', label: 'Evening shutdown', icon: MoonStar, shortcut: 'G E' };
+/** Shown under Today in the sidebar and top bar, in the order of the day. */
+export const EXTRA_ITEMS: NavItem[] = [BRIEFING_ITEM, FOCUS_ITEM, SHUTDOWN_ITEM];
 
 /** Team mode adds Team; Wellness adds Wellness. Both stay out of the menu when switched off. */
 export const TEAM_ITEM: NavItem = { name: 'team', label: 'Team', icon: Network, shortcut: 'G M' };

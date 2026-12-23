@@ -8,6 +8,7 @@ import { downloadJSONBackup, exportBackup, importBackup, readLatestSnapshot, rea
 import { APP_VERSION, checkLegacyApp, isDesktop, keepPreUpdateCopy, loginItem, markVersionStarted, newestNativeBackup, newestNativeBackupRaw, removeLegacyApp, thisDevice, writeNativeBackup } from '@/lib/desktop';
 import { checkUpdatesNow, openUpdateDialog, updaterStore } from '@/store/updater';
 import { backupNudgeDue, initFolderBackup, resumeFolderBackup } from '@/lib/folderBackup';
+import { initSync, syncFolderReady } from '@/lib/syncFolder';
 import { seedSampleData } from '@/db/seed';
 import { applyDesign, applyTheme, getSettings, readDesign, settingsStore, updateSettings } from '@/store/settings';
 import { DESIGN_STORAGE_KEY } from '@/lib/designThemes';
@@ -85,11 +86,16 @@ async function bootstrap() {
 
   // Backups that survive clearing the browser: the chosen folder, or a weekly nudge to download one.
   void initFolderBackup().then((f) => {
+    void initSync();
     if (f.status === 'paused') {
       toast('Backups to your folder are paused', {
         description: `Allow Sundial to keep saving to “${f.folder}”.`,
         duration: 0,
-        action: { label: 'Allow', onClick: () => void resumeFolderBackup(exportBackup).then((ok) => ok && toast('Backing up to your folder again', { tone: 'success' })) },
+        action: { label: 'Allow', onClick: () => void resumeFolderBackup(exportBackup).then((ok) => {
+          if (!ok) return;
+          toast('Backing up to your folder again', { tone: 'success' });
+          void syncFolderReady();
+        }) },
       });
     } else if (!isDesktop && backupNudgeDue()) {
       toast('Time for a backup', {

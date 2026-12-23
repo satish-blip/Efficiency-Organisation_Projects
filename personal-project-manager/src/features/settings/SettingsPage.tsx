@@ -41,6 +41,8 @@ import { useMinimalisticMode } from '@/lib/minimalMode';
 import { clearNativeBackups, desktopOS, fileManager, isDesktop, thisDevice, loginItem, listNativeBackups, nativeBackupSavedAt, openBackupFolder, openReleasePage, readNativeBackup, removeLegacyApp, STANDALONE_DOWNLOAD_URL, writeNativeBackup, type NativeBackupFile } from '@/lib/desktop';
 import { checkUpdatesNow, openUpdateDialog, runBackupAndInstallUpdate, updaterStore, useUpdater } from '@/store/updater';
 import { chooseBackupFolder, listFolderFiles, readFolderFile, resumeFolderBackup, stopFolderBackup, useFolderBackup, writeFolderBackup, type FolderFile } from '@/lib/folderBackup';
+import { checkNow, openBackupJson, openSync, removePassphrase, renameDevice, shareSampleData, syncedLabel, syncFolderReady, syncSupported, turnOffSync, turnOnSync, useSync } from '@/lib/syncFolder';
+import { cryptoAvailable, WrongPassphrase } from '@/lib/cryptoBox';
 import { restoreTeamOSLocal, undoTeamOSRestore } from '@/lib/teamos';
 
 declare const __APP_VERSION__: string;
@@ -226,7 +228,7 @@ function FolderBackupRow() {
         </Button>
       )}
       {f.status === 'paused' && (
-        <Button size="sm" onClick={() => void resumeFolderBackup(backup)}>
+        <Button size="sm" onClick={() => void resumeFolderBackup(backup).then((ok) => (ok ? syncFolderReady() : undefined))}>
           Allow
         </Button>
       )}
@@ -237,15 +239,95 @@ function FolderBackupRow() {
       )}
       {f.status !== 'off' && (
         <>
-          <Button variant="outline" size="sm" onClick={() => void chooseBackupFolder(backup)}>
+          <Button variant="outline" size="sm" onClick={() => void chooseBackupFolder(backup).then((ok) => (ok ? syncFolderReady() : undefined))}>
             Change
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => void stopFolderBackup().then(() => toast('Folder backups stopped', { description: 'Files already saved stay in the folder.' }))}>
+          <Button variant="ghost" size="sm" onClick={() => void turnOffSync().then(stopFolderBackup).then(() => toast('Folder backups stopped', { description: 'Files already saved stay in the folder.' }))}>
             Stop
           </Button>
         </>
       )}
     </Row>
+  );
+}
+
+/** Keep several devices in step through a folder they share. Off until set up. */
+function SyncRow() {
+  const s = useSync((x) => x);
+  const folder = useFolderBackup();
+  const sampleData = useSettings((x) => x.sampleData);
+  const [busy, setBusy] = useState(false);
+  const run = (work: () => Promise<unknown>) => {
+    setBusy(true);
+    void work()
+      .catch((e: unknown) => toast('Sync folder', { description: e instanceof Error ? e.message : String(e), tone: 'error' }))
+      .finally(() => setBusy(false));
+  };
+  if (!syncSupported || usingMemoryFallback) {
+    return <Row label="Sync between devices" hint="Works in Chrome and Edge on a computer, and in the Mac and Windows apps. This browser can't save to a folder.">{null}</Row>;
+  }
+  const ready = folder.status === 'on' || folder.status === 'error';
+  if (!s.on) {
+    return (
+      <Row label="Sync between devices" hint={`Optional, with no account. Pick a folder in iCloud Drive, Google Drive or OneDrive on each device${ready && !isDesktop && 'folder' in folder ? ` (here, your backup folder “${folder.folder}” is used)` : ''}. Sundial shows what is new before it merges anything.`}>
+        <Button variant="outline" size="sm" disabled={busy} onClick={() => run(() => turnOnSync(ready))}>
+          <RefreshCw /> {ready && !isDesktop ? 'Turn on' : 'Choose folder'}
+        </Button>
+      </Row>
+    );
+  }
+  const where = isDesktop ? s.folder : 'folder' in folder ? folder.folder : null;
+  const hint = s.error
+    ? s.error
+    : !isDesktop && folder.status === 'paused'
+      ? 'Paused until you allow the backup folder above.'
+      : s.locked
+        ? 'Waiting for your passphrase.'
+        : sampleData
+          ? 'This device still holds sample data, so it is not shared yet. Changes from your other devices still arrive.'
+          : `Through “${where ?? 'your folder'}”${s.savedAt ? ` · saved ${syncedLabel(s.savedAt)}` : ''}. Checks for changes when Sundial opens and when you come back to it.`;
+  return (
+    <div className="space-y-3 rounded-lg border p-3">
+      <Row label="Sync between devices" hint={hint}>
+        {s.locked && (
+          <Button size="sm" onClick={() => openSync('passphrase')}>
+            Enter passphrase
+          </Button>
+        )}
+        {sampleData && !s.locked && (
+          <Button variant="outline" size="sm" disabled={busy} onClick={() => run(shareSampleData)}>
+            Share it anyway
+          </Button>
+        )}
+        {s.pending ? (
+          <Button size="sm" onClick={() => openSync()}>
+            Review changes
+          </Button>
+        ) : (
+          <Button variant="outline" size="sm" disabled={busy} onClick={() => run(checkNow)}>
+            <RefreshCw /> Check now
+          </Button>
+        )}
+        <Button variant="ghost" size="sm" disabled={busy} onClick={() => run(() => turnOffSync().then(() => toast('Sync is off', { description: 'Your data and the files in the folder stay as they are.' })))}>
+          Turn off
+        </Button>
+      </Row>
+      <Row label="Name of this device" hint="Shown on your other devices.">
+        <Input value={s.deviceName} maxLength={40} onChange={(e) => renameDevice(e.target.value)} className="h-8 w-52 text-xs" aria-label="Name of this device" />
+      </Row>
+      <Row
+        label="Encrypt with a passphrase"
+        hint={
+          !cryptoAvailable()
+            ? 'This browser cannot encrypt files here.'
+            : s.encrypted
+              ? 'New files in the folder are encrypted (AES-256). Files saved before you turned this on stay readable until they are replaced or you delete them.'
+              : 'So the cloud service can’t read the files. Use the same passphrase on every device. It can’t be recovered if you forget it.'
+        }
+      >
+        <Switch checked={s.encrypted} disabled={busy || !cryptoAvailable()} onCheckedChange={(on) => (on ? openSync('passphrase') : run(removePassphrase))} aria-label="Encrypt with a passphrase" />
+      </Row>
+    </div>
   );
 }
 
@@ -303,7 +385,7 @@ export function SettingsPage() {
         const r = await importCSV(text);
         toast(`Imported ${r.count} ${r.kind}`, { tone: 'success' });
       } else {
-        const parsed: unknown = JSON.parse(text);
+        const parsed = await openBackupJson(JSON.parse(text));
         if (!isBackupFile(parsed)) throw new Error('This JSON file is not a Sundial backup.');
         setPending(parsed);
       }
@@ -415,8 +497,8 @@ export function SettingsPage() {
             ]}
           />
         </Row>
-        <Row label="Welcome quote on launch" hint="Show a random quote, poem, or short story from 1,500 curated entries each time you open Sundial.">
-          <Button variant="outline" size="sm" onClick={openWelcomeQuote}>
+        <Row label="Welcome quote on launch" hint="Show a random quote, poem, or short story from 1,500 curated entries each time you open Sundial. Save the ones you like, filter by kind, or pin one quietly to Today or Focus.">
+          <Button variant="outline" size="sm" onClick={() => openWelcomeQuote()}>
             Preview
           </Button>
           <Switch checked={s.welcomeQuote} onCheckedChange={(welcomeQuote) => updateSettings({ welcomeQuote })} />
@@ -595,6 +677,7 @@ export function SettingsPage() {
             : 'Every backup and restore point is here: planner, Team mode, Wellness and Team OS on this device. Your data lives only in this browser, so keep a copy outside it: a backup folder, or a JSON backup now and then.'
         }>
         <FolderBackupRow />
+        <SyncRow />
         <div className="grid grid-cols-2 gap-2 rounded-lg border bg-muted/30 p-3 text-xs sm:grid-cols-5">
           {[
             ['Projects', projects.length],
@@ -970,7 +1053,11 @@ function RestorePoints({ snapshots, onRestore }: { snapshots: ReturnType<typeof 
       where: 'Backup folder',
       what: f.kind === 'teamos' ? 'Team OS' : f.kind === 'restore' ? 'Restore point' : 'Daily backup',
       restore: async () => {
-        const data = (await readFolderFile(f.name).catch(() => null)) as { app?: string; data?: unknown } | null;
+        const data = (await readFolderFile(f.name).catch((e: unknown) => {
+          if (e instanceof WrongPassphrase) toast('This file is encrypted', { description: 'Enter its passphrase under Sync between devices first.', tone: 'error' });
+          return undefined;
+        })) as { app?: string; data?: unknown } | null | undefined;
+        if (data === undefined) return;
         if (f.kind === 'teamos') {
           if (!data?.data) return void toast('That file could not be read', { tone: 'error' });
           const prev = restoreTeamOSLocal(data.data);
@@ -983,7 +1070,7 @@ function RestorePoints({ snapshots, onRestore }: { snapshots: ReturnType<typeof 
       key: `mac:${f.name}`,
       at: new Date(f.modified),
       where: thisDevice[0].toUpperCase() + thisDevice.slice(1),
-      what: f.kind === 'pre-update' ? 'Before an update' : 'Daily backup',
+      what: f.kind === 'pre-update' ? 'Before an update' : f.kind === 'before-sync' ? 'Before a merge' : 'Daily backup',
       restore: async () => {
         const data: unknown = await readNativeBackup(f.name).then((t) => JSON.parse(t) as unknown, () => null);
         if (isBackupFile(data)) onRestore(data);

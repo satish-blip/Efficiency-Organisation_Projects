@@ -20,6 +20,7 @@ serde_json = "1"
 tauri-plugin-notification = "2"
 tauri-plugin-autostart = "2"
 tauri-plugin-updater = "2"
+tauri-plugin-dialog = "2"
 tokio = { version = "1", features = ["sync", "macros", "rt"] }
 
 [profile.release]

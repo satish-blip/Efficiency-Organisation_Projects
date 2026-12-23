@@ -5,9 +5,10 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { registerHooks } from 'node:module';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -485,4 +486,298 @@ test('v2.3.0: 10 pre-approved routines have gapless 24h days, >=7h sleep, Okabe-
   assert.match(myDay, /wakingRoutineBlocks/);
   const cal = readFileSync(new URL('../src/features/calendar/CalendarPage.tsx', import.meta.url), 'utf8');
   assert.match(cal, /showOnCalendar/);
+});
+
+/* ---------------------------------------------------------------- 2.4.0: the real modules, run as they are */
+
+// Import the TypeScript sources themselves (Node strips the types), so these tests can never drift from the app.
+registerHooks({
+  resolve(specifier, context, next) {
+    const base = specifier.startsWith('@/') ? join(ROOT, 'src', specifier.slice(2)) : /^\.\.?\//.test(specifier) && context.parentURL?.endsWith('.ts') ? join(dirname(fileURLToPath(context.parentURL)), specifier) : null;
+    if (base) for (const file of [`${base}.ts`, join(base, 'index.ts')]) if (existsSync(file)) return { url: pathToFileURL(file).href, format: 'module-typescript', shortCircuit: true };
+    return next(specifier, context);
+  },
+});
+globalThis.__APP_VERSION__ = 'test'; // set by the build in the real app
+const load = (name) => import(pathToFileURL(join(ROOT, 'src/lib', `${name}.ts`)).href);
+const NOW = '2026-12-23T10:00:00.000Z';
+
+test('custom routines: every built-in copies into a valid 24h routine with at least 7h of sleep', async () => {
+  const { ROUTINES, resolveRoutineDay, getRoutineById } = await load('routines');
+  const c = await load('customRoutines');
+  assert.equal(ROUTINES.length, 10);
+  const taken = [];
+  for (const r of ROUTINES) {
+    const copy = c.finishRoutine(c.duplicateRoutine(r, `id-${r.id}`, NOW, taken), NOW);
+    assert.deepEqual(c.validateRoutine(copy), [], r.name);
+    assert.ok(c.sleepMinutesOf(copy.baseDay) >= c.SLEEP_FLOOR_MIN);
+    assert.equal(getRoutineById(copy.id, [copy]), copy);
+    assert.equal(getRoutineById(copy.id), undefined);
+    // It comes back unchanged from a backup, and resolves to a full day like a built-in one.
+    assert.deepEqual(JSON.parse(JSON.stringify(c.sanitizeCustomRoutine(JSON.parse(JSON.stringify(copy))))), JSON.parse(JSON.stringify(copy)));
+    const config = { routineId: copy.id, wakeMinutes: copy.defaultWakeMinutes, mode: 'full', weekNumber: 4, startDate: '2026-12-21', disabledBlockIds: [], showOnToday: true, showOnCalendar: true };
+    const day = resolveRoutineDay(copy, new Date(2026, 11, 23), config);
+    assert.equal(day.blocks.reduce((s, x) => s + x.endMin - x.startMin, 0), 1440, r.name);
+    taken.push(copy.name);
+  }
+  assert.equal(new Set(taken).size, 10);
+  assert.deepEqual(c.validateRoutine({ ...c.blankRoutine('x', NOW), name: 'Mine' }), []);
+});
+
+test('custom routines: gaps, overlaps and short sleep are refused; edits keep the day gapless', async () => {
+  const c = await load('customRoutines');
+  const day = c.blankRoutine('x', NOW).baseDay;
+  assert.match(c.validateDay([day[0], day[2]]).join(), /Nothing is planned from 07:00 to 22:30/);
+  assert.match(c.validateDay([day[0], { ...day[1], startMin: 400 }, day[2]]).join(), /overlap/);
+  assert.match(c.validateDay([{ ...day[0], endMin: 300 }, { ...day[1], startMin: 300 }, day[2]]).join(), /6h 30m/);
+  assert.match(c.validateDay([...day.slice(0, 2)]).join(), /22:30 to 24:00/);
+  assert.match(c.validateDay([]).join(), /Add at least one/);
+  let d = c.splitBlock(day, 1);
+  d = c.editBlock(d, 1, { activity: 'Deep work', category: 'work' });
+  d = c.moveBoundary(d, 2, 9999);
+  d = c.moveBoundary(d, 1, 0);
+  d = c.removeBlock(d, 0);
+  assert.equal(d[0].startMin, 0);
+  assert.equal(d.at(-1).endMin, 1440);
+  for (let i = 1; i < d.length; i++) assert.equal(d[i].startMin, d[i - 1].endMin);
+  assert.ok(d.every((x) => x.endMin - x.startMin >= c.MIN_BLOCK_MIN));
+  const { defaultWakeMinutes, defaultLightsOutMinutes, sleepHours } = c.deriveFacts(day);
+  assert.deepEqual([defaultWakeMinutes, defaultLightsOutMinutes, sleepHours], [420, 1350, 8.5]);
+  const good = { ...c.blankRoutine('ok', NOW), name: 'Mine' };
+  for (const bad of [null, [], {}, { ...good, baseDay: [] }, { ...good, baseDay: 'x' }, { ...good, baseDay: [{ ...day[0], category: '__proto__' }] }]) assert.equal(c.sanitizeCustomRoutine(bad), null);
+  assert.equal(c.sanitizeCustomRoutine({ ...good, themePalette: { accent: 'url(//x)' } }).themePalette.accent, '#5B5BD6');
+});
+
+const ics = (...lines) => ['BEGIN:VCALENDAR', 'VERSION:2.0', ...lines, 'END:VCALENDAR'].join('\r\n');
+const vevent = (...lines) => ['BEGIN:VEVENT', 'UID:1', ...lines, 'END:VEVENT'];
+
+test('ics: meetings keep their local time across a clock change, with exceptions and moved dates', async () => {
+  const { parseIcs, expandIcsEvents } = await load('ics');
+  const { events } = parseIcs(
+    ics(
+      ...vevent('SUMMARY:Stand-up\\, team', 'DTSTART;TZID=Europe/London:20270322T090000', 'DTEND;TZID=Europe/London:20270322T093000', 'RRULE:FREQ=WEEKLY;COUNT=4', 'EXDATE;TZID=Europe/London:20270405T090000'),
+      ...vevent('SUMMARY:Stand-up moved', 'RECURRENCE-ID;TZID=Europe/London:20270329T090000', 'DTSTART;TZID=Europe/London:20270330T110000', 'DURATION:PT45M'),
+    ),
+  );
+  const got = expandIcsEvents(events, new Date('2027-03-01T00:00:00Z'), new Date('2027-05-01T00:00:00Z')).map((o) => [o.event.title, o.start.toISOString(), (o.end - o.start) / 60_000]);
+  assert.deepEqual(got, [
+    ['Stand-up, team', '2027-03-22T09:00:00.000Z', 30],
+    ['Stand-up moved', '2027-03-30T10:00:00.000Z', 45],
+    ['Stand-up, team', '2027-04-12T08:00:00.000Z', 30],
+  ]);
+});
+
+test('ics: Outlook zones, folded lines, monthly rules, all-day and unreadable events', async () => {
+  const { parseIcs, expandIcsEvents, parseRRule, MAX_ICS_EVENTS } = await load('ics');
+  const one = (...l) => expandIcsEvents(parseIcs(ics(...vevent(...l))).events, new Date('2027-01-01T00:00:00Z'), new Date('2027-04-01T00:00:00Z'));
+  assert.equal(one('SUMMARY:Call', 'DTSTART;TZID=India Standard Time:20270104T100000')[0].start.toISOString(), '2027-01-04T04:30:00.000Z');
+  assert.equal(one('SUMMARY:A very', '  long title', 'DTSTART:20270104T100000Z')[0].event.title, 'A very long title');
+  const pad = (n) => String(n).padStart(2, '0');
+  const days = (list) => list.map((o) => `${o.start.getFullYear()}-${pad(o.start.getMonth() + 1)}-${pad(o.start.getDate())}`);
+  assert.deepEqual(days(one('SUMMARY:Close', 'DTSTART;VALUE=DATE:20270129', 'RRULE:FREQ=MONTHLY;BYDAY=-1FR')), ['2027-01-29', '2027-02-26', '2027-03-26']);
+  assert.deepEqual(days(one('SUMMARY:31st', 'DTSTART;VALUE=DATE:20270131', 'RRULE:FREQ=MONTHLY')), ['2027-01-31', '2027-03-31']);
+  assert.equal(parseIcs(ics(...vevent('SUMMARY:Broken', 'DTSTART:20271399T100000Z'))).events.length, 0);
+  assert.equal(one('SUMMARY:Off', 'STATUS:CANCELLED', 'DTSTART:20270104T100000Z').length, 0);
+  assert.throws(() => parseIcs('hello'));
+  assert.equal(parseRRule('FREQ=SECONDLY'), null);
+  // A daily rule from long ago is quick to show, and an endless one never hangs.
+  const t0 = performance.now();
+  assert.equal(one('SUMMARY:Old', 'DTSTART:19700101T100000Z', 'RRULE:FREQ=DAILY').length, 90);
+  one('SUMMARY:Never', 'DTSTART:20270101T100000Z', 'RRULE:FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=30');
+  assert.ok(performance.now() - t0 < 1000);
+  assert.ok(MAX_ICS_EVENTS <= 20_000);
+});
+
+test('ics: an exported file reads back the same, folds at 75 bytes and escapes text', async () => {
+  const { buildIcs, parseIcs, expandIcsEvents } = await load('ics');
+  const title = 'Review; budget, “Q4” \\ plan ' + 'é'.repeat(60);
+  const start = new Date('2027-01-04T09:00:00Z');
+  const text = buildIcs([{ uid: 'a', title, start, end: new Date('2027-01-04T10:30:00Z'), category: 'Focus' }, { uid: 'b', title: 'Launch\nEND:VCALENDAR', start: '2027-01-05', category: 'Milestone', free: true }], { name: 'Sundial', now: new Date(NOW) });
+  assert.ok(text.endsWith('\r\n'));
+  assert.ok(text.split('\r\n').every((l) => Buffer.byteLength(l) <= 75));
+  assert.equal(text.match(/END:VCALENDAR/g).length, 2, 'one escaped inside the title, one real');
+  const back = expandIcsEvents(parseIcs(text).events, new Date('2027-01-01'), new Date('2027-02-01'));
+  assert.equal(back.length, 2);
+  assert.equal(back[0].event.title, title);
+  assert.equal(back[0].start.getTime(), start.getTime());
+  assert.equal(back[1].event.allDay, true);
+  assert.equal(back[1].event.busy, false);
+});
+
+const task = (id, extra = {}) => ({ id, title: id, description: '', projectId: null, status: 'todo', priority: 'medium', dueDate: null, scheduledAt: null, estimatedHours: 1, actualHours: 0, progress: 0, tags: [], milestone: false, completedAt: null, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z', ...extra });
+
+test('ics export: picks time blocks, milestones and deadlines in range, and leaves finished work out', async () => {
+  const { collectIcsEvents, DEFAULT_ICS_EXPORT } = await load('icsExport');
+  const tasks = [
+    task('block', { scheduledAt: '2026-12-23T09:00', scheduledMinutes: 45 }),
+    task('mile', { milestone: true, dueDate: '2026-12-30' }),
+    task('done', { milestone: true, dueDate: '2026-12-30', status: 'done' }),
+    task('plain', { dueDate: '2026-12-24' }),
+    task('far', { milestone: true, dueDate: '2027-06-01' }),
+  ];
+  const data = { tasks, projects: [{ id: 'p', name: 'P', status: 'active', endDate: '2027-01-02' }], goals: [] };
+  const uids = (o) => collectIcsEvents(data, { ...DEFAULT_ICS_EXPORT, ...o }, new Date(2026, 11, 23, 8)).map((e) => e.uid);
+  assert.deepEqual(uids({}), ['block-block', 'due-mile', 'project-p']);
+  assert.deepEqual(uids({ range: 'today' }), ['block-block']);
+  assert.deepEqual(uids({ range: 'all', taskDates: true }), ['block-block', 'due-mile', 'due-plain', 'due-far', 'project-p']);
+});
+
+const backupOf = (o = {}) => ({ app: 'orbit', schemaVersion: 4, exportedAt: NOW, projects: [], tasks: [], goals: [], notes: [], timeEntries: [], savedViews: [], ...o });
+const fileOf = (m, backup, state = m.emptySyncState(), o = {}) => ({ app: 'orbit', kind: 'sync', format: 1, deviceId: 'otherdev', deviceName: 'Laptop', savedAt: NOW, sampleData: false, stamps: m.stampsOf(state), tombstones: state.tombstones, backup, ...o });
+
+test('smart merge: the version changed last wins, on both sides, and equal records are left alone', async () => {
+  const m = await load('merge');
+  const at = (d) => `2026-12-${d}T00:00:00.000Z`;
+  const here = backupOf({ tasks: [task('a', { title: 'old', updatedAt: at(10) }), task('b', { title: 'mine', updatedAt: at(12) }), task('same')] });
+  const there = backupOf({ tasks: [task('a', { title: 'new', updatedAt: at(11) }), task('b', { title: 'theirs', updatedAt: at(11) }), task('same'), task('c')] });
+  const state = m.trackChanges(m.emptySyncState(), here, NOW);
+  const file = fileOf(m, there);
+  assert.ok(m.isSyncFile(JSON.parse(JSON.stringify(file))));
+  const plan = m.planMerge(here, state, file);
+  assert.deepEqual(plan.updated.map((x) => x.row.title), ['new']);
+  assert.deepEqual(plan.added.map((x) => x.row.id), ['c']);
+  assert.equal(plan.keptLocal, 1);
+  assert.equal(plan.deleted.length, 0);
+  assert.equal(m.planSummary(plan), '2 tasks');
+  assert.deepEqual(m.changedFields(plan.updated[0].local, plan.updated[0].row), ['Title: old → new']);
+  // Applying it and planning again finds nothing left to do.
+  const merged = backupOf({ tasks: [there.tasks[0], here.tasks[1], here.tasks[2], there.tasks[3]] });
+  const after = m.trackChanges(m.stateAfterMerge(state, plan, true), merged, NOW);
+  assert.equal(m.planSize(m.planMerge(merged, after, file)), 0);
+  // The other device, reading the result, ends up with the same records.
+  const back = m.planMerge(there, m.trackChanges(m.emptySyncState(), there, NOW), fileOf(m, merged, after));
+  assert.deepEqual(back.updated.map((x) => x.row.title), ['mine']);
+  assert.equal(back.added.length + back.deleted.length, 0);
+});
+
+test('smart merge: only an explicit deletion deletes, and a later edit beats it', async () => {
+  const m = await load('merge');
+  const early = '2026-12-01T00:00:00.000Z';
+  const mid = '2026-12-10T00:00:00.000Z';
+  const both = backupOf({ tasks: [task('a', { updatedAt: early }), task('b', { updatedAt: early })] });
+  const state = m.trackChanges(m.emptySyncState(), both, early);
+  // Missing over there without a mark: stays.
+  assert.equal(m.planSize(m.planMerge(both, state, fileOf(m, backupOf()))), 0);
+  const remote = m.trackChanges(state, backupOf({ tasks: [both.tasks[1]] }), mid);
+  assert.deepEqual(remote.tombstones, { 'tasks:a': mid });
+  const file = fileOf(m, backupOf({ tasks: [both.tasks[1]] }), remote);
+  const plan = m.planMerge(both, state, file);
+  assert.deepEqual(plan.deleted.map((x) => x.row.id), ['a']);
+  assert.ok(m.deletionsLookSafe(plan, 2));
+  assert.ok(!m.deletionsLookSafe({ ...plan, deleted: Array(50).fill(plan.deleted[0]) }, 100));
+  // Kept on purpose: not asked again.
+  assert.equal(m.planSize(m.planMerge(both, m.stateAfterMerge(state, plan, false), file)), 0);
+  // Edited here after the deletion there: stays, and comes back over there.
+  const edited = backupOf({ tasks: [task('a', { updatedAt: NOW }), both.tasks[1]] });
+  const editedState = m.trackChanges(state, edited, NOW);
+  assert.equal(m.planMerge(edited, editedState, file).deleted.length, 0);
+  assert.deepEqual(m.planMerge(file.backup, remote, fileOf(m, edited, editedState)).added.map((x) => x.row.id), ['a']);
+  // Deleted here: an unchanged copy elsewhere does not bring it back.
+  assert.equal(m.planSize(m.planMerge(file.backup, remote, fileOf(m, both, state))), 0);
+});
+
+test('smart merge: records without a change time use the time a device saw them change', async () => {
+  const m = await load('merge');
+  const meal = (food) => ({ id: 'm', food });
+  const s0 = m.trackChanges(m.emptySyncState(), backupOf({ meals: [meal('rice')] }), '2026-12-01T00:00:00.000Z');
+  const s1 = m.trackChanges(s0, backupOf({ meals: [meal('dal')] }), '2026-12-05T00:00:00.000Z');
+  const plan = m.planMerge(backupOf({ meals: [meal('rice')] }), s0, fileOf(m, backupOf({ meals: [meal('dal')] }), s1));
+  assert.deepEqual(plan.updated.map((x) => x.row.food), ['dal']);
+  assert.equal(m.planMerge(backupOf({ meals: [meal('dal')] }), s1, fileOf(m, backupOf({ meals: [meal('rice')] }), s0)).updated.length, 0);
+  const ticks = (ids) => backupOf({ preferences: { routineCheckins: { '2026-12-22': ids } } });
+  assert.deepEqual(m.planMerge(ticks(['a']), s0, fileOf(m, ticks(['a', 'b']))).checkins, { '2026-12-22': ['b'] });
+});
+
+test('smart merge: 20,000 tasks plan in well under a second', async () => {
+  const m = await load('merge');
+  const tasks = Array.from({ length: 20_000 }, (_, i) => task(`t${i}`));
+  const here = backupOf({ tasks });
+  const there = backupOf({ tasks: tasks.map((t, i) => (i % 10 ? t : { ...t, title: 'x', updatedAt: NOW })) });
+  const t0 = performance.now();
+  const plan = m.planMerge(here, m.trackChanges(m.emptySyncState(), here, NOW), fileOf(m, there));
+  const ms = performance.now() - t0;
+  assert.equal(plan.updated.length, 2000);
+  assert.ok(ms < 500, `took ${ms.toFixed(0)}ms`);
+});
+
+test('sync encryption: opens with the passphrase only, and notices any change to the file', async () => {
+  const c = await load('cryptoBox');
+  const key = await c.passphraseKey('correct horse battery');
+  const secret = JSON.stringify({ app: 'orbit', note: 'Tâsk 秘密' });
+  const sealed = JSON.parse(JSON.stringify(await c.sealText(secret, key, NOW)));
+  assert.ok(c.isSealedFile(sealed));
+  assert.ok(!JSON.stringify(sealed).includes('note'));
+  assert.equal(sealed.kdf.iterations, 600_000);
+  assert.equal(await c.openSealed(sealed, await c.passphraseKey('correct horse battery')), secret);
+  await assert.rejects(c.openSealed(sealed, await c.passphraseKey('wrong')), c.WrongPassphrase);
+  await assert.rejects(c.openSealed({ ...sealed, savedAt: '2030-01-01' }, key), c.WrongPassphrase);
+  await assert.rejects(c.openSealed({ ...sealed, kdf: { ...sealed.kdf, iterations: 1e9 } }, key));
+  assert.notEqual((await c.sealText(secret, key, NOW)).iv, sealed.iv, 'a nonce is never reused');
+});
+
+test('backups carry routines and favorites; older backups leave settings alone', async () => {
+  const { mergePreferences } = await load('preferences');
+  const c = await load('customRoutines');
+  const r = (id, name, updatedAt) => ({ ...c.blankRoutine(id, NOW), name, updatedAt });
+  const now = { customRoutines: [r('a', 'Mine', NOW)], wisdomFavorites: ['q1'], activeRoutine: null, routineCheckins: { '2026-12-22': ['x'] } };
+  assert.deepEqual(mergePreferences(now, undefined, 'replace'), {});
+  const saved = { customRoutines: [r('a', 'Older', '2026-01-01T00:00:00.000Z'), r('b', 'New', NOW), { id: 'bad' }], wisdomFavorites: ['q2', 7], routineCheckins: { '2026-12-22': ['y'], nonsense: ['z'] }, activeRoutine: { routineId: 'b', wakeMinutes: 9999 } };
+  const merged = mergePreferences(now, saved, 'merge');
+  assert.deepEqual(merged.customRoutines.map((x) => x.name), ['Mine', 'New']);
+  assert.deepEqual(merged.wisdomFavorites, ['q1', 'q2']);
+  assert.deepEqual(merged.routineCheckins, { '2026-12-22': ['x', 'y'] });
+  assert.ok(!('activeRoutine' in merged));
+  const replaced = mergePreferences(now, saved, 'replace');
+  assert.deepEqual(replaced.customRoutines.map((x) => x.name), ['Older', 'New']);
+  assert.equal(replaced.activeRoutine.wakeMinutes, 420);
+  assert.equal(mergePreferences(now, { activeRoutine: { routineId: 'gone' } }, 'replace').activeRoutine, null);
+});
+
+test('daily wisdom: favorites, format filter and a pin that stays the same all day', async () => {
+  const w = await load('wisdomPrefs');
+  const entries = [{ id: '1', type: 'quote', text: 'a' }, { id: '2', type: 'poem', text: 'b' }, { id: '3', type: 'aphorism', text: 'c' }, { id: '4', type: 'quote', text: 'x'.repeat(400) }];
+  assert.deepEqual(w.toggleId(['1'], '2'), ['2', '1']);
+  assert.deepEqual(w.toggleId(['2', '1'], '2'), ['1']);
+  assert.deepEqual(w.favoriteEntries(entries, ['3', 'gone', '1']).map((e) => e.id), ['3', '1']);
+  assert.deepEqual(w.favoriteEntries(entries, ['3', '2'], 'poem').map((e) => e.id), ['2']);
+  assert.deepEqual(w.WISDOM_FORMATS.map((f) => f.label), ['All', 'Quote', 'Aphorism', 'Poem', 'Zen Story', 'Cultural Story', 'Reflection']);
+  const days = Array.from({ length: 20 }, (_, i) => w.wisdomOfTheDay(entries, `2026-12-${10 + i}`));
+  assert.ok(days.every((e) => e.id === '1' || e.id === '3'));
+  assert.ok(new Set(days.map((e) => e.id)).size === 2);
+  assert.equal(w.pinnedEntry(entries, '2', '2026-12-23').id, '2');
+  assert.equal(w.pinnedEntry(entries, 'gone', '2026-12-23'), w.wisdomOfTheDay(entries, '2026-12-23'));
+});
+
+test('evening shutdown: rolls work over with its time of day and reads its note back', async () => {
+  const s = await load('shutdown');
+  const t = task('t', { scheduledAt: '2026-12-31T14:30', dueDate: '2026-12-30' });
+  assert.deepEqual(s.rollChanges(t, '2026-12-31', 'tomorrow'), { scheduledAt: '2027-01-01T14:30', dueDate: '2027-01-01' });
+  assert.deepEqual(s.rollChanges({ ...t, dueDate: '2027-02-01' }, '2026-12-31', 'tomorrow'), { scheduledAt: '2027-01-01T14:30' });
+  assert.deepEqual(s.rollChanges(t, '2026-12-31', 'tray'), { scheduledAt: null });
+  assert.deepEqual(s.unfinishedOn([t, task('done', { ...t, status: 'done' }), task('later', { scheduledAt: '2027-01-02T09:00' })], '2026-12-31').map((x) => x.id), ['t']);
+  const r = { well: 'Finished the model.\nGood walk.', tomorrow: 'Start with the memo.' };
+  assert.deepEqual(s.readReflection(s.writeReflection(r)), r);
+  assert.deepEqual(s.readReflection('Only my own words'), { well: 'Only my own words', tomorrow: '' });
+});
+
+test('executive brief: one page of capped lists, personal work left out, 20,000 tasks quickly', async () => {
+  const b = await load('executiveBrief');
+  const project = (id, extra = {}) => ({ id, name: `Project ${id}`, category: 'Work', status: 'active', priority: 'high', startDate: '2026-12-01', endDate: '2026-12-30', progress: 0, progressMode: 'auto', tags: [], dependencies: [], createdAt: NOW, updatedAt: NOW, ...extra });
+  const projects = [...Array.from({ length: 12 }, (_, i) => project(`p${i}`)), project('home', { name: 'Holiday plans', category: 'Personal' })];
+  const tasks = Array.from({ length: 20_000 }, (_, i) =>
+    task(`t${i}`, { projectId: projects[i % 13].id, milestone: i % 50 === 0, dueDate: i % 3 ? '2026-12-28' : '2026-12-20', priority: i % 7 ? 'medium' : 'critical', ...(i % 4 ? {} : { status: 'done', completedAt: '2026-12-22T12:00:00.000Z' }) }),
+  );
+  const input = { projects, tasks, timeEntries: [], progress: new Map(projects.map((p) => [p.id, 40])), people: [{ id: 'me', name: 'Sam', weeklyCapacityHours: 40 }], meId: 'me', period: 'week', weekStartsOn: 1, includePersonal: false, now: new Date(2026, 11, 23, 10) };
+  b.buildExecutiveBrief(input);
+  const t0 = performance.now();
+  const out = b.buildExecutiveBrief(input);
+  const ms = performance.now() - t0;
+  assert.ok(ms < 150, `took ${ms.toFixed(0)}ms`);
+  for (const k of ['health', 'completed', 'upcoming', 'risks']) assert.ok(out[k].rows.length <= b.BRIEF_LIMITS[k]);
+  assert.equal(out.health.rows.length + out.health.more, 12);
+  assert.ok(out.completed.rows.length > 0 && out.upcoming.rows.length > 0 && out.risks.rows.length > 0);
+  const text = b.briefToMarkdown(out);
+  assert.ok(!text.includes('Holiday plans'));
+  for (const heading of ['Portfolio health', 'Completed milestones', 'Next 14 days', 'Top risks and blockers', 'Team load']) assert.ok(text.includes(heading));
+  assert.ok(!b.briefToMarkdown(b.buildExecutiveBrief({ ...input, people: null })).includes('Team load'));
 });

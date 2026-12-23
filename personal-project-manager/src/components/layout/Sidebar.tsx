@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion';
 import { ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, Plus } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { BRIEFING_ITEM, FOCUS_ITEM, groupNav, useNavItems, type NavItem } from './nav';
+import { EXTRA_ITEMS, groupNav, useNavItems, type NavItem } from './nav';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { Logo } from './Logo';
 import { navigate, useRoute } from '@/hooks/useRoute';
@@ -86,10 +86,10 @@ export function Sidebar({ mobile = false }: { mobile?: boolean }) {
   const openSubs = minimal ? openSubsMinimal : openSubsNormal;
   const setOpenSubs = minimal ? setOpenSubsMinimal : setOpenSubsNormal;
 
-  /** Sub-pages under a page: Today's briefing and Focus mode, and the active projects under Projects. */
+  /** Sub-pages under a page: Today's briefing, Focus mode and shutdown, and the active projects under Projects. */
   const subsFor = (name: NavItem['name']): ReactNode => {
     if (name === 'today')
-      return [BRIEFING_ITEM, FOCUS_ITEM].map((i) => (
+      return EXTRA_ITEMS.map((i) => (
         <NavButton key={i.name} item={i} sub active={route.name === i.name} collapsed={false} onClick={() => go(i.name)} />
       ));
     if (name === 'projects')

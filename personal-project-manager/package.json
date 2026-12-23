@@ -1,7 +1,7 @@
 {
   "name": "orbit-personal-project-manager",
   "private": true,
-  "version": "2.3.2",
+  "version": "2.4.0",
   "type": "module",
   "description": "Sundial — offline-first personal project, task, goal, notes and team management.",
   "license": "MIT",
