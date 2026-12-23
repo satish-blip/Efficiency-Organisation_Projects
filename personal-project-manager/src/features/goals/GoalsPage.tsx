@@ -17,6 +17,8 @@ import { openGoal, openTask } from '@/store/ui';
 import { QuickCaptureBar } from '@/components/common/QuickCaptureBar';
 import { goalProgress } from '@/lib/metrics';
 import { GoalQuickEdit } from './GoalQuickEdit';
+import { DeleteButton } from '@/components/common/DeleteButton';
+import { askDeleteGoal } from '@/lib/deleteActions';
 import { cn, daysUntil, formatDate, formatHours, pluralize, shortDate, sum } from '@/lib/utils';
 import { draggableProps, useDragging, useDropTarget } from '@/lib/drag';
 import { moveToPlaceOf } from '@/lib/combine';
@@ -293,6 +295,7 @@ export function GoalsPage({ highlight }: { highlight: string | null }) {
                           <Merge />
                         </Button>
                       )}
+                      <DeleteButton label={`Delete ${g.title}`} onClick={() => void askDeleteGoal(g.id)} />
                       <GoalQuickEdit goal={g} linked={linked} progress={progress} />
                     </div>
                   </div>

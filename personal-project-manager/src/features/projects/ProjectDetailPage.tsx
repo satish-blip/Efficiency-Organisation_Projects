@@ -2,7 +2,7 @@ import { AskList, useAsks } from '@/features/notes/Asks';
 import { openMerge } from '@/components/forms/MergeDialog';
 import { openCopyProject } from '@/components/forms/CopyProjectDialog';
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, CalendarDays, CalendarPlus, Copy, ListTodo, Repeat, Clock, GanttChartSquare, KanbanSquare, Merge, NotebookPen, Pencil, Plus, Table2, Target } from 'lucide-react';
+import { ArrowLeft, CalendarDays, CalendarPlus, Copy, ListTodo, Repeat, Clock, GanttChartSquare, KanbanSquare, Merge, NotebookPen, Pencil, Plus, Table2, Target, Trash2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Ring } from '@/components/ui/progress';
@@ -18,6 +18,8 @@ import { navigate } from '@/hooks/useRoute';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { openProject, openQuickAdd } from '@/store/ui';
 import { newNote, saveNote, updateProject } from '@/db/repository';
+import { askDeleteNote, askDeleteProject } from '@/lib/deleteActions';
+import { DeleteButton } from '@/components/common/DeleteButton';
 import { setActiveSelection } from '@/store/clipboard';
 import { FREQUENCY_LABEL, createNextPeriod, nextCreationDate, nextPeriodStart, seriesName } from '@/lib/projectRecurrence';
 import { toast } from '@/store/toast';
@@ -141,6 +143,9 @@ export function ProjectDetailPage({ id }: { id: string }) {
                 <Merge /> Merge
               </Button>
             )}
+            <Button variant="outline" className="hover:bg-destructive/10 hover:text-destructive" onClick={() => void askDeleteProject(id, { after: () => navigate('projects'), onUndo: () => navigate('projects', id) })}>
+              <Trash2 /> Delete
+            </Button>
             <Button onClick={() => openQuickAdd({ projectId: id })}>
               <Plus /> Add task
             </Button>
@@ -325,6 +330,7 @@ export function ProjectDetailPage({ id }: { id: string }) {
                   <p className="text-[0.68rem] font-medium text-muted-foreground">{formatDate(n.createdAt, 'EEE d MMM yyyy')}</p>
                   <CardTitle className="truncate">{n.title || 'Untitled'}</CardTitle>
                 </div>
+                <DeleteButton label={`Delete the note ${n.title || 'Untitled'}`} className="-mr-1.5 -mt-1.5 shrink-0" onClick={() => void askDeleteNote(n.id)} />
               </CardHeader>
               <CardContent>
                 {n.taskId && taskTitle.has(n.taskId) && (

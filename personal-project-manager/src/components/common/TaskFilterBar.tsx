@@ -35,6 +35,7 @@ import { activeFilterCount, EMPTY_FILTER, SMART_VIEWS } from '@/lib/filters';
 import { PRIORITY_META, TASK_STATUS_META } from '@/lib/constants';
 import { PRIORITIES, PROJECT_CATEGORIES, TASK_STATUSES, type TaskFilter, type TaskSort, type TaskSortKey } from '@/types/models';
 import { deleteView, saveView } from '@/db/repository';
+import { askDelete } from '@/lib/deleteActions';
 import { cn, nowISO, uid } from '@/lib/utils';
 import { toast } from '@/store/toast';
 
@@ -282,7 +283,7 @@ export function TaskFilterBar({
                   onClick={(e) => {
                     e.stopPropagation();
                     e.preventDefault();
-                    void deleteView(v.id);
+                    void askDelete({ title: `Delete the saved filter “${v.name}”?`, detail: 'Your tasks are not touched.', run: () => deleteView(v.id), done: `Deleted the filter “${v.name}”` });
                   }}
                   className="rounded p-0.5 hover:bg-destructive/10"
                 >

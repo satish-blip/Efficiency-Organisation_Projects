@@ -1,3 +1,4 @@
+import { plainLine } from '@/lib/plainText';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
@@ -882,7 +883,7 @@ export function MindMapView({ focusKey, onOpenNote }: { focusKey?: string | null
                   <span className="inline-flex items-center gap-1.5 text-[0.68rem] font-semibold text-primary">
                     <Link2 className="size-3" /> Inline note link
                   </span>
-                  <p className="mt-0.5 line-clamp-2 text-muted-foreground">“{hoveredEdge.lineText}”</p>
+                  <p className="mt-0.5 line-clamp-2 text-muted-foreground">“{plainLine(hoveredEdge.lineText)}”</p>
                 </div>
               )}
 
@@ -929,7 +930,7 @@ export function MindMapView({ focusKey, onOpenNote }: { focusKey?: string | null
                               <ChevronRight className="ml-auto size-3 shrink-0 text-muted-foreground" />
                             </div>
                             {e.lineText && (
-                              <p className="mt-0.5 line-clamp-2 text-[0.66rem] text-muted-foreground">“{e.lineText}”</p>
+                              <p className="mt-0.5 line-clamp-2 text-[0.66rem] text-muted-foreground">“{plainLine(e.lineText)}”</p>
                             )}
                           </button>
                         );

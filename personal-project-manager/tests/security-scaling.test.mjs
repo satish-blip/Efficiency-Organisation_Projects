@@ -415,12 +415,11 @@ test('v2.2.1: goalProgress uses individual task partial % and projectProgressMap
   assert.match(metricsSrc, /childrenByParent/);
 });
 
-test('v2.2.1: MarkdownEditor undo/redo & cursor/scroll preservation, Notes search minimize & external undo sync', () => {
-  const mdEd = readFileSync(new URL('../src/features/notes/MarkdownEditor.tsx', import.meta.url), 'utf8');
-  assert.match(mdEd, /const performUndo =/);
-  assert.match(mdEd, /const performRedo =/);
-  assert.match(mdEd, /const restoreCursor =/);
-  assert.match(mdEd, /ta\.scrollTop = scrollTop/);
+test('notes editor: own undo/redo kept from the app-wide one, Notes search minimize & external undo sync', () => {
+  const ed = readFileSync(new URL('../src/features/notes/NoteTextEditor.tsx', import.meta.url), 'utf8');
+  assert.match(ed, /e\.stopPropagation\(\);\s+history\(ed, dir, true\)/);
+  assert.match(ed, /shortcutToasts/);
+  assert.doesNotMatch(ed, /Preview|Write in Markdown/);
   const notesSrc = readFileSync(new URL('../src/features/notes/NotesPage.tsx', import.meta.url), 'utf8');
   assert.match(notesSrc, /onClick=\{\(\) => setListCollapsed\(true\)\}/);
   assert.match(notesSrc, /setActiveSelection\(\{ kind: 'note'/);

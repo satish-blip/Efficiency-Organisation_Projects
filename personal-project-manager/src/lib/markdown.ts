@@ -1,19 +1,19 @@
 /**
- * Markdown rendering for notes: GitHub-flavoured Markdown (tables, task lists, fenced code)
- * sanitised with DOMPurify. Task-list checkboxes get a `data-task-index` so the preview can
- * toggle the matching `- [ ]` line in the source.
+ * Markdown to safe HTML (sanitised with DOMPurify), for the executive brief and the parts of a note
+ * the editor has no button for. Notes themselves are edited through lib/noteDoc.ts.
  */
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
+import { plainLine } from './plainText';
 
 marked.setOptions({ gfm: true, breaks: false });
 
 /** Links may go to web pages, mail, or a place in the page; never data:, javascript: or other schemes. */
-const SAFE_HREF = /^(?:https?:|mailto:|#|\/|\.{0,2}\/)/i;
+export const SAFE_HREF = /^(?:https?:|mailto:|#|\/|\.{0,2}\/)/i;
 /** Only pictures stored inside the note (inline data: or out-of-line orbit-blob://) load. Remote images would tell their server who read the note and when. */
-const SAFE_IMG = /^(?:data:image\/(?:png|jpe?g|gif|webp|avif);base64,|orbit-blob:\/\/[a-z0-9-]+$)/i;
-const SAFE_TEXT_COLOR = /^(?:red|orange|amber|green|teal|blue|violet|pink|gray)$/;
-const SAFE_HIGHLIGHT = /^(?:yellow|green|blue|pink|purple|orange|red)$/;
+export const SAFE_IMG = /^(?:data:image\/(?:png|jpe?g|gif|webp|avif);base64,|orbit-blob:\/\/[a-z0-9-]+$)/i;
+export const SAFE_TEXT_COLOR = /^(?:red|orange|amber|green|teal|blue|violet|pink|gray)$/;
+export const SAFE_HIGHLIGHT = /^(?:yellow|green|blue|pink|purple|orange|red)$/;
 const ALLOWED_URI = /^(?:(?:https?|mailto|orbit-blob):|data:image\/(?:png|jpe?g|gif|webp|avif);base64,|#|\/|\.{0,2}\/)/i;
 
 DOMPurify.addHook('afterSanitizeAttributes', (node) => {
@@ -59,16 +59,6 @@ export function renderMarkdown(source: string): string {
   return clean.replace(/<a href="(https?:|mailto:)/gi, '<a target="_blank" rel="noreferrer noopener" href="$1');
 }
 
-/** Toggle the n-th task-list item (`- [ ]` / `- [x]`) in a Markdown source string. */
-export function toggleTaskItem(source: string, n: number): string {
-  let i = -1;
-  return source.replace(/^(\s*(?:[-*+]|\d+\.)\s+)\[( |x|X)\]/gm, (m, prefix: string, mark: string) => {
-    i += 1;
-    if (i !== n) return m;
-    return `${prefix}[${mark === ' ' ? 'x' : ' '}]`;
-  });
-}
-
 /** Count open and done checklist items (skips huge inline base64 lines). */
 export function checklistStats(source: string): { done: number; total: number } {
   if (!source.includes('[')) return { done: 0, total: 0 };
@@ -96,10 +86,9 @@ export function excerpt(source: string, length = 140): string {
   return stripped
     .slice(0, Math.max(length * 6, 800))
     .replace(/```[\s\S]*?```/g, ' ')
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-    .replace(/[#>*_`|-]+/g, ' ')
-    .replace(/\[( |x)\]/g, '')
+    .split('\n')
+    .map((l) => (/^\s*\|/.test(l) ? l.replace(/^[\s|:-]+$/, '').replace(/(?<!\\)\|/g, ' ') : /^\s*([-_*=]\s*){3,}$/.test(l) ? '' : plainLine(l)))
+    .join(' ')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, length);

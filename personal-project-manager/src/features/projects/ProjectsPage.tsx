@@ -20,6 +20,8 @@ import { navigate, useRoute } from '@/hooks/useRoute';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { openProject } from '@/store/ui';
 import { updateProject } from '@/db/repository';
+import { askDeleteProject } from '@/lib/deleteActions';
+import { DeleteButton } from '@/components/common/DeleteButton';
 import { setActiveSelection } from '@/store/clipboard';
 import { PRIORITY_META, PROJECT_STATUS_META } from '@/lib/constants';
 import { PRIORITY_RANK } from '@/lib/priority';
@@ -66,6 +68,7 @@ function ProjectDrop({ project, row, onClick, children }: { project: Project; ro
   return (
     <div {...props} className={cn('relative rounded-xl transition-all [&>button]:h-full', ring, drop.over && 'scale-[1.01]')}>
       {children}
+      <DeleteButton label={`Delete ${project.name}`} className="absolute right-1.5 top-[4.1rem] z-10" onClick={() => void askDeleteProject(project.id)} />
       {merging && (
         <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-1.5 rounded-xl bg-primary/90 p-3 text-center text-xs font-semibold text-primary-foreground" data-merge-hint>
           <Merge className="size-5" />
@@ -306,6 +309,9 @@ export function ProjectsPage() {
                       {h}
                     </th>
                   ))}
+                  <th className="w-10 px-1 py-2">
+                    <span className="sr-only">Delete</span>
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y">
@@ -332,6 +338,9 @@ export function ProjectsPage() {
                         <Progress value={progress.get(p.id) ?? 0} color={p.color} size="sm" label={`${p.name} progress`} />
                         <span className="w-8 text-right tabular-nums text-muted-foreground">{progress.get(p.id) ?? 0}%</span>
                       </div>
+                    </td>
+                    <td className="px-1">
+                      <DeleteButton label={`Delete ${p.name}`} onClick={() => void askDeleteProject(p.id)} />
                     </td>
                   </ProjectDrop>
                 ))}

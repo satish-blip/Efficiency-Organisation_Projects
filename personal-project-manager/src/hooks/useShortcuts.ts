@@ -16,6 +16,7 @@ import { applyTheme, getSettings, updateSettings } from '@/store/settings';
 import { readMinimal, setMinimal } from '@/lib/minimalMode';
 import { toast } from '@/store/toast';
 import { redoLast, undoLast } from '@/store/history';
+import { isConfirmOpen } from '@/store/confirm';
 import { copyActiveItem, pasteClipboardItem } from '@/store/clipboard';
 import { exportBackup, writeSnapshot } from '@/db/backup';
 import { writeNativeBackup } from '@/lib/desktop';
@@ -89,6 +90,9 @@ export function useGlobalShortcuts(): void {
         })();
         return;
       }
+
+      // A "Delete this?" warning is waiting: nothing behind it may change.
+      if (isConfirmOpen()) return;
 
       if (mod && !e.altKey && lower === 'k') {
         e.preventDefault();

@@ -2,6 +2,8 @@
 import { db } from './database';
 import { newTask, saveTask } from './repository';
 import { writeSnapshot } from './backup';
+import { removeWithUndo } from './removal';
+import type { HistoryEntry } from '@/store/history';
 import type { ID, Task } from '@/types/models';
 import type { Feedback, Meeting, Person, ReportingLine, TeamUnit } from '@/types/team';
 import { nowISO, uid } from '@/lib/utils';
@@ -28,80 +30,46 @@ export async function setManager(personId: ID, managerId: ID | null): Promise<st
   return null;
 }
 
-export interface PersonRemoval {
-  person: Person;
-  reports: ID[];
-  tasks: ID[];
-  lines: ReportingLine[];
-}
-
 /** Remove a person: their reports move up to their manager and their tasks become unassigned. */
-export async function removePerson(id: ID): Promise<PersonRemoval | null> {
-  const person = await db.people.get(id);
-  if (!person) return null;
-  const reports = await db.people.where('manager_id').equals(id).primaryKeys();
-  const tasks = await db.tasks.where('assigneeId').equals(id).primaryKeys();
-  const lines = (await db.reportingLines.toArray()).filter((l) => l.employee_id === id || l.manager_id === id);
-  const allProjects = await db.projects.toArray();
-  const allTasks = await db.tasks.toArray();
-  const allNotes = await db.notes.toArray();
-  await db.transaction('rw', [db.people, db.tasks, db.reportingLines, db.projects, db.notes], async () => {
-    for (const r of reports) await db.people.update(r, { manager_id: person.manager_id });
-    for (const t of tasks) await db.tasks.update(t, { assigneeId: null, updatedAt: nowISO() });
-    for (const t of allTasks) {
-      if (t.raci && (t.raci.accountableId === id || t.raci.consulted?.includes(id) || t.raci.informed?.includes(id))) {
-        await db.tasks.update(t.id, {
-          raci: {
-            accountableId: t.raci.accountableId === id ? null : t.raci.accountableId,
-            consulted: (t.raci.consulted ?? []).filter((x) => x !== id),
-            informed: (t.raci.informed ?? []).filter((x) => x !== id),
-          },
-          updatedAt: nowISO(),
-        });
-      }
-    }
-    for (const p of allProjects) {
-      if (
-        p.team &&
-        (p.team.accountableId === id ||
-          p.team.consulted.includes(id) ||
-          p.team.informed.includes(id) ||
-          p.team.members?.some((m) => m.employee_id === id))
-      ) {
-        await db.projects.update(p.id, {
-          team: {
-            ...p.team,
-            accountableId: p.team.accountableId === id ? null : p.team.accountableId,
-            consulted: p.team.consulted.filter((x) => x !== id),
-            informed: p.team.informed.filter((x) => x !== id),
-            members: p.team.members?.filter((m) => m.employee_id !== id),
-          },
-          updatedAt: nowISO(),
-        });
-      }
-    }
-    for (const n of allNotes) {
-      if (n.personId === id || n.personIds?.includes(id)) {
-        const nextPids = (n.personIds ?? []).filter((x) => x !== id);
-        await db.notes.update(n.id, {
-          personId: nextPids[0] ?? null,
-          personIds: nextPids,
-          type: n.type === 'person' && !nextPids.length ? 'personal' : n.type,
-        });
-      }
-    }
-    await db.reportingLines.bulkDelete(lines.map((l) => l.id));
-    await db.people.delete(id);
-  });
-  return { person, reports, tasks, lines };
-}
-
-export async function undoRemovePerson(r: PersonRemoval): Promise<void> {
-  await db.transaction('rw', [db.people, db.tasks, db.reportingLines], async () => {
-    await db.people.put(r.person);
-    for (const id of r.reports) await db.people.update(id, { manager_id: r.person.id });
-    for (const id of r.tasks) await db.tasks.update(id, { assigneeId: r.person.id });
-    await db.reportingLines.bulkPut(r.lines);
+export async function removePerson(id: ID): Promise<HistoryEntry | null> {
+  let name = '';
+  return removeWithUndo(() => `remove ${name}`, [db.people, db.tasks, db.reportingLines, db.projects, db.notes], async (r) => {
+    const person = await db.people.get(id);
+    if (!person) return false;
+    name = person.name;
+    const without = (list: ID[] | null | undefined) => (list ?? []).filter((x) => x !== id);
+    await r.edit(db.people, await db.people.where('manager_id').equals(id).toArray(), () => ({ manager_id: person.manager_id }));
+    await r.edit(
+      db.tasks,
+      await db.tasks.filter((t) => t.assigneeId === id || (!!t.raci && (t.raci.accountableId === id || !!t.raci.consulted?.includes(id) || !!t.raci.informed?.includes(id)))).toArray(),
+      (t) => ({
+        ...(t.assigneeId === id ? { assigneeId: null } : {}),
+        ...(t.raci ? { raci: { accountableId: t.raci.accountableId === id ? null : t.raci.accountableId, consulted: without(t.raci.consulted), informed: without(t.raci.informed) } } : {}),
+        updatedAt: nowISO(),
+      }),
+    );
+    await r.edit(
+      db.projects,
+      await db.projects
+        .filter((p) => !!p.team && (p.team.accountableId === id || p.team.consulted.includes(id) || p.team.informed.includes(id) || !!p.team.members?.some((m) => m.employee_id === id)))
+        .toArray(),
+      (p) => ({
+        team: {
+          ...p.team!,
+          accountableId: p.team!.accountableId === id ? null : p.team!.accountableId,
+          consulted: without(p.team!.consulted),
+          informed: without(p.team!.informed),
+          members: p.team!.members?.filter((m) => m.employee_id !== id),
+        },
+        updatedAt: nowISO(),
+      }),
+    );
+    await r.edit(db.notes, await db.notes.filter((n) => n.personId === id || !!n.personIds?.includes(id)).toArray(), (n) => {
+      const left = without(n.personIds);
+      return { personId: left[0] ?? null, personIds: left, type: n.type === 'person' && !left.length ? 'personal' : n.type };
+    });
+    await r.drop(db.reportingLines, await db.reportingLines.filter((l) => l.employee_id === id || l.manager_id === id).toArray());
+    await r.drop(db.people, [person]);
   });
 }
 
@@ -150,7 +118,12 @@ export async function saveLine(l: Omit<ReportingLine, 'id'>): Promise<void> {
   await db.reportingLines.put({ ...l, id: uid() });
 }
 
-export const deleteLine = (id: ID) => db.reportingLines.delete(id);
+export const deleteLine = (id: ID): Promise<HistoryEntry | null> =>
+  removeWithUndo('remove dotted line', [db.reportingLines], async (r) => {
+    const line = await db.reportingLines.get(id);
+    if (!line) return false;
+    await r.drop(db.reportingLines, [line]);
+  });
 
 /**
  * Make an SS task for every open follow-up and action item that has none yet, so they land on
@@ -244,8 +217,22 @@ export async function saveMeeting(m: Meeting): Promise<void> {
   await syncLinkedTasks();
 }
 
-export const deleteFeedback = (id: ID) => db.feedback.delete(id);
-export const deleteMeeting = (id: ID) => db.meetings.delete(id);
+export const deleteFeedback = (id: ID): Promise<HistoryEntry | null> =>
+  removeWithUndo('delete feedback', [db.feedback], async (r) => {
+    const row = await db.feedback.get(id);
+    if (!row) return false;
+    await r.drop(db.feedback, [row]);
+  });
+
+export async function deleteMeeting(id: ID): Promise<HistoryEntry | null> {
+  let title = '';
+  return removeWithUndo(() => `delete meeting “${title}”`, [db.meetings], async (r) => {
+    const row = await db.meetings.get(id);
+    if (!row) return false;
+    title = row.title;
+    await r.drop(db.meetings, [row]);
+  });
+}
 
 /**
  * Start a new team: keeps a restore point, then clears people, teams, lines, feedback and

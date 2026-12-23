@@ -21,6 +21,7 @@ import {
 } from '@/lib/customRoutines';
 import { fmtMin, ROUTINE_CATEGORIES, type CustomRoutine, type RoutineBlock, type RoutineCategory, type RoutineDayOverride } from '@/lib/routines';
 import { cn, nowISO } from '@/lib/utils';
+import { useDraftDelete } from '@/lib/deleteActions';
 import { ROUTINE_CATEGORY_ICONS } from './RoutinesPage';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
@@ -51,6 +52,19 @@ export function RoutineEditor({ routine, isNew, onSave, onClose }: { routine: Cu
   const setBlocks = (next: RoutineBlock[]) => {
     if (weekday === null) setDraft((d) => ({ ...d, baseDay: next }));
     else patchDay(weekday, { overrides: next, basis: 'custom', summary: `Your own ${DAY_NAMES[weekday]}` });
+  };
+
+  const draftDelete = useDraftDelete();
+  const askRemoveBlock = (i: number) => {
+    const block = blocks[i];
+    const name = block.activity.trim() || ROUTINE_CATEGORIES[block.category].label;
+    void draftDelete({
+      title: `Delete the block “${name}”?`,
+      detail: 'Its time goes to the block beside it.',
+      done: `Deleted the block “${name}”`,
+      remove: () => setBlocks(removeBlock(blocks, i)),
+      restore: () => setBlocks(blocks),
+    });
   };
 
   const save = () => {
@@ -157,7 +171,7 @@ export function RoutineEditor({ routine, isNew, onSave, onClose }: { routine: Cu
                     <Button variant="ghost" size="icon-sm" disabled={x.endMin - x.startMin < MIN_BLOCK_MIN * 2} onClick={() => setBlocks(splitBlock(blocks, i))} aria-label={`Split block ${i + 1} in two`} title="Split in two">
                       <Scissors />
                     </Button>
-                    <Button variant="ghost" size="icon-sm" disabled={blocks.length === 1} onClick={() => setBlocks(removeBlock(blocks, i))} aria-label={`Remove block ${i + 1}`} title="Remove (its time goes to the block beside it)">
+                    <Button variant="ghost" size="icon-sm" disabled={blocks.length === 1} onClick={() => askRemoveBlock(i)} aria-label={`Remove block ${i + 1}`} title="Remove (its time goes to the block beside it)">
                       <Trash2 />
                     </Button>
                   </span>

@@ -158,6 +158,28 @@ main { scrollbar-gutter: stable; }
 .prose-orbit th { @apply bg-muted font-medium; }
 .prose-orbit img { @apply my-3 max-w-full rounded-lg border; cursor: zoom-in; max-height: 480px; object-fit: contain; }
 .prose-orbit hr { @apply my-6; }
+/* The notes page (NoteTextEditor): the same look as .prose-orbit, plus what editing needs. */
+.note-page { min-height: 100%; padding: 0.75rem 1rem 1.5rem; outline: none; white-space: pre-wrap; overflow-wrap: anywhere; }
+.note-page > :first-child { margin-top: 0; }
+.note-page p { margin-block: 0.4rem; min-height: 1.5em; }
+.note-page li > p, .note-page td > p, .note-page th > p, .note-page li > div > p { margin-block: 0; }
+.note-page ul:not([data-type]) ul { list-style-type: circle; }
+.note-page ul[data-type='taskList'] { list-style: none; padding-left: 0.1rem; }
+.note-page ul[data-type='taskList'] > li { display: flex; align-items: flex-start; gap: 0.5rem; }
+.note-page ul[data-type='taskList'] > li > label { flex: none; display: inline-flex; align-items: center; height: 1.625em; }
+.note-page ul[data-type='taskList'] > li > label input { width: 1rem; height: 1rem; cursor: pointer; accent-color: var(--primary); }
+.note-page ul[data-type='taskList'] > li > div { flex: 1; min-width: 0; }
+.note-page ul[data-type='taskList'] > li[data-checked='true'] > div > p:first-child { color: var(--muted-foreground); text-decoration: line-through; }
+.note-page pre { white-space: pre; }
+.note-page blockquote p { margin-block: 0.15rem; }
+.note-page table { table-layout: fixed; }
+.note-page td, .note-page th { position: relative; vertical-align: top; }
+.note-page .selectedCell::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: color-mix(in srgb, var(--primary) 14%, transparent); }
+.note-page img { display: inline-block; cursor: pointer; }
+.note-page .ProseMirror-selectednode { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 0.25rem; }
+.note-page .is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; pointer-events: none; color: var(--muted-foreground); opacity: 0.8; }
+.note-page .note-raw { cursor: default; }
+.note-page-wrap { min-height: 100%; }
 .prose-orbit [data-color='red'] { color: #dc2626; }
 .prose-orbit [data-color='orange'] { color: #ea580c; }
 .prose-orbit [data-color='amber'] { color: #b45309; }

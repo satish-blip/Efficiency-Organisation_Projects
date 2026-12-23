@@ -32,9 +32,6 @@ import { openMerge } from '@/components/forms/MergeDialog';
 import { openGoal, openProject, openTask, toggleFullscreenMode, useUI } from '@/store/ui';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import {
-  deleteGoal,
-  deleteProject,
-  deleteTasks,
   newGoal,
   newProject,
   newTask,
@@ -61,6 +58,8 @@ import { PRIORITY_META, PROJECT_COLORS, PROJECT_STATUS_META, TASK_STATUS_META, c
 import { goalProgress } from '@/lib/metrics';
 import { cn, shortDate, uid } from '@/lib/utils';
 import { toast } from '@/store/toast';
+import { askDeleteGoal, askDeleteProject, askDeleteTasks } from '@/lib/deleteActions';
+import { DeleteButton } from '@/components/common/DeleteButton';
 import { setActiveSelection } from '@/store/clipboard';
 
 type NodeKind = 'goal' | 'project' | 'subproject' | 'task';
@@ -715,6 +714,16 @@ export function PlannerPage() {
                           + Task
                         </button>
                       )}
+                      <DeleteButton
+                        label={`Delete ${n.label}`}
+                        className="-my-1 size-6"
+                        onClick={() => {
+                          const after = () => setSelected((s) => (s?.id === n.id ? null : s));
+                          if (n.kind === 'goal') void askDeleteGoal(n.id, { after });
+                          else if (n.kind === 'task') void askDeleteTasks([n.id], { after });
+                          else void askDeleteProject(n.id, { after });
+                        }}
+                      />
                     </div>
                   </div>
                 </div>
@@ -848,10 +857,9 @@ function PlannerInspector({
                 size="sm"
                 variant="ghost"
                 className="ml-auto text-destructive hover:bg-destructive/10"
-                onClick={async () => {
-                  await deleteGoal(goal.id);
-                  onClose();
-                }}
+                aria-label="Delete goal"
+                title="Delete goal"
+                onClick={() => void askDeleteGoal(goal.id, { after: onClose })}
               >
                 <Trash2 className="size-3.5" />
               </Button>
@@ -916,10 +924,9 @@ function PlannerInspector({
                 size="sm"
                 variant="ghost"
                 className="ml-auto text-destructive hover:bg-destructive/10"
-                onClick={async () => {
-                  await deleteProject(project.id);
-                  onClose();
-                }}
+                aria-label="Delete project"
+                title="Delete project"
+                onClick={() => void askDeleteProject(project.id, { after: onClose })}
               >
                 <Trash2 className="size-3.5" />
               </Button>
@@ -1019,10 +1026,9 @@ function PlannerInspector({
                 size="sm"
                 variant="ghost"
                 className="ml-auto text-destructive hover:bg-destructive/10"
-                onClick={async () => {
-                  await deleteTasks([task.id]);
-                  onClose();
-                }}
+                aria-label="Delete task"
+                title="Delete task"
+                onClick={() => void askDeleteTasks([task.id], { after: onClose })}
               >
                 <Trash2 className="size-3.5" />
               </Button>

@@ -5,10 +5,12 @@ import { Button } from '@/components/ui/button';
 import { Field, Input, NativeSelect } from '@/components/ui/input';
 import { AutoTextarea } from '@/components/ui/auto-textarea';
 import { useTeam } from '@/hooks/useTeam';
-import { deleteLine, newPerson, removePerson, saveLine, savePerson, saveTeamUnit, undoRemovePerson } from '@/db/teamRepo';
+import { deleteLine, newPerson, removePerson, saveLine, savePerson, saveTeamUnit } from '@/db/teamRepo';
+import { askDelete } from '@/lib/deleteActions';
 import { RELATIONSHIPS, type Person, type Relationship } from '@/types/team';
 import { getSettings, updateSettings } from '@/store/settings';
 import { toast } from '@/store/toast';
+import { pluralize } from '@/lib/utils';
 import { wouldLoop } from '@/lib/team';
 
 /** Add or edit a person. `person` null = closed; a person with no name = new. */
@@ -102,7 +104,7 @@ function PersonEditor({ initial, onClose }: { initial: Person; onClose: () => vo
                   <span>
                     {team.nameOf(l.manager_id)} <span className="text-muted-foreground">· {RELATIONSHIPS[l.relationship_type]}</span>
                   </span>
-                  <Button type="button" variant="ghost" size="sm" onClick={() => void deleteLine(l.id)}>
+                  <Button type="button" variant="ghost" size="sm" onClick={() => void askDelete({ title: `Remove the dotted line to ${team.nameOf(l.manager_id)}?`, verb: 'Remove', run: () => deleteLine(l.id), done: 'Dotted line removed' })}>
                     Remove
                   </Button>
                 </div>
@@ -129,10 +131,16 @@ function PersonEditor({ initial, onClose }: { initial: Person; onClose: () => vo
             <Button
               variant="ghost"
               className="text-red-700 hover:bg-red-500/10 hover:text-red-700 dark:text-red-300 dark:hover:text-red-300"
-              onClick={async () => {
-                const r = await removePerson(draft.id);
-                onClose();
-                if (r) toast(`${r.person.name} removed`, { description: r.reports.length ? `${r.reports.length} reports moved up a level.` : undefined, action: { label: 'Undo', onClick: () => void undoRemovePerson(r) } });
+              onClick={() => {
+                const reports = team.people.filter((p) => p.manager_id === draft.id).length;
+                void askDelete({
+                  title: `Remove ${draft.name} from the team?`,
+                  detail: `Their tasks become unassigned${reports ? ` and their ${pluralize(reports, 'report')} move${reports === 1 ? 's' : ''} up a level` : ''}. Notes about them are kept.`,
+                  verb: 'Remove',
+                  run: () => removePerson(draft.id),
+                  done: `${draft.name} removed`,
+                  after: onClose,
+                });
               }}
             >
               <Trash2 /> Remove

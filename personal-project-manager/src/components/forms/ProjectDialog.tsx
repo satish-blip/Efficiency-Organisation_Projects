@@ -10,7 +10,8 @@ import { TagInput } from './TagInput';
 import { useWorkspace } from '@/hooks/useData';
 import { uiStore, useUI } from '@/store/ui';
 import { db } from '@/db/database';
-import { announceMove, dayShift, deleteProject, moveProject, newProject, restoreProject, saveGoal, saveProject } from '@/db/repository';
+import { announceMove, dayShift, moveProject, newProject, saveGoal, saveProject } from '@/db/repository';
+import { askDeleteProject } from '@/lib/deleteActions';
 import { MultiSelect } from '@/components/common/MultiSelect';
 import { ProgressControl } from '@/components/common/ProgressControl';
 import { formatProgressFraction } from '@/lib/progressInput';
@@ -45,7 +46,6 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
     id ? goals.filter((g) => g.projectIds.includes(id)).map((g) => g.id) : [],
   );
   const [moveTasks, setMoveTasks] = useState(true);
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const [draft, setDraft] = useState<Project | null>(null);
   const [colorTouched, setColorTouched] = useState(!!id);
   const [template, setTemplate] = useState<ProjectTemplate | null>(PROJECT_TEMPLATES.find((t) => t.id === initialTemplate) ?? null);
@@ -403,33 +403,20 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
       <DialogFooter className="shrink-0 justify-between">
         <div>
           {id ? (
-            confirmDelete ? (
-              <span className="flex items-center gap-1.5">
-                <Button
-                  variant="destructive"
-                  autoFocus
-                  onClick={async () => {
-                    const removed = await deleteProject(id, false);
+            <Button
+              variant="ghost"
+              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+              onClick={() =>
+                void askDeleteProject(id, {
+                  after: () => {
                     onClose();
-                    navigate('projects');
-                    toast(`Deleted ${draft.name}`, {
-                      description: 'Its tasks and notes were kept, without a project.',
-                      action: removed ? { label: 'Undo', onClick: () => void restoreProject(removed).then(() => navigate('projects', removed.project.id)) } : undefined,
-                      duration: 10000,
-                    });
-                  }}
-                >
-                  <Trash2 /> Delete project
-                </Button>
-                <Button variant="ghost" onClick={() => setConfirmDelete(false)}>
-                  Keep
-                </Button>
-              </span>
-            ) : (
-              <Button variant="ghost" className="text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => setConfirmDelete(true)}>
-                <Trash2 /> Delete
-              </Button>
-            )
+                    if (window.location.hash.startsWith(`#/projects/${id}`)) navigate('projects');
+                  },
+                })
+              }
+            >
+              <Trash2 /> Delete
+            </Button>
           ) : (
             <Button variant="ghost" onClick={() => setStep('template')}>
               <LayoutTemplate /> Start from a template

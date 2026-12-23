@@ -10,7 +10,8 @@ import { DueLabel, PriorityBadge, ProjectDot, TagList, TaskMarkers, TaskStatusBa
 import { DateCell, DurationCell, PriorityCell, ProgressCell, ProjectCell, StatusCell, TitleCell } from './cells';
 import { useWorkspace } from '@/hooks/useData';
 import { usePersistentState } from '@/hooks/usePersistentState';
-import { bulkUpdateTasks, chainTasks, copyTasks, deleteTasks, updateTask } from '@/db/repository';
+import { bulkUpdateTasks, chainTasks, copyTasks, updateTask } from '@/db/repository';
+import { askDeleteTasks } from '@/lib/deleteActions';
 import { db } from '@/db/database';
 import { openQuickAdd, openTask } from '@/store/ui';
 import { toast } from '@/store/toast';
@@ -463,12 +464,7 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
               variant="ghost"
               size="sm"
               className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-              onClick={async () => {
-                const snapshot = await db.tasks.bulkGet(ids);
-                await deleteTasks(ids);
-                setSelected(new Set());
-                toast(`Deleted ${pluralize(ids.length, 'task')}`, { action: { label: 'Undo', onClick: () => void db.tasks.bulkPut(snapshot.filter((x): x is Task => !!x)) } });
-              }}
+              onClick={() => void askDeleteTasks(ids, { after: () => setSelected(new Set()) })}
             >
               <Trash2 /> Delete
             </Button>
