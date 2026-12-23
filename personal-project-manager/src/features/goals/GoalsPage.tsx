@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AddTile } from '@/components/common/AddHere';
 import { motion } from 'framer-motion';
-import { ArrowDown, ArrowUp, ArrowUpDown, CalendarDays, FileText, Flag, GripVertical, Layers, Merge, Pencil, Plus, Search, Target, Workflow, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, CalendarDays, FileOutput, FileText, Flag, GripVertical, Layers, Merge, Pencil, Plus, Search, Target, Workflow, X } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ProjectStatusBadge } from '@/components/common/badges';
 import { MultiSelect } from '@/components/common/MultiSelect';
@@ -22,6 +22,7 @@ import { askDeleteGoal } from '@/lib/deleteActions';
 import { cn, daysUntil, formatDate, formatHours, pluralize, shortDate, sum } from '@/lib/utils';
 import { draggableProps, useDragging, useDropTarget } from '@/lib/drag';
 import { moveToPlaceOf } from '@/lib/combine';
+import { openHandover } from '@/components/forms/HandoverDialog';
 import { openMerge } from '@/components/forms/MergeDialog';
 import { linkProjectToGoal, setTaskField, setTaskStatus, unlinkProjectFromGoal } from '@/lib/dropActions';
 import { newNote, reorderGoals, saveGoal, saveNote, updateTask } from '@/db/repository';
@@ -248,7 +249,7 @@ export function GoalsPage({ highlight }: { highlight: string | null }) {
               <motion.div key={g.id} id={`goal-${g.id}`} className="min-w-0" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i * 0.03, 0.2) }}>
                 <GoalDrop goal={g} allGoalIds={allGoalIds}>
                 <Card className={cn('@container overflow-hidden transition-shadow', highlight === g.id && 'ring-2 ring-primary/50')}>
-                  <div className="flex items-start gap-4 p-5 @max-lg:flex-wrap" style={{ background: `linear-gradient(135deg, ${g.color}14, transparent 60%)` }}>
+                  <div className="flex items-start gap-4 p-5 @max-2xl:flex-wrap" style={{ background: `linear-gradient(135deg, ${g.color}14, transparent 60%)` }}>
                     <Ring value={v} size={76} stroke={7} color={g.color}>
                       <span className="text-base">{v}%</span>
                     </Ring>
@@ -274,7 +275,7 @@ export function GoalsPage({ highlight }: { highlight: string | null }) {
                         </span>
                       </div>
                     </div>
-                    <div className="flex shrink-0 items-center gap-0.5 @max-lg:-my-2 @max-lg:basis-full @max-lg:justify-end">
+                    <div className="flex shrink-0 items-center gap-0.5 @max-2xl:-my-2 @max-2xl:basis-full @max-2xl:justify-end">
                       <span
                         {...draggableProps({ kind: 'goal', id: g.id, label: g.title })}
                         className="cursor-grab rounded p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground active:cursor-grabbing"
@@ -295,6 +296,9 @@ export function GoalsPage({ highlight }: { highlight: string | null }) {
                           <Merge />
                         </Button>
                       )}
+                      <Button variant="ghost" size="icon-sm" onClick={() => openHandover({ kind: 'goal', ids: [g.id] })} aria-label={`Hand over ${g.title}`} title="Hand over: Excel or text file with everything in this goal">
+                        <FileOutput />
+                      </Button>
                       <DeleteButton label={`Delete ${g.title}`} onClick={() => void askDeleteGoal(g.id)} />
                       <GoalQuickEdit goal={g} linked={linked} progress={progress} />
                     </div>

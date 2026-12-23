@@ -254,3 +254,8 @@ Any layout works with any design theme. Minimalistic Mode always forces `classic
 ### 5.15 Completed Tasks (`CompletedTasks.tsx`)
 - A calm read-only table: date completed, task, project, priority, due, and **On time** or **N days late** in words, never color alone. Phones show the date and task, with project and result under the title.
 - The period is one `<NativeSelect>`; **Choose dates** opens two date boxes filled with the period already on screen. The capture bar and task filters are hidden here. **Export to Excel** always matches the list on screen.
+
+### 5.16 Handover (`HandoverDialog.tsx`, `HandoverImportDialog.tsx`)
+- The button is always called **Hand over** (`FileOutput` icon; icon only on goal cards, with a tooltip). One filled button, **Excel file**, because that is the file to import; **Text file** and **Copy text** stay quiet.
+- Counts come first, in one sentence. A note that starts unticked says why beside its title.
+- The import dialog always says what is added, what is already here, and that nothing else changes. A toast with **Undo** follows.

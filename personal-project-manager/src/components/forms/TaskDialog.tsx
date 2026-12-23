@@ -2,7 +2,7 @@ import { ReminderPicker } from '@/components/common/ReminderPicker';
 import { copyTasks } from '@/db/repository';
 import { useDropTarget } from '@/lib/drag';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, Copy, Diamond, ExternalLink, FileText, Link2, NotebookPen, Paperclip, Play, Plus, Repeat, Timer, Trash2 } from 'lucide-react';
+import { ChevronDown, Copy, Diamond, ExternalLink, FileOutput, FileText, Link2, NotebookPen, Paperclip, Play, Plus, Repeat, Timer, Trash2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Field, Input, NativeSelect } from '@/components/ui/input';
@@ -28,6 +28,7 @@ import { PRIORITIES, TASK_STATUSES, type Attachment, type Priority, type Recurre
 import { findLoop, upstreamOf } from '@/lib/dependencies';
 import { downloadAttachment, isSafeFileUrl, isSafeLinkUrl } from '@/lib/attachments';
 import { saveBlob } from '@/db/blobs';
+import { openHandover } from './HandoverDialog';
 import { MAX_ESTIMATE_HOURS, formatDate, formatHours, modKey, parseDate, putBack, readFileAsDataURL, round, toISODate, uid } from '@/lib/utils';
 import { addDays } from 'date-fns';
 import { startTracking } from '@/store/timer';
@@ -179,20 +180,20 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
     .filter((t) => t.id !== draft.id && (draft.dependencies.includes(t.id) || (!waitingOnThis.has(t.id) && (!draft.projectId || t.projectId === draft.projectId))))
     .map((t) => ({ value: t.id, label: t.title }));
 
-  const save = async (another = false) => {
+  const save = async (another = false): Promise<boolean> => {
     if (!draft.title.trim()) {
       toast('A task needs a title', { tone: 'error' });
-      return;
+      return false;
     }
     if (dateError) {
       setShowDetails(true);
       toast('Check the dates', { tone: 'error', description: 'The start date must be on or before the due date.' });
-      return;
+      return false;
     }
     if (loopText) {
       setShowDetails(true);
       toast('These links make a loop', { tone: 'error', description: `${loopText}. Remove one link so the order can be worked out.` });
-      return;
+      return false;
     }
     await saveTask({ ...draft, title: draft.title.trim() });
     // "Comes before": add or remove this task in the other tasks' dependencies.
@@ -209,9 +210,15 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
       setDraft(newTask({ title: '', projectId: draft.projectId, status: draft.status, dueDate: draft.dueDate, startDate: draft.startDate, tags: draft.tags, priority: draft.priority }));
       setBlocks([]);
       requestAnimationFrame(() => titleRef.current?.focus());
-      return;
+      return true;
     }
     onClose();
+    return true;
+  };
+
+  /** Save edits first, so the file has them. */
+  const handOver = async () => {
+    if (await save()) openHandover({ kind: 'task', ids: [draft.id] });
   };
 
   const duplicate = async () => {
@@ -678,6 +685,11 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
           {!isNew && (
             <Button variant="ghost" onClick={() => void duplicate()} title="Make a copy of this task">
               <Copy /> Duplicate
+            </Button>
+          )}
+          {!isNew && (
+            <Button variant="ghost" onClick={() => void handOver()} title="Save, then make an Excel or text file of this task with its subtasks and notes">
+              <FileOutput /> Hand over
             </Button>
           )}
           <Button variant="outline" onClick={onClose}>

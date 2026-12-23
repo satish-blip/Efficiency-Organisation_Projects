@@ -16,6 +16,8 @@ import { StartFreshDialog } from '@/components/forms/StartFreshDialog';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { DropDock } from '@/components/common/DropDock';
 import { CopyProjectDialog } from '@/components/forms/CopyProjectDialog';
+import { HandoverDialog } from '@/components/forms/HandoverDialog';
+import { HandoverImportDialog } from '@/components/forms/HandoverImportDialog';
 import { MergeDialog } from '@/components/forms/MergeDialog';
 import { UpdateDialog } from '@/components/common/UpdateDialog';
 import { WelcomeQuoteDialog } from '@/components/common/WelcomeQuoteDialog';
@@ -156,6 +158,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       <DropDock />
       <CopyProjectDialog />
       <MergeDialog />
+      <HandoverDialog />
+      <HandoverImportDialog />
       <UpdateDialog />
       <WelcomeQuoteDialog />
       <CalendarsDialog />

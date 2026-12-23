@@ -70,7 +70,7 @@ Run from `personal-project-manager/`:
 ```bash
 npm run typecheck
 npm run build:all
-node --test tests/security-scaling.test.mjs
+node --test tests/security-scaling.test.mjs tests/handover.test.mjs tests/note-doc.test.mjs
 ```
 If Rust files in `desktop/src-tauri/` were touched:
 ```bash

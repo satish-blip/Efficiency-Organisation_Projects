@@ -213,10 +213,17 @@ One pass over projects, tasks and time entries, with capped lists. RAG comes fro
 ### 5.12 Completed Tasks (`src/lib/completed.ts`, `CompletedTasks.tsx`)
 `completedItems()` filters done tasks by their local completion day (`doneDay()`, never UTC) in one pass, newest first. Days late = completion day minus due day, never below 0. Done tasks with no `completedAt` only show in **All time**. The export is a CSV with a byte-order mark, so Excel reads accents correctly, and formula-like text is escaped. The Tasks CSV in Settings has `completedDate`; importing it keeps the exact time when the day is unchanged.
 
-### 5.13 Notes Editor (`src/lib/noteDoc.ts`, `noteExtensions.ts`, `NoteTextEditor.tsx`)
+### 5.13 Handover Files (`src/lib/handover.ts`, `src/db/handoverRepo.ts`, `xlsx.ts`, `xlsxRead.ts`)
+- **Scope:** one or more tasks, a project or a goal, with sub-projects, tasks, subtasks, linked notes and `blobs`. Links to anything outside are cut. Reminders, time slots, sprint marks, time entries, feedback and meetings never go along; people go by name and job title only.
+- **File:** visible sheets (Handover, Projects, Tasks, Subtasks, Notes) for reading, and a hidden **Sundial data** sheet with the exact records as base64 JSON in 32,000-character rows, with a format number and a fingerprint. The `.txt` report is not importable.
+- **Edits made in Excel:** the visible cells are compared with what Sundial would write from the hidden records, matched by the `Sundial ref` column. Known fields that differ are applied; anything else is reported.
+- **Import:** every field is checked (`sanitizeHandover`). `planHandover` only adds: a known `id` is skipped. A goal that is already here gains only links to new projects. Imported records get a new `updatedAt`, so a synced device takes them. One transaction, with Undo and Redo.
+- **Excel code:** no dependency. The writer stores without compression and always writes text as text, never a formula. The reader uses the browser's `DecompressionStream`, reads values only, and stops at 400 MB unpacked.
+
+### 5.14 Notes Editor (`src/lib/noteDoc.ts`, `noteExtensions.ts`, `NoteTextEditor.tsx`)
 TipTap (ProseMirror) on one page. `Note.content` and `Task.notes` stay Markdown strings, so nothing migrates and older versions, backups and sync read them. `parseNote` turns the text into a document and remembers the source of each block; `serializeNote` writes unedited blocks back word for word and escapes typed characters that would otherwise turn into formatting. HTML it has no button for is kept as a locked block. Pasted content passes through the schema, remote images are not loaded, and links are limited to the safe schemes.
 
-### 5.14 Deleting & Exact Undo (`src/db/removal.ts`, `src/store/confirm.ts`, `src/lib/deleteActions.ts`)
+### 5.15 Deleting & Exact Undo (`src/db/removal.ts`, `src/store/confirm.ts`, `src/lib/deleteActions.ts`)
 `askDelete` warns, deletes and shows the message. `removeWithUndo(label, tables, work)` runs in one Dexie transaction and records the rows it drops and the fields it changes elsewhere. Undo puts the rows back and resets only those fields, so later edits are kept. The message's Undo button and Ctrl+Z share one history entry (`undoEntry`), so nothing is undone twice.
 
 ---
@@ -237,7 +244,7 @@ TipTap (ProseMirror) on one page. `Note.content` and `Task.notes` stay Markdown 
 12. **Focus (`focus`):** Full-screen Pomodoro timer, optional pinned quote, active task, next 4 tasks, overdue count.
 13. **Team (`team`):** Org Chart, Flowchart (pan/zoom, fold, dotted-line managers), People & Units, Feedback, Meetings, Team & Person Reports (CSV/Print, 1-click `Start 1:1 Note`), Team OS import/export.
 14. **Wellness (`wellness`):** Optional private meal (~200 foods, North Indian first) & activity tracker (WHO 150 min/week).
-15. **Settings (`settings`):** Profile, Appearance (4 layouts, 13 design themes, Light/Dark/System, Minimalistic Mode, `remoteFonts`, `shortcutToasts`), Planning (`dailyHours`, `timelineHorizonYears`, Orbit weights/style/labels, Advanced planning), Team & Wellness toggles, Data & Backups (JSON/CSV, Folder backup, Native backups, Restore points, Start fresh), Desktop Updates.
+15. **Settings (`settings`):** Profile, Appearance (4 layouts, 13 design themes, Light/Dark/System, Minimalistic Mode, `remoteFonts`, `shortcutToasts`), Planning (`dailyHours`, `timelineHorizonYears`, Orbit weights/style/labels, Advanced planning), Team & Wellness toggles, Data & Backups (JSON/CSV, handover import, Folder backup, Native backups, Restore points, Start fresh), Desktop Updates.
 16. **Help! (`help`):** Illustrated guide with SVG micro-animations and Personal / Professional example switcher.
 17. **Routines (`routines`):** 10 built-in routines plus the person's own: duplicate and edit, start from scratch, change single weekdays, delete with Undo.
 18. **Evening Shutdown (`shutdown`):** 4 steps: what got done, roll over or unschedule, a two-line note saved as a Personal note tagged `#daily-review` and linked to the day's projects, and tomorrow's first anchor with 3 priorities.
@@ -259,7 +266,7 @@ TipTap (ProseMirror) on one page. `Note.content` and `Task.notes` stay Markdown 
 3. `read_backup` *(async)* — reads validated backup file.
 4. `clear_backups` *(async)* — clears disk backups & `reminders-shown.json`.
 5. `open_backup_folder` — opens `Backups/` in Finder / Explorer.
-6. `save_download` *(async)* — allowlisted `.json`, `.csv`, `.md`, `.txt`, `.ics` export to `~/Downloads`.
+6. `save_download` *(async)* — allowlisted `.json`, `.csv`, `.md`, `.txt`, `.ics`, `.xlsx` export to `~/Downloads`. Excel content arrives as base64 and must be a zip.
 7. `open_release_page` — opens strictly validated GitHub Releases URL.
 8. `check_app_update` *(async)* — 15s timeout, caches `PendingUpdate` in memory so Install skips re-fetching manifest.
 9. `get_update_progress` — returns live download bytes, total, speed, and phase.

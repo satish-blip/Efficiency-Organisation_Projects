@@ -221,3 +221,10 @@ A full security, malware/supply-chain, data-leak, architecture, and scaling audi
 - **Every delete warns** and says that Ctrl+Z (⌘Z) or Undo brings it back (`ConfirmDialog.tsx`, `deleteActions.ts`).
 - **Undo is now exact** (`removal.ts`): before, undoing a goal, task, project or person delete brought the record back but lost links to it (a task's goal, dependencies, note links, logged time, sub-projects, RACI).
 - **Also fixed:** the Undo button and Ctrl+Z could undo the same delete twice; time logged by a timer while a task was open was overwritten on Save; project cards ran past the screen edge on phones; Help showed a Delete spot in the drag menu that does not exist.
+
+## 2026-12-23 — Handover Files: Excel & Text Export, Excel Import (shipped in 2.6.0)
+- **Hand over** on goals, projects, tasks and selected tasks: one Excel file with sub-projects, tasks, subtasks, notes and attached files, or a plain-text report. Private kinds of notes start unticked.
+- **Import** of that Excel file (Settings, Projects, command palette) with a preview, a place to put loose tasks or projects, and Undo. It only adds, never overwrites, and keeps corrections made in Excel.
+- New dependency-free Excel writer and reader (`xlsx.ts`, `xlsxRead.ts`). Checked with openpyxl and with a file saved again by LibreOffice.
+- **Desktop:** `save_download` also saves `.xlsx` (base64 in, zip signature checked). `base64` was already in the dependency tree.
+- Tests: `tests/handover.test.mjs`.

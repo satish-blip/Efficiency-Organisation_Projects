@@ -1,8 +1,9 @@
 import { AskList, useAsks } from '@/features/notes/Asks';
+import { openHandover } from '@/components/forms/HandoverDialog';
 import { openMerge } from '@/components/forms/MergeDialog';
 import { openCopyProject } from '@/components/forms/CopyProjectDialog';
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, CalendarDays, CalendarPlus, Copy, ListTodo, Repeat, Clock, GanttChartSquare, KanbanSquare, Merge, NotebookPen, Pencil, Plus, Table2, Target, Trash2 } from 'lucide-react';
+import { ArrowLeft, CalendarDays, CalendarPlus, Copy, FileOutput, ListTodo, Repeat, Clock, GanttChartSquare, KanbanSquare, Merge, NotebookPen, Pencil, Plus, Table2, Target, Trash2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Ring } from '@/components/ui/progress';
@@ -143,6 +144,9 @@ export function ProjectDetailPage({ id }: { id: string }) {
                 <Merge /> Merge
               </Button>
             )}
+            <Button variant="outline" onClick={() => openHandover({ kind: 'project', ids: [id] })} title="Hand over: Excel or text file with everything in this project">
+              <FileOutput /> Hand over
+            </Button>
             <Button variant="outline" className="hover:bg-destructive/10 hover:text-destructive" onClick={() => void askDeleteProject(id, { after: () => navigate('projects'), onUndo: () => navigate('projects', id) })}>
               <Trash2 /> Delete
             </Button>
