@@ -255,6 +255,9 @@ export function PeriodReview() {
                 {r.now.completed.length} tasks · {r.now.projectsDone.length} projects
               </CardDescription>
             </div>
+            <Button variant="ghost" size="sm" className="no-print" onClick={() => navigate('tasks', null, { layout: 'completed' })}>
+              Any dates, or Excel <ChevronRight />
+            </Button>
           </CardHeader>
           <div className="max-h-80 divide-y overflow-y-auto border-t">
             {r.now.projectsDone.map((p) => (

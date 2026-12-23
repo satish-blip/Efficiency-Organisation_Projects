@@ -13,7 +13,7 @@ import { db, EXTRA_TABLES, SCHEMA_VERSION, usingMemoryFallback } from './databas
 import { newProject, newTask } from './repository';
 import type { BackupFile, BackupPreferences, Priority, Project, ProjectCategory, ProjectStatus, Task, TaskStatus } from '@/types/models';
 import { PRIORITIES, PROJECT_CATEGORIES, PROJECT_STATUSES, TASK_STATUSES } from '@/types/models';
-import { parseCSV, toCSV } from '@/lib/csv';
+import { EXCEL_BOM, parseCSV, toCSV } from '@/lib/csv';
 import { downloadFile, nowISO, parseTags, toISODate } from '@/lib/utils';
 import { mergePreferences } from '@/lib/preferences';
 import { getSettings, settingsStore, updateSettings } from '@/store/settings';
@@ -21,6 +21,8 @@ import { format } from 'date-fns';
 import { noteBackupDownloaded, writeFolderBackup, writeFolderRestorePoint } from '@/lib/folderBackup';
 import { isDesktop, writeNativeBackup } from '@/lib/desktop';
 import { sanitizeTaskAttachments } from '@/lib/attachments';
+import { completedAtFromDay } from '@/lib/completed';
+import { doneDay } from '@/lib/team';
 
 const LATEST_KEY = 'orbit:backup:latest';
 const SNAPSHOTS_KEY = 'orbit:backup:snapshots';
@@ -106,7 +108,7 @@ export async function downloadJSONBackup(): Promise<void> {
 
 export const TASK_CSV_COLUMNS = [
   'id', 'title', 'project', 'status', 'priority', 'startDate', 'dueDate',
-  'estimatedHours', 'actualHours', 'progress', 'tags', 'milestone', 'description',
+  'estimatedHours', 'actualHours', 'progress', 'tags', 'milestone', 'description', 'completedDate',
 ];
 export const PROJECT_CSV_COLUMNS = [
   'id', 'name', 'category', 'status', 'priority', 'startDate', 'endDate', 'progress', 'tags', 'description',
@@ -115,13 +117,13 @@ export const PROJECT_CSV_COLUMNS = [
 export async function downloadTasksCSV(): Promise<void> {
   const [tasks, projects] = await Promise.all([db.tasks.toArray(), db.projects.toArray()]);
   const name = new Map(projects.map((p) => [p.id, p.name]));
-  const rows = tasks.map((t) => ({ ...t, project: t.projectId ? name.get(t.projectId) ?? '' : '' }));
-  downloadFile(`orbit-tasks-${toISODate(new Date())}.csv`, toCSV(rows, TASK_CSV_COLUMNS), 'text/csv');
+  const rows = tasks.map((t) => ({ ...t, project: t.projectId ? name.get(t.projectId) ?? '' : '', completedDate: doneDay(t) }));
+  downloadFile(`orbit-tasks-${toISODate(new Date())}.csv`, EXCEL_BOM + toCSV(rows, TASK_CSV_COLUMNS), 'text/csv');
 }
 
 export async function downloadProjectsCSV(): Promise<void> {
   const projects = await db.projects.toArray();
-  downloadFile(`orbit-projects-${toISODate(new Date())}.csv`, toCSV(projects as unknown as Record<string, unknown>[], PROJECT_CSV_COLUMNS), 'text/csv');
+  downloadFile(`orbit-projects-${toISODate(new Date())}.csv`, EXCEL_BOM + toCSV(projects as unknown as Record<string, unknown>[], PROJECT_CSV_COLUMNS), 'text/csv');
 }
 
 const pick = <T extends string>(value: string, allowed: readonly T[], fallback: T): T => {
@@ -178,6 +180,7 @@ export async function importCSV(text: string): Promise<{ kind: 'tasks' | 'projec
           progress: num(r.progress ?? '', 0),
           owner: r.owner || getSettings().ownerName,
           tags: parseTags((r.tags ?? '').replace(/;/g, ',')),
+          completedAt: completedAtFromDay(date(r.completedDate ?? ''), existing?.completedAt ?? null),
           milestone: /^(true|yes|1)$/i.test(r.milestone ?? ''),
         }),
       );

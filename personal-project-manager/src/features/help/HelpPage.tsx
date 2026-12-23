@@ -725,7 +725,7 @@ function Dot({ className }: { className: string }) {
 const PAGES: { name: RouteName; label: string; icon: ReactNode; q: string; key: string }[] = [
   { name: 'dashboard', label: 'Home', icon: <Home />, q: 'Where do things stand?', key: 'G D' },
   { name: 'today', label: 'Today', icon: <Sun />, q: 'What do I do now?', key: 'G Y' },
-  { name: 'tasks', label: 'Tasks', icon: <CheckSquare />, q: 'Show me all my tasks, as a list or a board.', key: 'G T' },
+  { name: 'tasks', label: 'Tasks', icon: <CheckSquare />, q: 'Show me all my tasks, or everything I have completed.', key: 'G T' },
   { name: 'projects', label: 'Projects', icon: <FolderKanban />, q: 'How is each project going?', key: 'G P' },
   { name: 'goals', label: 'Goals', icon: <Target />, q: 'Am I moving towards what matters?', key: 'G O' },
   { name: 'notes', label: 'Notes', icon: <NotebookPen />, q: 'Where did I write that down?', key: 'G N' },
