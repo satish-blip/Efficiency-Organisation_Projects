@@ -40,7 +40,9 @@ const TOOLS = [
 
 let passed = 0, failed = 0;
 const fails = [];
+/** ONLY=text runs just the checks whose name has that text. */
 async function test(name, fn) {
+  if (process.env.ONLY && !name.includes(process.env.ONLY)) return;
   try { await fn(); passed++; console.log(`  ok   ${name}`); }
   catch (e) { failed++; fails.push(name); console.log(`  FAIL ${name}\n       ${String(e.message || e).split('\n')[0]}`); }
 }
@@ -58,6 +60,8 @@ async function page(opts = {}) {
   p.on('dialog', (d) => { p.dialogs++; d.dismiss(); });
   // Records the attribute at DOMContentLoaded, to prove the mode applies before the page paints.
   await p.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { window.__mmAtLoad = document.documentElement.getAttribute('data-minimalistic-mode'); }));
+  // Sundial's welcome quote opens over the page on every start; these tests are about what is behind it.
+  await p.addInitScript(() => { try { if (!localStorage.getItem('orbit:settings')) localStorage.setItem('orbit:settings', JSON.stringify({ welcomeQuote: false })); } catch { /* storage is blocked in one test */ } });
   if (opts.init) await p.addInitScript(opts.init);
   return p;
 }
@@ -99,7 +103,10 @@ for (const t of TOOLS) {
   });
   await test('blocked storage: page still works and the toggle still switches', async () => {
     const p = await page({ init: () => { const e = () => { throw new Error('blocked'); }; Object.defineProperty(window, 'localStorage', { get: e }); } });
-    await p.goto(BASE + t.path); await toggle(p).waitFor(); await toggle(p).click(); eq(await attr(p), 'true', 'on without storage');
+    await p.goto(BASE + t.path); await toggle(p).waitFor();
+    // Without storage the welcome quote can't be switched off beforehand, so close it.
+    const quote = p.locator('[role="dialog"]'); if (await quote.waitFor({ timeout: 1500 }).then(() => true, () => false)) { await p.keyboard.press('Escape'); await quote.waitFor({ state: 'hidden' }); }
+    await toggle(p).click(); eq(await attr(p), 'true', 'on without storage');
     await p.context().close();
   });
   await test('prefers-reduced-motion: animations and transitions are cut, mode off', async () => {
@@ -183,12 +190,12 @@ await test('quick add creates a task in both modes', async () => {
 });
 await test('new-task draft survives a reload; advanced fields are tucked away', async () => {
   const p = await page(); await p.goto(BASE + 'personal-project-manager/app/?minimal=1');
-  const open = async () => { await p.click('header button[aria-label="New task"]'); await p.click('[role=dialog] button:text("More details")'); await p.waitForSelector('input[aria-label="Task title"]'); };
-  await open(); await p.fill('input[aria-label="Task title"]', 'Draft from test'); await p.waitForSelector('text=Saved');
+  const open = async () => { await p.click('header button[aria-label="New task"]'); await p.click('[role=dialog] button:text("More details")'); await p.waitForSelector('[aria-label="Task title"]'); };
+  await open(); await p.fill('[aria-label="Task title"]', 'Draft from test'); await p.waitForSelector('text=Saved');
   ok(!(await p.isVisible('[role=dialog] >> label:text-is("Estimate")')), 'details tucked away');
   await p.click('[role=dialog] button:has-text("More details")'); await p.waitForSelector('[role=dialog] >> label:text-is("Estimate")', { timeout: 3000 });
   await p.reload(); await open();
-  eq(await p.inputValue('input[aria-label="Task title"]'), 'Draft from test', 'restored');
+  eq(await p.inputValue('[aria-label="Task title"]'), 'Draft from test', 'restored');
   await p.click('[role=dialog] button:text("Create task")'); await p.waitForSelector('text=Task created');
   eq(await p.evaluate(() => localStorage.getItem('eo-draft:orbit:new-task')), null, 'draft cleared after save');
   await p.context().close();
