@@ -58,7 +58,7 @@ import { toast } from '@/store/toast';
 import { useMinimalisticMode } from '@/lib/minimalMode';
 import { MyTeamStrip } from '@/features/team/MyTeamStrip';
 import { WellnessStrip } from '@/features/wellness/WellnessStrip';
-import { toggleRoutineCheckin, updateSettings, useSettings } from '@/store/settings';
+import { activeRoutineOf, toggleRoutineCheckin, updateSettings, useSettings } from '@/store/settings';
 import { useTeam } from '@/hooks/useTeam';
 import { responsibleId } from '@/lib/team';
 import { BASIS_META, fmtMin, getRoutineById, resolveRoutineDay, ROUTINE_CATEGORIES } from '@/lib/routines';
@@ -119,7 +119,8 @@ function layout<T extends Slot>(items: T[]): Placed<T>[] {
 export function MyDayPage() {
   const { tasks, projectById } = useWorkspace();
   const teamMode = useSettings((s) => s.teamMode);
-  const activeRoutine = useSettings((s) => s.activeRoutine);
+  const routinesOn = useSettings((s) => s.routines);
+  const activeRoutine = useSettings(activeRoutineOf);
   const routineCheckins = useSettings((s) => s.routineCheckins);
   const team = useTeam();
   const immersive = useUI((s) => s.fullscreenMode);
@@ -379,7 +380,7 @@ export function MyDayPage() {
               >
                 <CalendarClock /> {routineTemplate.name}
               </Button>
-            ) : (
+            ) : routinesOn && (
               <Button variant="outline" size="sm" onClick={() => navigate('routines')} title="Browse daily routines, or build your own (G U)">
                 <CalendarClock /> Routines
               </Button>

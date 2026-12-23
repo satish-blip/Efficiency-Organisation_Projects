@@ -207,7 +207,8 @@ Almost everything can be picked up and dropped somewhere useful. Only the places
 **The drop dock.** Start dragging a task anywhere and a dock appears at the top of the screen:
 **Today**, **Tomorrow**, **Next week** (sets the due date, keeping the start the same distance
 before it), **My day** (the next free slot today), **Focus** (adds it to the sprint), **Copy** and
-**Done**. Dragging a project shows **Active**, **On hold**, **Completed** and **Copy**.
+**Done**. Dragging a project shows **Active**, **On hold**, **Completed**, **Copy** and
+**Merge**.
 
 | Where | Pick up | Drop it on |
 |---|---|---|
@@ -215,13 +216,27 @@ before it), **My day** (the next free slot today), **Focus** (adds it to the spr
 | Tasks table | A row, by the grip at its left | Another group: it takes that status, priority or project |
 | Board | Cards | Another column, or a new place in the same one |
 | Dashboard, Focus mode, Briefing | Any task in a list | The dock, the sidebar, or Focus mode's **Up next** list (it plans the task for today) |
-| Projects | Project cards or rows | The dock, or a goal; cards also take tasks and notes dropped on them |
+| Projects | Project cards or rows | The dock, a goal, or another project to merge the two; cards also take tasks and notes dropped on them |
+| Goals | A goal, by the grip on its card | Another goal: **Move to this place** or **Merge into** it |
 | Goals | Projects (from the strip at the top or from another goal) | A goal to link it, or the strip to unlink it |
 | Notes | Notes in the list | A project in the sidebar; the bar above an open note takes a project or task to link it |
 | My day | Tasks in **To place** and cards on the day | A time, the tray, or the dock |
 | Calendar | Tasks in **To schedule** (no date, or overdue) | A day sets its due date; a time in week or day view also plans it on My day |
 | Timeline | Bars, their edges, and the dot after each bar | Drag the dot onto another bar to make that one come after it |
 | Files | Files from your computer | A task's **Attachments**, a note (images), or **Import** in Settings |
+
+## Merging goals or projects
+
+Drop one goal on another and pick **Merge into**, or drop one project on another. The **Merge** button
+on a goal card or a project page does the same without dragging. Sundial shows the result before it
+changes anything:
+
+- **Tasks** from both are together, and each keeps its own dates.
+- **The timeline** runs from the earlier start to the later end. If one goal is ongoing, so is the result.
+- **Names:** the one you keep gives its name, and you can type another. Both descriptions are kept.
+- **Notes**, linked projects or goals, sub-projects and logged time come along.
+
+**Undo** in the message, or `Ctrl/⌘ Z`, puts both back.
 
 ## Confetti
 
@@ -281,6 +296,8 @@ tomorrow starts. The two lines are saved as a personal note tagged `#daily-revie
 projects you worked on.
 
 ## Your own routines
+
+**Use routines** in Settings switches routines on or off everywhere. Off hides them and keeps what you made.
 
 On **Routines** (`G` `U`), **Duplicate & edit** copies a built-in routine and **New routine** starts from
 an empty day. Moving a time also moves the block beside it, so the day always adds up to 24 hours. Pick

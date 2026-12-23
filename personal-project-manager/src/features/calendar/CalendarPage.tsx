@@ -30,7 +30,7 @@ import { importCalendars } from '@/components/common/CalendarsDialog';
 import { useExternalCalendars } from '@/hooks/useExternalCalendars';
 import { useDropTarget } from '@/lib/drag';
 import { occurrencesBetween } from '@/lib/externalCalendars';
-import { updateSettings, useSettings } from '@/store/settings';
+import { activeRoutineOf, updateSettings, useSettings } from '@/store/settings';
 import { getRoutineById, resolveRoutineDay, ROUTINE_CATEGORIES } from '@/lib/routines';
 import { PRIORITY_META, resolveTaskColor, TASK_STATUS_META } from '@/lib/constants';
 import { cn, parseDate, slotMinutes, toISODate } from '@/lib/utils';
@@ -40,7 +40,7 @@ export default function CalendarPage() {
   const { tasks, projects, goals, projectById } = useWorkspace();
   const goalById = useMemo(() => new Map(goals.map((g) => [g.id, g])), [goals]);
   const weekStartsOn = useSettings((s) => s.weekStartsOn);
-  const activeRoutine = useSettings((s) => s.activeRoutine);
+  const activeRoutine = useSettings(activeRoutineOf);
   const customRoutines = useSettings((s) => s.customRoutines);
   const routineTemplate = useMemo(() => getRoutineById(activeRoutine?.routineId, customRoutines), [activeRoutine?.routineId, customRoutines]);
   const external = useExternalCalendars();

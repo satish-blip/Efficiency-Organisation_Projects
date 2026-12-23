@@ -1,6 +1,7 @@
 import { useLayoutEffect, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Network, CalendarCheck2, CalendarClock, CalendarPlus, CheckCircle2, Copy, Crosshair, PauseCircle, PlayCircle, Sun } from 'lucide-react';
+import { Network, CalendarCheck2, CalendarClock, CalendarPlus, CheckCircle2, Copy, Crosshair, Merge, PauseCircle, PlayCircle, Sun } from 'lucide-react';
+import { openMerge } from '@/components/forms/MergeDialog';
 import { openCopyProject } from '@/components/forms/CopyProjectDialog';
 import { copyTasks } from '@/db/repository';
 import { openTask } from '@/store/ui';
@@ -102,6 +103,7 @@ export function DropDock() {
                 <Slot kind="project" icon={<PauseCircle />} label="On hold" onDrop={(i) => void setProjectStatus(i.id, 'on_hold')} />
                 <Slot kind="project" icon={<CheckCircle2 />} label="Completed" tone="done" onDrop={(i) => void setProjectStatus(i.id, 'completed')} />
                 <Slot kind="project" icon={<Copy />} label="Copy" onDrop={(i) => openCopyProject(i.id)} />
+                <Slot kind="project" icon={<Merge />} label="Merge" onDrop={(i) => openMerge('project', i.id)} />
               </>
             ) : (
               <>

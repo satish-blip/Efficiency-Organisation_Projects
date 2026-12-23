@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
 import { AddRow, AddTile } from '@/components/common/AddHere';
-import { draggableProps, useDropTarget } from '@/lib/drag';
+import { draggableProps, useDragging, useDropTarget } from '@/lib/drag';
+import { openMerge } from '@/components/forms/MergeDialog';
 import { linkNoteToProject, moveTaskToProject } from '@/lib/dropActions';
 import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowDownUp, CalendarDays, CircleDot, Flag, FolderKanban, LayoutGrid, Layers, List, Pencil, Plus, Search } from 'lucide-react';
+import { ArrowDownUp, CalendarDays, CircleDot, Flag, FolderKanban, LayoutGrid, Layers, List, Merge, Pencil, Plus, Search, Workflow } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { MultiSelect } from '@/components/common/MultiSelect';
 import { PriorityBadge, ProjectStatusBadge, RepeatBadge, TagList } from '@/components/common/badges';
@@ -41,13 +42,19 @@ const EMPTY: ProjectFilter = { search: '', statuses: [], categories: [], priorit
 
 /**
  * Projects can be picked up (drop one on a goal, or on the dock to change its status), and take
- * tasks (moved into the project) and notes (linked to it) dropped on them.
+ * tasks (moved into the project), notes (linked to it) and other projects (merged into it).
+ * Projects follow the chosen sort, so there is no order to change by dragging.
  */
 function ProjectDrop({ project, row, onClick, children }: { project: Project; row?: boolean; onClick?: () => void; children: ReactNode }) {
   const drop = useDropTarget({
-    accept: ['task', 'note'],
-    onDrop: (item) => void (item.kind === 'task' ? moveTaskToProject(item.id, project.id) : linkNoteToProject(item.id, project.id)),
+    accept: ['task', 'note', 'project'],
+    canDrop: (item) => item.id !== project.id,
+    onDrop: (item) => {
+      if (item.kind === 'project') openMerge('project', item.id, project.id);
+      else void (item.kind === 'task' ? moveTaskToProject(item.id, project.id) : linkNoteToProject(item.id, project.id));
+    },
   });
+  const merging = useDragging()?.kind === 'project' && drop.over;
   const props = { ...drop.props, ...draggableProps({ kind: 'project', id: project.id, label: project.name }), 'data-drop-project': project.name };
   const ring = cn(drop.active && 'outline-1 outline-dashed outline-primary/40', drop.over && 'outline-2 outline-solid outline-primary bg-primary/5');
   if (row)
@@ -57,8 +64,14 @@ function ProjectDrop({ project, row, onClick, children }: { project: Project; ro
       </tr>
     );
   return (
-    <div {...props} className={cn('rounded-xl transition-all [&>button]:h-full', ring, drop.over && 'scale-[1.01]')}>
+    <div {...props} className={cn('relative rounded-xl transition-all [&>button]:h-full', ring, drop.over && 'scale-[1.01]')}>
       {children}
+      {merging && (
+        <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-1.5 rounded-xl bg-primary/90 p-3 text-center text-xs font-semibold text-primary-foreground" data-merge-hint>
+          <Merge className="size-5" />
+          <span className="line-clamp-2">Merge into {project.name}</span>
+        </div>
+      )}
     </div>
   );
 }
@@ -174,7 +187,7 @@ export function ProjectsPage() {
       <PageHeader
         icon={<FolderKanban />}
         title="Projects"
-        description={`${pluralize(projects.length, 'project')} · ${projects.filter(isActiveProject).length} active (planning or under way)`}
+        description={`${pluralize(projects.length, 'project')} · ${projects.filter(isActiveProject).length} active · drag one onto another to merge`}
         actions={
           <>
             <Segmented
@@ -185,6 +198,9 @@ export function ProjectsPage() {
                 { value: 'list', label: 'List', icon: <List /> },
               ]}
             />
+            <Button variant="outline" onClick={() => navigate('planner')} title="See goals, projects and tasks on one canvas (G B)">
+              <Workflow /> Open Planner
+            </Button>
             <Button onClick={() => openProject(null)}>
               <Plus /> New project
             </Button>

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AddTile } from '@/components/common/AddHere';
 import { motion } from 'framer-motion';
-import { ArrowDown, ArrowUp, CalendarDays, FileText, Flag, GripVertical, Layers, Pencil, Plus, Search, Target, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, CalendarDays, FileText, Flag, GripVertical, Layers, Merge, Pencil, Plus, Search, Target, Workflow, X } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ProjectStatusBadge } from '@/components/common/badges';
 import { MultiSelect } from '@/components/common/MultiSelect';
@@ -18,7 +18,9 @@ import { QuickCaptureBar } from '@/components/common/QuickCaptureBar';
 import { goalProgress } from '@/lib/metrics';
 import { GoalQuickEdit } from './GoalQuickEdit';
 import { cn, daysUntil, formatDate, formatHours, pluralize, shortDate, sum } from '@/lib/utils';
-import { draggableProps, useDropTarget } from '@/lib/drag';
+import { draggableProps, useDragging, useDropTarget } from '@/lib/drag';
+import { moveToPlaceOf } from '@/lib/combine';
+import { openMerge } from '@/components/forms/MergeDialog';
 import { linkProjectToGoal, setTaskField, setTaskStatus, unlinkProjectFromGoal } from '@/lib/dropActions';
 import { newNote, reorderGoals, saveGoal, saveNote, updateTask } from '@/db/repository';
 import { getNoteLinks } from '@/lib/noteLinks';
@@ -26,24 +28,38 @@ import { setActiveSelection } from '@/store/clipboard';
 import { ProjectDot } from '@/components/common/badges';
 import { PROJECT_CATEGORIES, type Goal, type Project, type ProjectCategory, type Task } from '@/types/models';
 
-/** A goal takes projects dropped on it, tasks, or another goal dragged to reorder. */
+/** One of the two places on a goal card where another goal can be dropped. */
+function GoalZone({ goal, icon, label, onDrop }: { goal: Goal; icon: ReactNode; label: string; onDrop: (id: string) => void }) {
+  const drop = useDropTarget({ accept: ['goal'], canDrop: (item) => item.id !== goal.id, onDrop: (item) => onDrop(item.id) });
+  return (
+    <div
+      {...drop.props}
+      data-goal-zone={label}
+      className={cn(
+        'min-w-0 flex-1 rounded-lg border-2 border-dashed p-3 text-center text-xs font-semibold transition-colors [&_*]:pointer-events-none [&_svg]:size-5',
+        drop.over ? 'border-primary bg-primary text-primary-foreground' : 'border-primary/40 bg-card text-foreground',
+      )}
+    >
+      {/* Stays in sight while a tall card is scrolled past the top. */}
+      <div className="sticky top-6 flex flex-col items-center gap-1.5 pt-4">
+        {icon}
+        <span className="line-clamp-2 max-w-full">{label}</span>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A goal takes projects and tasks dropped on it. While another goal is being dragged, the card
+ * shows two clear choices instead: take this place in the order, or merge into this goal.
+ */
 function GoalDrop({ goal, allGoalIds, children }: { goal: Goal; allGoalIds: string[]; children: ReactNode }) {
   const drop = useDropTarget({
-    accept: ['project', 'task', 'goal'],
+    accept: ['project', 'task'],
     canDrop: (item) =>
       item.kind === 'task' ||
-      (item.kind === 'goal' && item.id !== goal.id) ||
       (item.kind === 'project' && item.from !== goal.id && (!goal.projectIds.includes(item.id) || !!item.from)),
     onDrop: (item) => {
-      if (item.kind === 'goal') {
-        const next = allGoalIds.filter((id) => id !== item.id);
-        const targetIdx = next.indexOf(goal.id);
-        if (targetIdx >= 0) {
-          next.splice(targetIdx, 0, item.id);
-          void reorderGoals(next);
-        }
-        return;
-      }
       if (item.kind === 'task') {
         void setTaskField(item.id, { goalId: goal.id, projectId: null }, `Added to ${goal.title}`);
       } else {
@@ -51,9 +67,17 @@ function GoalDrop({ goal, allGoalIds, children }: { goal: Goal; allGoalIds: stri
       }
     },
   });
+  const dragging = useDragging();
+  const choosing = dragging?.kind === 'goal' && dragging.id !== goal.id;
   return (
-    <div {...drop.props} data-drop-goal={goal.title} className={cn('rounded-xl transition-all', drop.active && 'outline-1 outline-dashed outline-primary/40', drop.over && 'scale-[1.01] outline-2 outline-solid outline-primary')}>
+    <div {...drop.props} data-drop-goal={goal.title} className={cn('relative rounded-xl transition-all', drop.active && 'outline-1 outline-dashed outline-primary/40', drop.over && 'scale-[1.01] outline-2 outline-solid outline-primary')}>
       {children}
+      {choosing && (
+        <div className="absolute inset-0 z-20 flex gap-2 rounded-xl bg-background/85 p-2">
+          <GoalZone goal={goal} icon={<ArrowUpDown />} label="Move to this place" onDrop={(id) => void reorderGoals(moveToPlaceOf(allGoalIds, id, goal.id))} />
+          <GoalZone goal={goal} icon={<Merge />} label={`Merge into ${goal.title}`} onDrop={(id) => openMerge('goal', id, goal.id)} />
+        </div>
+      )}
     </div>
   );
 }
@@ -167,11 +191,16 @@ export function GoalsPage({ highlight }: { highlight: string | null }) {
       <PageHeader
         icon={<Target />}
         title="Goals"
-        description={`${pluralize(goals.length, 'long-term goal')} · overall ${overall}% complete · drag handle or arrows to reorder`}
+        description={`${pluralize(goals.length, 'long-term goal')} · overall ${overall}% complete · drag a goal onto another to move or merge it`}
         actions={
-          <Button onClick={() => openGoal(null)}>
-            <Plus /> New goal
-          </Button>
+          <>
+            <Button variant="outline" onClick={() => navigate('planner')} title="See goals, projects and tasks on one canvas (G B)">
+              <Workflow /> Open Planner
+            </Button>
+            <Button onClick={() => openGoal(null)}>
+              <Plus /> New goal
+            </Button>
+          </>
         }
       />
       {goals.length === 0 ? (
@@ -214,10 +243,10 @@ export function GoalsPage({ highlight }: { highlight: string | null }) {
             const milestones = goalTasks.filter((t) => t.milestone);
             const d = daysUntil(g.targetDate);
             return (
-              <motion.div key={g.id} id={`goal-${g.id}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i * 0.03, 0.2) }}>
+              <motion.div key={g.id} id={`goal-${g.id}`} className="min-w-0" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i * 0.03, 0.2) }}>
                 <GoalDrop goal={g} allGoalIds={allGoalIds}>
-                <Card className={cn('overflow-hidden transition-shadow', highlight === g.id && 'ring-2 ring-primary/50')}>
-                  <div className="flex items-start gap-4 p-5" style={{ background: `linear-gradient(135deg, ${g.color}14, transparent 60%)` }}>
+                <Card className={cn('@container overflow-hidden transition-shadow', highlight === g.id && 'ring-2 ring-primary/50')}>
+                  <div className="flex items-start gap-4 p-5 @max-lg:flex-wrap" style={{ background: `linear-gradient(135deg, ${g.color}14, transparent 60%)` }}>
                     <Ring value={v} size={76} stroke={7} color={g.color}>
                       <span className="text-base">{v}%</span>
                     </Ring>
@@ -243,13 +272,13 @@ export function GoalsPage({ highlight }: { highlight: string | null }) {
                         </span>
                       </div>
                     </div>
-                    <div className="flex shrink-0 items-center gap-0.5">
+                    <div className="flex shrink-0 items-center gap-0.5 @max-lg:-my-2 @max-lg:basis-full @max-lg:justify-end">
                       <span
                         {...draggableProps({ kind: 'goal', id: g.id, label: g.title })}
-                        className="cursor-grab rounded p-1 text-muted-foreground/60 hover:bg-accent hover:text-foreground active:cursor-grabbing"
+                        className="cursor-grab rounded p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground active:cursor-grabbing"
                         role="img"
-                        aria-label={`Drag ${g.title} to reorder`}
-                        title="Drag onto another goal to reorder"
+                        aria-label={`Drag ${g.title} onto another goal to move or merge it`}
+                        title="Drag onto another goal to move or merge"
                       >
                         <GripVertical className="size-3.5" />
                       </span>
@@ -259,6 +288,11 @@ export function GoalsPage({ highlight }: { highlight: string | null }) {
                       <Button variant="ghost" size="icon-sm" disabled={globalIdx >= allGoalIds.length - 1} onClick={() => moveGoal(g.id, 1)} aria-label={`Move ${g.title} later`} title="Move later">
                         <ArrowDown />
                       </Button>
+                      {goals.length > 1 && (
+                        <Button variant="ghost" size="icon-sm" onClick={() => openMerge('goal', g.id)} aria-label={`Merge ${g.title} into another goal`} title="Merge into another goal">
+                          <Merge />
+                        </Button>
+                      )}
                       <GoalQuickEdit goal={g} linked={linked} progress={progress} />
                     </div>
                   </div>

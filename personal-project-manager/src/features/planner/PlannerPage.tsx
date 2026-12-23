@@ -28,6 +28,7 @@ import { useWorkspace } from '@/hooks/useData';
 import { useTeam } from '@/hooks/useTeam';
 import { useSettings } from '@/store/settings';
 import { navigate } from '@/hooks/useRoute';
+import { openMerge } from '@/components/forms/MergeDialog';
 import { openGoal, openProject, openTask, toggleFullscreenMode, useUI } from '@/store/ui';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import {
@@ -334,6 +335,9 @@ export function PlannerPage() {
               return { key: n.key, kind: n.kind, id: n.id, hint: 'Drop to make Sub-project' };
             }
           }
+          if (dragKind === 'goal' && n.kind === 'goal') {
+            return { key: n.key, kind: n.kind, id: n.id, hint: 'Drop to merge Goals' };
+          }
           if (dragKind === 'task' && (n.kind === 'project' || n.kind === 'subproject')) {
             return { key: n.key, kind: n.kind, id: n.id, hint: 'Drop to move Task here' };
           }
@@ -348,6 +352,7 @@ export function PlannerPage() {
   );
 
   const commitReparent = async (dragKind: NodeKind, dragId: ID, target: { kind: NodeKind; id: ID }) => {
+    if (dragKind === 'goal') return openMerge('goal', dragId, target.id);
     if (dragKind === 'task') {
       if (target.kind === 'project' || target.kind === 'subproject') {
         await updateTask(dragId, { projectId: target.id, goalId: null });

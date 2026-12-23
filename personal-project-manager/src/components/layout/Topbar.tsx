@@ -7,6 +7,7 @@ import { toggleTheme } from '@/hooks/useShortcuts';
 import { openQuickAdd, toggleFullscreenMode, uiStore } from '@/store/ui';
 import { modKey } from '@/lib/utils';
 import { usingMemoryFallback } from '@/db/database';
+import { PlannerButton } from './PlannerButton';
 import { useMinimalisticMode } from '@/lib/minimalMode';
 
 export function Topbar() {
@@ -33,6 +34,7 @@ export function Topbar() {
         </Tooltip>
       )}
       <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
+        <PlannerButton />
         <TimerWidget />
         <Tooltip content="Minimalistic Mode (Alt+M)">
           <button
@@ -48,7 +50,7 @@ export function Topbar() {
           </button>
         </Tooltip>
         <Tooltip content="Full screen immersion (Alt+F)">
-          <Button variant="ghost" size="icon" onClick={toggleFullscreenMode} aria-label="Enter full screen">
+          <Button variant="ghost" size="icon" className="max-sm:hidden" onClick={toggleFullscreenMode} aria-label="Enter full screen">
             <Maximize2 className="size-4" />
           </Button>
         </Tooltip>

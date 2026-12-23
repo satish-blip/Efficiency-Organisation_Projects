@@ -3,6 +3,7 @@
  * screens, in the same sections as the sidebar (Home · Plan · Work · Personal · Look back), with a
  * divider and the section name between groups. Today and Projects carry their sub-pages in a small
  * menu, as they do in the sidebar. On narrower screens the menu button opens the sidebar as a drawer.
+ * The Planner has its own button beside the search, so it stays in sight on every screen size.
  * The Dock layout shows Home, Plan and Work here; Personal and Look back sit in the dock at the bottom.
  */
 import { ChevronDown, LifeBuoy, Maximize2, Menu, Moon, Plus, Search, Settings, Sun } from 'lucide-react';
@@ -18,6 +19,7 @@ import { openProject, openQuickAdd, toggleFullscreenMode, uiStore } from '@/stor
 import { isActiveProject } from '@/lib/metrics';
 import { cn } from '@/lib/utils';
 import { Logo } from './Logo';
+import { PlannerButton } from './PlannerButton';
 import { DOCK_BAR_SECTIONS, EXTRA_ITEMS, FOOT_ITEMS, groupNav, useNavItems, type NavItem } from './nav';
 import { useMinimalisticMode } from '@/lib/minimalMode';
 
@@ -36,14 +38,14 @@ function PagePill({ item }: { item: NavItem }) {
   const on = route.name === item.name || subActive;
   if (!hasSubs)
     return (
-      <button onClick={() => navigate(item.name)} aria-current={on ? 'page' : undefined} title={`${item.label} (${item.shortcut})`} className={cn(pill(on), 'px-2.5 xl:px-3')}>
+      <button onClick={() => navigate(item.name)} aria-current={on ? 'page' : undefined} title={`${item.label} (${item.shortcut})`} className={cn(pill(on), 'px-2.5 2xl:px-3')}>
         {item.label}
       </button>
     );
   const active = projects.filter(isActiveProject).slice(0, 8);
   return (
     <span className={cn(pill(on), 'flex items-center')}>
-      <button onClick={() => navigate(item.name)} aria-current={route.name === item.name ? 'page' : undefined} title={`${item.label} (${item.shortcut})`} className="h-full rounded-l-full pl-2.5 pr-1 cursor-pointer xl:pl-3">
+      <button onClick={() => navigate(item.name)} aria-current={route.name === item.name ? 'page' : undefined} title={`${item.label} (${item.shortcut})`} className="h-full rounded-l-full pl-2.5 pr-1 cursor-pointer 2xl:pl-3">
         {item.label}
       </button>
       <DropdownMenu>
@@ -105,13 +107,14 @@ export function TopNav({ dock = false }: { dock?: boolean }) {
                 {section.label}
               </span>
             )}
-            {items.map((i) => (
+            {items.filter((i) => i.name !== 'planner').map((i) => (
               <PagePill key={i.name} item={i} />
             ))}
           </div>
         ))}
       </nav>
       <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
+        <PlannerButton />
         <Tooltip content="Search (Ctrl K)">
           <Button variant="ghost" size="icon" onClick={() => uiStore.set({ paletteOpen: true })} aria-label="Search">
             <Search />
@@ -132,7 +135,7 @@ export function TopNav({ dock = false }: { dock?: boolean }) {
           </button>
         </Tooltip>
         <Tooltip content="Full screen immersion (Alt+F)">
-          <Button variant="ghost" size="icon" onClick={toggleFullscreenMode} aria-label="Enter full screen">
+          <Button variant="ghost" size="icon" className="max-sm:hidden" onClick={toggleFullscreenMode} aria-label="Enter full screen">
             <Maximize2 className="size-4" />
           </Button>
         </Tooltip>
@@ -150,7 +153,7 @@ export function TopNav({ dock = false }: { dock?: boolean }) {
               </Button>
             </Tooltip>
             <Tooltip content="Settings">
-              <Button variant="ghost" size="icon" className={cn(route.name === 'settings' && 'bg-accent text-foreground')} onClick={() => navigate('settings')} aria-label="Settings" aria-current={route.name === 'settings' ? 'page' : undefined}>
+              <Button variant="ghost" size="icon" className={cn('max-sm:hidden', route.name === 'settings' && 'bg-accent text-foreground')} onClick={() => navigate('settings')} aria-label="Settings" aria-current={route.name === 'settings' ? 'page' : undefined}>
                 <Settings />
               </Button>
             </Tooltip>

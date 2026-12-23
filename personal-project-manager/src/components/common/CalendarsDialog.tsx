@@ -13,7 +13,7 @@ import { buildIcs } from '@/lib/ics';
 import { collectIcsEvents, DEFAULT_ICS_EXPORT, type IcsExportOptions, type IcsRange } from '@/lib/icsExport';
 import { getRoutineById } from '@/lib/routines';
 import { cn, downloadFile, pluralize, toISODate } from '@/lib/utils';
-import { useSettings } from '@/store/settings';
+import { activeRoutineOf, useSettings } from '@/store/settings';
 import { toast } from '@/store/toast';
 import { uiStore, useUI } from '@/store/ui';
 import type { ExternalCalendar } from '@/types/external';
@@ -49,7 +49,8 @@ export function CalendarsDialog() {
 function Body() {
   const { calendars } = useExternalCalendars();
   const { tasks, projects, goals } = useWorkspace();
-  const activeRoutine = useSettings((s) => s.activeRoutine);
+  const routinesOn = useSettings((s) => s.routines);
+  const activeRoutine = useSettings(activeRoutineOf);
   const customRoutines = useSettings((s) => s.customRoutines);
   const routine = getRoutineById(activeRoutine?.routineId, customRoutines);
   const [options, setOptions] = useState<IcsExportOptions>(DEFAULT_ICS_EXPORT);
@@ -148,7 +149,7 @@ function Body() {
             {row('timeblocks', 'Time blocks', 'Tasks placed at a time on Today')}
             {row('deadlines', 'Milestones and deadlines', 'Also project and goal dates')}
             {row('taskDates', 'Task due dates', 'Every open task with a date')}
-            {row('routine', 'Routine', routine ? `${routine.name}, up to 4 weeks` : 'No active routine', !routine)}
+            {routinesOn && row('routine', 'Routine', routine ? `${routine.name}, up to 4 weeks` : 'No active routine', !routine)}
           </div>
           <div className="flex items-center justify-between gap-3">
             <span className="text-xs tabular-nums text-muted-foreground">{out.length ? pluralize(out.length, 'event') : 'Nothing to export with these choices'}</span>
