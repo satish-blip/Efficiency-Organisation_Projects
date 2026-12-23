@@ -173,9 +173,16 @@ export function openBackupFolder(): Promise<void> {
   return invoke('open_backup_folder');
 }
 
-/** Save an export to ~/Downloads and show it in Finder. Returns the saved path. */
+/** Bytes as base64, in steps, since a large file does not fit in one call. */
+export function toBase64(bytes: Uint8Array): string {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(binary);
+}
+
+/** Save an export to ~/Downloads and show it in Finder. Returns the saved path. Excel files travel as base64. */
 export async function saveToDownloads(filename: string, content: string | Blob): Promise<string> {
-  const text = typeof content === 'string' ? content : await content.text();
+  const text = typeof content === 'string' ? content : filename.endsWith('.xlsx') ? toBase64(new Uint8Array(await content.arrayBuffer())) : await content.text();
   return invoke<string>('save_download', { filename, content: text });
 }
 

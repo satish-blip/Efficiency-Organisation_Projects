@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { addDays, nextMonday } from 'date-fns';
-import { ArrowDown, ArrowUp, CalendarDays, Check, ChevronDown, ChevronRight, CircleDot, Columns3, Copy, Flag, Folder, GripVertical, Link2, Maximize2, Plus, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, CalendarDays, Check, ChevronDown, ChevronRight, CircleDot, Columns3, Copy, FileOutput, Flag, Folder, GripVertical, Link2, Maximize2, Plus, Trash2, X } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -27,6 +27,7 @@ import type { ReactNode } from 'react';
 import { useSettings } from '@/store/settings';
 import { personOptions, useTeam } from '@/hooks/useTeam';
 import { NativeSelect } from '@/components/ui/input';
+import { openHandover } from '@/components/forms/HandoverDialog';
 
 /** A table group takes tasks dropped from another group, and gives them its status, priority or project. */
 function GroupDrop({ label, defaults, enabled, children }: { label: string; defaults: Partial<Task>; enabled: boolean; children: ReactNode }) {
@@ -444,6 +445,9 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
               }}
             >
               <Copy /> Copy
+            </Button>
+            <Button variant="ghost" size="sm" title="Excel or text file with the selected tasks, their subtasks and notes" onClick={() => openHandover({ kind: 'task', ids })}>
+              <FileOutput /> Hand over
             </Button>
             {ids.length > 1 && (
               <Button

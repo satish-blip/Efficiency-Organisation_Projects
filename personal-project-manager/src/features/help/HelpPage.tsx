@@ -814,6 +814,10 @@ const faqFor = (ex: Examples): { q: string; a: ReactNode }[] => [
     a: 'Drag one onto the other. On Goals, a card then offers two places: Move to this place, or Merge into it. On Projects, dropping one card on another merges them. Sundial shows the result first: all the tasks together, from the earlier start date to the later end date. Each task keeps its own dates. You can also press the Merge button, and Undo puts both back.',
   },
   {
+    q: 'How do I hand work over to someone else?',
+    a: 'Press Hand over on a goal, a project or a task (or tick several tasks in the table). Excel file holds everything beneath it: tasks, subtasks, notes and attached files. Send it any way you like. The other person opens Settings → Data & backups → Import file, or Import handover on Projects, sees what will be added, and presses Import. Nothing they already have is changed, and it works offline. Text file is only for reading or an email. Daily reviews and notes about people are left out unless you tick them.',
+  },
+  {
     q: 'How do I send a one-page update?',
     a: 'On Review, press Executive Brief. It puts project health, milestones and risks on one page. Copy it into a message, or print it or save it as a PDF. Personal projects are left out unless you include them.',
   },

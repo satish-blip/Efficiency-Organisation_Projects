@@ -16,6 +16,7 @@
 mod reminders;
 mod sync;
 
+use base64::Engine;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io::Write;
@@ -110,7 +111,19 @@ fn has_allowed_export_ext(name: &str) -> bool {
     if stem.is_empty() || stem.chars().all(|c| c == '.') {
         return false;
     }
-    matches!(ext.to_ascii_lowercase().as_str(), "json" | "csv" | "md" | "txt" | "ics")
+    matches!(ext.to_ascii_lowercase().as_str(), "json" | "csv" | "md" | "txt" | "ics" | "xlsx")
+}
+
+/// The bytes of an export. Excel files arrive as base64 and must really be a zip, which every .xlsx is.
+fn export_bytes(name: &str, content: String) -> Result<Vec<u8>, String> {
+    if !name.to_ascii_lowercase().ends_with(".xlsx") {
+        return Ok(content.into_bytes());
+    }
+    let bytes = base64::engine::general_purpose::STANDARD.decode(content).map_err(|e| e.to_string())?;
+    if !bytes.starts_with(b"PK\x03\x04") {
+        return Err("Not an Excel file".into());
+    }
+    Ok(bytes)
 }
 
 fn is_safe_release_url(url: &str) -> bool {
@@ -291,14 +304,15 @@ fn open_backup_folder(app: AppHandle) -> Result<(), String> {
     r.map(|_| ()).map_err(|e| e.to_string())
 }
 
-/// Exports (JSON, CSV, Markdown, text, calendar) go to ~/Downloads, never over an existing file.
+/// Exports (JSON, CSV, Markdown, text, calendar, Excel) go to ~/Downloads, never over an existing file.
 #[tauri::command]
 async fn save_download(app: AppHandle, filename: String, content: String) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let name = clean(&filename);
         if name.is_empty() || !has_allowed_export_ext(&name) {
-            return Err("Only .json, .csv, .md, .txt and .ics exports can be saved".into());
+            return Err("Only .json, .csv, .md, .txt, .ics and .xlsx exports can be saved".into());
         }
+        let bytes = export_bytes(&name, content)?;
         let dir = app.path().download_dir().map_err(|e| e.to_string())?;
         let (stem, ext) = match name.rsplit_once('.') {
             Some((s, e)) => (s.to_string(), format!(".{e}")),
@@ -310,7 +324,7 @@ async fn save_download(app: AppHandle, filename: String, content: String) -> Res
             path = dir.join(format!("{stem} ({n}){ext}"));
             n += 1;
         }
-        fs::write(&path, content).map_err(|e| e.to_string())?;
+        fs::write(&path, bytes).map_err(|e| e.to_string())?;
         let _ = reveal(&path);
         Ok(path.to_string_lossy().into_owned())
     })
@@ -828,11 +842,21 @@ mod tests {
         assert!(has_allowed_export_ext("report.md"));
         assert!(has_allowed_export_ext("notes.txt"));
         assert!(has_allowed_export_ext("sundial-2026-12-23.ics"));
+        assert!(has_allowed_export_ext("sundial-handover-website-2026-12-23.xlsx"));
+        assert!(!has_allowed_export_ext("macro.xlsm"));
         assert!(!has_allowed_export_ext("payload.command"));
         assert!(!has_allowed_export_ext("run.bat"));
         assert!(!has_allowed_export_ext("install.exe"));
         assert!(!has_allowed_export_ext("..json"));
         assert!(!has_allowed_export_ext("noext"));
+    }
+
+    #[test]
+    fn excel_exports_are_decoded_and_checked() {
+        assert_eq!(export_bytes("a.txt", "UEsDBA==".into()).unwrap(), b"UEsDBA==");
+        assert_eq!(export_bytes("a.xlsx", "UEsDBA==".into()).unwrap(), b"PK\x03\x04");
+        assert!(export_bytes("a.XLSX", "aGVsbG8=".into()).is_err());
+        assert!(export_bytes("a.xlsx", "not base64!".into()).is_err());
     }
 
     #[test]

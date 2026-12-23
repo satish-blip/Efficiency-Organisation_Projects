@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
 import { AddRow, AddTile } from '@/components/common/AddHere';
 import { draggableProps, useDragging, useDropTarget } from '@/lib/drag';
+import { pickHandoverFile } from '@/components/forms/HandoverImportDialog';
 import { openMerge } from '@/components/forms/MergeDialog';
 import { linkNoteToProject, moveTaskToProject } from '@/lib/dropActions';
 import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowDownUp, CalendarDays, CircleDot, Flag, FolderKanban, LayoutGrid, Layers, List, Merge, Pencil, Plus, Search, Workflow } from 'lucide-react';
+import { ArrowDownUp, CalendarDays, CircleDot, FileInput, Flag, FolderKanban, LayoutGrid, Layers, List, Merge, Pencil, Plus, Search, Workflow } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { MultiSelect } from '@/components/common/MultiSelect';
 import { PriorityBadge, ProjectStatusBadge, RepeatBadge, TagList } from '@/components/common/badges';
@@ -200,6 +201,9 @@ export function ProjectsPage() {
             />
             <Button variant="outline" onClick={() => navigate('planner')} title="See goals, projects and tasks on one canvas (G B)">
               <Workflow /> Open Planner
+            </Button>
+            <Button variant="outline" onClick={pickHandoverFile} title="Import a handover: the Excel file someone sent you">
+              <FileInput /> Import handover
             </Button>
             <Button onClick={() => openProject(null)}>
               <Plus /> New project
