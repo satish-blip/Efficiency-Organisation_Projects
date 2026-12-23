@@ -1,0 +1,493 @@
+#!/usr/bin/env node
+/**
+ * Uses the built app the way a person does, in a real browser. Uses a Playwright install already on the machine.
+ *
+ *   npm run build:pages && node tests/e2e-interactivity.test.mjs
+ *
+ * Welcome quote → goal with a task straight in it → Timeline, Calendar, Orbit, Mind map, Tasks → routine on Today →
+ * Planner → notes editor → every layout, Minimal and full screen → speed with 20,000 tasks.
+ *
+ * Any console error, page error, sideways overflow or missing element fails the run. Set ORBIT_APP to test
+ * another built folder, and ONLY="notes" to run one part.
+ */
+import { createServer } from 'node:http';
+import { readFile, stat } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { dirname, extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const require = createRequire(import.meta.url);
+let chromium;
+try { ({ chromium } = require('playwright')); } catch { ({ chromium } = require(require.resolve('playwright', { paths: [process.cwd(), '/usr/lib/node_modules', '/usr/local/lib/node_modules', '/opt/node22/lib/node_modules'] }))); }
+
+const ROOT = process.env.ORBIT_APP ?? join(dirname(fileURLToPath(import.meta.url)), '..', 'app');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
+const server = createServer(async (req, res) => {
+  let f = join(ROOT, normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, ''));
+  try { if ((await stat(f)).isDirectory()) f = join(f, 'index.html'); res.writeHead(200, { 'content-type': TYPES[extname(f)] || 'application/octet-stream' }); res.end(await readFile(f)); }
+  catch { res.writeHead(404); res.end('not found'); }
+});
+await new Promise((r) => server.listen(0, r));
+const BASE = `http://localhost:${server.address().port}/`;
+
+let failed = 0;
+const check = (ok, what, more = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${what}${ok ? '' : `  ${more}`}`); if (!ok) failed++; };
+const iso = (offset = 0) => { const d = new Date(); d.setDate(d.getDate() + offset); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const NOW = new Date().toISOString();
+const goal = (id, o = {}) => ({ id, title: id, description: '', category: 'Career', targetDate: iso(60), projectIds: [], color: '#d6409f', createdAt: NOW, updatedAt: NOW, ...o });
+const project = (id, o = {}) => ({ id, name: id, description: '', category: 'Work', priority: 'medium', status: 'active', owner: 'Me', startDate: iso(-10), endDate: iso(40), progressMode: 'auto', progress: 0, budget: null, notes: '', tags: [], color: '#0d74ce', createdAt: NOW, updatedAt: NOW, ...o });
+const task = (id, o = {}) => ({ id, title: id, description: '', status: 'todo', projectId: null, goalId: null, importance: 3, impact: 3, urgency: 2, priorityOverride: true, priority: 'medium', startDate: null, dueDate: null, dependencies: [], notes: '', tags: [], estimatedHours: 1, actualHours: 0, attachments: [], progress: 0, owner: 'Me', milestone: false, inSprint: false, recurrence: null, order: 1, completedAt: null, createdAt: NOW, updatedAt: NOW, ...o });
+const note = (id, o = {}) => ({ id, title: id, content: '', type: 'personal', projectId: null, taskId: null, tags: [], pinned: false, createdAt: NOW, updatedAt: NOW, ...o });
+const LONG = 'A very long title that keeps going well past any sensible width with_an_unbroken_token_https://example.com/a/very/long/path';
+
+const browser = await chromium.launch();
+
+/** A window of its own, with its own data. `page.problems` collects every console and page error. */
+async function open({ data = {}, settings = {}, ls = {}, width = 1360, height = 860, seedSettings = true } = {}) {
+  const context = await browser.newContext({ viewport: { width, height }, serviceWorkers: 'block' });
+  await context.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
+  const page = await context.newPage();
+  page.setDefaultTimeout(8000);
+  page.problems = [];
+  page.outside = [];
+  page.on('pageerror', (e) => page.problems.push(`page error: ${e.message}`));
+  page.on('console', (m) => m.type() === 'error' && page.problems.push(`console: ${m.text().slice(0, 300)}`));
+  page.on('request', (r) => !r.url().startsWith(BASE) && !/^(data|blob):|fonts\./.test(r.url()) && page.outside.push(r.url()));
+  await page.goto(`${BASE}icon.svg`);
+  await page.evaluate(([s, extra]) => {
+    if (s) localStorage.setItem('orbit:settings', JSON.stringify(s));
+    for (const [k, v] of Object.entries(extra)) localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
+  }, [seedSettings ? { welcomeQuote: false, seeded: true, sampleData: false, celebrate: false, ...settings } : null, ls]);
+  await page.goto(BASE);
+  await page.waitForSelector('main');
+  if (Object.keys(data).length) {
+    await page.evaluate((rows) => new Promise((done, fail) => {
+      const q = indexedDB.open('orbit');
+      q.onerror = fail;
+      q.onsuccess = () => {
+        const t = q.result.transaction(Object.keys(rows), 'readwrite');
+        for (const [n, list] of Object.entries(rows)) for (const r of list) t.objectStore(n).put(r);
+        t.oncomplete = () => { q.result.close(); done(); };
+        t.onerror = fail;
+      };
+    }), data);
+    await page.reload();
+    await page.waitForSelector('main');
+  }
+  return page;
+}
+const go = async (page, route) => { await page.evaluate((h) => { location.hash = `/${h}`; }, route); await page.waitForTimeout(450); };
+const rows = (page, table) => page.evaluate((t) => new Promise((done) => {
+  const q = indexedDB.open('orbit');
+  q.onsuccess = () => { q.result.transaction(t).objectStore(t).getAll().onsuccess = (e) => { q.result.close(); done(e.target.result); }; };
+}), table);
+const row = async (page, table, id) => (await rows(page, table)).find((r) => r.id === id);
+const sideways = (page) => page.evaluate(() => { const m = document.querySelector('main'); return Math.max(m.scrollWidth - m.clientWidth, document.documentElement.scrollWidth - innerWidth); });
+const middle = async (locator) => { const b = await locator.boundingBox(); return { ...b, cx: b.x + b.width / 2, cy: b.y + b.height / 2 }; };
+const drag = async (page, from, to) => {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 5, from.y + 5, { steps: 3 });
+  await page.mouse.move(to.x, to.y, { steps: 14 });
+  await page.waitForTimeout(100);
+  await page.mouse.up();
+  await page.waitForTimeout(450);
+};
+const undo = async (page) => { await page.evaluate(() => document.activeElement?.blur()); await page.keyboard.press('Control+z'); await page.waitForTimeout(400); };
+const finish = (page, where) => {
+  check(page.problems.length === 0, `${where}: no console or page errors`, page.problems.slice(0, 3).join(' | '));
+  check(page.outside.length === 0, `${where}: nothing loaded from other sites`, page.outside.slice(0, 3).join(' '));
+  return page.context().close();
+};
+
+const ROUTINE = { routineId: 'high-desert-studio', wakeMinutes: 360, mode: 'full', weekNumber: 4, startDate: iso(), disabledBlockIds: [], showOnToday: true, showOnCalendar: true };
+
+const parts = {
+  /** First launch, then a goal with a task straight in it, made by hand and looked up in every view. */
+  async goals() {
+    const page = await open({ seedSettings: false, ls: {} });
+    const quote = page.getByRole('dialog').filter({ hasText: 'Welcome back to Sundial' });
+    await quote.waitFor();
+    check(true, 'Welcome quote: opens by itself on a fresh start');
+    const first = await quote.innerText();
+    await quote.getByRole('button', { name: 'Another' }).click();
+    await page.waitForTimeout(250);
+    check((await quote.innerText()) !== first, 'Welcome quote: Another shows another');
+    await quote.getByRole('button', { name: 'Save to Notes' }).click();
+    await page.waitForTimeout(250);
+    check((await rows(page, 'notes')).some((n) => n.tags.includes('wisdom')), 'Welcome quote: saved to Notes');
+    await quote.getByRole('button', { name: "Let's go!!!" }).click();
+    await quote.waitFor({ state: 'detached' });
+    await page.reload();
+    await page.waitForSelector('main');
+    await page.waitForTimeout(1000);
+    check((await quote.count()) === 0, 'Welcome quote: does not come back on reload');
+
+    await go(page, 'goals');
+    await page.getByRole('button', { name: /^New goal/ }).first().click();
+    const form = page.getByRole('dialog');
+    await form.locator('input, textarea').first().fill('Read twelve books');
+    await form.getByRole('button', { name: 'Create goal' }).click();
+    await page.waitForTimeout(400);
+    const made = (await rows(page, 'goals')).find((g) => g.title === 'Read twelve books');
+    check(!!made, 'Goal: created from its form');
+    const bar = page.getByPlaceholder(/^Add to Read twelve books/);
+    if (!(await bar.count())) await page.getByRole('button', { name: /task/i }).filter({ hasText: /task/i }).last().click();
+    await bar.fill('Amusing Ourselves to Death tomorrow');
+    await bar.press('Enter');
+    await page.waitForTimeout(400);
+    const direct = (await rows(page, 'tasks')).find((t) => t.title === 'Amusing Ourselves to Death');
+    check(direct?.goalId === made?.id && !direct?.projectId, 'Goal: a task added in the goal belongs to it, with no project', JSON.stringify(direct));
+    if (direct) {
+      const seen = async (route, where, scope = 'main', find) => { await go(page, route); await find?.(); await page.waitForTimeout(250); check((await page.locator(scope).getByText('Amusing Ourselves', { exact: false }).count()) > 0 || (await page.locator(`${scope} input[value^="Amusing"]`).count()) > 0, `Goal task shows on ${where}`); check((await sideways(page)) <= 1, `${where}: no sideways overflow`, String(await sideways(page))); };
+      // The first start comes with sample data, and both views draw only what is on the screen.
+      await seen('timeline', 'Timeline', 'main', () => page.getByPlaceholder('Filter by any name…').fill('Amusing'));
+      check((await page.locator(`[data-gantt-id="${direct.id}"]`).count()) > 0, 'Timeline: the goal task has its own bar');
+      await seen('calendar', 'Calendar');
+      await seen(`tasks?goal=${made.id}`, 'Tasks');
+      await seen('tasks?layout=board', 'Board');
+      await seen('tasks?layout=flow', 'Flow');
+      await seen('planner', 'Planner', 'main', () => page.locator('[aria-label="Filter by goal"]').selectOption(made.id));
+      await seen('goals', 'Goals');
+      await go(page, 'notes');
+      await page.getByText('Mind map').first().click();
+      await page.waitForTimeout(500);
+      check((await page.locator('[data-map-node]').filter({ hasText: 'Amusing' }).count()) === 1, 'Goal task shows on Mind map');
+      await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('orbit:settings')); localStorage.setItem('orbit:settings', JSON.stringify({ ...s, layout: 'orbits' })); });
+      await page.reload();
+      await page.waitForSelector('main');
+      await seen('dashboard', 'Orbit dial', 'main svg[role=group]');
+    }
+    await finish(page, 'Goals');
+  },
+
+  async timeline() {
+    const data = {
+      goals: [goal('g', { title: 'Goal A', projectIds: ['p'] }), goal('empty', { title: 'Empty goal' }), goal('on', { title: 'Ongoing goal', ongoing: true, targetDate: null })],
+      projects: [project('p', { name: 'Project A' })],
+      tasks: [task('bar', { title: 'Bar task', goalId: 'g', startDate: iso(1), dueDate: iso(5) }), task('undated', { title: 'Undated task', goalId: 'g' }), task('inp', { title: 'Project task', projectId: 'p', dueDate: iso(3) })],
+    };
+    const page = await open({ data });
+    await go(page, 'timeline');
+    for (const name of ['Goal A', 'Empty goal', 'Ongoing goal', 'Bar task', 'Undated task', 'Project task']) check((await page.locator('main').getByText(name, { exact: true }).count()) > 0, `Timeline: ${name} has a row`);
+    for (const zoom of ['Day', 'Week', 'Month', 'Quarter', 'Year']) {
+      const b = page.getByRole('button', { name: zoom, exact: true }).or(page.getByRole('radio', { name: zoom, exact: true })).or(page.getByRole('tab', { name: zoom, exact: true })).first();
+      if (!(await b.count())) continue;
+      await b.click();
+      await page.waitForTimeout(250);
+      check((await page.locator('[data-gantt-id="bar"]').count()) > 0 && (await sideways(page)) <= 1, `Timeline: ${zoom} zoom keeps its bars and fits`);
+      if (zoom === 'Week') {
+        const b0 = await middle(page.locator('[data-gantt-id="bar"]').first());
+        await drag(page, { x: b0.cx, y: b0.cy }, { x: b0.cx + b0.width, y: b0.cy });
+        const t = await row(page, 'tasks', 'bar');
+        check(t.startDate > iso(1) && t.dueDate > iso(5), 'Timeline: dragging a bar moves both dates', `${t.startDate} ${t.dueDate}`);
+        await undo(page);
+        check((await row(page, 'tasks', 'bar')).startDate === iso(1), 'Timeline: Ctrl+Z puts the dates back');
+      }
+    }
+    await finish(page, 'Timeline');
+  },
+
+  async calendar() {
+    const page = await open({ data: { tasks: [task('a', { title: 'Month task', dueDate: iso() }), task('tray', { title: 'Tray task' }), task('slot', { title: 'Slot task', dueDate: iso(), scheduledAt: `${iso()}T09:00`, scheduledMinutes: 60 })] }, settings: { activeRoutine: ROUTINE, layout: 'dock' } });
+    await go(page, 'calendar');
+    // A day in the same month, so it is on the page whatever today is.
+    const target = new Date().getDate() > 15 ? iso(-2) : iso(2);
+    const cell = await middle(page.locator(`.fc-daygrid-day[data-date="${target}"]`));
+    const event = await middle(page.locator('.fc-daygrid-event').filter({ hasText: 'Month task' }).first());
+    await drag(page, { x: event.cx, y: event.cy }, { x: cell.cx, y: cell.cy });
+    check((await row(page, 'tasks', 'a')).dueDate === target, 'Calendar: dragging a task to another day moves it');
+    const tray = await middle(page.locator('[data-fc-task="tray"]'));
+    await drag(page, { x: tray.cx, y: tray.cy }, { x: cell.cx, y: cell.cy });
+    check((await row(page, 'tasks', 'tray')).dueDate === target, 'Calendar: a task dropped from the tray gets that day');
+    for (const view of ['Week', 'Day', 'Agenda']) {
+      await page.locator('.fc-toolbar button').filter({ hasText: new RegExp(`^${view}$`, 'i') }).click();
+      await page.waitForTimeout(400);
+      check((await page.locator('main').getByText('Slot task').count()) > 0 && (await sideways(page)) <= 1, `Calendar: ${view} shows the task and fits`);
+      if (view === 'Week') {
+        check((await page.locator('.orbit-routine').count()) > 5, 'Calendar: the routine is drawn behind the week');
+        const e = page.locator('.fc-timegrid-event').filter({ hasText: 'Slot task' }).first();
+        const lane = await page.locator('.fc-timegrid-slot-lane').first().boundingBox();
+        // Clear of the dock, which floats over the bottom of the page.
+        await e.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+        await page.waitForTimeout(250);
+        const at = await middle(e);
+        await drag(page, { x: at.cx, y: at.y + 8 }, { x: at.cx, y: at.y + 8 + lane.height * 2 });
+        check((await row(page, 'tasks', 'slot')).scheduledAt === `${iso()}T10:00`, 'Calendar: a task drags over the routine to another hour', (await row(page, 'tasks', 'slot')).scheduledAt);
+      }
+    }
+    await finish(page, 'Calendar');
+  },
+
+  async today() {
+    const page = await open({ data: { goals: [goal('g')], tasks: [task('slot', { title: 'Slot task', goalId: 'g', scheduledAt: `${iso()}T09:00`, scheduledMinutes: 60, dueDate: iso() }), task('early', { title: 'Early bird', scheduledAt: `${iso()}T04:30`, scheduledMinutes: 45, dueDate: iso() }), task('tray', { title: 'Tray task', dueDate: iso() })] } });
+    await go(page, 'routines');
+    await page.getByRole('button', { name: 'Use this routine' }).first().click();
+    await page.waitForTimeout(300);
+    await go(page, 'today');
+    check((await page.locator('[aria-label^="Add task in "]').count()) > 0, 'Today: the chosen routine is on the day');
+    check((await page.getByRole('button', { name: /^Early bird, 4:30/ }).count()) === 1, 'Today: a 4:30 task is at 4:30');
+    const card = page.locator('[aria-label^="Slot task,"]').first();
+    await card.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(250);
+    let at = await middle(card);
+    const hour = at.height;
+    await drag(page, { x: at.x + 60, y: at.y + 6 }, { x: at.x + 60, y: at.y + 6 + hour });
+    check((await row(page, 'tasks', 'slot')).scheduledAt === `${iso()}T10:00`, 'Today: a task drags over the routine', (await row(page, 'tasks', 'slot')).scheduledAt);
+    at = await middle(card);
+    await drag(page, { x: at.cx, y: at.y + at.height - 3 }, { x: at.cx, y: at.y + at.height - 3 + hour / 2 });
+    check((await row(page, 'tasks', 'slot')).scheduledMinutes === 90, 'Today: its lower edge changes the length');
+    const tray = await middle(page.locator('[data-tray] [draggable=true]').filter({ hasText: 'Tray task' }).first());
+    const grid = await page.locator('[aria-label="Day schedule"]').boundingBox();
+    await drag(page, { x: tray.x + 20, y: tray.y + 12 }, { x: grid.x + 300, y: grid.y + 320 });
+    check((await row(page, 'tasks', 'tray')).scheduledAt?.startsWith(iso()), 'Today: a task drops from the list onto the day');
+    const plus = page.locator('[aria-label^="Add task in "]').nth(1);
+    await plus.scrollIntoViewIfNeeded();
+    await plus.click();
+    await page.waitForTimeout(250);
+    await page.keyboard.type('Inside the block');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(400);
+    check(!!(await rows(page, 'tasks')).find((t) => t.title === 'Inside the block')?.scheduledAt, 'Today: + in a routine block plans the task there');
+    await page.keyboard.press('Escape');
+    const tick = page.locator('[aria-label^="Check "]').last();
+    await tick.scrollIntoViewIfNeeded();
+    await tick.click();
+    check((await page.locator('[aria-label^="Uncheck "]').count()) === 1, 'Today: a routine block ticks off');
+    check((await sideways(page)) <= 1, 'Today: no sideways overflow');
+
+    // A focus session whose time is up, as after the laptop was closed.
+    await page.evaluate(() => localStorage.setItem('orbit:pomodoro', JSON.stringify({ phase: 'work', running: true, endsAt: Date.now() + 800, remainingMs: 0, completedWork: 0, taskId: 'slot' })));
+    await page.reload();
+    await go(page, 'focus');
+    await page.waitForTimeout(2500);
+    const time = await rows(page, 'timeEntries');
+    check(time.length === 1 && time[0].taskId === 'slot', 'Focus: a finished session logs its time once', JSON.stringify(time));
+    await finish(page, 'Today and Focus');
+  },
+
+  async planner() {
+    const page = await open({ data: { goals: [goal('g', { title: 'Goal A', projectIds: ['p'] })], projects: [project('p', { name: 'Project A' }), project('q', { name: 'Project B' })], tasks: [task('t', { title: 'Loose card', projectId: 'p' }), task('d', { title: 'Direct card', goalId: 'g' })] } });
+    await go(page, 'planner');
+    for (let i = 0; i < 3; i++) await page.locator('[aria-label="Zoom out"]').click();
+    const node = (label) => page.locator(`[data-planner-node][aria-label="${label}"]`);
+    check((await node('Task Direct card').count()) === 1, 'Planner: a goal task has its card');
+    await node('Goal Goal A').getByText('+ Task').click();
+    await page.waitForTimeout(400);
+    const title = page.locator('textarea').first();
+    await title.fill('Made on the canvas');
+    await title.press('Home');
+    for (let i = 0; i < 4; i++) await title.press('ArrowRight');
+    await title.pressSequentially('XY', { delay: 250 });
+    await page.waitForTimeout(700);
+    check((await title.inputValue()) === 'MadeXY on the canvas', 'Planner: typing in the middle of a title keeps the cursor there', await title.inputValue());
+    const made = (await rows(page, 'tasks')).find((t) => t.title === 'MadeXY on the canvas');
+    check(made?.goalId === 'g', 'Planner: + Task on a goal makes a goal task');
+    await page.locator('[aria-label="Progress fraction or percentage"]').fill('20/100');
+    await page.locator('[aria-label="Progress fraction or percentage"]').press('Enter');
+    await page.waitForTimeout(400);
+    const half = await row(page, 'tasks', made.id);
+    check(half.progress === 20 && half.status === 'in_progress', 'Planner: 20/100 is 20%');
+    await go(page, 'goals');
+    check((await page.locator('main').innerText()).includes('7%') || (await page.locator('main').innerText()).includes('10%'), 'Goals: 20/100 on a goal task moves the goal', (await page.locator('main').innerText()).match(/\d+%/g)?.join(' '));
+    await go(page, 'planner');
+    for (let i = 0; i < 3; i++) await page.locator('[aria-label="Zoom out"]').click();
+    await page.waitForTimeout(300);
+    const [from, to] = [await middle(node('Task Loose card')), await middle(node('Project Project B'))];
+    await drag(page, { x: from.cx, y: from.cy }, { x: to.cx, y: to.cy });
+    check((await row(page, 'tasks', 't')).projectId === 'q', 'Planner: a card dropped on a project moves there', JSON.stringify([from, to]));
+    await undo(page);
+    check((await row(page, 'tasks', 't')).projectId === 'p', 'Planner: Ctrl+Z moves it back');
+    const box = await page.locator('.touch-none.select-none.rounded-2xl').first().boundingBox();
+    await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height - 160);
+    await page.locator('[data-planner-node]').getByRole('button', { name: 'Goal', exact: true }).click();
+    await page.waitForTimeout(400);
+    check((await rows(page, 'goals')).length === 2, 'Planner: double-click adds a goal');
+    check((await sideways(page)) <= 1, 'Planner: no sideways overflow');
+    await finish(page, 'Planner');
+  },
+
+  async notes() {
+    const bad = '<script>window.XSS=1</script>\n\n<img src=x onerror="window.XSS=2">\n\n[click](javascript:window.XSS=3)\n\n<span style="position:fixed">styled</span>\n\n![r](https://evil.example/x.png)\n\n<svg onload="window.XSS=4"></svg>\n\n<iframe srcdoc="<script>parent.XSS=5</script>"></iframe>';
+    const page = await open({ data: { goals: [goal('g', { title: 'Read Books' })], notes: [note('xss', { title: 'XSS', content: bad }), note('big', { title: 'Big', content: Array.from({ length: 120 }, (_, i) => `Line ${i} words here`).join('\n\n') }), note('empty', { title: 'Empty' }), note('list', { title: 'List', type: 'goal', goalId: 'g', goalIds: ['g'], content: '- [ ] Buy milk\n- [x] old\n- [ ] Call Bob\n' })] } });
+    const editor = page.locator('.note-page');
+    const pressed = (name) => page.locator(`[role=toolbar] [aria-label="${name}"]`).first();
+    await go(page, 'notes/xss');
+    const run = await page.evaluate(() => ({ ran: window.XSS, live: document.querySelectorAll('.note-page script,.note-page iframe,.note-page [onerror],.note-page [onload],.note-page a[href^=javascript]').length, styled: document.querySelectorAll('.note-page [style*=fixed]').length }));
+    check(run.ran === undefined && run.live === 0 && run.styled === 0, 'Notes: nothing pasted in a note can run or restyle the page', JSON.stringify(run));
+
+    await go(page, 'notes/big');
+    await page.getByText('Line 60 words').dblclick();
+    const top = () => page.evaluate(() => document.querySelector('.note-scroll').scrollTop);
+    const start = await top();
+    const word = await page.evaluate(() => getSelection().toString());
+    const jumps = [];
+    for (const name of ['Bold', 'Italic', 'Underline', 'Strikethrough', 'Bulleted list', 'Bulleted list', 'Numbered list', 'Numbered list', 'Checklist', 'Checklist', 'Quote', 'Quote', 'Code', 'Code', 'Code block', 'Code block', 'Clear formatting', 'Undo', 'Redo']) {
+      await pressed(name).click();
+      const selected = await page.evaluate(() => getSelection().toString());
+      if (Math.abs((await top()) - start) > 2 || selected !== word) jumps.push(`${name} (${selected})`);
+    }
+    check(jumps.length === 0, 'Notes: every toolbar button keeps the place and the selection', jumps.join(', '));
+
+    await go(page, 'notes/empty');
+    await editor.click();
+    await pressed('Insert table').click();
+    await page.keyboard.type('AA');
+    await page.keyboard.press('Tab');
+    await page.keyboard.type('BB');
+    const cells = await editor.locator('th, td').allInnerTexts();
+    check(cells[0].trim() === 'AA' && cells[1].trim() === 'BB', 'Notes: the cursor starts in the first table cell and Tab moves on', cells.join('|'));
+    await page.waitForTimeout(700);
+    await page.keyboard.type('CC');
+    await page.keyboard.press('Control+z');
+    check(!(await editor.innerText()).includes('CC') && (await editor.innerText()).includes('AA'), 'Notes: undo takes back the last typing only');
+    await page.keyboard.press('Control+y');
+    check((await editor.innerText()).includes('CC'), 'Notes: redo puts it back');
+    await page.evaluate(async () => {
+      const c = document.createElement('canvas');
+      c.width = c.height = 20;
+      c.getContext('2d').fillRect(0, 0, 20, 20);
+      const blob = await new Promise((r) => c.toBlob(r));
+      const data = new DataTransfer();
+      data.items.add(new File([blob], 'pic.png', { type: 'image/png' }));
+      document.querySelector('.note-page').dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+    });
+    await page.waitForTimeout(900);
+    check((await row(page, 'notes', 'empty')).content.includes('orbit-blob://'), 'Notes: a pasted picture is stored in the app');
+    await editor.locator('img').first().dblclick();
+    check((await page.locator('[aria-label="Image preview"]').count()) === 1, 'Notes: a double-click opens the picture');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(250);
+    check((await page.locator('[aria-label="Image preview"]').count()) === 0, 'Notes: Escape closes it');
+
+    await go(page, 'notes/list');
+    await page.getByText('Promote tasks').click();
+    await page.waitForTimeout(500);
+    const promoted = async () => (await rows(page, 'tasks')).filter((t) => /milk|Bob/.test(t.title));
+    check((await promoted()).length === 2 && (await promoted()).every((t) => t.goalId === 'g'), 'Notes: open checkboxes become tasks in the linked goal');
+    await undo(page);
+    check((await promoted()).length === 0 && !(await row(page, 'notes', 'list')).taskIds?.length, 'Notes: one Ctrl+Z takes the tasks and links back');
+    await page.locator('[aria-label="Delete note"]').click();
+    await page.locator('[data-confirm-delete]').getByRole('button', { name: /Delete/ }).click();
+    await page.waitForTimeout(400);
+    check(!(await row(page, 'notes', 'list')), 'Notes: delete removes the note');
+    await undo(page);
+    check(!!(await row(page, 'notes', 'list')), 'Notes: Ctrl+Z brings it back');
+    await finish(page, 'Notes');
+  },
+
+  /** Every page in every layout, light and dark, wide and phone-sized, Minimal and full screen. */
+  async layouts() {
+    const data = {
+      goals: [goal('g', { title: 'Goal A', projectIds: ['p'] }), goal('h', { title: LONG, ongoing: true, targetDate: null })],
+      projects: [project('p', { name: 'Project A' }), project('q', { name: LONG, parentProjectId: 'p' })],
+      tasks: Array.from({ length: 28 }, (_, i) => task(`t${i}`, { title: i % 7 ? `Task ${i}` : LONG, projectId: ['p', 'q', null][i % 3], goalId: i % 3 === 2 ? 'g' : null, dueDate: iso(i - 5), priority: ['critical', 'high', 'medium', 'low'][i % 4] })),
+      notes: [note('n', { title: LONG, content: `# Heading\n\n${LONG}` })],
+      people: [{ id: 'a', name: 'Asha Rao', job_title: 'Analyst', manager_id: null, team_id: 'u', skills: [], responsibilities: '', notes: '' }],
+      teamUnits: [{ id: 'u', name: 'Pricing' }],
+    };
+    const routes = ['dashboard', 'today', 'routines', 'planner', 'briefing', 'shutdown', 'projects', 'projects/p', 'tasks', 'tasks?layout=board', 'calendar', 'timeline', 'goals', 'notes/n', 'review', 'review?tab=trends', 'settings', 'help', 'team', 'wellness'];
+    const looks = [
+      { layout: 'classic', theme: 'light' }, { layout: 'bento', theme: 'dark' }, { layout: 'orbits', theme: 'light', design: 'bauhaus' }, { layout: 'dock', theme: 'dark', design: 'prism' },
+      { layout: 'classic', theme: 'dark', width: 390 }, { layout: 'bento', theme: 'light', width: 390 }, { layout: 'dock', theme: 'light', width: 768 }, { layout: 'bento', theme: 'light', minimal: true, width: 390 },
+    ];
+    const queue = [...looks];
+    await Promise.all([0, 1, 2].map(async () => {
+      for (let look = queue.shift(); look; look = queue.shift()) {
+        const { layout, theme, design, minimal, width = 1360 } = look;
+        const page = await open({ data, width, settings: { layout, theme, teamMode: true, wellness: true, advanced: true }, ls: { ...(minimal ? { 'eo-minimal': '1' } : {}), ...(design ? { 'eo-design': design } : {}) } });
+        const wide = [];
+        for (const route of routes) {
+          await go(page, route);
+          const extra = await sideways(page);
+          if (extra > 1) wide.push(`${route} +${extra}`);
+        }
+        const name = `${layout} ${theme}${design ? ` ${design}` : ''}${minimal ? ' Minimal' : ''} ${width}px`;
+        check(wide.length === 0, `Layout ${name}: no page overflows sideways`, wide.join(', '));
+        await finish(page, name);
+      }
+    }));
+
+    const page = await open({ data, settings: { layout: 'dock' } });
+    await page.keyboard.press('Alt+m');
+    await page.waitForTimeout(250);
+    check((await page.evaluate(() => document.documentElement.getAttribute('data-minimalistic-mode'))) === 'true', 'Alt+M turns Minimal on');
+    await page.keyboard.press('Alt+m');
+    await page.keyboard.press('Alt+f');
+    await page.waitForTimeout(250);
+    check((await page.locator('[data-immersive=true]').count()) === 1, 'Alt+F goes full screen');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(250);
+    check((await page.locator('[data-immersive=true]').count()) === 0, 'Escape leaves it');
+    await finish(page, 'Shortcuts');
+
+    const phone = await open({ data, width: 390 });
+    await phone.locator('[aria-label="Open navigation"]').click();
+    await phone.waitForTimeout(350);
+    await phone.keyboard.press('Escape');
+    await phone.waitForTimeout(500);
+    const shade = phone.locator('.fixed.inset-0.z-40.bg-black\\/40');
+    check((await shade.count()) === 0, 'Phone: Escape closes the menu');
+    await finish(phone, 'Phone menu');
+
+    // Every dial style, with more tasks than fit: no two pieces of text may touch.
+    for (const style of ['thermal', 'quadrant', 'risograph', 'cockpit']) {
+      const dial = await open({ data, settings: { layout: 'orbits', orbitDialStyle: style } });
+      await go(dial, 'dashboard');
+      const hits = await dial.evaluate(() => {
+        const t = [...document.querySelectorAll('main svg[role=group] text')].filter((x) => x.textContent.trim()).map((x) => ({ s: x.textContent, b: x.getBoundingClientRect() }));
+        const out = [];
+        t.forEach((a, i) => t.slice(i + 1).forEach((c) => {
+          const x = Math.min(a.b.right, c.b.right) - Math.max(a.b.left, c.b.left);
+          const y = Math.min(a.b.bottom, c.b.bottom) - Math.max(a.b.top, c.b.top);
+          if (x > 1.5 && y > Math.min(a.b.height, c.b.height) * 0.3) out.push(`${a.s} × ${c.s}`);
+        }));
+        return { n: t.length, out };
+      });
+      check(hits.n > 15 && hits.out.length === 0, `Orbit dial ${style}: no labels overlap`, `${hits.n} ${hits.out.join(', ')}`);
+      await finish(dial, `Orbit dial ${style}`);
+    }
+  },
+
+  /** 20,000 tasks: every list opens quickly because only what is on the screen is drawn. */
+  async scale() {
+    const page = await open({
+      data: {
+        goals: Array.from({ length: 20 }, (_, i) => goal(`g${i}`, { projectIds: Array.from({ length: 10 }, (__, k) => `p${i * 10 + k}`) })),
+        projects: Array.from({ length: 200 }, (_, i) => project(`p${i}`)),
+        tasks: Array.from({ length: 20_000 }, (_, i) => task(`t${i}`, { title: `Big task ${i}`, projectId: i % 5 ? `p${i % 200}` : null, goalId: i % 5 ? null : `g${i % 20}`, dueDate: i % 3 ? iso((i % 300) - 20) : null, order: i })),
+      },
+    });
+    await page.waitForFunction(() => document.querySelectorAll('main *').length > 100, null, { timeout: 30_000 });
+    await page.waitForTimeout(1000);
+    for (const route of ['tasks', 'tasks?layout=board', 'tasks?layout=flow', 'timeline', 'goals', 'planner', 'today']) {
+      const at = Date.now();
+      await page.evaluate((h) => { location.hash = `/${h}`; }, route);
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(() => requestAnimationFrame(r), 50))));
+      const ms = Date.now() - at;
+      const size = await page.evaluate(() => document.querySelectorAll('*').length);
+      // Generous on time, since test machines are slow and shared; the number of elements is what must stay small.
+      check(ms < 6000 && size < 20_000, `20,000 tasks: ${route} opens (${ms} ms, ${size} elements)`);
+    }
+    await finish(page, '20,000 tasks');
+  },
+};
+
+const only = process.env.ONLY?.split(',');
+const names = Object.keys(parts).filter((n) => !only || only.includes(n));
+const part = async (name) => {
+  try {
+    await parts[name]();
+  } catch (e) {
+    check(false, `${name}: the run finished`, e.message.slice(0, 600));
+    for (const [i, c] of browser.contexts().entries()) for (const p of c.pages()) await p.screenshot({ path: `/tmp/e2e-${name}-${i}.png` }).catch(() => {});
+  }
+};
+// The drag tests run beside each other; the speed test has the machine to itself.
+await Promise.all(names.filter((n) => n !== 'scale' && n !== 'layouts').map(part));
+if (names.includes('layouts')) await part('layouts');
+if (names.includes('scale')) await part('scale');
+await browser.close();
+server.close();
+console.log(failed ? `\n${failed} failed` : '\nAll passed');
+process.exit(failed ? 1 : 0);

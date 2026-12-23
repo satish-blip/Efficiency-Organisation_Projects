@@ -8,20 +8,22 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Field } from '@/components/ui/input';
 import { db } from '@/db/database';
-import { newNote, saveNote, updateTask } from '@/db/repository';
+import { bulkUpdateTasks, newNote, saveNote, undoChange } from '@/db/repository';
 import { useWorkspace } from '@/hooks/useData';
 import { useExternalDay } from '@/hooks/useExternalCalendars';
 import { navigate } from '@/hooks/useRoute';
 import { buildBriefing } from '@/lib/briefing';
 import { clock } from '@/lib/dayPlan';
-import { fmtMin, getRoutineById, resolveRoutineDay } from '@/lib/routines';
+import { fmtMin, getRoutineById, hasRoutineBlock, resolveRoutineDay } from '@/lib/routines';
 import { activeProjectIds, completedOn, DAILY_REVIEW_TAG, nextDay, readReflection, reviewNoteFor, rollChanges, unfinishedOn, writeReflection, type Reflection, type RollTo } from '@/lib/shutdown';
 import { cn, nowISO, parseDate, pluralize, relativeDue, toISODate } from '@/lib/utils';
 import { activeRoutineOf, toggleRoutineCheckin, useSettings } from '@/store/settings';
+import type { TaskHome } from '@/lib/taskHome';
 import { toast } from '@/store/toast';
 import { openTask } from '@/store/ui';
 import type { Task } from '@/types/models';
 import { RoutineCategoryPill } from '@/features/routines/RoutinesPage';
+import type { HistoryEntry } from '@/store/history';
 
 const STEPS = ['Today', 'Unfinished', 'Reflect', 'Tomorrow'] as const;
 
@@ -109,7 +111,7 @@ const quiet = 'rounded-lg border border-dashed px-3 py-5 text-center text-xs tex
 
 /** Step 1: tasks finished today, and the routine blocks ticked off (tick a forgotten one here). */
 function DoneStep({ day, headingRef }: StepProps) {
-  const { tasks, projectById } = useWorkspace();
+  const { tasks, homeOf } = useWorkspace();
   const done = useMemo(() => completedOn(tasks, day), [tasks, day]);
   const activeRoutine = useSettings(activeRoutineOf);
   const customRoutines = useSettings((s) => s.customRoutines);
@@ -120,7 +122,7 @@ function DoneStep({ day, headingRef }: StepProps) {
     [routine, activeRoutine, day],
   );
   const checked = new Set(checkins[day] ?? []);
-  const count = blocks.filter((b) => checked.has(b.id)).length;
+  const count = blocks.filter((b) => hasRoutineBlock(checked, b)).length;
   return (
     <>
       <StepHead
@@ -136,7 +138,7 @@ function DoneStep({ day, headingRef }: StepProps) {
                 <button type="button" onClick={() => openTask(t.id)} className={cn(rowCls, 'cursor-pointer hover:bg-accent/50')}>
                   <Check className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                   <span className="min-w-0 flex-1 truncate">{t.title}</span>
-                  <ProjectName project={t.projectId ? projectById.get(t.projectId) : undefined} />
+                  <HomeName home={homeOf(t)} />
                 </button>
               </li>
             ))}
@@ -149,7 +151,7 @@ function DoneStep({ day, headingRef }: StepProps) {
             {blocks.map((b) => (
               <li key={b.id}>
                 <label className={cn(rowCls, 'cursor-pointer hover:bg-accent/50')}>
-                  <input type="checkbox" checked={checked.has(b.id)} onChange={() => toggleRoutineCheckin(day, b.id)} className="size-3.5 shrink-0 accent-[var(--primary)]" />
+                  <input type="checkbox" checked={hasRoutineBlock(checked, b)} onChange={() => toggleRoutineCheckin(day, b)} className="size-3.5 shrink-0 accent-[var(--primary)]" />
                   <span className="w-10 shrink-0 text-xs tabular-nums text-muted-foreground">{fmtMin(b.startMin)}</span>
                   <RoutineCategoryPill category={b.category} compact />
                   <span className="min-w-0 flex-1 truncate">{b.activity}</span>
@@ -163,38 +165,34 @@ function DoneStep({ day, headingRef }: StepProps) {
   );
 }
 
-function ProjectName({ project }: { project?: { name: string; color: string } }) {
-  if (!project) return null;
+function HomeName({ home }: { home?: TaskHome }) {
+  if (!home) return null;
   return (
     <span className="hidden max-w-[40%] shrink-0 items-center gap-1.5 text-[0.7rem] text-muted-foreground sm:inline-flex">
-      <ProjectDot color={project.color} /> <span className="truncate">{project.name}</span>
+      <ProjectDot color={home.color} /> <span className="truncate">{home.label}</span>
     </span>
   );
 }
 
 /** Step 2: everything still on the schedule goes to tomorrow, or back to the tray. */
 function UnfinishedStep({ day, headingRef }: StepProps) {
-  const { tasks, projectById } = useWorkspace();
+  const { tasks, homeOf } = useWorkspace();
   const open = useMemo(() => unfinishedOn(tasks, day), [tasks, day]);
   const [busy, setBusy] = useState(false);
 
   const roll = async (list: Task[], to: RollTo) => {
     if (busy) return;
     setBusy(true);
+    let entry: HistoryEntry | null = null;
     try {
-      for (const t of list) await updateTask(t.id, rollChanges(t, day, to));
+      entry = await bulkUpdateTasks(list.map((t) => t.id), (t) => rollChanges(t, day, to), 'move unfinished tasks');
     } finally {
       setBusy(false);
     }
     const what = list.length === 1 ? list[0].title : pluralize(list.length, 'task');
     toast(to === 'tomorrow' ? `Moved to tomorrow: ${what}` : `Back in the tray: ${what}`, {
       duration: 8000,
-      action: {
-        label: 'Undo',
-        onClick: () => void (async () => {
-          for (const t of list) await updateTask(t.id, { scheduledAt: t.scheduledAt ?? null, dueDate: t.dueDate });
-        })(),
-      },
+      action: undoChange(entry),
     });
   };
 
@@ -224,7 +222,7 @@ function UnfinishedStep({ day, headingRef }: StepProps) {
               <button type="button" onClick={() => openTask(t.id)} className={cn(rowCls, 'flex-1 cursor-pointer hover:bg-accent/50')}>
                 <span className="w-10 shrink-0 text-xs tabular-nums text-muted-foreground">{t.scheduledAt!.slice(11, 16)}</span>
                 <span className="min-w-0 flex-1 truncate">{t.title}</span>
-                <ProjectName project={t.projectId ? projectById.get(t.projectId) : undefined} />
+                <HomeName home={homeOf(t)} />
               </button>
               <Button variant="ghost" size="icon-sm" disabled={busy} onClick={() => void roll([t], 'tomorrow')} aria-label={`Move ${t.title} to tomorrow`} title="Tomorrow, same time">
                 <ArrowRight />
@@ -316,7 +314,7 @@ function ReflectStep({ day, headingRef }: StepProps) {
 
 /** Step 4: how tomorrow starts. */
 function TomorrowStep({ day, headingRef }: StepProps) {
-  const { tasks, projects, progress, projectById } = useWorkspace();
+  const { tasks, projects, progress, homeOf } = useWorkspace();
   const dailyHours = useSettings((s) => s.dailyHours);
   const routinesOn = useSettings((s) => s.routines);
   const activeRoutine = useSettings(activeRoutineOf);
@@ -349,7 +347,7 @@ function TomorrowStep({ day, headingRef }: StepProps) {
                         {[
                           t.scheduledAt?.startsWith(tomorrow) ? `Planned ${t.scheduledAt.slice(11, 16)}` : null,
                           t.dueDate ? relativeDue(t.dueDate) : null,
-                          t.projectId ? projectById.get(t.projectId)?.name : null,
+                          homeOf(t)?.label ?? null,
                         ]
                           .filter(Boolean)
                           .join(' · ')}

@@ -8,13 +8,14 @@
  *  - Folder: the same moment, a daily JSON file in a folder the person picked (lib/folderBackup).
  *  - Mac app: the same moment, a daily JSON file on the Mac's disk (lib/desktop).
  */
-import { liveQuery } from 'dexie';
+import Dexie from 'dexie';
 import { db, EXTRA_TABLES, SCHEMA_VERSION, usingMemoryFallback } from './database';
-import { newProject, newTask } from './repository';
-import type { BackupFile, BackupPreferences, Priority, Project, ProjectCategory, ProjectStatus, Task, TaskStatus } from '@/types/models';
+import { newGoal, newProject, newTask } from './repository';
+import type { BackupFile, BackupPreferences, Goal, Priority, Project, ProjectCategory, ProjectStatus, Task, TaskStatus } from '@/types/models';
 import { PRIORITIES, PROJECT_CATEGORIES, PROJECT_STATUSES, TASK_STATUSES } from '@/types/models';
 import { EXCEL_BOM, parseCSV, toCSV } from '@/lib/csv';
 import { downloadFile, nowISO, parseTags, toISODate } from '@/lib/utils';
+import { clearHistory } from '@/store/history';
 import { mergePreferences } from '@/lib/preferences';
 import { getSettings, settingsStore, updateSettings } from '@/store/settings';
 import { format } from 'date-fns';
@@ -91,6 +92,7 @@ export async function importBackup(b: BackupFile, mode: 'replace' | 'merge'): Pr
     await db.timeEntries.bulkPut(b.timeEntries ?? []);
     await db.savedViews.bulkPut(b.savedViews ?? []);
   });
+  if (mode === 'replace') clearHistory();
   // Settings are not part of the database transaction: they follow once the records are safely in.
   updateSettings(mergePreferences(getSettings(), b.preferences, mode));
 }
@@ -102,12 +104,12 @@ const exportPreferences = (): BackupPreferences => {
 
 export async function downloadJSONBackup(): Promise<void> {
   const b = await exportBackup();
-  downloadFile(`orbit-backup-${format(new Date(), 'yyyy-MM-dd-HHmm')}.json`, JSON.stringify(b, null, 2));
+  downloadFile(`sundial-backup-${format(new Date(), 'yyyy-MM-dd-HHmm')}.json`, JSON.stringify(b, null, 2));
   noteBackupDownloaded();
 }
 
 export const TASK_CSV_COLUMNS = [
-  'id', 'title', 'project', 'status', 'priority', 'startDate', 'dueDate',
+  'id', 'title', 'project', 'goal', 'status', 'priority', 'startDate', 'dueDate',
   'estimatedHours', 'actualHours', 'progress', 'tags', 'milestone', 'description', 'completedDate',
 ];
 export const PROJECT_CSV_COLUMNS = [
@@ -115,15 +117,16 @@ export const PROJECT_CSV_COLUMNS = [
 ];
 
 export async function downloadTasksCSV(): Promise<void> {
-  const [tasks, projects] = await Promise.all([db.tasks.toArray(), db.projects.toArray()]);
+  const [tasks, projects, goals] = await Promise.all([db.tasks.toArray(), db.projects.toArray(), db.goals.toArray()]);
   const name = new Map(projects.map((p) => [p.id, p.name]));
-  const rows = tasks.map((t) => ({ ...t, project: t.projectId ? name.get(t.projectId) ?? '' : '', completedDate: doneDay(t) }));
-  downloadFile(`orbit-tasks-${toISODate(new Date())}.csv`, EXCEL_BOM + toCSV(rows, TASK_CSV_COLUMNS), 'text/csv');
+  const goal = new Map(goals.map((g) => [g.id, g.title]));
+  const rows = tasks.map((t) => ({ ...t, project: t.projectId ? name.get(t.projectId) ?? '' : '', goal: !t.projectId && t.goalId ? goal.get(t.goalId) ?? '' : '', completedDate: doneDay(t) }));
+  downloadFile(`sundial-tasks-${toISODate(new Date())}.csv`, EXCEL_BOM + toCSV(rows, TASK_CSV_COLUMNS), 'text/csv');
 }
 
 export async function downloadProjectsCSV(): Promise<void> {
   const projects = await db.projects.toArray();
-  downloadFile(`orbit-projects-${toISODate(new Date())}.csv`, EXCEL_BOM + toCSV(projects as unknown as Record<string, unknown>[], PROJECT_CSV_COLUMNS), 'text/csv');
+  downloadFile(`sundial-projects-${toISODate(new Date())}.csv`, EXCEL_BOM + toCSV(projects as unknown as Record<string, unknown>[], PROJECT_CSV_COLUMNS), 'text/csv');
 }
 
 const pick = <T extends string>(value: string, allowed: readonly T[], fallback: T): T => {
@@ -131,6 +134,9 @@ const pick = <T extends string>(value: string, allowed: readonly T[], fallback: 
   return (allowed.find((a) => a.toLowerCase() === norm || a.toLowerCase() === value.trim().toLowerCase()) ?? fallback) as T;
 };
 const num = (v: string, d = 0) => (v === '' || Number.isNaN(Number(v)) ? d : Number(v));
+/** An empty cell clears the date. A missing column, or a date Excel rewrote in its own format, leaves it as it was. */
+const day = (v: string | undefined, before: string | null | undefined): string | null => (v === '' ? null : date(v ?? '') ?? before ?? null);
+const percent = (v: string, d: number) => Math.round(Math.min(100, Math.max(0, num(v.trim().replace(/%$/, ''), d))));
 const rating = (v: string, d: 1 | 2 | 3 | 4 | 5) => Math.min(5, Math.max(1, Math.round(num(v, d)))) as 1 | 2 | 3 | 4 | 5;
 const date = (v: string) => (/^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : null);
 
@@ -143,24 +149,51 @@ export async function importCSV(text: string): Promise<{ kind: 'tasks' | 'projec
   if (rows.length === 0) throw new Error('The CSV file has no data rows.');
   const keys = Object.keys(rows[0]);
   if (keys.includes('title')) {
-    const projects = await db.projects.toArray();
+    const [projects, goals] = await Promise.all([db.projects.toArray(), db.goals.toArray()]);
     const byName = new Map(projects.map((p) => [p.name.toLowerCase(), p]));
+    const byTitle = new Map(goals.map((g) => [g.title.toLowerCase(), g]));
+    const projectById = new Map(projects.map((p) => [p.id, p]));
+    const goalById = new Map(goals.map((g) => [g.id, g]));
     const created: Project[] = [];
+    const createdGoals: Goal[] = [];
     const tasks: Task[] = [];
     for (const r of rows) {
       if (!r.title) continue;
-      let projectId: string | null = null;
-      if (r.project) {
-        let p = byName.get(r.project.toLowerCase());
-        if (!p) {
-          p = newProject({ name: r.project, status: 'active' });
-          byName.set(p.name.toLowerCase(), p);
-          created.push(p);
-        }
-        projectId = p.id;
-      }
       const existing = r.id ? await db.tasks.get(r.id) : undefined;
-      const prio = r.priority ? pick<Priority>(r.priority, PRIORITIES, 'medium') : undefined;
+      // A column the sheet leaves out says nothing: the task keeps what it had.
+      const has = (key: string) => r[key] !== undefined;
+      let projectId = existing?.projectId ?? null;
+      let goalId = existing?.goalId ?? null;
+      if (has('project')) {
+        const name = (r.project ?? '').trim().toLowerCase();
+        if (!name) projectId = null;
+        // Two projects can share a name; a task stays in its own.
+        else if (!projectId || projectById.get(projectId)?.name.toLowerCase() !== name) {
+          let p = byName.get(name);
+          if (!p) {
+            p = newProject({ name: r.project!.trim(), status: 'active' });
+            byName.set(name, p);
+            created.push(p);
+          }
+          projectId = p.id;
+        }
+      }
+      if (projectId) goalId = null;
+      else if (has('goal')) {
+        const title = (r.goal ?? '').trim().toLowerCase();
+        if (!title) goalId = null;
+        else if (!goalId || goalById.get(goalId)?.title.toLowerCase() !== title) {
+          let g = byTitle.get(title);
+          if (!g) {
+            g = newGoal({ title: r.goal!.trim() });
+            byTitle.set(title, g);
+            createdGoals.push(g);
+          }
+          goalId = g.id;
+        }
+      }
+      const prio = r.priority ? pick<Priority>(r.priority, PRIORITIES, existing?.priority ?? 'medium') : undefined;
+      const progress = has('progress') ? percent(r.progress!, existing?.progress ?? 0) : existing?.progress ?? 0;
       tasks.push(
         newTask({
           ...(existing ?? {}),
@@ -168,25 +201,29 @@ export async function importCSV(text: string): Promise<{ kind: 'tasks' | 'projec
           title: r.title,
           description: r.description ?? existing?.description ?? '',
           projectId,
-          status: pick<TaskStatus>(r.status ?? 'todo', TASK_STATUSES, 'todo'),
+          goalId,
+          status: has('status') ? pick<TaskStatus>(r.status!, TASK_STATUSES, existing?.status ?? 'todo') : existing?.status ?? 'todo',
           importance: rating(r.importance ?? '', existing?.importance ?? 3),
           impact: rating(r.impact ?? '', existing?.impact ?? 3),
           urgency: rating(r.urgency ?? '', existing?.urgency ?? 2),
-          ...(prio ? { priority: prio, priorityOverride: true } : {}),
-          startDate: date(r.startDate ?? ''),
-          dueDate: date(r.dueDate ?? ''),
-          estimatedHours: num(r.estimatedHours ?? '', 1),
-          actualHours: num(r.actualHours ?? '', 0),
-          progress: num(r.progress ?? '', 0),
-          owner: r.owner || getSettings().ownerName,
-          tags: parseTags((r.tags ?? '').replace(/;/g, ',')),
+          ...(prio && prio !== existing?.priority ? { priority: prio, priorityOverride: true } : {}),
+          startDate: day(r.startDate, existing?.startDate),
+          dueDate: day(r.dueDate, existing?.dueDate),
+          estimatedHours: Math.max(0, num(r.estimatedHours ?? '', existing?.estimatedHours ?? 1)),
+          actualHours: Math.max(0, num(r.actualHours ?? '', existing?.actualHours ?? 0)),
+          progress,
+          // "20 of 100" no longer holds once the sheet gives another percentage.
+          ...(existing && existing.progress !== progress ? { progressCurrent: null, progressTarget: null } : {}),
+          owner: r.owner || existing?.owner || getSettings().ownerName,
+          tags: has('tags') ? parseTags(r.tags!.replace(/;/g, ',')) : existing?.tags ?? [],
           completedAt: completedAtFromDay(date(r.completedDate ?? ''), existing?.completedAt ?? null),
-          milestone: /^(true|yes|1)$/i.test(r.milestone ?? ''),
+          milestone: has('milestone') ? /^(true|yes|1)$/i.test(r.milestone!) : existing?.milestone ?? false,
         }),
       );
     }
-    await db.transaction('rw', db.projects, db.tasks, async () => {
+    await db.transaction('rw', db.projects, db.goals, db.tasks, async () => {
       await db.projects.bulkPut(created);
+      await db.goals.bulkPut(createdGoals);
       await db.tasks.bulkPut(tasks);
     });
     return { kind: 'tasks', count: tasks.length };
@@ -196,22 +233,24 @@ export async function importCSV(text: string): Promise<{ kind: 'tasks' | 'projec
     for (const r of rows) {
       if (!r.name) continue;
       const existing = r.id ? await db.projects.get(r.id) : undefined;
+      const has = (key: string) => r[key] !== undefined;
       projects.push(
         newProject({
           ...(existing ?? {}),
           ...(r.id ? { id: r.id } : {}),
           name: r.name,
-          description: r.description ?? '',
-          category: pick<ProjectCategory>(r.category ?? '', PROJECT_CATEGORIES, 'Work'),
-          status: pick<ProjectStatus>(r.status ?? '', PROJECT_STATUSES, 'not_started'),
-          priority: pick<Priority>(r.priority ?? '', PRIORITIES, 'medium'),
-          owner: r.owner || getSettings().ownerName,
-          startDate: date(r.startDate ?? ''),
-          endDate: date(r.endDate ?? ''),
-          progress: num(r.progress ?? '', 0),
-          progressMode: r.progress ? 'manual' : 'auto',
-          budget: r.budget ? num(r.budget, 0) : null,
-          tags: parseTags((r.tags ?? '').replace(/;/g, ',')),
+          description: r.description ?? existing?.description ?? '',
+          category: pick<ProjectCategory>(r.category ?? '', PROJECT_CATEGORIES, existing?.category ?? 'Work'),
+          status: pick<ProjectStatus>(r.status ?? '', PROJECT_STATUSES, existing?.status ?? 'not_started'),
+          priority: pick<Priority>(r.priority ?? '', PRIORITIES, existing?.priority ?? 'medium'),
+          owner: r.owner || existing?.owner || getSettings().ownerName,
+          startDate: day(r.startDate, existing?.startDate),
+          endDate: day(r.endDate, existing?.endDate),
+          progress: has('progress') ? percent(r.progress!, existing?.progress ?? 0) : existing?.progress ?? 0,
+          // A project that works its progress out from its tasks keeps doing so after a trip through a spreadsheet.
+          progressMode: existing?.progressMode ?? (r.progress ? 'manual' : 'auto'),
+          budget: r.budget ? num(r.budget, 0) : existing?.budget ?? null,
+          tags: has('tags') ? parseTags(r.tags!.replace(/;/g, ',')) : existing?.tags ?? [],
         }),
       );
     }
@@ -308,7 +347,6 @@ export const afterBackup = new Set<() => Promise<unknown>>();
 /** Watch every table and write a debounced snapshot after changes. Returns an unsubscribe. */
 export function startAutoBackup(): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let first = true;
   const runAll = async () => {
     const backup = await exportBackup();
     const json = JSON.stringify(backup);
@@ -323,29 +361,15 @@ export function startAutoBackup(): () => void {
     clearTimeout(timer);
     timer = setTimeout(() => void runAll(), 2500);
   };
-  const sub = liveQuery(() =>
-    Promise.all([
-      db.projects.count(),
-      db.tasks.count(),
-      db.tasks.orderBy('updatedAt').last(),
-      db.projects.orderBy('updatedAt').last(),
-      db.notes.orderBy('updatedAt').last(),
-      db.goals.count(),
-      db.timeEntries.count(),
-      db.savedViews.count(),
-      db.externalCalendars.toArray(),
-      db.blobs.count(),
-      ...EXTRA_TABLES.map((n) => db.table(n).count()),
-    ]),
-  ).subscribe({
-    next: () => {
-      if (first) {
-        first = false;
-        return;
-      }
-      soon();
-    },
-  });
+  // Any saved change counts, in every table: renaming a goal or a person is worth a backup as much as adding a task.
+  const tables = new Set<string>(['projects', 'tasks', 'goals', 'notes', 'timeEntries', 'savedViews', 'blobs', ...EXTRA_TABLES]);
+  const onChange = (parts: object) => {
+    for (const part of Object.keys(parts)) {
+      // "idb://orbit/goals/…"
+      if (tables.has(part.split('/')[3] ?? '')) return soon();
+    }
+  };
+  Dexie.on('storagemutated', onChange);
   // Routines, favorites and check-ins live in settings but belong in every backup.
   let kept = exportPreferences();
   const unsubscribeSettings = settingsStore.subscribe(() => {
@@ -360,7 +384,7 @@ export function startAutoBackup(): () => void {
   };
   document.addEventListener('visibilitychange', onHide);
   return () => {
-    sub.unsubscribe();
+    Dexie.on.storagemutated.unsubscribe(onChange);
     unsubscribeSettings();
     clearTimeout(timer);
     document.removeEventListener('visibilitychange', onHide);
@@ -390,6 +414,7 @@ export async function clearAllData(): Promise<void> {
 export async function startFresh(): Promise<void> {
   await writeSnapshot(true);
   await clearAllData();
+  clearHistory();
   try {
     localStorage.setItem(LATEST_KEY, JSON.stringify(await exportBackup()));
   } catch {

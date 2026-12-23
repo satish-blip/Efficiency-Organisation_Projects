@@ -1,6 +1,8 @@
+import { getNoteLinks, noteLinkPatch } from '@/lib/noteLinks';
 import { addDays, nextMonday } from 'date-fns';
 import { db } from '@/db/database';
-import { saveGoal, saveNote, updateProject, updateTask } from '@/db/repository';
+import { bulkUpdateTasks, saveGoal, saveNote, undoChange, updateProject, updateTask } from '@/db/repository';
+import { groupHistory } from '@/store/history';
 import { celebrate } from '@/lib/confetti';
 import { busyOn } from '@/lib/externalCalendars';
 import { atOf, clock, findFreeSlot, lengthOf } from '@/lib/dayPlan';
@@ -19,13 +21,8 @@ import { PROJECT_STATUS_META, TASK_STATUS_META } from '@/lib/constants';
 async function changeTask(id: ID, changes: Partial<Task>, title: (t: Task) => string, description?: string) {
   const before = await db.tasks.get(id);
   if (!before) return;
-  await updateTask(id, changes);
-  const restore: Partial<Task> = {};
-  for (const k of Object.keys(changes) as (keyof Task)[]) (restore as Record<string, unknown>)[k] = before[k];
-  toast(title(before), {
-    description: description ?? before.title,
-    action: { label: 'Undo', onClick: () => void updateTask(id, restore) },
-  });
+  const entry = await updateTask(id, changes);
+  toast(title(before), { description: description ?? before.title, action: undoChange(entry) });
 }
 
 export async function moveTaskToProject(taskId: ID, projectId: ID | null) {
@@ -102,18 +99,23 @@ export async function planToday(taskId: ID) {
 export async function linkNoteToProject(noteId: ID, projectId: ID) {
   const note = await db.notes.get(noteId);
   const project = await db.projects.get(projectId);
-  if (!note || !project || note.projectId === projectId) return;
+  if (!note || !project) return;
+  const links = getNoteLinks(note);
+  if (links.projectIds.includes(projectId)) return void toast(`Already linked to ${project.name}`);
   const before = { ...note };
-  await saveNote({ ...note, projectId, type: note.type === 'personal' ? 'project' : note.type, taskId: note.taskId && (await db.tasks.get(note.taskId))?.projectId === projectId ? note.taskId : null });
+  // Added to what the note is already about; nothing it is linked to is lost.
+  await saveNote({ ...note, ...noteLinkPatch({ ...links, projectIds: [...links.projectIds, projectId] }) });
   toast(`Note linked to ${project.name}`, { description: note.title, action: { label: 'Undo', onClick: () => void saveNote(before) } });
 }
 
 export async function linkNoteToTask(noteId: ID, taskId: ID) {
   const note = await db.notes.get(noteId);
   const task = await db.tasks.get(taskId);
-  if (!note || !task || note.taskId === taskId) return;
+  if (!note || !task) return;
+  const links = getNoteLinks(note);
+  if (links.taskIds.includes(taskId)) return void toast('Already linked to this task');
   const before = { ...note };
-  await saveNote({ ...note, taskId, projectId: task.projectId ?? note.projectId, type: note.type === 'personal' ? 'task' : note.type });
+  await saveNote({ ...note, ...noteLinkPatch({ ...links, taskIds: [...links.taskIds, taskId], projectIds: task.projectId ? [...links.projectIds, task.projectId] : links.projectIds }) });
   toast('Note linked to task', { description: task.title, action: { label: 'Undo', onClick: () => void saveNote(before) } });
 }
 
@@ -124,17 +126,13 @@ export async function linkProjectToGoal(projectId: ID, goalId: ID, fromGoalId?: 
   if (!goal || !project || fromGoalId === goalId) return;
   const from = fromGoalId ? await db.goals.get(fromGoalId) : undefined;
   if (goal.projectIds.includes(projectId) && !from) return void toast(`Already part of ${goal.title}`);
-  await saveGoal({ ...goal, projectIds: [...new Set([...goal.projectIds, projectId])] });
-  if (from) await saveGoal({ ...from, projectIds: from.projectIds.filter((x) => x !== projectId) });
+  const entry = await groupHistory(`link “${project.name}” to “${goal.title}”`, async () => {
+    await saveGoal({ ...goal, projectIds: [...new Set([...goal.projectIds, projectId])] });
+    if (from) await saveGoal({ ...from, projectIds: from.projectIds.filter((x) => x !== projectId) });
+  });
   toast(from ? `Moved to ${goal.title}` : `Linked to ${goal.title}`, {
     description: project.name,
-    action: {
-      label: 'Undo',
-      onClick: () => {
-        void saveGoal(goal);
-        if (from) void saveGoal(from);
-      },
-    },
+    action: undoChange(entry),
   });
 }
 
@@ -206,23 +204,22 @@ export async function planManyToday(ids: ID[]) {
   const all = await db.tasks.toArray();
   const working = new Map(all.map((t) => [t.id, t]));
   const blocked = await busyOn(day);
-  const before: Task[] = [];
-  let placed = 0;
+  const plans = new Map<ID, Partial<Task>>();
   for (const id of ids) {
     const t = working.get(id);
     if (!t || t.scheduledAt?.startsWith(day)) continue;
     const slot = findFreeSlot([...working.values()], day, t, new Date(), blocked);
     if (!slot) break;
-    before.push(t);
     const next = { ...t, scheduledAt: atOf(day, slot.start), ...(slot.length < lengthOf(t) ? { scheduledMinutes: slot.length } : {}) };
     working.set(id, next);
-    await updateTask(id, { scheduledAt: next.scheduledAt, scheduledMinutes: next.scheduledMinutes ?? t.scheduledMinutes ?? null });
-    placed++;
+    plans.set(id, { scheduledAt: next.scheduledAt, scheduledMinutes: next.scheduledMinutes ?? t.scheduledMinutes ?? null });
   }
+  const placed = plans.size;
   if (!placed) return void toast('Nothing new to plan', { description: 'They are already planned today, or today is full.' });
+  const entry = await bulkUpdateTasks([...plans.keys()], (t) => plans.get(t.id)!, `plan ${placed} task${placed > 1 ? 's' : ''} today`);
   toast(`Planned ${placed} task${placed > 1 ? 's' : ''} today`, {
     tone: 'success',
     description: placed < ids.length ? 'The rest did not fit in today.' : undefined,
-    action: { label: 'Undo', onClick: () => void db.tasks.bulkPut(before) },
+    action: undoChange(entry),
   });
 }

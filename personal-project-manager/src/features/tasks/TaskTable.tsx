@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { addDays, nextMonday } from 'date-fns';
 import { ArrowDown, ArrowUp, CalendarDays, Check, ChevronDown, ChevronRight, CircleDot, Columns3, Copy, FileOutput, Flag, Folder, GripVertical, Link2, Maximize2, Plus, Trash2, X } from 'lucide-react';
@@ -10,7 +10,7 @@ import { DueLabel, PriorityBadge, ProjectDot, TagList, TaskMarkers, TaskStatusBa
 import { DateCell, DurationCell, PriorityCell, ProgressCell, ProjectCell, StatusCell, TitleCell } from './cells';
 import { useWorkspace } from '@/hooks/useData';
 import { usePersistentState } from '@/hooks/usePersistentState';
-import { bulkUpdateTasks, chainTasks, copyTasks, updateTask } from '@/db/repository';
+import { bulkUpdateTasks, chainTasks, copyTasks, undoChange, updateTask } from '@/db/repository';
 import { askDeleteTasks } from '@/lib/deleteActions';
 import { db } from '@/db/database';
 import { openQuickAdd, openTask } from '@/store/ui';
@@ -29,6 +29,7 @@ import { useSettings } from '@/store/settings';
 import { personOptions, useTeam } from '@/hooks/useTeam';
 import { NativeSelect } from '@/components/ui/input';
 import { openHandover } from '@/components/forms/HandoverDialog';
+import { finishedDate } from '@/components/common/DraftFields';
 
 /** A table group takes tasks dropped from another group, and gives them its status, priority or project. */
 function GroupDrop({ label, defaults, enabled, children }: { label: string; defaults: Partial<Task>; enabled: boolean; children: ReactNode }) {
@@ -73,11 +74,29 @@ export type GroupBy = 'project' | 'status' | 'priority' | 'assignee' | 'none';
 /** Set or move the due date of several tasks at once, with Undo. */
 async function reschedule(ids: string[], due: (t: Task) => string | null, label: string) {
   const before = (await db.tasks.bulkGet(ids)).filter((x): x is Task => !!x);
-  for (const t of before) await updateTask(t.id, { dueDate: due(t) });
-  toast(`Rescheduled ${pluralize(before.length, 'task')}`, { tone: 'success', description: label, action: { label: 'Undo', onClick: () => void db.tasks.bulkPut(before) } });
+  const entry = await bulkUpdateTasks(before.map((t) => t.id), (t) => ({ dueDate: due(t) }), `reschedule ${pluralize(before.length, 'task')}`);
+  toast(`Rescheduled ${pluralize(before.length, 'task')}`, { tone: 'success', description: label, action: undoChange(entry) });
 }
 
 const GROUP_PAGE_SIZE = 100;
+/** Up to this many rows are drawn at once; in a longer table, groups are drawn as they are scrolled to. */
+const DRAW_ALL_ROWS = 300;
+const ROW_PX = 40;
+
+/** A group's rows, drawn when it comes near the screen. Until then an empty box of the same height keeps the scroll bar honest. */
+function WhenNear({ rows, lazy, children }: { rows: number; lazy: boolean; children: () => ReactNode }) {
+  const [near, setNear] = useState(!lazy);
+  const ref = useRef<HTMLDivElement>(null);
+  const show = near || !lazy;
+  useEffect(() => {
+    const el = ref.current;
+    if (show || !el) return;
+    const io = new IntersectionObserver((seen) => seen.some((s) => s.isIntersecting) && setNear(true), { rootMargin: '800px 0px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [show]);
+  return show ? <>{children()}</> : <div ref={ref} style={{ height: rows * ROW_PX }} aria-hidden />;
+}
 
 function useIsDesktopViewport(): boolean {
   const [desktop, setDesktop] = useState(() => (typeof window === 'undefined' ? true : window.matchMedia('(min-width: 640px)').matches));
@@ -92,8 +111,7 @@ function useIsDesktopViewport(): boolean {
 
 export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sort: TaskSort; onSort: (s: TaskSort) => void; groupBy: GroupBy }) {
   const isDesktopView = useIsDesktopViewport();
-  const { projects, projectById, taskById, goals } = useWorkspace();
-  const goalById = useMemo(() => new Map(goals.map((g) => [g.id, g])), [goals]);
+  const { projects, projectById, goalById, taskById } = useWorkspace();
   const [visible, setVisible] = usePersistentState<ColumnId[]>('table-columns', DEFAULT_VISIBLE);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
@@ -125,10 +143,15 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
     // Projects first, then goals (for tasks that belong straight to a goal), then Unattached last.
     const groupOf = (t: Task) => (t.projectId && projectById.has(t.projectId) ? t.projectId : t.goalId && goalById.has(t.goalId) ? `goal:${t.goalId}` : 'none');
     const rank = (key: string) => (key === 'none' ? 2 : key.startsWith('goal:') ? 1 : 0);
-    const ids = Array.from(new Set(tasks.map(groupOf)));
-    return ids
-      .map((id) => {
-        const list = tasks.filter((t) => groupOf(t) === id);
+    const byGroup = new Map<string, Task[]>();
+    for (const t of tasks) {
+      const key = groupOf(t);
+      const list = byGroup.get(key);
+      if (list) list.push(t);
+      else byGroup.set(key, [t]);
+    }
+    return [...byGroup]
+      .map(([id, list]) => {
         if (id === 'none') return { key: id, label: 'Unattached', color: '#8b8d98', tasks: list, defaults: { projectId: null, goalId: null } as Partial<Task> };
         if (id.startsWith('goal:')) {
           const g = goalById.get(id.slice(5))!;
@@ -267,17 +290,19 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
                       {isCollapsed ? <ChevronRight className="size-4" /> : <ChevronDown className="size-4" />}
                     </button>
                     {/* The colour sits in a dot: a project's own colour is not always readable as text. */}
-                    <span className="inline-flex items-center gap-1.5 text-[0.82rem] font-semibold">
+                    <span className="inline-flex min-w-0 items-center gap-1.5 text-[0.82rem] font-semibold" title={g.label}>
                       {g.color && <span className="size-2 shrink-0 rounded-full" style={{ background: g.color }} aria-hidden />}
-                      {g.label}
+                      <span className="truncate">{g.label}</span>
                     </span>
-                    <span className="text-[0.7rem] text-muted-foreground">
+                    <span className="shrink-0 text-[0.7rem] text-muted-foreground">
                       {pluralize(g.tasks.length, 'task')} · {done} done
                       {showHours && <span className="max-sm:hidden"> · {formatHours(act)} / {formatHours(est)}</span>}
                     </span>
                   </div>
                 )}
-                {!isCollapsed && (() => {
+                {!isCollapsed && (
+                  <WhenNear rows={Math.min(g.tasks.length, groupLimits[g.key] ?? GROUP_PAGE_SIZE) + 1} lazy={tasks.length > DRAW_ALL_ROWS}>
+                {() => {
                   const limit = groupLimits[g.key] ?? GROUP_PAGE_SIZE;
                   const shownTasks = g.tasks.length > limit ? g.tasks.slice(0, limit) : g.tasks;
                   const remaining = g.tasks.length - shownTasks.length;
@@ -335,7 +360,7 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
                         onClick={() => openQuickAdd({ ...g.defaults })}
                         className="flex h-9 w-full items-center gap-1.5 border-b bg-card px-4 text-left text-[0.78rem] text-muted-foreground transition-colors hover:bg-accent/40 hover:text-foreground cursor-pointer"
                       >
-                        <Plus className="size-3.5" /> Add task{groupBy === 'project' && g.key !== 'none' ? ` to ${g.label.replace(/^Goal · /, '')}` : ''}
+                        <Plus className="size-3.5 shrink-0" /> <span className="truncate">Add task{groupBy === 'project' && g.key !== 'none' ? ` to ${g.label.replace(/^Goal · /, '')}` : ''}</span>
                       </button>
                     </>
                   );
@@ -345,7 +370,9 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
                       {rowsNode}
                     </motion.div>
                   );
-                })()}
+                }}
+                  </WhenNear>
+                )}
               </GroupDrop>
             );
           })}
@@ -428,7 +455,7 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
                     type="date"
                     aria-label="Pick a due date"
                     className="h-7 w-full rounded-md border bg-transparent px-2 text-xs"
-                    onChange={(e) => e.target.value && void reschedule(ids, () => e.target.value, e.target.value)}
+                    onChange={(e) => finishedDate(e.target.value) && void reschedule(ids, () => e.target.value, e.target.value)}
                   />
                 </div>
                 <DropdownMenuItem onSelect={() => void reschedule(ids, () => null, 'No due date')}>Clear due date</DropdownMenuItem>
@@ -490,8 +517,8 @@ function MobileTaskRow({ task: t, color }: { task: Task; color: string }) {
       <span className="absolute inset-y-0 left-0 w-[3px]" style={{ background: color }} />
       <button
         onClick={async () => {
-          await updateTask(t.id, done ? { status: 'todo' } : { status: 'done' });
-          if (!done) toast('Marked done', { description: t.title, tone: 'success', action: { label: 'Undo', onClick: () => void updateTask(t.id, { status: t.status, progress: t.progress }) } });
+          const entry = await updateTask(t.id, done ? { status: 'todo' } : { status: 'done' });
+          if (!done) toast('Marked done', { description: t.title, tone: 'success', action: undoChange(entry) });
         }}
         className={cn('-m-2 flex size-10 shrink-0 items-center justify-center cursor-pointer')}
         aria-label={done ? `Mark ${t.title} not done` : `Mark ${t.title} done`}

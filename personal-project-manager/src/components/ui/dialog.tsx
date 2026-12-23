@@ -47,5 +47,5 @@ export function DialogDescription({ className, ...props }: React.ComponentProps<
 }
 
 export function DialogFooter({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('flex items-center justify-end gap-2 border-t px-5 py-3 bg-muted/30 rounded-b-xl', className)} {...props} />;
+  return <div className={cn('flex flex-wrap items-center justify-end gap-2 border-t px-5 py-3 bg-muted/30 rounded-b-xl', className)} {...props} />;
 }

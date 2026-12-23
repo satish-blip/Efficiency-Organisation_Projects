@@ -78,6 +78,7 @@ personal-project-manager/
     ├── team-wellness.test.mjs   Playwright browser tests (Team & Wellness)
     ├── delete-undo.test.mjs     Playwright: every delete warns, Ctrl+Z restores every table; notes editor
     ├── note-doc.test.mjs        Node unit tests: stored notes survive the editor
+    ├── e2e-interactivity.test.mjs  Playwright: every main flow, layout and 20,000 tasks; fails on any console error or overflow
     └── security-scaling.test.mjs  Node unit tests (XSS/URL sanitization, metrics/briefing, 20k-task benchmark)
 ```
 

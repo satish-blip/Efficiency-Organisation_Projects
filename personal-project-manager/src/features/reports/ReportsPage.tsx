@@ -10,11 +10,12 @@ import { Segmented } from '@/components/ui/tabs';
 import { useWorkspace } from '@/hooks/useData';
 import { useSettings } from '@/store/settings';
 import { openTask } from '@/store/ui';
-import { dailyHours, hoursIn, inInterval, periodInterval, plannedVsActual, timeByProject, type Interval, type Period } from '@/lib/metrics';
+import { dailyHours, entryHomes, hoursIn, inInterval, type Interval, type Period, periodInterval, plannedVsActual, timeByProject } from '@/lib/metrics';
 import { computePortfolioHealth, type RagStatus } from '@/lib/portfolioHealth';
 import { navigate } from '@/hooks/useRoute';
 import { cn, downloadFile, formatDate, formatHours, parseDate, round, sum } from '@/lib/utils';
 import type { Task } from '@/types/models';
+import { homeKey } from '@/lib/taskHome';
 
 const RAG_META: Record<RagStatus, { label: string; badge: string; dot: string }> = {
   green: { label: 'On track', badge: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300', dot: 'bg-emerald-500' },
@@ -50,7 +51,7 @@ function Delta({ now, prev, invert, suffix = '' }: { now: number; prev: number; 
 
 /** Weekly, monthly and quarterly reviews plus daily/weekly/monthly time reports (the Review page's first tab). */
 export function PeriodReview() {
-  const { tasks, projects, timeEntries, projectById, progress } = useWorkspace();
+  const { tasks, projects, goals, timeEntries, homeOf, progress } = useWorkspace();
   const weekStartsOn = useSettings((s) => s.weekStartsOn);
   const theme = useChartTheme();
   const [period, setPeriod] = useState<Period>('week');
@@ -95,7 +96,8 @@ export function PeriodReview() {
         }));
   const completedSeries = buckets.map((b) => r.now.completed.filter((t) => inInterval(t.completedAt, b)).length);
   const hoursSeries = buckets.map((b) => round(hoursIn(timeEntries, b), 1));
-  const byProject = timeByProject(timeEntries, projects, iv);
+  const entryHome = useMemo(() => entryHomes(projects, goals, tasks), [projects, goals, tasks]);
+  const byProject = timeByProject(timeEntries, projects, iv, entryHome);
   const variance = plannedVsActual(projects, tasks).filter((x) => x.project.status !== 'cancelled');
   const portfolioHealth = useMemo(() => computePortfolioHealth(projects, tasks, timeEntries, progress), [projects, tasks, timeEntries, progress]);
   const days = differenceInCalendarDays(iv.end, iv.start) + 1;
@@ -121,7 +123,7 @@ export function PeriodReview() {
       ...(r.now.projectsDone.length ? r.now.projectsDone.map((p) => `- ${p.name}`) : ['- None']),
       '',
       '## Tasks completed',
-      ...(r.now.completed.length ? r.now.completed.map((t) => `- [x] ${t.title}${t.projectId ? ` (${projectById.get(t.projectId)?.name ?? ''})` : ''}`) : ['- None']),
+      ...(r.now.completed.length ? r.now.completed.map((t) => `- [x] ${t.title}${homeOf(t) ? ` (${homeOf(t)!.label})` : ''}`) : ['- None']),
       '',
       '## Delayed items',
       ...(delayed.length ? delayed.map((t) => `- ${t.title}: due ${formatDate(t.dueDate)}${t.status === 'done' ? `, completed ${formatDate(t.completedAt)}` : ', still open'}`) : ['- None']),
@@ -129,7 +131,7 @@ export function PeriodReview() {
       '## Time by project',
       ...byProject.map((p) => `- ${p.label}: ${formatHours(p.hours)}`),
     ];
-    downloadFile(`orbit-${period}-review-${format(iv.start, 'yyyy-MM-dd')}.md`, lines.join('\n'), 'text/markdown');
+    downloadFile(`sundial-${period}-review-${format(iv.start, 'yyyy-MM-dd')}.md`, lines.join('\n'), 'text/markdown');
   };
 
   const kpis = [
@@ -229,7 +231,7 @@ export function PeriodReview() {
           <CardContent className="space-y-2.5">
             {byProject.length === 0 && <p className="py-6 text-center text-xs text-muted-foreground">No time tracked in this period.</p>}
             {byProject.slice(0, 8).map((p) => (
-              <div key={p.label}>
+              <div key={p.id}>
                 <div className="mb-1 flex justify-between text-xs">
                   <span className="flex min-w-0 items-center gap-1.5">
                     <ProjectDot color={p.color} />
@@ -270,7 +272,7 @@ export function PeriodReview() {
               .sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''))
               .map((t) => (
                 <button key={t.id} onClick={() => openTask(t.id)} className="flex w-full items-center gap-2 px-5 py-2 text-left text-[0.8rem] hover:bg-accent/40 cursor-pointer">
-                  <ProjectDot color={t.projectId ? projectById.get(t.projectId)?.color : undefined} />
+                  <ProjectDot color={homeOf(t)?.color} />
                   <span className="flex-1 truncate">{t.title}</span>
                   <span className="text-xs text-muted-foreground">{formatDate(t.completedAt, 'EEE d MMM')}</span>
                 </button>
@@ -290,7 +292,7 @@ export function PeriodReview() {
               const lateBy = t.status === 'done' ? differenceInCalendarDays(parseDate(t.completedAt)!, parseDate(t.dueDate)!) : null;
               return (
                 <button key={t.id} onClick={() => openTask(t.id)} className="flex w-full items-center gap-2 px-5 py-2 text-left text-[0.8rem] hover:bg-accent/40 cursor-pointer">
-                  <ProjectDot color={t.projectId ? projectById.get(t.projectId)?.color : undefined} />
+                  <ProjectDot color={homeOf(t)?.color} />
                   <span className="flex-1 truncate">{t.title}</span>
                   {lateBy !== null ? <span className="text-xs text-amber-600 dark:text-amber-400">{lateBy}d late</span> : <DueLabel task={t} className="text-xs" />}
                 </button>
@@ -394,7 +396,7 @@ export function PeriodReview() {
 
 /** Daily / weekly / monthly time report. */
 function TimeReports() {
-  const { timeEntries, projects } = useWorkspace();
+  const { timeEntries, projects, goals, tasks } = useWorkspace();
   const weekStartsOn = useSettings((s) => s.weekStartsOn);
   const theme = useChartTheme();
   const [mode, setMode] = useState<'daily' | 'weekly' | 'monthly'>('daily');
@@ -405,10 +407,11 @@ function TimeReports() {
       : mode === 'weekly'
         ? Array.from({ length: 12 }, (_, i) => periodInterval('week', addWeeks(today, i - 11), weekStartsOn)).map((w) => ({ ...w, label: format(w.start, 'd MMM') }))
         : Array.from({ length: 12 }, (_, i) => periodInterval('month', addMonths(today, i - 11))).map((m) => ({ ...m, label: format(m.start, 'MMM yy') }));
-  const top = timeByProject(timeEntries, projects).slice(0, 6);
+  const entryHome = useMemo(() => entryHomes(projects, goals, tasks), [projects, goals, tasks]);
+  const top = timeByProject(timeEntries, projects, undefined, entryHome).slice(0, 6);
   const datasets = top.map((p) => ({
     label: p.label,
-    data: buckets.map((b) => round(sum(timeEntries.filter((e) => inInterval(e.start, b) && (projects.find((x) => x.id === e.projectId)?.name ?? 'Unassigned') === p.label).map((e) => e.minutes)) / 60, 2)),
+    data: buckets.map((b) => round(sum(timeEntries.filter((e) => inInterval(e.start, b) && homeKey(entryHome(e)) === p.id).map((e) => e.minutes)) / 60, 2)),
     backgroundColor: p.color,
     borderRadius: 3,
     maxBarThickness: 28,

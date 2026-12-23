@@ -89,7 +89,8 @@ export function MindMapView({ focusKey, onOpenNote }: { focusKey?: string | null
 
   const [search, setSearch] = useState('');
   const [layoutMode, setLayoutMode] = useState<MindMapLayoutMode>('balanced');
-  const [goalFilterId, setGoalFilterId] = useState<string>('');
+  const [pickedGoalId, setGoalFilterId] = useState<string>('');
+  const goalFilterId = goals.some((g) => g.id === pickedGoalId) ? pickedGoalId : '';
   const [onlyConnected, setOnlyConnected] = useState(false);
   const [showHierarchy, setShowHierarchy] = useState(true);
   const [showKinds, setShowKinds] = useState<Record<NoteEntityKind, boolean>>({
@@ -109,13 +110,16 @@ export function MindMapView({ focusKey, onOpenNote }: { focusKey?: string | null
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [nodeOffsets, setNodeOffsets] = useState<Record<string, { x: number; y: number }>>({});
   const [islandOffsets, setIslandOffsets] = useState<Record<string, { x: number; y: number }>>({});
-  const [viewportSize, setViewportSize] = useState({ w: 960, h: 560 });
+  const [viewportSize, setViewportSize] = useState({ w: 0, h: 0 });
 
-  const viewportRef = useRef<HTMLDivElement | null>(null);
+  /** The map's box. Kept in state, since it only exists while there is something to show. */
+  const [viewportEl, setViewportEl] = useState<HTMLDivElement | null>(null);
   const panRef = useRef<{ ox: number; oy: number; px: number; py: number } | null>(null);
   const dragNodeRef = useRef<{ key: string; ox: number; oy: number; sx: number; sy: number; moved: boolean } | null>(null);
   const dragIslandRef = useRef<{ id: string; ox: number; oy: number; sx: number; sy: number } | null>(null);
   const didInitialFitRef = useRef(false);
+  /** Goes up when everything is folded or unfolded, so the map is fitted to the screen again. */
+  const [fitCount, setFitCount] = useState(0);
 
   const entities = useMemo(
     () => buildNoteEntities(goals, projects, tasks, notes, teamOn ? team.people : [], teamOn ? team.units : []),
@@ -168,7 +172,7 @@ export function MindMapView({ focusKey, onOpenNote }: { focusKey?: string | null
 
   // Measure viewport container
   useEffect(() => {
-    const el = viewportRef.current;
+    const el = viewportEl;
     if (!el || typeof ResizeObserver === 'undefined') return;
     const update = () => {
       const rect = el.getBoundingClientRect();
@@ -180,7 +184,7 @@ export function MindMapView({ focusKey, onOpenNote }: { focusKey?: string | null
     const ro = new ResizeObserver(update);
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [viewportEl]);
 
   const fitToView = useCallback(
     (customIslands?: MindMapIsland[]) => {
@@ -225,11 +229,11 @@ export function MindMapView({ focusKey, onOpenNote }: { focusKey?: string | null
       fitToView();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [layoutMode, goalFilterId]);
+  }, [layoutMode, goalFilterId, search, fitCount, viewportSize.w > 0 && Math.round(viewportSize.h / 200)]);
 
   // Smooth non-passive wheel pan & Ctrl/Cmd+wheel cursor-centered zoom
   useEffect(() => {
-    const el = viewportRef.current;
+    const el = viewportEl;
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
@@ -253,7 +257,7 @@ export function MindMapView({ focusKey, onOpenNote }: { focusKey?: string | null
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
-  }, []);
+  }, [viewportEl]);
 
   const activeFocusKey = hovered ?? selected;
   const connectedKeys = useMemo(() => {
@@ -287,6 +291,7 @@ export function MindMapView({ focusKey, onOpenNote }: { focusKey?: string | null
   const allCollapsed = collapsed.size > 0;
 
   const toggleAllCollapsed = () => {
+    setFitCount((n) => n + 1);
     if (allCollapsed) {
       setCollapsed(new Set());
     } else {
@@ -314,6 +319,31 @@ export function MindMapView({ focusKey, onOpenNote }: { focusKey?: string | null
 
   const branchEdges = useMemo(() => edges.filter((e) => e.kind === 'branch'), [edges]);
   const overlayEdges = useMemo(() => edges.filter((e) => e.kind !== 'branch'), [edges]);
+
+  /**
+   * Only what is on the screen (and a little around it) is drawn. With 20,000 tasks, drawing
+   * every card would take seconds, and nobody can see more than a screenful at once.
+   */
+  const onScreen = (x1: number, y1: number, x2: number, y2: number, margin: number) => {
+    if (!viewportSize.w) return false;
+    const left = -pan.x / zoom - margin;
+    const top = -pan.y / zoom - margin;
+    return x2 >= left && x1 <= left + viewportSize.w / zoom + margin * 2 && y2 >= top && y1 <= top + viewportSize.h / zoom + margin * 2;
+  };
+  const nodeOnScreen = (n: MindMapNode) => {
+    // The card being dragged stays, or it would drop out of the pointer's hand.
+    if (dragNodeRef.current?.key === n.key) return true;
+    const p = posOfNode(n);
+    return onScreen(p.x - n.w / 2, p.y - n.h / 2, p.x + n.w / 2, p.y + n.h / 2, 120);
+  };
+  const edgeOnScreen = (e: MindMapEdge) => {
+    const a = nodeMap.get(e.from);
+    const b = nodeMap.get(e.to);
+    if (!a || !b) return false;
+    const pa = posOfNode(a);
+    const pb = posOfNode(b);
+    return onScreen(Math.min(pa.x, pb.x), Math.min(pa.y, pb.y), Math.max(pa.x, pb.x), Math.max(pa.y, pb.y), 200);
+  };
 
   const renderBranchPath = (e: MindMapEdge) => {
     const a = nodeMap.get(e.from);
@@ -526,7 +556,7 @@ export function MindMapView({ focusKey, onOpenNote }: { focusKey?: string | null
             </div>
           ) : (
             <div
-              ref={viewportRef}
+              ref={setViewportEl}
               className={cn(
                 'relative overflow-hidden rounded-xl border bg-card shadow-[var(--shadow-soft)] select-none cursor-grab active:cursor-grabbing',
                 fullscreen ? 'min-h-0 flex-1' : 'h-[calc(100vh-230px)] min-h-[480px]',
@@ -654,11 +684,11 @@ export function MindMapView({ focusKey, onOpenNote }: { focusKey?: string | null
                   height={canvasH}
                   className="pointer-events-none absolute inset-0 overflow-visible"
                 >
-                  {branchEdges.map(renderBranchPath)}
+                  {branchEdges.filter(edgeOnScreen).map(renderBranchPath)}
                 </svg>
 
                 {/* Layer 3: XMind + Miro Differentiated Node Cards */}
-                {nodes.map((n) => {
+                {nodes.filter(nodeOnScreen).map((n) => {
                   const p = posOfNode(n);
                   const dim = !!connectedKeys && !connectedKeys.has(n.key);
                   const isSel = selected === n.key;
@@ -869,7 +899,7 @@ export function MindMapView({ focusKey, onOpenNote }: { focusKey?: string | null
                         <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#6366f1" />
                       </marker>
                     </defs>
-                    {overlayEdges.map(renderOverlayEdge)}
+                    {overlayEdges.filter(edgeOnScreen).map(renderOverlayEdge)}
                   </svg>
                 )}
               </div>

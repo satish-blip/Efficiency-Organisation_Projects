@@ -37,13 +37,17 @@ export function NativeSelect<V extends string>({
     <select
       value={value}
       onChange={(e) => onChange(e.target.value as V)}
-      className={cn(base, 'h-8 appearance-none bg-[length:14px] bg-[right_0.5rem_center] bg-no-repeat pr-7 cursor-pointer', className)}
+      className={cn(base, 'h-8 appearance-none pr-7 cursor-pointer', className)}
       style={{
         // Inline so the vendor-prefixed forms survive CSS minification: Safari and older
         // engines otherwise draw their own arrow next to ours.
         WebkitAppearance: 'none',
         MozAppearance: 'none',
         appearance: 'none',
+        // Inline too: as classes, a caller's own background color would drop them and the arrow lands on the text.
+        backgroundSize: '14px',
+        backgroundPosition: 'right 0.5rem center',
+        backgroundRepeat: 'no-repeat',
         backgroundImage:
           "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")",
       }}

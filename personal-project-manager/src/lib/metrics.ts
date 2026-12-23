@@ -16,6 +16,7 @@ import {
   subWeeks,
 } from 'date-fns';
 import type { Goal, Priority, Project, ProjectStatus, Task, TimeEntry } from '@/types/models';
+import { homeKey, taskHome, type TaskHome } from './taskHome';
 import { parseDate, round, sum } from './utils';
 
 export interface Interval {
@@ -94,14 +95,34 @@ export function projectProgressMap(projects: Project[], tasks: Task[]): Map<stri
       else childrenByParent.set(p.parentProjectId, [p]);
     }
   }
-  for (let i = 0; i < projects.length; i++) {
-    const p = projects[i];
-    const kids = childrenByParent.get(p.id);
-    if (!kids?.length || p.status === 'completed' || p.progressMode === 'manual') continue;
-    const a = agg.get(p.id);
-    const totalSum = (a?.sum ?? 0) + sum(kids.map((k) => out.get(k.id) ?? 0));
-    const totalCount = (a?.count ?? 0) + kids.length;
-    if (totalCount > 0) out.set(p.id, Math.round(totalSum / totalCount));
+  // Children first, so any depth of nesting adds up whatever order the projects are listed in.
+  // `open` marks projects still being worked out: a parent loop (damaged data) stops there.
+  const byId = new Map(projects.map((p) => [p.id, p]));
+  const done = new Set<string>();
+  const open = new Set<string>();
+  for (const root of projects) {
+    const stack = [root.id];
+    while (stack.length) {
+      const id = stack[stack.length - 1];
+      const p = byId.get(id)!;
+      const kids = childrenByParent.get(id) ?? [];
+      if (!done.has(id) && !open.has(id)) {
+        open.add(id);
+        const waiting = kids.filter((k) => !done.has(k.id) && !open.has(k.id));
+        if (waiting.length) {
+          for (const k of waiting) stack.push(k.id);
+          continue;
+        }
+      }
+      stack.pop();
+      if (done.has(id)) continue;
+      done.add(id);
+      open.delete(id);
+      if (!kids.length || p.status === 'completed' || p.progressMode === 'manual') continue;
+      const a = agg.get(id);
+      const total = (a?.sum ?? 0) + sum(kids.map((k) => out.get(k.id) ?? 0));
+      out.set(id, Math.round(total / ((a?.count ?? 0) + kids.length)));
+    }
   }
   return out;
 }
@@ -111,18 +132,40 @@ export function projectProgressMap(projects: Project[], tasks: Task[]): Map<stri
  * (using each task's partial % progress, not binary 0%/100%).
  */
 export function goalProgress(goal: Goal, projects: Project[], progress: Map<string, number>, tasks: Task[] = []): number {
-  const parts = projects
-    .filter((p) => goal.projectIds.includes(p.id) && p.status !== 'cancelled')
-    .map((p) => progress.get(p.id) ?? 0);
+  const linked = new Map(projects.filter((p) => goal.projectIds.includes(p.id) && p.status !== 'cancelled').map((p) => [p.id, p]));
+  const parentOf = linked.size ? new Map(projects.map((p) => [p.id, p.parentProjectId])) : null;
+  /** A linked sub-project is already part of its linked parent's figure: counting both would weigh it twice. */
+  const insideLinked = (id: string): boolean => {
+    const seen = new Set([id]);
+    for (let up = parentOf!.get(id); up && !seen.has(up); up = parentOf!.get(up)) {
+      if (linked.has(up)) return true;
+      seen.add(up);
+    }
+    return false;
+  };
+  const parts = [...linked.keys()].filter((id) => !insideLinked(id)).map((id) => progress.get(id) ?? 0);
   const own = tasks.filter((t) => t.goalId === goal.id && !t.projectId);
   for (const t of own) parts.push(taskCompletion(t));
   if (parts.length === 0) return 0;
   return Math.round(sum(parts) / parts.length);
 }
 
-export function isOverdue(t: Task, today = startOfDay(new Date())): boolean {
+/** Every goal's completion in one pass over the tasks. */
+export function goalProgressMap(goals: Goal[], projects: Project[], progress: Map<string, number>, tasks: Task[]): Map<string, number> {
+  const own = new Map<string, Task[]>();
+  for (const t of tasks) {
+    if (!t.goalId || t.projectId) continue;
+    const list = own.get(t.goalId);
+    if (list) list.push(t);
+    else own.set(t.goalId, [t]);
+  }
+  return new Map(goals.map((g) => [g.id, goalProgress(g, projects, progress, own.get(g.id) ?? [])]));
+}
+
+/** Past its due date. Something due today is not late yet, whatever the time in `now`. */
+export function isOverdue(t: Task, now = new Date()): boolean {
   const d = parseDate(t.dueDate);
-  return t.status !== 'done' && !!d && d < today;
+  return t.status !== 'done' && !!d && d < startOfDay(now);
 }
 
 export function isDueOn(t: Task, day: Date): boolean {
@@ -284,30 +327,42 @@ export function priorityDistribution(tasks: Task[]): Record<Priority, number> {
   return out;
 }
 
-export function timeByProject(entries: TimeEntry[], projects: Project[], iv?: Interval): { label: string; hours: number; color: string }[] {
+/** Finds what a time entry was spent on: its project, else where its task sits (a goal counts). */
+export function entryHomes(projects: Project[], goals: Goal[], tasks: Task[]): (e: TimeEntry) => TaskHome | undefined {
   const projectById = new Map(projects.map((p) => [p.id, p]));
+  const goalById = new Map(goals.map((g) => [g.id, g]));
+  const taskById = new Map(tasks.map((t) => [t.id, t]));
+  return (e) => {
+    const task = e.taskId ? taskById.get(e.taskId) : undefined;
+    return taskHome({ projectId: e.projectId ?? task?.projectId ?? null, goalId: task?.goalId }, projectById, goalById);
+  };
+}
+
+export function timeByProject(entries: TimeEntry[], projects: Project[], iv?: Interval, homeOf = entryHomes(projects, [], [])): { id: string; label: string; hours: number; color: string }[] {
+  const homes = new Map<string, TaskHome | undefined>();
   const byId = new Map<string, number>();
   for (let i = 0; i < entries.length; i++) {
     const e = entries[i];
     if (iv && !inInterval(e.start, iv)) continue;
-    const k = e.projectId ?? 'none';
+    const home = homeOf(e);
+    const k = homeKey(home);
+    homes.set(k, home);
     byId.set(k, (byId.get(k) ?? 0) + e.minutes / 60);
   }
   return Array.from(byId.entries())
     .map(([id, hours]) => {
-      const p = projectById.get(id);
-      return { label: p?.name ?? 'Unassigned', hours: round(hours, 1), color: p?.color ?? '#8b8d98' };
+      const home = homes.get(id);
+      return { id, label: home?.label ?? 'Unassigned', hours: round(hours, 1), color: home?.color ?? '#8b8d98' };
     })
     .sort((a, b) => b.hours - a.hours);
 }
 
-export function timeByCategory(entries: TimeEntry[], projects: Project[], iv?: Interval): { label: string; hours: number }[] {
-  const projectById = new Map(projects.map((p) => [p.id, p]));
+export function timeByCategory(entries: TimeEntry[], projects: Project[], iv?: Interval, homeOf = entryHomes(projects, [], [])): { label: string; hours: number }[] {
   const map = new Map<string, number>();
   for (let i = 0; i < entries.length; i++) {
     const e = entries[i];
     if (iv && !inInterval(e.start, iv)) continue;
-    const cat = (e.projectId && projectById.get(e.projectId)?.category) || 'Unassigned';
+    const cat = homeOf(e)?.category ?? 'Unassigned';
     map.set(cat, (map.get(cat) ?? 0) + e.minutes / 60);
   }
   return Array.from(map.entries())

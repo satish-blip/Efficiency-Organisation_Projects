@@ -8,7 +8,7 @@
  */
 import { addMonths, addWeeks, addYears, differenceInCalendarDays, format, getQuarter, startOfMonth, startOfQuarter, startOfWeek, startOfYear, subDays } from 'date-fns';
 import { db } from '@/db/database';
-import { newTask } from '@/db/repository';
+import { newTask, unstarted } from '@/db/repository';
 import { nowISO, parseDate, toISODate, uid } from '@/lib/utils';
 import type { ID, ISODate, Project, ProjectFrequency, ProjectRecurrence, Task } from '@/types/models';
 
@@ -134,6 +134,9 @@ export async function createNextPeriod(projectId: ID, today: Date = new Date()):
       startDate: toISODate(start),
       endDate: toISODate(end),
       progress: 0,
+      progressCurrent: prev.progressTarget ? 0 : null,
+      completedAt: null,
+      reminderAt: null,
       recurrence: { ...r, occurrence: r.occurrence + 1 },
       seriesId,
       createdAt: now,
@@ -146,10 +149,14 @@ export async function createNextPeriod(projectId: ID, today: Date = new Date()):
     const tasks: Task[] = oldTasks.map((t, i) =>
       newTask({
         ...t,
+        ...unstarted(t),
         id: idMap.get(t.id)!,
         projectId: next.id,
         status: 'todo',
-        progress: 0,
+        repeatOf: null,
+        scheduledAt: null,
+        scheduledMinutes: null,
+        reminderAt: null,
         actualHours: 0,
         completedAt: null,
         inSprint: false,

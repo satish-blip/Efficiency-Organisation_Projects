@@ -11,7 +11,7 @@ import { TaskFlowChart } from './TaskFlowChart';
 import { useWorkspace } from '@/hooks/useData';
 import { navigate, useRoute } from '@/hooks/useRoute';
 import { usePersistentState } from '@/hooks/usePersistentState';
-import { applyTaskFilter, DEFAULT_SORT, EMPTY_FILTER, SMART_VIEWS, sortTasks } from '@/lib/filters';
+import { applyTaskFilter, DEFAULT_SORT, EMPTY_FILTER, SMART_VIEWS, sortTasks, workScope } from '@/lib/filters';
 import { QuickCaptureBar } from '@/components/common/QuickCaptureBar';
 import type { TaskFilter, TaskSort } from '@/types/models';
 import { formatHours, pluralize, sum } from '@/lib/utils';
@@ -36,7 +36,12 @@ export function TasksPage() {
     }
   }, [layoutParam, setView]);
   const [groupBy, setGroupBy] = usePersistentState<GroupBy>('tasks-group', 'project');
-  const [filter, setFilter] = usePersistentState<TaskFilter>('tasks-filter', EMPTY_FILTER);
+  const [savedFilter, setFilter] = usePersistentState<TaskFilter>('tasks-filter', EMPTY_FILTER);
+  // The filter is remembered between visits: projects and goals deleted since are left out of it.
+  const filter = useMemo(() => {
+    const { goalIds, projectIds } = workScope(savedFilter.goalIds ?? [], savedFilter.projectIds, goals, projects);
+    return { ...savedFilter, goalIds, projectIds };
+  }, [savedFilter, goals, projects]);
   const [sort, setSort] = usePersistentState<TaskSort>('tasks-sort', DEFAULT_SORT);
 
   // Deep links from the dashboard: #/tasks?view=smart:overdue or ?project=<id>
@@ -65,7 +70,7 @@ export function TasksPage() {
   }, [teamMode, who, team]);
   const mine = useMemo(() => (whoIds ? tasks.filter((t) => whoIds.has(t.assigneeId ?? null)) : tasks), [tasks, whoIds]);
   const visible = useMemo(
-    () => sortTasks(applyTaskFilter(mine, filter, projects, goals), sort, projects),
+    () => sortTasks(applyTaskFilter(mine, filter, projects, goals), sort, projects, goals),
     [mine, filter, sort, projects, goals],
   );
   const effectiveGroup: GroupBy = !teamMode && groupBy === 'assignee' ? 'project' : groupBy;

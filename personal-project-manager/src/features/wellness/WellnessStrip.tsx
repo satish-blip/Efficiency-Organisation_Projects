@@ -19,7 +19,8 @@ export function useWellnessDay(day: string) {
 
 /** Active (moderate-equivalent) minutes in the week containing `day`. */
 export function useWeekActivity(day: string) {
-  const from = toISODate(startOfWeek(parseISO(day), { weekStartsOn: 1 }));
+  const weekStartsOn = useSettings((x) => x.weekStartsOn);
+  const from = toISODate(startOfWeek(parseISO(day), { weekStartsOn }));
   const to = toISODate(addDays(parseISO(from), 6));
   const list = useLiveQuery(() => db.activities.where('date').between(from, to, true, true).toArray(), [from, to]) ?? [];
   return {

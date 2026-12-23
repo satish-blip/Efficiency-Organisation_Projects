@@ -8,6 +8,7 @@ import { logTime } from '@/db/repository';
 import { getSettings } from './settings';
 import { notify } from '@/lib/notifications';
 import { toast } from './toast';
+import { todayISO } from '@/lib/utils';
 
 export interface TrackerState {
   taskId: ID | null;
@@ -26,6 +27,8 @@ export interface PomodoroState {
   endsAt: number | null;
   remainingMs: number;
   completedWork: number;
+  /** The day `completedWork` counts, so a new day starts at none. */
+  day?: string;
   taskId: ID | null;
 }
 
@@ -64,11 +67,14 @@ export function trackerElapsed(s: TrackerState, now = Date.now()): number {
  * stopwatch pauses a running focus session, and starting a focus session stops (and logs) the
  * stopwatch.
  */
+function pauseFocusSession(): void {
+  if (!pomodoroStore.get().running) return;
+  pausePomodoro();
+  toast('Focus session paused', { description: 'The stopwatch is running instead, so time is not counted twice.' });
+}
+
 export function startTracking(taskId: ID | null): void {
-  if (pomodoroStore.get().running) {
-    pausePomodoro();
-    toast('Focus session paused', { description: 'The stopwatch is running instead, so time is not counted twice.' });
-  }
+  pauseFocusSession();
   const s = trackerStore.get();
   if (s.runningSince || s.accumulatedMs > 0) void stopTracking();
   trackerStore.set({ taskId, runningSince: Date.now(), accumulatedMs: 0, sessionStart: new Date().toISOString() });
@@ -83,6 +89,7 @@ export function pauseTracking(): void {
 export function resumeTracking(): void {
   const s = trackerStore.get();
   if (s.runningSince || !s.sessionStart) return;
+  pauseFocusSession();
   trackerStore.set({ runningSince: Date.now() });
 }
 
@@ -126,10 +133,19 @@ export const pomodoroStore = createStore<PomodoroState>(
   (s) => write(PKEY, s),
 );
 
+/** Focus sessions finished today. */
+export const sessionsToday = (s: PomodoroState): number => (s.day === todayISO() ? s.completedWork : 0);
+
 export const usePomodoro = <S,>(sel: (s: PomodoroState) => S) => useStore(pomodoroStore, sel);
 
 export function pomodoroRemaining(s: PomodoroState, now = Date.now()): number {
   return s.running && s.endsAt ? Math.max(0, s.endsAt - now) : s.remainingMs;
+}
+
+/** A new length in Settings applies at once to a session that has not started. One under way keeps its time. */
+export function pomodoroLengthChanged(phase: PomodoroPhase, beforeMinutes: number): void {
+  const s = pomodoroStore.get();
+  if (!s.running && s.phase === phase && s.remainingMs === beforeMinutes * 60_000) pomodoroStore.set({ remainingMs: phaseMs(phase) });
 }
 
 export function startPomodoro(taskId?: ID | null): void {
@@ -161,7 +177,12 @@ export async function tickPomodoro(): Promise<void> {
   if (!s.running || !s.endsAt || Date.now() < s.endsAt) return;
   if (s.phase === 'work') {
     const minutes = Math.round(phaseMs('work') / 60000);
-    const end = new Date();
+    // When it was due to end: the app may have been closed in the meantime.
+    const end = new Date(s.endsAt);
+    const completed = sessionsToday(s) + 1;
+    const next: PomodoroPhase = completed % 4 === 0 ? 'longBreak' : 'break';
+    // Moved on before the time is saved, so the next tick can't log the same session again.
+    pomodoroStore.set({ completedWork: completed, day: todayISO(), phase: next, running: false, endsAt: null, remainingMs: phaseMs(next) });
     await logTime({
       taskId: s.taskId,
       projectId: null,
@@ -171,9 +192,6 @@ export async function tickPomodoro(): Promise<void> {
       source: 'pomodoro',
       note: 'Pomodoro focus session',
     });
-    const completed = s.completedWork + 1;
-    const next: PomodoroPhase = completed % 4 === 0 ? 'longBreak' : 'break';
-    pomodoroStore.set({ completedWork: completed, phase: next, running: false, endsAt: null, remainingMs: phaseMs(next) });
     notify('Focus session complete', `Nice work. Time for a ${next === 'longBreak' ? 'long ' : ''}break.`);
   } else {
     pomodoroStore.set({ phase: 'work', running: false, endsAt: null, remainingMs: phaseMs('work') });

@@ -120,7 +120,13 @@ export interface ActiveRoutineConfig {
 }
 
 export interface ResolvedRoutineBlock extends RoutineBlock {
+  /**
+   * The block's place in the routine as written, before the wake time moves it. So a block stays
+   * switched off (or ticked) on every weekday and whatever the wake time.
+   */
   id: string;
+  /** How 2.6.0 and earlier named it (time shown and position), still read from saved data. */
+  legacyId: string;
   enabled: boolean;
 }
 
@@ -1073,6 +1079,14 @@ export function routineWeekInfo(startDate: string, today = new Date()): { weekNu
   return { weekNumber, daysElapsed, pastWeek4: daysElapsed >= 28 };
 }
 
+/** Whether a saved list (ticked or switched-off blocks) names this block, under its current or its old id. */
+export const hasRoutineBlock = (saved: ReadonlySet<string>, b: Pick<ResolvedRoutineBlock, 'id' | 'legacyId'>): boolean => saved.has(b.id) || saved.has(b.legacyId);
+
+/** Add this block to a saved list, or take it out. */
+export function toggleRoutineBlock(saved: readonly string[], b: Pick<ResolvedRoutineBlock, 'id' | 'legacyId'>): string[] {
+  return hasRoutineBlock(new Set(saved), b) ? saved.filter((x) => x !== b.id && x !== b.legacyId) : [...saved, b.id];
+}
+
 /** Resolve a routine for a specific local `date` (applying weekday/date rules, wake shift, and anchor/disabled filtering). */
 export function resolveRoutineDay(
   routine: RoutineTemplate,
@@ -1097,7 +1111,9 @@ export function resolveRoutineDay(
     overrides = wd.overrides;
   }
 
-  const combined = applyOverrides(routine.baseDay, overrides);
+  const named = (list: RoutineBlock[]) => list.map((x) => ({ ...x, key: `${x.category}@${x.startMin}` }));
+  // The spread in applyOverrides and shiftBlocks carries `key` along to every piece of a split block.
+  const combined = applyOverrides(named(routine.baseDay), named(overrides));
   const wakeMin = config?.wakeMinutes ?? routine.defaultWakeMinutes;
   const shifted = shiftBlocks(combined, wakeMin - routine.defaultWakeMinutes);
   const mode = config?.mode ?? 'full';
@@ -1105,13 +1121,18 @@ export function resolveRoutineDay(
   const weekPlan = routine.month.find((m) => m.week === weekNum) ?? routine.month[0];
   const disabled = new Set(config?.disabledBlockIds ?? []);
 
-  const blocks: ResolvedRoutineBlock[] = shifted.map((seg, i) => {
-    const id = `${seg.category}:${seg.startMin}:${i}`;
+  const pieces = new Map<string, number>();
+  const blocks: ResolvedRoutineBlock[] = (shifted as (RoutineBlock & { key: string })[]).map(({ key, ...seg }, i) => {
+    const n = (pieces.get(key) ?? 0) + 1;
+    pieces.set(key, n);
+    const id = n === 1 ? key : `${key}+${n}`;
+    const legacyId = `${seg.category}:${seg.startMin}:${i}`;
     const inMode = mode === 'full' || seg.category === 'sleep' || weekPlan.anchorCategories.includes(seg.category);
     return {
       ...seg,
       id,
-      enabled: inMode && !disabled.has(id),
+      legacyId,
+      enabled: inMode && !hasRoutineBlock(disabled, { id, legacyId }),
     };
   });
 

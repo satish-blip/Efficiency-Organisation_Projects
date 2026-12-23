@@ -9,14 +9,17 @@ import { EmptyState } from '@/components/ui/empty';
 import { FullscreenWrap } from '@/components/common/FullscreenWrap';
 import { useWorkspace } from '@/hooks/useData';
 import { usePersistentState } from '@/hooks/usePersistentState';
-import { announceMove, moveProject, updateProject, updateTask } from '@/db/repository';
+import { announceMove, moveProject, saveGoal, updateProject, updateTask } from '@/db/repository';
 import { openTask } from '@/store/ui';
 import { navigate } from '@/hooks/useRoute';
 import { criticalPath } from '@/lib/criticalPath';
+import { goalProgressMap } from '@/lib/metrics';
+import { groupHistory } from '@/store/history';
 import { useSettings } from '@/store/settings';
 import { resolveTaskColor, TASK_STATUS_META } from '@/lib/constants';
 import { cn, parseDate, pluralize, toISODate } from '@/lib/utils';
 import { addProjectDependency, addTaskDependency } from '@/lib/dropActions';
+import { homeKey, taskHome } from '@/lib/taskHome';
 import type { Goal, Project, Task } from '@/types/models';
 
 export type Zoom = 'day' | 'week' | 'month' | 'quarter' | 'year';
@@ -63,8 +66,10 @@ export function GanttChart({
   /** Show only the project summary bars, not their tasks. */
   projectsOnly?: boolean;
 }) {
-  const { projectById, progress, goals } = useWorkspace();
-  const goalById = useMemo(() => new Map(goals.map((g) => [g.id, g])), [goals]);
+  const { projectById, goalById, progress, goals, projects: allProjects, tasks: allTasks } = useWorkspace();
+  const goalPct = useMemo(() => goalProgressMap(goals, allProjects, progress, allTasks), [goals, allProjects, progress, allTasks]);
+  const pctOf = (r: Row) => (r.goal ? goalPct.get(r.goal.id) : progress.get(r.id)) ?? 0;
+  const weekStartsOn = useSettings((x) => x.weekStartsOn);
   const horizonYears = useSettings((x) => x.timelineHorizonYears) || 2;
   const [zoom, setZoom] = usePersistentState<Zoom>('gantt-zoom', 'week');
   const [showDeps, setShowDeps] = usePersistentState('gantt-deps', true);
@@ -73,7 +78,7 @@ export function GanttChart({
   // Critical path is an Advanced planning tool: off (and its switch hidden) unless that is on.
   const showCritical = advanced && criticalPref;
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
-  const [drag, setDrag] = useState<{ id: string; mode: 'move' | 'resize' | 'start'; originX: number; delta: number; project?: boolean } | null>(null);
+  const [drag, setDrag] = useState<{ id: string; mode: 'move' | 'resize' | 'start'; originX: number; delta: number; project?: boolean; goal?: boolean } | null>(null);
   /** Dragging from a bar's link dot to another bar makes the second come after the first. */
   const [link, setLink] = useState<{ id: string; project: boolean; x0: number; y0: number; x1: number; y1: number } | null>(null);
   const startLink = (e: React.PointerEvent, id: string, project: boolean) => {
@@ -99,28 +104,41 @@ export function GanttChart({
   const scrollRef = useRef<HTMLDivElement>(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportH, setViewportH] = useState(600);
-  const px = PX_PER_DAY[zoom];
+  const [viewportW, setViewportW] = useState(0);
 
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
-    setViewportH(el.clientHeight || 600);
+    const measure = () => {
+      setViewportH(el.clientHeight || 600);
+      setViewportW(el.clientWidth);
+    };
+    measure();
     if (typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => setViewportH(el.clientHeight || 600));
+    const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
 
   const scheduled = useMemo(() => tasks.filter((t) => t.dueDate || t.startDate), [tasks]);
+  // Open work without a date still gets a row under its goal or project, so nothing seems to be lost.
+  const undated = useMemo(() => tasks.filter((t) => !t.dueDate && !t.startDate && t.status !== 'done').sort((a, b) => a.title.localeCompare(b.title)), [tasks]);
+  const hidden = tasks.length - scheduled.length - undated.length;
   // Critical path per project, over remaining (open) work.
   const critical = useMemo(() => {
     const out = new Set<string>();
     if (!showCritical) return out;
     const byProject = new Map<string, Task[]>();
-    scheduled.filter((t) => t.status !== 'done').forEach((t) => byProject.set(t.projectId ?? 'none', [...(byProject.get(t.projectId ?? 'none') ?? []), t]));
+    for (const t of scheduled) {
+      if (t.status === 'done') continue;
+      const key = homeKey(taskHome(t, projectById, goalById));
+      const list = byProject.get(key);
+      if (list) list.push(t);
+      else byProject.set(key, [t]);
+    }
     byProject.forEach((list) => criticalPath(list).forEach((id) => out.add(id)));
     return out;
-  }, [scheduled, showCritical]);
+  }, [scheduled, showCritical, projectById, goalById]);
 
   const span = (t: Task): [Date, Date] => {
     const due = parseDate(t.dueDate) ?? parseDate(t.startDate)!;
@@ -131,10 +149,10 @@ export function GanttChart({
   const rows: Row[] = useMemo(() => {
     const sorted = [...scheduled].sort((a, b) => span(a)[0].getTime() - span(b)[0].getTime() || a.title.localeCompare(b.title));
     const taskRow = (t: Task, depth: number): Row => {
-      const [s, e] = span(t);
+      const [s, e] = t.dueDate || t.startDate ? span(t) : [null, null];
       return { kind: 'task', id: t.id, label: t.title, color: resolveTaskColor(t, projectById, goalById), start: s, end: e, task: t, depth };
     };
-    if (!groupByProject) return sorted.map((t) => taskRow(t, 0));
+    if (!groupByProject) return [...sorted, ...undated].map((t) => taskRow(t, 0));
     const out: Row[] = [];
     const groups = new Map<string, Task[]>();
     // Every requested project and goal gets a row, even before any of its tasks has a date.
@@ -143,29 +161,33 @@ export function GanttChart({
       const key = `goal:${g.id}`;
       if (!groups.has(key)) groups.set(key, []);
     });
-    const groupOf = (t: Task) => t.projectId ?? (t.goalId && goalById.has(t.goalId) ? `goal:${t.goalId}` : 'none');
-    sorted.forEach((t) => groups.set(groupOf(t), [...(groups.get(groupOf(t)) ?? []), t]));
+    for (const t of [...sorted, ...undated]) {
+      const home = taskHome(t, projectById, goalById);
+      const key = !home ? 'none' : home.kind === 'goal' ? `goal:${home.id}` : home.id;
+      const list = groups.get(key);
+      if (list) list.push(t);
+      else groups.set(key, [t]);
+    }
     const todayDate = startOfDay(new Date());
     const summary = Array.from(groups.entries()).map(([pid, list]) => {
+      const dated = list.filter((t) => t.dueDate || t.startDate);
       const goal = pid.startsWith('goal:') ? goalById.get(pid.slice(5)) : undefined;
       if (goal) {
-        const starts = list.map((t) => span(t)[0]);
-        const ends = list.map((t) => span(t)[1]);
-        const fallbackStart = parseDate(goal.startDate) ?? parseDate(goal.createdAt) ?? (starts.length ? minDate(starts) : todayDate);
+        const starts = dated.map((t) => span(t)[0]);
+        const ends = dated.map((t) => span(t)[1]);
+        // No start date set: from its first task or the day it was made, whichever came first.
         const target = parseDate(goal.targetDate);
-        const start = goal.ongoing
-          ? parseDate(goal.startDate) ?? (starts.length ? minDate(starts) : fallbackStart)
-          : parseDate(goal.startDate) ?? (starts.length ? minDate(starts) : target ?? fallbackStart);
+        const start = parseDate(goal.startDate) ?? minDate([...starts, startOfDay(parseDate(goal.createdAt) ?? todayDate), ...(target ? [target] : [])]);
         // An ongoing goal runs on past today and its last task; its bar fades out there.
         const end = goal.ongoing
           ? addDays(maxDate([...ends, todayDate, ...(start ? [start] : [])]), 90)
-          : target ?? (ends.length ? maxDate(ends) : start);
-        const row: Row = { kind: 'project', id: pid, label: goal.ongoing ? `${goal.title} · ongoing` : goal.title, color: goal.color, start, end: start && end && end < start ? start : end, goal, ongoing: !!goal.ongoing, depth: 0 };
+          : target ?? (ends.length ? maxDate(ends) : null);
+        const row: Row = { kind: 'project', id: pid, label: goal.ongoing ? `${goal.title} · ongoing` : goal.title, color: goal.color, start: end ? start : null, end: end && end < start ? start : end, goal, ongoing: !!goal.ongoing, depth: 0 };
         return { row, list };
       }
       const p = projectById.get(pid);
-      const starts = list.map((t) => span(t)[0]);
-      const ends = list.map((t) => span(t)[1]);
+      const starts = dated.map((t) => span(t)[0]);
+      const ends = dated.map((t) => span(t)[1]);
       const ps = parseDate(p?.startDate);
       const pe = parseDate(p?.endDate);
       const start = ps ?? (starts.length ? minDate(starts) : pe);
@@ -180,7 +202,7 @@ export function GanttChart({
         if (!projectsOnly && !collapsed.has(row.id)) list.forEach((t) => out.push(taskRow(t, 1)));
       });
     return out;
-  }, [scheduled, groupByProject, projectById, goalById, collapsed, projectRows, goalRows, projectsOnly]);
+  }, [scheduled, undated, groupByProject, projectById, goalById, collapsed, projectRows, goalRows, projectsOnly]);
 
   const today = startOfDay(new Date());
   const nonOngoingDates = rows.flatMap((r) => (r.ongoing ? [r.start] : [r.start, r.end])).filter((d): d is Date => !!d);
@@ -188,13 +210,17 @@ export function GanttChart({
   const rangeStart = startOfMonth(addDays(minDate([...nonOngoingDates, today]), -7));
   const rangeEnd = endOfMonth(maxDate([addDays(maxDate([...nonOngoingDates, today]), 14), minHorizonEnd]));
   const totalDays = differenceInCalendarDays(rangeEnd, rangeStart) + 1;
+  // A wide zoom stretches to fill the chart instead of leaving the right side blank.
+  const px = Math.max(PX_PER_DAY[zoom], (viewportW - LEFT) / totalDays);
   const width = totalDays * px;
   const x = (d: Date) => differenceInCalendarDays(d, rangeStart) * px;
 
   const scrollToToday = () => scrollRef.current?.scrollTo({ left: Math.max(0, x(today) - 200), behavior: 'smooth' });
   useEffect(() => {
     scrollToToday();
-  }, [zoom]);
+    // Filters and new dates change where the chart begins, which would leave today off screen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [zoom, rangeStart.getTime()]);
 
   // Header tick rows.
   const top =
@@ -207,7 +233,7 @@ export function GanttChart({
     zoom === 'day'
       ? eachDayOfInterval({ start: rangeStart, end: rangeEnd }).map((d) => ({ d, days: 1, label: format(d, 'd'), weekend: d.getDay() === 0 || d.getDay() === 6 }))
       : zoom === 'week'
-        ? eachWeekOfInterval({ start: rangeStart, end: rangeEnd }, { weekStartsOn: 1 }).map((d) => ({ d, days: 7, label: format(d, 'd'), weekend: false }))
+        ? eachWeekOfInterval({ start: rangeStart, end: rangeEnd }, { weekStartsOn }).map((d) => ({ d, days: 7, label: format(d, 'd'), weekend: false }))
         : zoom === 'year'
           ? eachQuarterOfInterval({ start: rangeStart, end: rangeEnd }).map((d) => ({ d, days: differenceInCalendarDays(endOfQuarter(d), d) + 1, label: `Q${Math.floor(d.getMonth() / 3) + 1}`, weekend: false }))
           : eachMonthOfInterval({ start: rangeStart, end: rangeEnd }).map((d) => ({ d, days: differenceInCalendarDays(endOfMonth(d), d) + 1, label: format(d, zoom === 'quarter' ? 'MMM' : 'MMM'), weekend: false }));
@@ -217,10 +243,16 @@ export function GanttChart({
   const visibleEnd = Math.min(rows.length, Math.ceil((scrollTop + viewportH) / ROW) + 8);
   const visibleRows = rows.slice(visibleStart, visibleEnd);
 
-  const onPointerDown = (e: React.PointerEvent, id: string, mode: 'move' | 'resize' | 'start', project = false) => {
+  const onPointerDown = (e: React.PointerEvent, id: string, mode: 'move' | 'resize' | 'start', kind: 'task' | 'project' | 'goal' = 'task') => {
+    if (e.button !== 0) return;
     e.stopPropagation();
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
-    setDrag({ id, mode, originX: e.clientX, delta: 0, project });
+    setDrag({ id, mode, originX: e.clientX, delta: 0, project: kind === 'project', goal: kind === 'goal' });
+  };
+  /** A summary bar is a project's or a goal's. An ongoing goal has no end to drag, only its start. */
+  const grabSummary = (e: React.PointerEvent, r: Row, mode: 'move' | 'resize' | 'start') => {
+    if (r.project) onPointerDown(e, r.id, mode, 'project');
+    else if (r.goal && !(r.ongoing && mode === 'resize')) onPointerDown(e, r.id, mode, 'goal');
   };
   const onPointerMove = (e: React.PointerEvent) => {
     if (!drag) return;
@@ -230,6 +262,23 @@ export function GanttChart({
     if (!drag) return;
     const d = drag;
     setDrag(null);
+    if (d.goal) {
+      const row = rows.find((r) => r.id === d.id);
+      const goal = row?.goal;
+      if (!goal || !row.start || !row.end) return;
+      if (d.delta === 0) {
+        if (d.mode === 'move') navigate('goals', goal.id);
+        return;
+      }
+      const target = goal.targetDate;
+      if (goal.ongoing) {
+        if (d.mode !== 'resize') await saveGoal({ ...goal, startDate: toISODate(addDays(row.start, d.delta)) });
+      } else if (d.mode === 'move')
+        await saveGoal({ ...goal, startDate: goal.startDate ? toISODate(addDays(row.start, d.delta)) : goal.startDate, targetDate: toISODate(addDays(row.end, d.delta)) });
+      else if (d.mode === 'start') await saveGoal({ ...goal, startDate: toISODate(minDate([addDays(row.start, d.delta), row.end])), targetDate: target ?? toISODate(row.end) });
+      else await saveGoal({ ...goal, targetDate: toISODate(maxDate([addDays(row.end, d.delta), row.start])) });
+      return;
+    }
     if (d.project) {
       const row = rows.find((r) => r.kind === 'project' && r.id === d.id);
       const name = projectById.get(d.id)?.name ?? 'the project';
@@ -247,8 +296,13 @@ export function GanttChart({
           await updateProject(d.id, { startDate: toISODate(start), endDate: toISODate(row.end) });
         } else {
           const end = maxDate([addDays(row.end, d.delta), row.start]);
-          await updateProject(d.id, { startDate: toISODate(row.start), endDate: toISODate(end) });
-          announceMove(await moveProject(d.id, { self: 0, ownTasks: 0, after: d.delta }), name);
+          const from = toISODate(row.start);
+          // The days the end really moved: it stops at the start, and what follows must not go further than that.
+          const after = differenceInCalendarDays(end, row.end);
+          await groupHistory(`change the end of “${name}”`, async () => {
+            await updateProject(d.id, { startDate: from, endDate: toISODate(end) });
+            if (after) announceMove(await moveProject(d.id, { self: 0, ownTasks: 0, after }), name);
+          });
         }
       }
       return;
@@ -280,7 +334,7 @@ export function GanttChart({
       } else if (drag.mode === 'start') s = minDate([e, addDays(s, drag.delta)]);
       else e = maxDate([s, addDays(e, drag.delta)]);
     }
-    return { left: x(s), width: Math.max(px, (differenceInCalendarDays(e, s) + 1) * px), s, e };
+    return { left: x(s), width: Math.max(4, (differenceInCalendarDays(e, s) + 1) * px), s, e };
   };
 
   if (rows.length === 0) {
@@ -337,12 +391,12 @@ export function GanttChart({
       </div>
 
       <div className={cn('overflow-hidden rounded-xl border bg-card shadow-[var(--shadow-soft)]', fullscreen && 'flex min-h-0 flex-1 flex-col')}>
-        <div ref={scrollRef} onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)} className={cn('relative overflow-auto', fullscreen ? 'min-h-0 flex-1' : 'max-h-[calc(100vh-260px)] min-h-[300px]')} onPointerMove={onPointerMove} onPointerUp={() => void onPointerUp()}>
+        <div ref={scrollRef} onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)} className={cn('relative overflow-auto', fullscreen ? 'min-h-0 flex-1' : 'max-h-[calc(100vh-260px)] min-h-[300px]')} onPointerMove={onPointerMove} onPointerUp={() => void onPointerUp()} onPointerCancel={() => { setDrag(null); setLink(null); }}>
           <div className="relative" style={{ width: LEFT + width, height: HEADER + rows.length * ROW + BOTTOM_PAD }}>
             {/* Header */}
             <div className="sticky top-0 z-20 flex" style={{ height: HEADER }}>
               <div className="sticky left-0 z-40 flex items-end border-b border-r bg-muted px-3 pb-2 text-[0.7rem] font-medium text-muted-foreground" style={{ width: LEFT, minWidth: LEFT }}>
-                {groupByProject ? 'Project / task' : 'Task'}
+                {groupByProject ? 'Goal, project or task' : 'Task'}
               </div>
               <div className="relative border-b bg-muted/95 backdrop-blur" style={{ width }}>
                 {top.map((m) => (
@@ -384,6 +438,8 @@ export function GanttChart({
                     const fromIdx = rowIndex.get(dep);
                     const toIdx = rowIndex.get(r.id);
                     if (fromIdx === undefined || toIdx === undefined) return null;
+                    // Nothing to draw to or from until both have dates.
+                    if (!rows[fromIdx].start || !rows[fromIdx].end || !r.start || !r.end) return null;
                     if ((fromIdx < visibleStart && toIdx < visibleStart) || (fromIdx >= visibleEnd && toIdx >= visibleEnd)) return null;
                     const from = barGeom(rows[fromIdx]);
                     const to = barGeom(r);
@@ -416,7 +472,7 @@ export function GanttChart({
                     {r.kind === 'project' && projectsOnly ? (
                       <span className="h-3.5 w-1 shrink-0 rounded-full" style={{ background: r.color }} />
                     ) : r.kind === 'project' ? (
-                      <button onClick={() => setCollapsed((s) => { const n = new Set(s); if (n.has(r.id)) n.delete(r.id); else n.add(r.id); return n; })} className="rounded p-0.5 hover:bg-accent cursor-pointer" aria-label="Toggle project">
+                      <button onClick={() => setCollapsed((s) => { const n = new Set(s); if (n.has(r.id)) n.delete(r.id); else n.add(r.id); return n; })} className="rounded p-0.5 hover:bg-accent cursor-pointer" aria-label={`${collapsed.has(r.id) ? 'Show' : 'Hide'} the tasks in ${r.label}`}>
                         {collapsed.has(r.id) ? <ChevronRight className="size-3.5" /> : <ChevronDown className="size-3.5" />}
                       </button>
                     ) : (
@@ -428,26 +484,37 @@ export function GanttChart({
                     >
                       {r.label}
                     </button>
-                    {r.kind === 'project' && !g && <span className="shrink-0 text-[0.62rem] font-normal text-muted-foreground">no dates</span>}
+                    {!g && <span className="shrink-0 text-[0.62rem] font-normal text-muted-foreground">no dates</span>}
                     {isCrit && <span className="shrink-0 rounded bg-red-500/10 px-1 text-[0.6rem] font-semibold text-red-600 dark:text-red-400">CP</span>}
                   </div>
                   <div className="relative border-b border-border/50" style={{ width }}>
                     {g && r.kind === 'project' && (
-                      <Tooltip content={r.ongoing ? `${r.label} · since ${format(g.s, 'd MMM yyyy')}, no end date` : `${r.label} · ${format(g.s, 'd MMM yyyy')} → ${format(g.e, 'd MMM yyyy')} · ${progress.get(r.id) ?? 0}%`}>
+                      <Tooltip content={r.ongoing ? `${r.label} · since ${format(g.s, 'd MMM yyyy')}, no end date` : `${r.label} · ${format(g.s, 'd MMM yyyy')} → ${format(g.e, 'd MMM yyyy')} · ${pctOf(r)}%`}>
                         <div
                           role="button"
-                          onPointerDown={(e) => r.project && onPointerDown(e, r.project.id, 'move', true)}
+                          onPointerDown={(e) => grabSummary(e, r, 'move')}
                           className={cn('absolute top-1/2 z-10 -translate-y-1/2 cursor-grab overflow-hidden rounded-full active:cursor-grabbing', projectsOnly ? 'h-[18px]' : 'h-3', drag?.id === r.id && 'opacity-80 shadow-lg')}
                           style={{ left: g.left, width: g.width, background: r.ongoing ? `linear-gradient(to right, ${r.color}aa 0%, ${r.color}88 82%, ${r.color}33 94%, ${r.color}00 100%)` : `${r.color}40` }}
-                          aria-label={`Project bar ${r.label}`}
+                          aria-label={`${r.goal ? 'Goal' : 'Project'} bar ${r.label}`}
                           data-gantt-id={r.project?.id}
                           data-gantt-kind="project"
                         >
-                          <span className="absolute inset-y-0 left-0" style={{ width: `${progress.get(r.id) ?? 0}%`, background: r.color }} />
-                          <span onPointerDown={(e) => r.project && onPointerDown(e, r.project.id, 'start', true)} className="absolute inset-y-0 left-0 z-20 w-2 cursor-ew-resize hover:bg-white/40" aria-label={`Change ${r.label} start`} />
-                          <span onPointerDown={(e) => r.project && onPointerDown(e, r.project.id, 'resize', true)} className="absolute inset-y-0 right-0 z-20 w-2 cursor-ew-resize hover:bg-white/40" aria-label={`Change ${r.label} end`} />
+                          <span className="absolute inset-y-0 left-0" style={{ width: `${pctOf(r)}%`, background: r.color }} />
+                          <span onPointerDown={(e) => grabSummary(e, r, 'start')} className="absolute inset-y-0 left-0 z-20 w-2 cursor-ew-resize hover:bg-white/40" aria-label={`Change ${r.label} start`} />
+                          {!r.ongoing && <span onPointerDown={(e) => grabSummary(e, r, 'resize')} className="absolute inset-y-0 right-0 z-20 w-2 cursor-ew-resize hover:bg-white/40" aria-label={`Change ${r.label} end`} />}
                         </div>
                       </Tooltip>
+                    )}
+                    {!g && t && (
+                      <button
+                        type="button"
+                        onClick={() => openTask(t.id)}
+                        className="absolute top-1/2 z-10 h-[20px] -translate-y-1/2 truncate rounded-md border border-dashed px-2 text-[0.68rem] text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
+                        style={{ left: x(today) + px / 2 + 8, borderColor: r.color }}
+                        aria-label={`Set dates for ${t.title}`}
+                      >
+                        No dates yet, click to set
+                      </button>
                     )}
                     {g && t && t.milestone && (
                       <Tooltip content={`${t.title} · ${format(g.e, 'd MMM yyyy')}`}>
@@ -515,7 +582,7 @@ export function GanttChart({
         <span className="font-semibold text-foreground">Legend:</span>
         <span className="inline-flex items-center gap-1.5">
           <span className="relative inline-block h-2.5 w-6 overflow-hidden rounded-full bg-primary/30"><span className="absolute inset-y-0 left-0 w-3.5 bg-primary" /></span>
-          Project (progress)
+          Goal or project (progress)
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="inline-block h-2.5 w-6 rounded-full" style={{ background: 'linear-gradient(to right, #5b5bd6aa 0%, #5b5bd688 78%, transparent 100%)' }} />
@@ -554,7 +621,7 @@ export function GanttChart({
       </div>
 
       <p className="text-[0.7rem] text-muted-foreground">
-        Drag a bar to move it (what comes after moves too), drag either edge to change its start or end, drag the dot after a bar onto another bar to make that one come after it, click to open. {tasks.length - scheduled.length > 0 && `${pluralize(tasks.length - scheduled.length, 'unscheduled task')} hidden.`}
+        Drag a bar to move it (what comes after moves too), drag either edge to change its start or end, drag the dot after a bar onto another bar to make that one come after it, click to open. {hidden > 0 && `${pluralize(hidden, 'finished task')} without dates ${hidden === 1 ? 'is' : 'are'} not shown.`}
       </p>
     </div>
       )}

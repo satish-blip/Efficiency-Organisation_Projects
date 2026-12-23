@@ -36,7 +36,7 @@ export function DashboardPage() {
 }
 
 function ClassicHome() {
-  const { projects, tasks, timeEntries, goals, progress, projectById } = useWorkspace();
+  const { projects, tasks, timeEntries, goals, progress, homeOf } = useWorkspace();
   const owner = useSettings((s) => s.ownerName);
   const weekStartsOn = useSettings((s) => s.weekStartsOn);
   const focusTarget = useSettings((s) => s.weeklyFocusTargetHours);
@@ -111,7 +111,7 @@ function ClassicHome() {
           {upNext.length === 0 && <p className="px-5 pb-5 text-sm text-muted-foreground">Nothing open. Add a task above to get started.</p>}
           <div className="divide-y">
             {upNext.map((t) => (
-              <UpNextRow key={t.id} task={t} projectName={t.projectId ? projectById.get(t.projectId)?.name : undefined} projectColor={t.projectId ? projectById.get(t.projectId)?.color : undefined} />
+              <UpNextRow key={t.id} task={t} projectName={homeOf(t)?.label} projectColor={homeOf(t)?.color} />
             ))}
           </div>
           {upNext[0] && (
@@ -170,7 +170,7 @@ function ClassicHome() {
                 {deadlines.length === 0 && <p className="px-2 py-4 text-xs text-muted-foreground">Nothing due in the next two weeks.</p>}
                 {deadlines.map((t) => (
                   <button key={t.id} {...draggableProps({ kind: 'task', id: t.id, label: t.title })} onClick={() => openTask(t.id)} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[0.8rem] hover:bg-accent/60 cursor-pointer">
-                    <ProjectDot color={t.projectId ? projectById.get(t.projectId)?.color : undefined} />
+                    <ProjectDot color={homeOf(t)?.color} />
                     <span className={cn('min-w-0 flex-1 truncate', t.milestone && 'font-medium')}>{t.title}</span>
                     <DueLabel task={t} className="shrink-0 whitespace-nowrap text-xs" />
                   </button>

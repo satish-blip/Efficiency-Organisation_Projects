@@ -7,6 +7,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '@/db/database';
 import type { Goal, Note, Project, SavedView, Task, TimeEntry } from '@/types/models';
 import { projectProgressMap } from '@/lib/metrics';
+import { taskHome, type TaskHome } from '@/lib/taskHome';
 
 export interface Workspace {
   loaded: boolean;
@@ -17,7 +18,10 @@ export interface Workspace {
   timeEntries: TimeEntry[];
   savedViews: SavedView[];
   projectById: Map<string, Project>;
+  goalById: Map<string, Goal>;
   taskById: Map<string, Task>;
+  /** The task's project, or its goal when it sits straight in one: name and colour to show. */
+  homeOf: (t: Pick<Task, 'projectId' | 'goalId'>) => TaskHome | undefined;
   progress: Map<string, number>;
   tags: string[];
   owners: string[];
@@ -43,6 +47,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
   );
   const taskList = useMemo(() => tasks ?? [], [tasks]);
   const projectById = useMemo(() => new Map(sortedProjects.map((x) => [x.id, x])), [sortedProjects]);
+  const goalById = useMemo(() => new Map(sortedGoals.map((x) => [x.id, x])), [sortedGoals]);
+  const homeOf = useMemo(() => (t: Pick<Task, 'projectId' | 'goalId'>) => taskHome(t, projectById, goalById), [projectById, goalById]);
   const taskById = useMemo(() => new Map(taskList.map((x) => [x.id, x])), [taskList]);
   const progress = useMemo(() => projectProgressMap(sortedProjects, taskList), [sortedProjects, taskList]);
   const tags = useMemo(
@@ -64,12 +70,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
       timeEntries: timeEntries ?? [],
       savedViews: savedViews ?? [],
       projectById,
+      goalById,
+      homeOf,
       taskById,
       progress,
       tags,
       owners,
     }),
-    [projects, tasks, goals, notes, timeEntries, savedViews, sortedProjects, sortedGoals, taskList, projectById, taskById, progress, tags, owners],
+    [projects, tasks, goals, notes, timeEntries, savedViews, sortedProjects, sortedGoals, taskList, projectById, goalById, homeOf, taskById, progress, tags, owners],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

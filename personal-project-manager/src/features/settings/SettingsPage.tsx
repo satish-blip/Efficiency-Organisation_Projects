@@ -1,3 +1,4 @@
+import { pomodoroLengthChanged } from '@/store/timer';
 import { useDropTarget } from '@/lib/drag';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Bell, Cloud, Database, FolderOpen, CalendarClock, HeartPulse, Network, RefreshCw, ShieldCheck, SlidersHorizontal, Download, HardDrive, History, Laptop, Monitor, Moon, Palette, RotateCcw, Settings, Smartphone, Sparkles, Sun, Timer, Trash2, Upload, User } from 'lucide-react';
@@ -583,11 +584,11 @@ export function SettingsPage() {
 
       <Section icon={<Timer />} title="Focus & time" description="Pomodoro lengths and the weekly focus target used by the productivity score.">
         <Row label="Focus session">
-          <DurationPicker label="Focus session" hours={false} minuteStep={5} min={5} max={120} presets={[25, 45, 50, 90]} minutes={s.pomodoroWork} onChange={(m) => updateSettings({ pomodoroWork: m })} className="w-32" />
+          <DurationPicker label="Focus session" hours={false} minuteStep={5} min={5} max={120} presets={[25, 45, 50, 90]} minutes={s.pomodoroWork} onChange={(m) => { updateSettings({ pomodoroWork: m }); pomodoroLengthChanged('work', s.pomodoroWork); }} className="w-32" />
         </Row>
         <Row label="Short break / long break">
-          <DurationPicker label="Short break" hours={false} minuteStep={1} min={1} max={60} presets={[5, 10, 15]} minutes={s.pomodoroBreak} onChange={(m) => updateSettings({ pomodoroBreak: m })} className="w-28" />
-          <DurationPicker label="Long break" hours={false} minuteStep={1} min={1} max={60} presets={[15, 20, 30]} minutes={s.pomodoroLongBreak} onChange={(m) => updateSettings({ pomodoroLongBreak: m })} className="w-28" />
+          <DurationPicker label="Short break" hours={false} minuteStep={1} min={1} max={60} presets={[5, 10, 15]} minutes={s.pomodoroBreak} onChange={(m) => { updateSettings({ pomodoroBreak: m }); pomodoroLengthChanged('break', s.pomodoroBreak); }} className="w-28" />
+          <DurationPicker label="Long break" hours={false} minuteStep={1} min={1} max={60} presets={[15, 20, 30]} minutes={s.pomodoroLongBreak} onChange={(m) => { updateSettings({ pomodoroLongBreak: m }); pomodoroLengthChanged('longBreak', s.pomodoroLongBreak); }} className="w-28" />
         </Row>
         <Row label="Weekly focus target (hours)">
           <Input type="number" min={1} max={80} value={s.weeklyFocusTargetHours} onChange={(e) => updateSettings({ weeklyFocusTargetHours: Math.max(1, Number(e.target.value)) })} className="w-24" aria-label="Weekly focus target in hours" />

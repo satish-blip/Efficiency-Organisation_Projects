@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Folder, GitBranch, GitFork, RotateCcw, Target, ZoomIn, ZoomOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/checkbox';
@@ -8,7 +8,8 @@ import { useWorkspace } from '@/hooks/useData';
 import { navigate } from '@/hooks/useRoute';
 import { openTask } from '@/store/ui';
 import { resolveTaskColor, TASK_STATUS_META } from '@/lib/constants';
-import { goalProgress } from '@/lib/metrics';
+import { goalProgressMap } from '@/lib/metrics';
+import { projectsInGoals } from '@/lib/filters';
 import { cn, formatHours, shortDate } from '@/lib/utils';
 import type { Goal, Project, Task } from '@/types/models';
 
@@ -59,8 +60,7 @@ function PriorityGlyph({ priority, color }: { priority: Task['priority']; color:
  * showing every connection and optional task dependencies with hover chain highlighting.
  */
 export function TaskFlowChart({ tasks }: { tasks: Task[] }) {
-  const { projects, goals, projectById, progress } = useWorkspace();
-  const goalById = useMemo(() => new Map(goals.map((g) => [g.id, g])), [goals]);
+  const { tasks: everyTask, projects, goals, projectById, goalById, progress } = useWorkspace();
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [showDeps, setShowDeps] = useState(true);
@@ -74,12 +74,17 @@ export function TaskFlowChart({ tasks }: { tasks: Task[] }) {
     const tasksByProject = new Map<string, Task[]>();
     const directGoalTasks = new Map<string, Task[]>();
     const orphanTasks: Task[] = [];
+    const addTo = (map: Map<string, Task[]>, key: string, t: Task) => {
+      const list = map.get(key);
+      if (list) list.push(t);
+      else map.set(key, [t]);
+    };
 
     for (const t of tasks) {
       if (t.projectId && projectById.has(t.projectId)) {
-        tasksByProject.set(t.projectId, [...(tasksByProject.get(t.projectId) ?? []), t]);
+        addTo(tasksByProject, t.projectId, t);
       } else if (t.goalId && goalById.has(t.goalId)) {
-        directGoalTasks.set(t.goalId, [...(directGoalTasks.get(t.goalId) ?? []), t]);
+        addTo(directGoalTasks, t.goalId, t);
       } else {
         orphanTasks.push(t);
       }
@@ -87,9 +92,11 @@ export function TaskFlowChart({ tasks }: { tasks: Task[] }) {
 
     const activeProjectIds = new Set(tasksByProject.keys());
     const usedProjectIds = new Set<string>();
-    const activeGoals = goals.filter(
-      (g) => directGoalTasks.has(g.id) || g.projectIds.some((pid) => activeProjectIds.has(pid)),
-    );
+    // Sub-projects count as part of the goal their parent serves, as everywhere else.
+    const inGoal = new Map(goals.map((g) => [g.id, [...projectsInGoals(new Set([g.id]), goals, projects)]]));
+    const activeGoals = goals.filter((g) => directGoalTasks.has(g.id) || inGoal.get(g.id)!.some((pid) => activeProjectIds.has(pid)));
+    // A goal's progress is about all its tasks, not only the ones the filters let through.
+    const goalPct = goalProgressMap(goals, projects, progress, everyTask);
 
     let cursorY = 32;
 
@@ -117,7 +124,7 @@ export function TaskFlowChart({ tasks }: { tasks: Task[] }) {
     for (const g of activeGoals) {
       const gId = `goal:${g.id}`;
       const gStartY = cursorY;
-      const linkedProjects = g.projectIds
+      const linkedProjects = inGoal.get(g.id)!
         .map((pid) => projectById.get(pid))
         .filter((p): p is Project => !!p && activeProjectIds.has(p.id) && !usedProjectIds.has(p.id));
       const direct = directGoalTasks.get(g.id) ?? [];
@@ -159,7 +166,7 @@ export function TaskFlowChart({ tasks }: { tasks: Task[] }) {
 
       const gEndY = Math.max(gStartY + CARD_H.goal, cursorY - GAP_Y);
       const gy = gStartY + (gEndY - gStartY - CARD_H.goal) / 2;
-      const pct = goalProgress(g, projects, progress, tasks);
+      const pct = goalPct.get(g.id) ?? 0;
       outNodes.push({
         id: gId,
         kind: 'goal',
@@ -267,7 +274,26 @@ export function TaskFlowChart({ tasks }: { tasks: Task[] }) {
       canvasH: Math.max(420, cursorY + 40),
       neighbors: adj,
     };
-  }, [tasks, projects, goals, projectById, goalById, progress, showDeps]);
+  }, [tasks, everyTask, projects, goals, projectById, goalById, progress, showDeps]);
+
+  // Only the part on the screen is drawn, so a chart of 20,000 tasks opens as fast as a small one.
+  const [boxEl, setBoxEl] = useState<HTMLDivElement | null>(null);
+  const [seen, setSeen] = useState({ top: 0, height: 0 });
+  useEffect(() => {
+    if (!boxEl) return;
+    const read = () => setSeen({ top: boxEl.scrollTop, height: boxEl.clientHeight });
+    read();
+    const ro = new ResizeObserver(read);
+    ro.observe(boxEl);
+    boxEl.addEventListener('scroll', read, { passive: true });
+    return () => {
+      ro.disconnect();
+      boxEl.removeEventListener('scroll', read);
+    };
+  }, [boxEl]);
+  const viewTop = (seen.top - pan.y) / zoom - 300;
+  const viewBottom = viewTop + seen.height / zoom + 600;
+  const inView = (top: number, bottom: number) => bottom >= viewTop && top <= viewBottom;
 
   const nodeMap = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
 
@@ -275,8 +301,7 @@ export function TaskFlowChart({ tasks }: { tasks: Task[] }) {
     if (!hovered) return null;
     const set = new Set<string>([hovered]);
     const queue = [hovered];
-    while (queue.length) {
-      const cur = queue.shift()!;
+    for (const cur of queue) {
       for (const next of neighbors.get(cur) ?? []) {
         if (!set.has(next)) {
           set.add(next);
@@ -328,6 +353,7 @@ export function TaskFlowChart({ tasks }: { tasks: Task[] }) {
           </div>
 
           <div
+            ref={setBoxEl}
             className={cn(
               'relative overflow-auto rounded-xl border bg-card shadow-[var(--shadow-soft)] select-none cursor-grab active:cursor-grabbing',
               fullscreen ? 'min-h-0 flex-1' : 'h-[calc(100vh-260px)] min-h-[420px]',
@@ -373,7 +399,7 @@ export function TaskFlowChart({ tasks }: { tasks: Task[] }) {
                 {edges.map((e) => {
                   const a = nodeMap.get(e.from);
                   const b = nodeMap.get(e.to);
-                  if (!a || !b) return null;
+                  if (!a || !b || !inView(Math.min(a.y, b.y), Math.max(a.y + a.h, b.y + b.h))) return null;
                   const active = !highlighted || (highlighted.has(e.from) && highlighted.has(e.to));
                   if (e.dashed) {
                     const x1 = a.x + a.w;
@@ -414,6 +440,7 @@ export function TaskFlowChart({ tasks }: { tasks: Task[] }) {
 
               {/* Nodes */}
               {nodes.map((n) => {
+                if (!inView(n.y, n.y + n.h)) return null;
                 const dim = !!highlighted && !highlighted.has(n.id);
                 return (
                   <button

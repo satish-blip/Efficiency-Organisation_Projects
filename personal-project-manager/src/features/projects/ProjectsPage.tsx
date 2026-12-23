@@ -1,10 +1,11 @@
+import { RenameInput } from '@/components/common/RenameInput';
 import type { ReactNode } from 'react';
 import { AddRow, AddTile } from '@/components/common/AddHere';
 import { draggableProps, useDragging, useDropTarget } from '@/lib/drag';
 import { pickHandoverFile } from '@/components/forms/HandoverImportDialog';
 import { openMerge } from '@/components/forms/MergeDialog';
 import { linkNoteToProject, moveTaskToProject } from '@/lib/dropActions';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowDownUp, CalendarDays, CircleDot, FileInput, Flag, FolderKanban, LayoutGrid, Layers, List, Merge, Pencil, Plus, Search, Workflow } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -82,32 +83,16 @@ function ProjectDrop({ project, row, onClick, children }: { project: Project; ro
 
 function InlineProjectName({ project, className }: { project: Project; className?: string }) {
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(project.name);
-  useEffect(() => setDraft(project.name), [project.name]);
-  const commit = () => {
-    setEditing(false);
-    const trimmed = draft.trim();
-    if (trimmed && trimmed !== project.name) void updateProject(project.id, { name: trimmed });
-    else setDraft(project.name);
-  };
   if (editing) {
     return (
-      <input
-        autoFocus
-        value={draft}
-        onClick={(e) => e.stopPropagation()}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={commit}
-        onKeyDown={(e) => {
-          e.stopPropagation();
-          if (e.key === 'Enter') commit();
-          if (e.key === 'Escape') {
-            setDraft(project.name);
-            setEditing(false);
-          }
+      <RenameInput
+        value={project.name}
+        label="Rename project"
+        className="w-full px-1 text-[0.9rem] font-semibold"
+        onDone={(name) => {
+          setEditing(false);
+          if (name) void updateProject(project.id, { name });
         }}
-        className="w-full rounded bg-background px-1 text-[0.9rem] font-semibold outline-none ring-1 ring-primary"
-        aria-label="Rename project"
       />
     );
   }

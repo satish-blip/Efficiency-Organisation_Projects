@@ -11,6 +11,7 @@ import { openGoal } from '@/store/ui';
 import { categoryColor, PROJECT_COLORS, PROJECT_STATUS_META } from '@/lib/constants';
 import { cn } from '@/lib/utils';
 import { PROJECT_CATEGORIES, PROJECT_STATUSES, type Goal, type Project, type ProjectCategory, type ProjectStatus } from '@/types/models';
+import { DraftInput } from '@/components/common/DraftFields';
 
 /**
  * Quick edit for a goal card: change the goal's title, target date and category, and update each
@@ -48,7 +49,7 @@ export function GoalQuickEdit({ goal, linked, progress }: { goal: Goal; linked: 
               onChange={(v) => save(v === 'ongoing' ? { ongoing: true, targetDate: null } : { ongoing: false })}
               options={[{ value: 'date', label: 'Ends on a date' }, { value: 'ongoing', label: 'Ongoing' }]}
             />
-            {!goal.ongoing && <Input type="date" className="w-[9.5rem]" value={goal.targetDate ?? ''} onChange={(e) => save({ targetDate: e.target.value || null })} aria-label="Target date" />}
+            {!goal.ongoing && <DraftInput key={goal.id} type="date" className="w-[9.5rem]" value={goal.targetDate ?? ''} onCommit={(v) => save({ targetDate: v || null })} aria-label="Target date" />}
           </div>
           {goal.ongoing && <p className="text-[0.7rem] text-muted-foreground">No end date, like a lifelong reading goal.</p>}
         </div>

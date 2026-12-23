@@ -1,4 +1,4 @@
-# Sundial — Design System & Visual Style Guide (`v2.6.0`)
+# Sundial — Design System & Visual Style Guide (`v2.7.0`)
 
 > **Authoritative visual & interaction specification.** Consult this document before every UI, CSS, layout, or component change in `personal-project-manager/`. Together with [`ARCHITECTURE_AND_PRODUCT_SPEC.md`](ARCHITECTURE_AND_PRODUCT_SPEC.md) and [`ENGINEERING_RULES_AND_CHECKLIST.md`](ENGINEERING_RULES_AND_CHECKLIST.md), it defines every design choice needed to reproduce or extend Sundial cleanly.
 
@@ -259,3 +259,13 @@ Any layout works with any design theme. Minimalistic Mode always forces `classic
 - The button is always called **Hand over** (`FileOutput` icon; icon only on goal cards, with a tooltip). One filled button, **Excel file**, because that is the file to import; **Text file** and **Copy text** stay quiet.
 - Counts come first, in one sentence. A note that starts unticked says why beside its title.
 - The import dialog always says what is added, what is already here, and that nothing else changes. A toast with **Undo** follows.
+
+### 5.17 Lessons From the 2.7.0 Stress Test
+- **Typing in a live form:** a field that saves while it is typed in keeps its own draft (`DraftInput`, `DraftTextarea`), or the cursor jumps to the end. Half-typed dates and fractions are not saved. In-place renames use `RenameInput`: Enter or leaving saves, Escape cancels.
+- **Top menu:** pages that do not fit go under **More**. Nothing may be cut off or unreachable at any width.
+- **Names from people are long:** in a row, give the name `min-w-0 truncate` and a `title`; give a pill `max-w-full`. Dialog footers wrap.
+- **Native selects:** the arrow is set inline in `NativeSelect`, so a caller's background class cannot move it onto the text.
+- **Routines behind a day:** routine blocks are a background. They never take width from tasks, and never catch a click or a drag. Morning, Afternoon and Evening labels show only without a routine.
+- **Orbit dial, quadrant style:** goal names use `placeSectorNames`; a name with no free spot is left out.
+- **Phone menu:** Escape, the shade and opening any page all close it.
+- **Shortcuts in text:** use `shortcutText('Z')`, which reads ⌘Z on a Mac and Ctrl+Z elsewhere.

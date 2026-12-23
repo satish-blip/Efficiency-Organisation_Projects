@@ -12,27 +12,27 @@ import { DueLabel, PriorityBadge, ProjectDot } from '@/components/common/badges'
 import { useWorkspace } from '@/hooks/useData';
 import { useNow } from '@/hooks/useNow';
 import { navigate } from '@/hooks/useRoute';
-import { updateTask } from '@/db/repository';
+import { undoChange, updateTask } from '@/db/repository';
 import { focusBuckets, sortTasks } from '@/lib/filters';
-import { pausePomodoro, pomodoroRemaining, pomodoroStore, resetPomodoro, startPomodoro, startTracking, usePomodoro, type PomodoroPhase } from '@/store/timer';
+import { pausePomodoro, pomodoroRemaining, pomodoroStore, resetPomodoro, sessionsToday, startPomodoro, startTracking, usePomodoro, type PomodoroPhase } from '@/store/timer';
 import { useSettings } from '@/store/settings';
 import { openTask } from '@/store/ui';
-import { cn, formatDuration } from '@/lib/utils';
+import { cn, formatDuration, pluralize } from '@/lib/utils';
 import type { Task } from '@/types/models';
 import { toast } from '@/store/toast';
 
 const PHASE_LABEL: Record<PomodoroPhase, string> = { work: 'Focus', break: 'Short break', longBreak: 'Long break' };
 
 function FocusTask({ task, onFocus }: { task: Task; onFocus?: () => void }) {
-  const { projectById } = useWorkspace();
-  const p = task.projectId ? projectById.get(task.projectId) : undefined;
+  const { homeOf } = useWorkspace();
+  const home = homeOf(task);
   return (
     <motion.div layout initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: 30 }}>
     <div {...draggableProps({ kind: 'task', id: task.id, label: task.title })} className="group flex cursor-grab items-start gap-3 active:cursor-grabbing rounded-lg border bg-card/70 p-3 transition-colors hover:bg-card">
       <button
-        onClick={() => {
-          void updateTask(task.id, { status: 'done' });
-          toast('Nice. Task completed', { description: task.title, tone: 'success', action: { label: 'Undo', onClick: () => void updateTask(task.id, { status: task.status }) } });
+        onClick={async () => {
+          const entry = await updateTask(task.id, { status: 'done' });
+          toast('Nice. Task completed', { description: task.title, tone: 'success', action: undoChange(entry) });
         }}
         className="mt-0.5 flex size-[18px] shrink-0 items-center justify-center rounded-full border-2 border-muted-foreground/40 text-transparent transition-colors hover:border-emerald-500 hover:text-emerald-500 cursor-pointer"
         aria-label={`Complete ${task.title}`}
@@ -42,9 +42,9 @@ function FocusTask({ task, onFocus }: { task: Task; onFocus?: () => void }) {
       <button onClick={() => openTask(task.id)} className="min-w-0 flex-1 text-left cursor-pointer">
         <p className="text-[0.85rem] font-medium leading-snug">{task.title}</p>
         <div className="mt-1 flex flex-wrap items-center gap-2 text-[0.7rem] text-muted-foreground">
-          {p && (
+          {home && (
             <span className="inline-flex items-center gap-1">
-              <ProjectDot color={p.color} /> {p.name}
+              <ProjectDot color={home.color} /> {home.label}
             </span>
           )}
           <DueLabel task={task} />
@@ -70,9 +70,9 @@ function FocusTask({ task, onFocus }: { task: Task; onFocus?: () => void }) {
 
 /** The one task in focus: big, with Done, Start and "Pick another task". */
 function NowCard({ task, onPick, onDone }: { task: Task | undefined; onPick: (id: string | null) => void; onDone: (t: Task) => void }) {
-  const { projectById } = useWorkspace();
+  const { homeOf } = useWorkspace();
   const [picking, setPicking] = useState(false);
-  const p = task?.projectId ? projectById.get(task.projectId) : undefined;
+  const home = task && homeOf(task);
   return (
     <section className="glass rounded-2xl border p-5 shadow-[var(--shadow-float)] sm:p-6">
       <p className="text-[0.7rem] font-semibold uppercase tracking-[0.16em] text-primary">Now</p>
@@ -82,9 +82,9 @@ function NowCard({ task, onPick, onDone }: { task: Task | undefined; onPick: (id
             {task.title}
           </button>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            {p && (
+            {home && (
               <span className="inline-flex items-center gap-1">
-                <ProjectDot color={p.color} /> {p.name}
+                <ProjectDot color={home.color} /> {home.label}
               </span>
             )}
             <DueLabel task={task} />
@@ -162,6 +162,7 @@ export function FocusPage() {
   const sort = (list: Task[]) => sortTasks(list, { key: 'priority', direction: 'desc' }, projects);
   const queue = [...sort(b.today), ...b.next];
   const [showOverdue, setShowOverdue] = useState(false);
+  const finished = sessionsToday(pomo);
   const remaining = pomodoroRemaining(pomo, now);
   const total = (pomo.phase === 'work' ? settings.pomodoroWork : pomo.phase === 'break' ? settings.pomodoroBreak : settings.pomodoroLongBreak) * 60_000;
   const pct = Math.round(((total - remaining) / total) * 100);
@@ -169,11 +170,11 @@ export function FocusPage() {
   const nowTask = focusTask && focusTask.status !== 'done' ? focusTask : queue[0];
   const upNext = queue.filter((t) => t.id !== nowTask?.id).slice(0, 4);
   const overdue = sort(b.overdue).filter((t) => t.id !== nowTask?.id);
-  const complete = (t: Task) => {
-    void updateTask(t.id, { status: 'done' });
+  const complete = async (t: Task) => {
+    const entry = await updateTask(t.id, { status: 'done' });
     const following = upNext[0] ?? null;
     pomodoroStore.set({ taskId: following?.id ?? null });
-    toast('Nice. Task completed', { description: t.title, tone: 'success', action: { label: 'Undo', onClick: () => { void updateTask(t.id, { status: t.status }); pomodoroStore.set({ taskId: t.id }); } } });
+    toast('Nice. Task completed', { description: t.title, tone: 'success', action: { label: 'Undo', onClick: () => { undoChange(entry).onClick(); pomodoroStore.set({ taskId: t.id }); } } });
   };
 
   useEffect(() => {
@@ -244,10 +245,10 @@ export function FocusPage() {
           {nowTask && <p className="mt-4 max-w-full truncate text-xs text-muted-foreground">Sessions are logged to “{nowTask.title}”.</p>}
           <div className="mt-4 flex gap-1.5" aria-label="Completed sessions">
             {Array.from({ length: 4 }, (_, i) => (
-              <span key={i} className={cn('size-2 rounded-full', i < pomo.completedWork % 4 || (pomo.completedWork > 0 && pomo.completedWork % 4 === 0 && pomo.phase === 'longBreak') ? 'bg-primary' : 'bg-muted-foreground/25')} />
+              <span key={i} className={cn('size-2 rounded-full', i < finished % 4 || (finished > 0 && finished % 4 === 0 && pomo.phase === 'longBreak') ? 'bg-primary' : 'bg-muted-foreground/25')} />
             ))}
           </div>
-          <p className="mt-2 text-[0.7rem] text-muted-foreground">{pomo.completedWork} sessions today · Space to start/pause</p>
+          <p className="mt-2 text-[0.7rem] text-muted-foreground">{pluralize(finished, 'session')} today · Space to start/pause</p>
         </div>
 
         {/* On phones the task comes first, the timer under it. */}

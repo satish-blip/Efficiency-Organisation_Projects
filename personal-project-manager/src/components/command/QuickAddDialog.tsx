@@ -31,8 +31,7 @@ export function QuickAddDialog() {
   const open = useUI((s) => s.quickAddOpen);
   const defaults = useUI((s) => s.quickAddDefaults);
   const route = useRoute();
-  const { projects, projectById, tasks, goals } = useWorkspace();
-  const goalById = useMemo(() => new Map(goals.map((g) => [g.id, g])), [goals]);
+  const { projects, projectById, goalById, tasks, goals } = useWorkspace();
   const [text, setText] = useState('');
   const [description, setDescription] = useState('');
   const [picks, setPicks] = useState<QuickPicks>({});

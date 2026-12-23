@@ -3,11 +3,12 @@
  * Built in single passes over the data, with every list capped so it always fits one page.
  */
 import { addDays, format } from 'date-fns';
-import { inInterval, periodInterval, type Period } from './metrics';
+import { entryHomes, inInterval, periodInterval, type Period } from './metrics';
 import { computePortfolioHealth, type RagStatus } from './portfolioHealth';
 import { accountableId, doneDay, loadTone, responsibleId } from './team';
+import { taskHome } from './taskHome';
 import { parseDate, pluralize, shortDate, toISODate } from './utils';
-import type { ID, Project, Task, TimeEntry } from '@/types/models';
+import type { Goal, ID, Project, Task, TimeEntry } from '@/types/models';
 import type { Person } from '@/types/team';
 
 export const RAG_LABEL: Record<RagStatus, string> = { green: 'On track', amber: 'At risk', red: 'Off track' };
@@ -41,6 +42,8 @@ export interface ExecutiveBrief {
 
 export interface BriefInput {
   projects: Project[];
+  /** Tasks can sit straight in a goal; without this they would be missed. */
+  goals?: Goal[];
   tasks: Task[];
   timeEntries: TimeEntry[];
   progress: Map<ID, number>;
@@ -66,9 +69,11 @@ export function buildExecutiveBrief(input: BriefInput): ExecutiveBrief {
 
   const projects = input.includePersonal ? input.projects : input.projects.filter((p) => p.category !== 'Personal');
   const byId = new Map(projects.map((p) => [p.id, p]));
-  // Work without a project is personal by nature here: it is only counted when personal work is.
-  const tasks = input.tasks.filter((t) => (t.projectId ? byId.has(t.projectId) : input.includePersonal));
-  const nameOf = (t: Task) => (t.projectId ? (byId.get(t.projectId)?.name ?? null) : null);
+  const goals = input.goals ?? [];
+  const goalById = new Map((input.includePersonal ? goals : goals.filter((g) => g.category !== 'Personal')).map((g) => [g.id, g]));
+  // Work in no project and no goal is personal by nature here: it is only counted when personal work is.
+  const tasks = input.tasks.filter((t) => (t.projectId ? byId.has(t.projectId) : input.includePersonal || !!(t.goalId && goalById.has(t.goalId))));
+  const nameOf = (t: Task) => taskHome(t, byId, goalById)?.label ?? null;
 
   const health = computePortfolioHealth(projects, tasks, input.timeEntries, input.progress, now, meId);
   const counts: Record<RagStatus, number> = { green: 0, amber: 0, red: 0 };
@@ -139,8 +144,9 @@ export function buildExecutiveBrief(input: BriefInput): ExecutiveBrief {
       )
     : null;
 
+  const entryHome = entryHomes(projects, [...goalById.values()], input.tasks);
   let minutes = 0;
-  for (const e of input.timeEntries) if (inInterval(e.start, iv) && (e.projectId ? byId.has(e.projectId) : input.includePersonal)) minutes += e.minutes;
+  for (const e of input.timeEntries) if (inInterval(e.start, iv) && (e.projectId ? byId.has(e.projectId) : input.includePersonal || !!entryHome(e))) minutes += e.minutes;
 
   return {
     title: { week: 'Weekly', month: 'Monthly', quarter: 'Quarterly' }[input.period as 'week' | 'month' | 'quarter'] + ' executive brief',

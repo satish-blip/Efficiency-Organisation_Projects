@@ -42,7 +42,7 @@ import { Segmented } from '@/components/ui/tabs';
 import { useWorkspace } from '@/hooks/useData';
 import { navigate } from '@/hooks/useRoute';
 import { usePersistentState } from '@/hooks/usePersistentState';
-import { updateTask } from '@/db/repository';
+import { bulkUpdateTasks, undoChange, updateTask } from '@/db/repository';
 import { isOverdue } from '@/lib/metrics';
 import { PRIORITY_RANK } from '@/lib/priority';
 import { cn, formatHours, parseDate, pluralize, toISODate } from '@/lib/utils';
@@ -51,7 +51,7 @@ import { PinnedWisdom } from '@/components/common/PinnedWisdom';
 import { useExternalDay } from '@/hooks/useExternalCalendars';
 import { busyRanges, type ExternalDayEvent } from '@/lib/externalCalendars';
 import { draggableProps, droppedItem, endDrag, getDragging, TASK_MIME, useDropTarget } from '@/lib/drag';
-import { atOf, clampStart, clock, END_HOUR, findFreeSlot, lengthOf, MIN_MINUTES, minutesOf, snap, SNAP, START_HOUR } from '@/lib/dayPlan';
+import { atOf, clampStart, clock, END_HOUR, findFreeSlot, lengthOf, MIN_MINUTES, slotOf, snap, SNAP, START_HOUR } from '@/lib/dayPlan';
 import { openQuickAdd, openTask, useUI } from '@/store/ui';
 import { pomodoroStore, startPomodoro } from '@/store/timer';
 import { toast } from '@/store/toast';
@@ -61,7 +61,7 @@ import { WellnessStrip } from '@/features/wellness/WellnessStrip';
 import { activeRoutineOf, toggleRoutineCheckin, updateSettings, useSettings } from '@/store/settings';
 import { useTeam } from '@/hooks/useTeam';
 import { responsibleId } from '@/lib/team';
-import { BASIS_META, fmtMin, getRoutineById, resolveRoutineDay, ROUTINE_CATEGORIES } from '@/lib/routines';
+import { BASIS_META, fmtMin, getRoutineById, hasRoutineBlock, resolveRoutineDay, ROUTINE_CATEGORIES } from '@/lib/routines';
 import { RoutineCategoryPill } from '@/features/routines/RoutinesPage';
 import type { ProjectCategory, Task } from '@/types/models';
 
@@ -117,7 +117,7 @@ function layout<T extends Slot>(items: T[]): Placed<T>[] {
  * dragged onto the day, or placed in the next free slot with one click.
  */
 export function MyDayPage() {
-  const { tasks, projectById } = useWorkspace();
+  const { tasks, projectById, homeOf } = useWorkspace();
   const teamMode = useSettings((s) => s.teamMode);
   const routinesOn = useSettings((s) => s.routines);
   const activeRoutine = useSettings(activeRoutineOf);
@@ -152,25 +152,30 @@ export function MyDayPage() {
     [resolvedRoutine],
   );
   const dayChecked = useMemo(() => new Set(routineCheckins[day] ?? []), [routineCheckins, day]);
-  const toggleRoutineCheck = (blockId: string) => toggleRoutineCheckin(day, blockId);
+  
 
   // Meetings from imported calendars: read-only, beside the tasks.
   const external = useExternalDay(day);
   const timedEvents = useMemo(() => external.filter((e) => !e.allDay), [external]);
   const allDayEvents = useMemo(() => external.filter((e) => e.allDay), [external]);
 
+  const scheduled = useMemo(() => tasks.filter((t) => t.scheduledAt?.startsWith(day)), [tasks, day]);
   const gridStartHour = useMemo(() => {
     let minH = START_HOUR;
-    for (const b of wakingRoutineBlocks) minH = Math.min(minH, Math.max(4, Math.floor(b.startMin / 60)));
+    for (const b of wakingRoutineBlocks) minH = Math.min(minH, Math.floor(b.startMin / 60));
+    for (const t of scheduled) minH = Math.min(minH, Math.floor(slotOf(t).start / 60));
     for (const e of timedEvents) minH = Math.min(minH, Math.floor(e.from / 60));
     return minH;
-  }, [wakingRoutineBlocks, timedEvents]);
+  }, [wakingRoutineBlocks, timedEvents, scheduled]);
   const gridEndHour = useMemo(() => {
     let maxH = END_HOUR;
     for (const b of wakingRoutineBlocks) maxH = Math.max(maxH, Math.ceil(b.endMin / 60));
+    for (const t of scheduled) maxH = Math.max(maxH, Math.ceil((slotOf(t).start + slotOf(t).length) / 60));
     for (const e of timedEvents) maxH = Math.max(maxH, Math.ceil(e.to / 60));
     return Math.min(24, maxH);
-  }, [wakingRoutineBlocks, timedEvents]);
+  }, [wakingRoutineBlocks, timedEvents, scheduled]);
+  /** Keep a dragged block on the grid as it is now, which can be longer than the usual day. */
+  const onGrid = (m: number, len: number) => clampStart(m, len, gridStartHour * 60, gridEndHour * 60);
 
   const dynamicBands = useMemo(
     () => [
@@ -193,10 +198,9 @@ export function MyDayPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [day, gridStartHour]);
 
-  const scheduled = useMemo(() => tasks.filter((t) => t.scheduledAt?.startsWith(day)), [tasks, day]);
   const { placed, placedEvents } = useMemo(() => {
     const items: (Slot & ({ task: Task; event?: undefined } | { task?: undefined; event: ExternalDayEvent }))[] = [
-      ...scheduled.map((t) => ({ task: t, start: clampStart(minutesOf(t.scheduledAt!), lengthOf(t)), length: lengthOf(t) })),
+      ...scheduled.map((t) => ({ task: t, ...slotOf(t) })),
       ...timedEvents.map((e) => ({ event: e, start: Math.min(e.from, 1440 - SNAP), length: Math.max(SNAP, e.to - e.from) })),
     ];
     const laid = layout(items);
@@ -213,10 +217,8 @@ export function MyDayPage() {
     [teamMode, team.meetings, day],
   );
   const rollOverAll = async () => {
-    for (const t of rolloverTasks) {
-      await updateTask(t.id, { scheduledAt: null, dueDate: t.dueDate && t.dueDate < day ? day : t.dueDate });
-    }
-    toast(`Rolled over ${rolloverTasks.length} unfinished ${rolloverTasks.length === 1 ? 'task' : 'tasks'} to today`, { tone: 'success' });
+    const entry = await bulkUpdateTasks(rolloverTasks.map((t) => t.id), (t) => ({ scheduledAt: null, dueDate: t.dueDate && t.dueDate < day ? day : t.dueDate }), 'roll over unfinished tasks');
+    toast(`Rolled over ${rolloverTasks.length} unfinished ${rolloverTasks.length === 1 ? 'task' : 'tasks'} to today`, { tone: 'success', action: undoChange(entry) });
   };
 
   const tray = useMemo(() => {
@@ -273,16 +275,15 @@ export function MyDayPage() {
   const doneCount = scheduled.filter((t) => t.status === 'done').length;
 
   const schedule = async (task: Task, minutes: number | null, announce = true, length?: number) => {
-    const previous = { scheduledAt: task.scheduledAt ?? null, scheduledMinutes: task.scheduledMinutes ?? null };
-    const start = minutes === null ? 0 : clampStart(snap(minutes), length ?? lengthOf(task));
-    await updateTask(task.id, {
+    const start = minutes === null ? 0 : onGrid(snap(minutes), length ?? lengthOf(task));
+    const entry = await updateTask(task.id, {
       scheduledAt: minutes === null ? null : atOf(day, start),
       ...(length ? { scheduledMinutes: length } : {}),
     });
     if (announce)
       toast(minutes === null ? 'Taken off the day' : `Planned for ${clock(start)}`, {
         description: task.title,
-        action: { label: 'Undo', onClick: () => void updateTask(task.id, previous) },
+        action: undoChange(entry),
       });
   };
 
@@ -320,7 +321,8 @@ export function MyDayPage() {
     if (d.mode === 'move' && d.overTray) return void schedule(p.task, null);
     if (d.delta === 0) return openTask(d.id);
     if (d.mode === 'move') return void schedule(p.task, p.start + d.delta, false);
-    const minutes = Math.max(SNAP, p.length + d.delta);
+    // The end stops at midnight: a day's grid has nowhere to show the rest.
+    const minutes = Math.min(24 * 60 - p.start, Math.max(SNAP, p.length + d.delta));
     await updateTask(d.id, { scheduledMinutes: minutes });
   };
 
@@ -331,7 +333,7 @@ export function MyDayPage() {
     if (!isTask) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = 'move';
-    setHover(clampStart(snap(minutesAtY(e.clientY)), MIN_MINUTES));
+    setHover(onGrid(snap(minutesAtY(e.clientY)), MIN_MINUTES));
   };
   const onDrop = (e: React.DragEvent) => {
     e.preventDefault();
@@ -348,7 +350,7 @@ export function MyDayPage() {
   const height = (gridEndHour - gridStartHour) * HOUR_PX;
 
   return (
-    <div onPointerMove={onPointerMove} onPointerUp={() => void onPointerUp()} {...fileDrop.props} className={cn('rounded-lg', fileDrop.over && 'ring-2 ring-primary/50 ring-offset-4 ring-offset-background')}>
+    <div onPointerMove={onPointerMove} onPointerUp={() => void onPointerUp()} onPointerCancel={() => setDrag(null)} {...fileDrop.props} className={cn('rounded-lg', fileDrop.over && 'ring-2 ring-primary/50 ring-offset-4 ring-offset-background')}>
       <PageHeader
         icon={<Sun />}
         title={today ? 'Today' : format(date, 'EEEE')}
@@ -531,8 +533,8 @@ export function MyDayPage() {
           <div className="flex-1 space-y-1.5 overflow-y-auto p-2" data-tray="true">
             {tray.length === 0 && <p className="p-4 text-center text-xs text-muted-foreground">{trayTab === 'day' ? 'Nothing waiting. Switch to All open to pull in more.' : 'No matching tasks.'}</p>}
             {tray.map((t, idx) => {
-              const p = t.projectId ? projectById.get(t.projectId) : undefined;
-              const Icon = p ? CATEGORY_ICON[p.category] : CircleDot;
+              const home = homeOf(t);
+              const Icon = home ? CATEGORY_ICON[home.category] : CircleDot;
               return (
                 <div
                   key={t.id}
@@ -566,7 +568,7 @@ export function MyDayPage() {
                   )}
                 >
                   <GripVertical className="size-3.5 shrink-0 text-muted-foreground/50" />
-                  <span className="flex size-7 shrink-0 items-center justify-center rounded-md" style={{ background: `${p?.color ?? '#8b8d98'}1f`, color: p?.color ?? '#8b8d98' }}>
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-md" style={{ background: `${t.color || home?.color || '#8b8d98'}1f`, color: t.color || home?.color || '#8b8d98' }}>
                     <Icon className="size-3.5" />
                   </span>
                   <button onClick={() => openTask(t.id)} className="min-w-0 flex-1 text-left cursor-pointer" title={t.title}>
@@ -640,14 +642,15 @@ export function MyDayPage() {
                 onDrop={onDrop}
                 onDoubleClick={(e) => {
                   if (e.target !== e.currentTarget && !(e.target as HTMLElement).dataset.slot) return;
-                  openQuickAdd({ dueDate: day, scheduledAt: atOf(day, clampStart(snap(minutesAtY(e.clientY)), MIN_MINUTES)) });
+                  openQuickAdd({ dueDate: day, scheduledAt: atOf(day, onGrid(snap(minutesAtY(e.clientY)), MIN_MINUTES)) });
                 }}
               >
                 {dynamicBands.map((b) => (
                   <div key={b.label} data-slot="true" className={cn('absolute inset-x-0', !minimal && b.tint)} style={{ top: (b.from - gridStartHour) * HOUR_PX, height: (b.to - b.from) * HOUR_PX }}>
-                    <span className="pointer-events-none sticky top-1 ml-2 inline-flex items-center gap-1 rounded-full bg-background/80 px-2 py-0.5 text-[0.65rem] font-medium text-muted-foreground backdrop-blur">
+                    {/* With a routine on the grid its own blocks say what part of the day it is; both labels would sit on each other. */}
+                    {!wakingRoutineBlocks.length && <span className="pointer-events-none sticky top-1 ml-2 inline-flex items-center gap-1 rounded-full bg-background/80 px-2 py-0.5 text-[0.65rem] font-medium text-muted-foreground backdrop-blur">
                       <b.icon className="size-3" /> {b.label}
-                    </span>
+                    </span>}
                   </div>
                 ))}
                 {Array.from({ length: (gridEndHour - gridStartHour) * 2 }, (_, i) => (
@@ -659,7 +662,7 @@ export function MyDayPage() {
                   const cat = ROUTINE_CATEGORIES[b.category];
                   const topPx = (b.startMin - gridStartHour * 60) * PX_PER_MIN;
                   const hPx = Math.max(22, (b.endMin - b.startMin) * PX_PER_MIN - 2);
-                  const checked = dayChecked.has(b.id);
+                  const checked = hasRoutineBlock(dayChecked, b);
                   const canCheck = !(routineTemplate?.noReflectScoring && b.category === 'reflect');
                   const compactBand = b.endMin - b.startMin < 40;
                   return (
@@ -711,7 +714,7 @@ export function MyDayPage() {
                           {canCheck && (
                             <button
                               type="button"
-                              onClick={() => toggleRoutineCheck(b.id)}
+                              onClick={() => toggleRoutineCheckin(day, b)}
                               className={cn(
                                 'rounded p-0.5 cursor-pointer',
                                 checked ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground hover:bg-background/90 hover:text-foreground',
@@ -777,11 +780,11 @@ export function MyDayPage() {
                 })}
 
                 {placed.map(({ task: t, start, length, lane, lanes }) => {
-                  const p = t.projectId ? projectById.get(t.projectId) : undefined;
-                  const color = p?.color ?? 'var(--primary)';
-                  const Icon = p ? CATEGORY_ICON[p.category] : CircleDot;
+                  const home = homeOf(t);
+                  const color = t.color || home?.color || 'var(--primary)';
+                  const Icon = home ? CATEGORY_ICON[home.category] : CircleDot;
                   const dragging = drag?.id === t.id;
-                  const s = dragging && drag.mode === 'move' ? clampStart(start + drag.delta, length) : start;
+                  const s = dragging && drag.mode === 'move' ? onGrid(start + drag.delta, length) : start;
                   const len = dragging && drag.mode === 'resize' ? Math.max(SNAP, length + drag.delta) : length;
                   const done = t.status === 'done';
                   const compact = len < 45;
@@ -807,7 +810,7 @@ export function MyDayPage() {
                     >
                       <span className="absolute inset-y-0 left-0 w-1" style={{ background: color }} />
                       <div className={cn('flex h-full gap-2 pl-3 pr-1.5', compact ? 'items-center py-0.5' : 'items-start py-1.5')}>
-                        <span className={cn('flex shrink-0 items-center justify-center rounded-md', compact ? 'size-5' : 'size-7')} style={{ background: `${p?.color ?? '#6e56cf'}1f`, color }}>
+                        <span className={cn('flex shrink-0 items-center justify-center rounded-md', compact ? 'size-5' : 'size-7')} style={{ background: `${t.color || home?.color || '#6e56cf'}1f`, color }}>
                           <Icon className={compact ? 'size-3' : 'size-3.5'} />
                         </span>
                         <div className="min-w-0 flex-1">
@@ -815,7 +818,7 @@ export function MyDayPage() {
                           {!compact && (
                             <p className="mt-0.5 flex items-center gap-1.5 truncate text-[0.68rem] text-muted-foreground">
                               {clock(s)}–{clock(s + len)}
-                              {p && <span className="truncate">· {p.name}</span>}
+                              {home && <span className="truncate">· {home.label}</span>}
                             </p>
                           )}
                         </div>
@@ -839,8 +842,8 @@ export function MyDayPage() {
                           </button>
                           <button
                             onClick={async () => {
-                              await updateTask(t.id, { status: done ? 'todo' : 'done' });
-                              if (!done) toast('Done', { description: t.title, tone: 'success', action: { label: 'Undo', onClick: () => void updateTask(t.id, { status: t.status, progress: t.progress }) } });
+                              const entry = await updateTask(t.id, { status: done ? 'todo' : 'done' });
+                              if (!done) toast('Done', { description: t.title, tone: 'success', action: undoChange(entry) });
                             }}
                             className="rounded p-1 text-muted-foreground hover:bg-emerald-500/15 hover:text-emerald-600 cursor-pointer"
                             aria-label={done ? `Reopen ${t.title}` : `Mark ${t.title} done`}

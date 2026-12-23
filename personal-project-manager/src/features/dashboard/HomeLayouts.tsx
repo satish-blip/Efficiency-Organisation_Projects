@@ -20,7 +20,7 @@ import { openTask } from '@/store/ui';
 import { startPomodoro } from '@/store/timer';
 import { PRIORITY_META, resolveTaskColor } from '@/lib/constants';
 import { dashboardStats, goalProgress, isActiveProject, isOverdue } from '@/lib/metrics';
-import { sortTasks } from '@/lib/filters';
+import { sortTasks, projectsInGoals } from '@/lib/filters';
 import {
   ORBIT_RING_MAX_ITEMS,
   ORBIT_RING_RADII,
@@ -28,6 +28,7 @@ import {
   orbitUrgencyColor,
   orbitUrgencyLegend,
   placeOrbitLabels,
+  placeSectorNames,
 } from '@/lib/orbitLayout';
 import { cn, daysUntil, parseDate, shortDate } from '@/lib/utils';
 import type { Goal, Task } from '@/types/models';
@@ -61,12 +62,12 @@ function focusOn(t: Task | undefined) {
 }
 
 function UpNextList({ tasks, rowClass }: { tasks: Task[]; rowClass?: string }) {
-  const { projectById } = useWorkspace();
+  const { homeOf } = useWorkspace();
   if (!tasks.length) return <p className="px-5 pb-5 text-sm text-muted-foreground">Nothing open. Add a task to get started.</p>;
   return (
     <div className={cn('divide-y', rowClass)}>
       {tasks.map((t) => (
-        <UpNextRow key={t.id} task={t} projectName={t.projectId ? projectById.get(t.projectId)?.name : undefined} projectColor={t.projectId ? projectById.get(t.projectId)?.color : undefined} />
+        <UpNextRow key={t.id} task={t} projectName={homeOf(t)?.label} projectColor={homeOf(t)?.color} />
       ))}
     </div>
   );
@@ -127,7 +128,7 @@ function CountTile({ title, value, note, danger, onClick }: { title: string; val
 }
 
 export function BentoHome() {
-  const { owner, stats, upNext, goalList, open, projectById, weekStartsOn } = useHome();
+  const { owner, stats, upNext, goalList, open, homeOf, weekStartsOn } = useHome();
   const next = upNext[0];
   const weekStart = startOfWeek(new Date(), { weekStartsOn });
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
@@ -188,7 +189,7 @@ export function BentoHome() {
           <div className="grid grid-cols-7 gap-1">
             {days.map((d) => {
               const due = open.filter((t) => t.dueDate && isSameDay(parseDate(t.dueDate)!, d));
-              const colors = [...new Set(due.map((t) => (t.projectId ? projectById.get(t.projectId)?.color : undefined) ?? 'var(--muted-foreground)'))].slice(0, 4);
+              const colors = [...new Set(due.map((t) => t.color || homeOf(t)?.color || 'var(--muted-foreground)'))].slice(0, 4);
               const on = isSameDay(d, today);
               return (
                 <button
@@ -235,6 +236,9 @@ function ringOf(t: Task): number | null {
   if (n <= 31) return 2;
   return null;
 }
+
+/** The part of the drawing that labels may use. */
+const DIAL_BOUNDS = { minX: -122, minY: 14, maxX: 722, maxY: 586 };
 
 type OrbitColorMode = 'project' | 'goal' | 'urgency';
 
@@ -356,7 +360,7 @@ function wedgePath(cx: number, cy: number, r: number, startDeg: number, endDeg: 
 }
 
 function OrbitMap({ tasks, colorBy, fullscreen }: { tasks: Task[]; colorBy: OrbitColorMode; fullscreen?: boolean }) {
-  const { projectById, goals } = useWorkspace();
+  const { projects, projectById, goalById, goals } = useWorkspace();
   const timeWeight = useSettings((s) => s.orbitTimeWeight);
   const critWeight = useSettings((s) => s.orbitCriticalityWeight);
   const dialStyle = useSettings((s) => s.orbitDialStyle);
@@ -366,14 +370,14 @@ function OrbitMap({ tasks, colorBy, fullscreen }: { tasks: Task[]; colorBy: Orbi
   const [hoveredTaskId, setHoveredTaskId] = useState<string | null>(null);
 
   const darkDial = dialStyle === 'cockpit';
-  const goalById = useMemo(() => new Map(goals.map((g) => [g.id, g])), [goals]);
   const goalByProject = useMemo(() => {
     const m = new Map<string, Goal>();
     for (const g of goals) {
-      for (const pid of g.projectIds) if (!m.has(pid)) m.set(pid, g);
+      // Sub-projects serve the goal their parent serves.
+      for (const pid of projectsInGoals(new Set([g.id]), goals, projects)) if (!m.has(pid)) m.set(pid, g);
     }
     return m;
-  }, [goals]);
+  }, [goals, projects]);
 
   const cx = 300;
   const cy = 300;
@@ -504,7 +508,7 @@ function OrbitMap({ tasks, colorBy, fullscreen }: { tasks: Task[]; colorBy: Orbi
       sunR,
       ringRadii: ORBIT_RING_RADII,
       ringBadgeWidths: ringBadgeTexts.map((txt) => txt.length * 7 + 20),
-      bounds: { minX: -122, minY: 14, maxX: 722, maxY: 586 },
+      bounds: DIAL_BOUNDS,
       labelMode,
     });
   }, [placedTasks, groups, sunR, labelMode]);
@@ -534,13 +538,21 @@ function OrbitMap({ tasks, colorBy, fullscreen }: { tasks: Task[]; colorBy: Orbi
     const topGoals = goals.slice(0, 4);
     if (topGoals.length === 0) return [];
     const step = 360 / topGoals.length;
-    return topGoals.map((g, i) => ({
+    const sectors = topGoals.map((g, i) => ({
+      id: g.id,
       start: -60 + i * step,
       end: -60 + (i + 1) * step,
-      label: g.title.length > 16 ? `${g.title.slice(0, 15).trimEnd()}…` : g.title,
+      label: (g.title.length > 16 ? `${g.title.slice(0, 15).trimEnd()}…` : g.title).toUpperCase(),
       color: g.color,
     }));
-  }, [dialStyle, goals]);
+    const taken = [
+      ...[...labelLayout.labels.values()].filter((l) => !l.hiddenLabel).map((l) => ({ x: l.lx, y: l.ly, w: l.lw, h: l.lh })),
+      ...placedTasks.map((p) => ({ x: p.x - p.r - 7, y: p.y - p.r - 7, w: p.r * 2 + 14, h: p.r * 2 + 14 })),
+      ...RINGS.map((ring) => ({ x: cx - 60, y: cy - ring.r - 18, w: 120, h: 18 })),
+    ];
+    const spots = placeSectorNames(sectors, taken, { cx, cy, bounds: DIAL_BOUNDS });
+    return sectors.map((s, i) => ({ ...s, at: spots[i] }));
+  }, [dialStyle, goals, labelLayout, placedTasks]);
 
   const svgContent = (
     <svg
@@ -577,15 +589,14 @@ function OrbitMap({ tasks, colorBy, fullscreen }: { tasks: Task[]; colorBy: Orbi
       {dialStyle === 'quadrant' && (
         <g aria-hidden>
           {quadrantSectors.map((s) => {
-            const mid = ((s.start + s.end) / 2) * (Math.PI / 180);
-            const lx = cx + 264 * Math.cos(mid);
-            const ly = cy + 264 * Math.sin(mid);
             return (
-              <g key={s.label}>
+              <g key={s.id}>
                 <path d={wedgePath(cx, cy, 250, s.start, s.end)} fill={s.color} fillOpacity="0.06" />
-                <text x={lx} y={ly} textAnchor="middle" fontSize="11" fontWeight="700" letterSpacing="0.05em" fill={s.color}>
-                  {s.label.toUpperCase()}
-                </text>
+                {s.at && (
+                  <text x={s.at.x} y={s.at.y} textAnchor="middle" fontSize="11" fontWeight="700" letterSpacing="0.05em" fill={s.color}>
+                    {s.label}
+                  </text>
+                )}
               </g>
             );
           })}

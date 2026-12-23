@@ -40,7 +40,7 @@ const groupCls = '[&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:pb-1 
 export function CommandPalette() {
   const open = useUI((s) => s.paletteOpen);
   const NAV_ITEMS = orderedNav(useNavItems());
-  const { projects, tasks, notes, goals, projectById } = useWorkspace();
+  const { projects, tasks, notes, goals, homeOf } = useWorkspace();
   const [query, setQuery] = useState('');
   const close = () => {
     uiStore.set({ paletteOpen: false });
@@ -84,7 +84,7 @@ export function CommandPalette() {
                     <Command.Item key={t.id} value={`task-${t.id}`} onSelect={run(() => openTask(t.id))} className={itemCls}>
                       <CheckSquare />
                       <span className="flex-1 truncate">{t.title}</span>
-                      {t.projectId && <span className="max-w-[140px] truncate text-xs text-muted-foreground">{projectById.get(t.projectId)?.name}</span>}
+                      {homeOf(t) && <span className="max-w-[140px] truncate text-xs text-muted-foreground">{homeOf(t)!.label}</span>}
                       <TaskStatusBadge status={t.status} />
                     </Command.Item>
                   ))}

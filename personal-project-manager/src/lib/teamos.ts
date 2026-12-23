@@ -16,7 +16,7 @@ import type { Feedback, Meeting, Person, ReportingLine, TeamUnit } from '@/types
 import { parseCSV } from './csv';
 import { nowISO, todayISO, toISODate, uid } from './utils';
 import { addDays, parseISO } from 'date-fns';
-import { wouldLoop } from './team';
+import { localDayOf, wouldLoop } from './team';
 
 export const TEAMOS_KEY = 'teamos-lite-v1';
 const TEAMOS_SNAPS = 'teamos-lite-snaps';
@@ -447,15 +447,15 @@ export async function buildTeamOSExport(): Promise<TeamOSData> {
       id: t.id, name: t.title, description: t.description, project_id: t.projectId && teamIds.has(t.projectId) ? t.projectId : null,
       assignee_id: t.assigneeId ?? null, priority: t.priority, due_date: t.dueDate,
       status: t.teamosStatus && T_IN[t.teamosStatus] === t.status ? t.teamosStatus : T_OUT[t.status],
-      progress: t.status === 'done' ? 100 : t.progress, completed_at: t.completedAt ? t.completedAt.slice(0, 10) : null,
+      progress: t.status === 'done' ? 100 : t.progress, completed_at: localDayOf(t.completedAt),
     }));
-  d.feedback = feedback.map(({ taskId, ...f }) => {
+  d.feedback = feedback.map(({ taskId, taskDeleted: _f, ...f }) => {
     const t = taskId ? taskById.get(taskId) : undefined;
     return { ...f, follow_up_status: t ? (t.status === 'done' ? 'done' : f.follow_up_status === 'none' ? 'open' : f.follow_up_status) : f.follow_up_status };
   });
   d.meetings = meetings.map((m) => ({
     ...m,
-    action_items: m.action_items.map(({ taskId, ...a }) => {
+    action_items: m.action_items.map(({ taskId, taskDeleted: _a, ...a }) => {
       const t = taskId ? taskById.get(taskId) : undefined;
       return { ...a, done: t ? t.status === 'done' : a.done };
     }),

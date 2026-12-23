@@ -1,3 +1,5 @@
+import { projectsInGoals } from '@/lib/filters';
+import { RenameInput } from '@/components/common/RenameInput';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AddTile } from '@/components/common/AddHere';
 import { motion } from 'framer-motion';
@@ -25,7 +27,7 @@ import { moveToPlaceOf } from '@/lib/combine';
 import { openHandover } from '@/components/forms/HandoverDialog';
 import { openMerge } from '@/components/forms/MergeDialog';
 import { linkProjectToGoal, setTaskField, setTaskStatus, unlinkProjectFromGoal } from '@/lib/dropActions';
-import { newNote, reorderGoals, saveGoal, saveNote, updateTask } from '@/db/repository';
+import { newNote, reorderGoals, updateGoal, saveNote, updateTask } from '@/db/repository';
 import { getNoteLinks } from '@/lib/noteLinks';
 import { setActiveSelection } from '@/store/clipboard';
 import { ProjectDot } from '@/components/common/badges';
@@ -88,30 +90,16 @@ function GoalDrop({ goal, allGoalIds, children }: { goal: Goal; allGoalIds: stri
 /** Inline editable heading for quick goal renaming. */
 function InlineGoalTitle({ goal }: { goal: Goal }) {
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(goal.title);
-  useEffect(() => setDraft(goal.title), [goal.title]);
-  const commit = () => {
-    setEditing(false);
-    const trimmed = draft.trim();
-    if (trimmed && trimmed !== goal.title) void saveGoal({ ...goal, title: trimmed });
-    else setDraft(goal.title);
-  };
   if (editing) {
     return (
-      <input
-        autoFocus
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={commit}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') commit();
-          if (e.key === 'Escape') {
-            setDraft(goal.title);
-            setEditing(false);
-          }
+      <RenameInput
+        value={goal.title}
+        label="Rename goal"
+        className="w-full bg-background/80 px-1.5 py-0.5 text-lg font-semibold leading-tight tracking-tight"
+        onDone={(title) => {
+          setEditing(false);
+          if (title) void updateGoal(goal.id, { title });
         }}
-        className="w-full rounded bg-background/80 px-1.5 py-0.5 text-lg font-semibold leading-tight tracking-tight outline-none ring-1 ring-primary"
-        aria-label="Rename goal"
       />
     );
   }
@@ -145,8 +133,8 @@ function UnlinkedStrip({ projects }: { projects: Project[] }) {
       </p>
       <div className="flex flex-wrap gap-1.5">
         {projects.map((p) => (
-          <span key={p.id} {...draggableProps({ kind: 'project', id: p.id, label: p.name })} className="inline-flex cursor-grab items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 text-[0.75rem] font-medium shadow-[var(--shadow-soft)] hover:border-primary/40 active:cursor-grabbing" title={`Drag ${p.name} onto a goal`}>
-            <ProjectDot color={p.color} /> {p.name}
+          <span key={p.id} {...draggableProps({ kind: 'project', id: p.id, label: p.name })} className="inline-flex max-w-full cursor-grab items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 text-[0.75rem] font-medium shadow-[var(--shadow-soft)] hover:border-primary/40 active:cursor-grabbing" title={`Drag ${p.name} onto a goal`}>
+            <ProjectDot color={p.color} /> <span className="truncate">{p.name}</span>
           </span>
         ))}
       </div>
@@ -164,6 +152,7 @@ export function GoalsPage({ highlight }: { highlight: string | null }) {
     if (highlight) document.getElementById(`goal-${highlight}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, [highlight]);
 
+  const inSomeGoal = useMemo(() => projectsInGoals(new Set(goals.map((g) => g.id)), goals, projects), [goals, projects]);
   const allGoalIds = useMemo(() => goals.map((g) => g.id), [goals]);
   const visibleGoals = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -234,14 +223,16 @@ export function GoalsPage({ highlight }: { highlight: string | null }) {
             </Button>
           )}
         </div>
-        <UnlinkedStrip projects={projects.filter((p) => !['completed', 'cancelled'].includes(p.status) && !goals.some((g) => g.projectIds.includes(p.id)))} />
+        <UnlinkedStrip projects={projects.filter((p) => !['completed', 'cancelled'].includes(p.status) && !inSomeGoal.has(p.id))} />
         <div className="grid gap-4 xl:grid-cols-2">
           {visibleGoals.map((g, i) => {
             const globalIdx = allGoalIds.indexOf(g.id);
             const v = goalProgress(g, projects, progress, tasks);
             const linked = projects.filter((p) => g.projectIds.includes(p.id));
             const direct = tasks.filter((t) => t.goalId === g.id && !t.projectId);
-            const goalTasks = [...tasks.filter((t) => t.projectId && g.projectIds.includes(t.projectId)), ...direct];
+            // Sub-projects of a linked project count too, as they do in the percentage.
+            const inside = projectsInGoals(new Set([g.id]), goals, projects);
+            const goalTasks = [...tasks.filter((t) => t.projectId && inside.has(t.projectId)), ...direct];
             const open = goalTasks.filter((t) => t.status !== 'done');
             const milestones = goalTasks.filter((t) => t.milestone);
             const d = daysUntil(g.targetDate);
@@ -392,14 +383,6 @@ function GoalTasks({ goal, tasks }: { goal: Goal; tasks: Task[] }) {
 
 function GoalTaskRow({ task: t }: { task: Task }) {
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(t.title);
-  useEffect(() => setDraft(t.title), [t.title]);
-  const commit = () => {
-    setEditing(false);
-    const trimmed = draft.trim();
-    if (trimmed && trimmed !== t.title) void updateTask(t.id, { title: trimmed });
-    else setDraft(t.title);
-  };
   return (
     <div
       {...draggableProps({ kind: 'task', id: t.id, label: t.title })}
@@ -409,20 +392,14 @@ function GoalTaskRow({ task: t }: { task: Task }) {
       <input type="checkbox" className="size-4 cursor-pointer accent-[var(--primary)]" checked={false} onChange={() => void setTaskStatus(t.id, 'done')} aria-label={`Done: ${t.title}`} />
       {t.color && <span className="size-2 shrink-0 rounded-full" style={{ background: t.color }} />}
       {editing ? (
-        <input
-          autoFocus
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={commit}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') commit();
-            if (e.key === 'Escape') {
-              setDraft(t.title);
-              setEditing(false);
-            }
+        <RenameInput
+          value={t.title}
+          label="Rename task"
+          className="flex-1 px-1 text-[0.82rem]"
+          onDone={(title) => {
+            setEditing(false);
+            if (title) void updateTask(t.id, { title });
           }}
-          className="min-w-0 flex-1 rounded bg-background px-1 text-[0.82rem] outline-none ring-1 ring-primary"
-          aria-label="Rename task"
         />
       ) : (
         <button className="min-w-0 flex-1 truncate text-left cursor-pointer" onClick={() => openTask(t.id)} onDoubleClick={(e) => { e.stopPropagation(); setEditing(true); }}>

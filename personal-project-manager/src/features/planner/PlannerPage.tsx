@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   ExternalLink,
@@ -21,7 +21,7 @@ import {
 import { PageHeader } from '@/components/common/PageHeader';
 import { PriorityBadge } from '@/components/common/badges';
 import { Button } from '@/components/ui/button';
-import { AutoTextarea } from '@/components/ui/auto-textarea';
+import { DraftInput, DraftTextarea } from '@/components/common/DraftFields';
 import { Field, Input, NativeSelect } from '@/components/ui/input';
 import { ProgressControl } from '@/components/common/ProgressControl';
 import { useWorkspace } from '@/hooks/useData';
@@ -38,8 +38,12 @@ import {
   saveGoal,
   saveProject,
   saveTask,
+  updateGoal,
+  updateProject,
   updateTask,
 } from '@/db/repository';
+import { groupHistory } from '@/store/history';
+import { projectsInGoals } from '@/lib/filters';
 import {
   PRIORITIES,
   PROJECT_CATEGORIES,
@@ -54,8 +58,8 @@ import {
   type Task,
   type TaskStatus,
 } from '@/types/models';
-import { PRIORITY_META, PROJECT_COLORS, PROJECT_STATUS_META, TASK_STATUS_META, categoryColor } from '@/lib/constants';
-import { goalProgress } from '@/lib/metrics';
+import { PRIORITY_META, resolveTaskColor, PROJECT_COLORS, PROJECT_STATUS_META, TASK_STATUS_META, categoryColor } from '@/lib/constants';
+import { goalProgressMap } from '@/lib/metrics';
 import { cn, shortDate, uid } from '@/lib/utils';
 import { toast } from '@/store/toast';
 import { askDeleteGoal, askDeleteProject, askDeleteTasks } from '@/lib/deleteActions';
@@ -88,12 +92,19 @@ const NODE_W: Record<NodeKind, number> = {
   task: 224,
 };
 
+/** Tall enough for a title on two lines, so cards in a column never overlap. */
 const NODE_H: Record<NodeKind, number> = {
   goal: 96,
-  project: 92,
-  subproject: 84,
-  task: 74,
+  project: 96,
+  subproject: 96,
+  task: 96,
 };
+
+/** A parent sits beside the middle of its children, but never so far down that a long list hides it. */
+const MAX_DROP = 160;
+
+/** Cards this far outside the canvas are not drawn, so a plan with thousands of cards still moves smoothly. */
+const DRAW_MARGIN = 300;
 
 /** Guard against dropping a project into its own descendant sub-project. */
 function isDescendantProject(candidateParentId: ID, draggedId: ID, projectById: Map<ID, Project>): boolean {
@@ -114,7 +125,8 @@ function isDescendantProject(candidateParentId: ID, draggedId: ID, projectById: 
  * and a live Characteristics Inspector drawer.
  */
 export function PlannerPage() {
-  const { goals, projects, tasks, projectById, progress } = useWorkspace();
+  const { goals, projects, tasks, projectById, goalById, progress } = useWorkspace();
+  const goalPct = useMemo(() => goalProgressMap(goals, projects, progress, tasks), [goals, projects, progress, tasks]);
   const teamOn = useSettings((s) => s.teamMode);
   const team = useTeam();
   const immersive = useUI((s) => s.fullscreenMode);
@@ -141,6 +153,27 @@ export function PlannerPage() {
   const [dropTarget, setDropTarget] = useState<{ key: string; kind: NodeKind; id: ID; hint: string } | null>(null);
   const [quickMenu, setQuickMenu] = useState<{ x: number; y: number } | null>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState({ w: 1200, h: 800 });
+  /** A card just made: brought into view once it has a place. */
+  const [reveal, setReveal] = useState<string | null>(null);
+
+  useEffect(() => {
+    const el = canvasRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setView({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el);
+    // React's own wheel handler can't stop the browser zooming the whole page.
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      if (!e.ctrlKey && !e.metaKey) return setPan((p) => ({ x: p.x - (e.shiftKey ? e.deltaY : e.deltaX), y: p.y - (e.shiftKey ? 0 : e.deltaY) }));
+      setZoom((z) => Math.min(1.6, Math.max(0.45, +(z - e.deltaY * 0.0015).toFixed(2))));
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => {
+      ro.disconnect();
+      el.removeEventListener('wheel', onWheel);
+    };
+  }, []);
 
   const visibleGoals = useMemo(
     () => (goalFilter === 'all' ? goals : goals.filter((g) => g.id === goalFilter)),
@@ -181,9 +214,8 @@ export function PlannerPage() {
     let colY = 24;
     const X_GOAL = 28;
     const X_PROJECT = 360;
-    const X_SUB = 670;
-    const X_TASK_FROM_PROJ = 670;
-    const X_TASK_FROM_SUB = 960;
+    /** Each level of nesting is one column further right. */
+    const X_STEP = 310;
 
     const addNode = (n: Omit<CanvasNode, 'x' | 'y'>, defX: number, defY: number) => {
       const saved = positions[n.key];
@@ -193,12 +225,12 @@ export function PlannerPage() {
       return finalNode;
     };
 
-    const placeProjectBranch = (p: Project, parentKey: string | undefined, isSub: boolean, startY: number): number => {
+    const placeProjectBranch = (p: Project, parentKey: string | undefined, depth: number, startY: number): number => {
       if (placedProjects.has(p.id)) return startY;
       placedProjects.add(p.id);
-      const kind: NodeKind = isSub ? 'subproject' : 'project';
+      const kind: NodeKind = depth || (p.parentProjectId && projectById.has(p.parentProjectId)) ? 'subproject' : 'project';
       const pKey = `p:${p.id}`;
-      const subs = isSub ? [] : (subProjectsByParent.get(p.id) ?? []);
+      const subs = subProjectsByParent.get(p.id) ?? [];
       const pTasks = tasksByProject.get(p.id) ?? [];
 
       let childY = startY;
@@ -206,49 +238,52 @@ export function PlannerPage() {
         if (placedTasks.has(t.id)) continue;
         placedTasks.add(t.id);
         addNode(
-          { key: `t:${t.id}`, kind: 'task', id: t.id, label: t.title, color: p.color, w: NODE_W.task, h: NODE_H.task, parentKey: pKey, task: t },
-          isSub ? X_TASK_FROM_SUB : X_TASK_FROM_PROJ,
+          { key: `t:${t.id}`, kind: 'task', id: t.id, label: t.title, color: resolveTaskColor(t, projectById, goalById), w: NODE_W.task, h: NODE_H.task, parentKey: pKey, task: t },
+          X_PROJECT + X_STEP * (depth + 1),
           childY,
         );
         childY += NODE_H.task + 16;
       }
       for (const sp of subs) {
-        childY = placeProjectBranch(sp, pKey, true, childY);
+        childY = placeProjectBranch(sp, pKey, depth + 1, childY);
       }
 
       const endY = Math.max(childY, startY + NODE_H[kind] + 22);
-      const midY = startY + Math.max(0, (endY - startY - NODE_H[kind] - 22) / 2);
+      const midY = startY + Math.min(MAX_DROP, Math.max(0, (endY - startY - NODE_H[kind] - 22) / 2));
       addNode(
         { key: pKey, kind, id: p.id, label: p.name, color: p.color, w: NODE_W[kind], h: NODE_H[kind], parentKey, project: p },
-        isSub ? X_SUB : X_PROJECT,
+        X_PROJECT + X_STEP * depth,
         midY,
       );
       return endY + 8;
     };
 
+    const inGoal = goalFilter === 'all' ? null : projectsInGoals(new Set([goalFilter]), goals, projects);
     for (const g of visibleGoals) {
       const gKey = `g:${g.id}`;
       const startY = colY;
       let curY = startY;
       const linked = g.projectIds
         .map((pid) => projectById.get(pid))
-        .filter((p): p is Project => !!p && !p.parentProjectId);
+        .filter((p): p is Project => !!p)
+        // A sub-project hangs under its parent when the parent is on the canvas; otherwise under this goal.
+        .filter((p) => !p.parentProjectId || !projectById.has(p.parentProjectId) || (goalFilter !== 'all' && !inGoal!.has(p.parentProjectId)));
       for (const p of linked) {
-        curY = placeProjectBranch(p, gKey, false, curY);
+        curY = placeProjectBranch(p, gKey, 0, curY);
       }
       const directTasks = tasksByGoal.get(g.id) ?? [];
       for (const t of directTasks) {
         if (placedTasks.has(t.id)) continue;
         placedTasks.add(t.id);
         addNode(
-          { key: `t:${t.id}`, kind: 'task', id: t.id, label: t.title, color: g.color, w: NODE_W.task, h: NODE_H.task, parentKey: gKey, task: t },
+          { key: `t:${t.id}`, kind: 'task', id: t.id, label: t.title, color: resolveTaskColor(t, projectById, goalById), w: NODE_W.task, h: NODE_H.task, parentKey: gKey, task: t },
           X_PROJECT,
           curY,
         );
         curY += NODE_H.task + 16;
       }
       const endY = Math.max(curY, startY + NODE_H.goal + 24);
-      const midY = startY + Math.max(0, (endY - startY - NODE_H.goal - 24) / 2);
+      const midY = startY + Math.min(MAX_DROP, Math.max(0, (endY - startY - NODE_H.goal - 24) / 2));
       addNode(
         { key: gKey, kind: 'goal', id: g.id, label: g.title, color: g.color, w: NODE_W.goal, h: NODE_H.goal, goal: g },
         X_GOAL,
@@ -259,15 +294,16 @@ export function PlannerPage() {
 
     // Standalone / unlinked top-level projects when viewing All goals
     if (goalFilter === 'all') {
-      const unlinkedProjects = projects.filter((p) => !placedProjects.has(p.id) && !p.parentProjectId);
-      for (const p of unlinkedProjects) {
-        colY = placeProjectBranch(p, undefined, false, colY);
+      const isTop = (p: Project) => !p.parentProjectId || !projectById.has(p.parentProjectId);
+      // Top-level ones first. Whatever is still left sits in a parent loop (damaged data): show it rather than lose it.
+      for (const p of [...projects.filter(isTop), ...projects]) {
+        if (!placedProjects.has(p.id)) colY = placeProjectBranch(p, undefined, 0, colY);
       }
       const unlinkedTasks = openTasks.filter((t) => !placedTasks.has(t.id));
-      for (const t of unlinkedTasks.slice(0, 20)) {
+      for (const t of unlinkedTasks) {
         placedTasks.add(t.id);
         addNode(
-          { key: `t:${t.id}`, kind: 'task', id: t.id, label: t.title, color: '#64748b', w: NODE_W.task, h: NODE_H.task, task: t },
+          { key: `t:${t.id}`, kind: 'task', id: t.id, label: t.title, color: t.color || '#64748b', w: NODE_W.task, h: NODE_H.task, task: t },
           X_PROJECT,
           colY,
         );
@@ -276,15 +312,35 @@ export function PlannerPage() {
     }
 
     return { nodes: outNodes, edges: outEdges };
-  }, [visibleGoals, projects, tasks, projectById, positions, goalFilter, showDone]);
+  }, [visibleGoals, goals, projects, tasks, projectById, goalById, positions, goalFilter, showDone]);
 
   const nodeByKey = useMemo(() => new Map(nodes.map((n) => [n.key, n])), [nodes]);
+  const inView = (n: CanvasNode) =>
+    n.key === dragging?.key ||
+    ((n.x + n.w) * zoom + pan.x > -DRAW_MARGIN && n.x * zoom + pan.x < view.w + DRAW_MARGIN && (n.y + n.h) * zoom + pan.y > -DRAW_MARGIN && n.y * zoom + pan.y < view.h + DRAW_MARGIN);
+
+  useEffect(() => {
+    const n = reveal ? nodeByKey.get(reveal) : undefined;
+    if (!n) return;
+    setReveal(null);
+    const left = n.x * zoom + pan.x;
+    const top = n.y * zoom + pan.y;
+    const seen = left >= 0 && top >= 0 && left + n.w * zoom <= view.w && top + n.h * zoom <= view.h;
+    if (!seen) setPan({ x: view.w / 2 - (n.x + n.w / 2) * zoom, y: view.h / 2 - (n.y + n.h / 2) * zoom });
+    // Only when a new card gets its place.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reveal, nodeByKey]);
+
+  // The selected item can go away without the inspector knowing (Undo, another tab): close the empty panel.
+  const stillThere = !selected || (selected.kind === 'goal' ? goalById.has(selected.id) : selected.kind === 'task' ? tasks.some((t) => t.id === selected.id) : projectById.has(selected.id));
+  const open = selected && stillThere ? selected : null;
 
   const createGoalOnCanvas = async (pos?: { x: number; y: number }) => {
     const g = newGoal({ title: 'New Goal', category: 'Work', color: categoryColor('Work') });
     await saveGoal(g);
     if (pos) setPositions((prev) => ({ ...prev, [`g:${g.id}`]: pos }));
     setSelected({ kind: 'goal', id: g.id });
+    setReveal(`g:${g.id}`);
     setQuickMenu(null);
     toast('Goal added to planner', { tone: 'success' });
   };
@@ -298,12 +354,13 @@ export function PlannerPage() {
       color: parentProj?.color ?? parentGoal?.color ?? categoryColor('Work'),
       parentProjectId: opts?.parentProjectId ?? null,
     });
-    await saveProject(p);
-    if (parentGoal) {
-      await saveGoal({ ...parentGoal, projectIds: [...new Set([...parentGoal.projectIds, p.id])] });
-    }
+    await groupHistory(`create project “${p.name}”`, async () => {
+      await saveProject(p);
+      if (parentGoal) await updateGoal(parentGoal.id, { projectIds: [...new Set([...parentGoal.projectIds, p.id])] });
+    });
     if (opts?.pos) setPositions((prev) => ({ ...prev, [`p:${p.id}`]: opts.pos! }));
     setSelected({ kind: parentProj ? 'subproject' : 'project', id: p.id });
+    setReveal(`p:${p.id}`);
     setQuickMenu(null);
     toast(parentProj ? 'Sub-project added' : 'Project added', { tone: 'success' });
   };
@@ -317,6 +374,7 @@ export function PlannerPage() {
     await saveTask(t);
     if (opts?.pos) setPositions((prev) => ({ ...prev, [`t:${t.id}`]: opts.pos! }));
     setSelected({ kind: 'task', id: t.id });
+    setReveal(`t:${t.id}`);
     setQuickMenu(null);
     toast('Task added', { tone: 'success' });
   };
@@ -366,18 +424,20 @@ export function PlannerPage() {
       const proj = projectById.get(dragId);
       if (!proj) return;
       if (target.kind === 'goal') {
-        for (const g of goals) {
-          if (g.id === target.id && !g.projectIds.includes(dragId)) {
-            await saveGoal({ ...g, projectIds: [...g.projectIds, dragId] });
-          } else if (g.id !== target.id && g.projectIds.includes(dragId)) {
-            await saveGoal({ ...g, projectIds: g.projectIds.filter((x) => x !== dragId) });
+        await groupHistory(`link “${proj.name}”`, async () => {
+          for (const g of goals) {
+            if (g.id === target.id && !g.projectIds.includes(dragId)) {
+              await saveGoal({ ...g, projectIds: [...g.projectIds, dragId] });
+            } else if (g.id !== target.id && g.projectIds.includes(dragId)) {
+              await saveGoal({ ...g, projectIds: g.projectIds.filter((x) => x !== dragId) });
+            }
           }
-        }
-        if (proj.parentProjectId) await saveProject({ ...proj, parentProjectId: null });
+          if (proj.parentProjectId) await updateProject(dragId, { parentProjectId: null });
+        });
         toast('Project linked to goal', { tone: 'success' });
       } else if (target.kind === 'project' || target.kind === 'subproject') {
         if (isDescendantProject(target.id, dragId, projectById)) return;
-        await saveProject({ ...proj, parentProjectId: target.id });
+        await updateProject(dragId, { parentProjectId: target.id });
         toast('Nested as sub-project', { tone: 'success' });
       }
     }
@@ -392,6 +452,8 @@ export function PlannerPage() {
       const dx = (e.clientX - dragging.startClientX) / zoom;
       const dy = (e.clientY - dragging.startClientY) / zoom;
       const moved = dragging.moved || Math.hypot(dx, dy) > 5;
+      // From here on the canvas hears the pointer even outside its edges, so a card can't get stuck to it.
+      if (moved && !dragging.moved) canvasRef.current?.setPointerCapture(e.pointerId);
       setDragging({ ...dragging, dx, dy, moved });
       if (moved) {
         const cx = dragging.origX + dx + NODE_W[dragging.kind] / 2;
@@ -413,7 +475,8 @@ export function PlannerPage() {
       setDropTarget(null);
       if (!d.moved) {
         setSelected({ kind: d.kind, id: d.id });
-        if (d.kind === 'task') setActiveSelection({ kind: 'tasks', ids: [d.id] });
+        if (d.kind === 'goal') setActiveSelection(null);
+        else if (d.kind === 'task') setActiveSelection({ kind: 'tasks', ids: [d.id] });
         else if (d.kind === 'project' || d.kind === 'subproject') setActiveSelection({ kind: 'project', id: d.id });
         return;
       }
@@ -491,14 +554,18 @@ export function PlannerPage() {
           aria-label="Filter by goal"
           className="h-7 w-44 text-xs"
           value={goalFilter}
-          onChange={setGoalFilter}
+          onChange={(id) => {
+            setGoalFilter(id);
+            fitView();
+            if (id !== 'all') setReveal(`g:${id}`);
+          }}
           options={[{ value: 'all', label: 'All goals & projects' }, ...goals.map((g) => ({ value: g.id, label: g.title }))]}
         />
         <label className="inline-flex items-center gap-1.5 text-muted-foreground cursor-pointer">
           <input type="checkbox" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} className="accent-primary" />
           Show done tasks
         </label>
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex flex-wrap items-center gap-1">
           <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={autoArrange} title="Reset card positions into a clean hierarchy">
             <Sparkles className="size-3.5" /> Auto-arrange
           </Button>
@@ -519,13 +586,14 @@ export function PlannerPage() {
       </div>
 
       {/* Main Whitespace Canvas + Characteristics Inspector */}
-      <div className={cn('grid gap-3', selected ? 'lg:grid-cols-[1fr_340px]' : 'grid-cols-1')}>
+      <div className={cn('grid gap-3', open ? 'grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_340px]' : 'grid-cols-[minmax(0,1fr)]')}>
         <div
           ref={canvasRef}
           onPointerDown={(e) => {
             if (e.button !== 0) return;
             if ((e.target as HTMLElement).closest('[data-planner-node="true"]')) return;
             setQuickMenu(null);
+            canvasRef.current?.setPointerCapture(e.pointerId);
             setPanning({ startX: e.clientX, startY: e.clientY, ox: pan.x, oy: pan.y });
           }}
           onDoubleClick={(e) => {
@@ -538,14 +606,13 @@ export function PlannerPage() {
           }}
           onPointerMove={onCanvasPointerMove}
           onPointerUp={onCanvasPointerUp}
-          onWheel={(e) => {
-            if (e.ctrlKey || e.metaKey) {
-              e.preventDefault();
-              setZoom((z) => Math.min(1.6, Math.max(0.45, +(z - e.deltaY * 0.0015).toFixed(2))));
-            }
+          onPointerCancel={() => {
+            setPanning(null);
+            setDragging(null);
+            setDropTarget(null);
           }}
           className={cn(
-            'relative overflow-hidden rounded-2xl border bg-background select-none',
+            'relative touch-none overflow-hidden rounded-2xl border bg-background select-none',
             immersive ? 'h-[calc(100vh-88px)]' : 'h-[calc(100vh-220px)] min-h-[520px]',
             panning ? 'cursor-grabbing' : 'cursor-grab',
           )}
@@ -573,7 +640,7 @@ export function PlannerPage() {
               {edges.map((edge) => {
                 const a = nodeByKey.get(edge.from);
                 const b = nodeByKey.get(edge.to);
-                if (!a || !b) return null;
+                if (!a || !b || (!inView(a) && !inView(b))) return null;
                 const ax = a.x + (dragging?.key === a.key ? dragging.dx : 0) + a.w;
                 const ay = a.y + (dragging?.key === a.key ? dragging.dy : 0) + a.h / 2;
                 const bx = b.x + (dragging?.key === b.key ? dragging.dx : 0);
@@ -593,14 +660,14 @@ export function PlannerPage() {
             </svg>
 
             {/* Interactive Nodes */}
-            {nodes.map((n) => {
+            {nodes.filter(inView).map((n) => {
               const isDrag = dragging?.key === n.key;
               const x = n.x + (isDrag ? dragging.dx : 0);
               const y = n.y + (isDrag ? dragging.dy : 0);
               const isSel = selected?.id === n.id && selected?.kind === n.kind;
               const isTarget = dropTarget?.key === n.key;
               const pct = n.goal
-                ? goalProgress(n.goal, projects, progress, tasks)
+                ? goalPct.get(n.goal.id) ?? 0
                 : n.project
                   ? (progress.get(n.project.id) ?? 0)
                   : n.task
@@ -611,6 +678,14 @@ export function PlannerPage() {
                 <div
                   key={n.key}
                   data-planner-node="true"
+                  role="group"
+                  tabIndex={0}
+                  aria-label={`${n.kind === 'subproject' ? 'Sub-project' : n.kind[0].toUpperCase() + n.kind.slice(1)} ${n.label}`}
+                  onKeyDown={(e) => {
+                    if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
+                    e.preventDefault();
+                    setSelected({ kind: n.kind, id: n.id });
+                  }}
                   onPointerDown={(e) => {
                     if (e.button !== 0) return;
                     if ((e.target as HTMLElement).closest('button')) return;
@@ -687,7 +762,16 @@ export function PlannerPage() {
                           + Project
                         </button>
                       )}
-                      {n.kind === 'project' && (
+                      {n.kind === 'goal' && (
+                        <button
+                          type="button"
+                          onClick={() => void createTaskOnCanvas({ goalId: n.id })}
+                          className="rounded bg-muted px-1.5 py-0.5 text-[0.65rem] font-medium text-foreground hover:bg-primary/15 hover:text-primary cursor-pointer"
+                        >
+                          + Task
+                        </button>
+                      )}
+                      {(n.kind === 'project' || n.kind === 'subproject') && (
                         <>
                           <button
                             type="button"
@@ -704,15 +788,6 @@ export function PlannerPage() {
                             + Task
                           </button>
                         </>
-                      )}
-                      {n.kind === 'subproject' && (
-                        <button
-                          type="button"
-                          onClick={() => void createTaskOnCanvas({ projectId: n.id })}
-                          className="rounded bg-muted px-1.5 py-0.5 text-[0.65rem] font-medium text-foreground hover:bg-primary/15 hover:text-primary cursor-pointer"
-                        >
-                          + Task
-                        </button>
                       )}
                       <DeleteButton
                         label={`Delete ${n.label}`}
@@ -754,14 +829,16 @@ export function PlannerPage() {
           </div>
 
           <div className="pointer-events-none absolute bottom-2.5 left-3 rounded-lg bg-card/85 px-2.5 py-1 text-[0.68rem] text-muted-foreground backdrop-blur">
-            Drag cards freely · Drop onto another card to nest/reparent · Double-click empty space to add
+            Drag empty space or scroll to move around · Drop onto another card to nest/reparent · Double-click empty space to add
           </div>
         </div>
 
         {/* Right-Hand Live Characteristics Inspector */}
-        {selected && (
+        {open && (
           <PlannerInspector
-            selected={selected}
+            // A fresh panel for each card, so what was typed for one is never saved to another.
+            key={`${open.kind}:${open.id}`}
+            selected={open}
             immersive={immersive}
             goals={goals}
             projects={projects}
@@ -771,7 +848,7 @@ export function PlannerPage() {
             onClose={() => setSelected(null)}
             onAddProject={(goalId) => void createProjectOnCanvas({ goalId })}
             onAddSubproject={(parentProjectId) => void createProjectOnCanvas({ parentProjectId })}
-            onAddTask={(projectId) => void createTaskOnCanvas({ projectId })}
+            onAddTask={(home) => void createTaskOnCanvas(home)}
           />
         )}
       </div>
@@ -802,8 +879,9 @@ function PlannerInspector({
   onClose: () => void;
   onAddProject: (goalId: ID) => void;
   onAddSubproject: (parentProjectId: ID) => void;
-  onAddTask: (projectId: ID) => void;
+  onAddTask: (home: { projectId?: ID; goalId?: ID }) => void;
 }) {
+  const { projectById } = useWorkspace();
   const [subtaskDraft, setSubtaskDraft] = useState('');
   const goal = selected.kind === 'goal' ? goals.find((g) => g.id === selected.id) : undefined;
   const project = selected.kind === 'project' || selected.kind === 'subproject' ? projects.find((p) => p.id === selected.id) : undefined;
@@ -828,27 +906,30 @@ function PlannerInspector({
         {goal && (
           <>
             <Field label="Goal title">
-              <AutoTextarea value={goal.title} onChange={(e) => void saveGoal({ ...goal, title: e.target.value })} minRows={1} maxHeight={140} />
+              <DraftTextarea required value={goal.title} onCommit={(title) => void updateGoal(goal.id, { title })} minRows={1} maxHeight={140} />
             </Field>
             <Field label="Why it matters">
-              <AutoTextarea value={goal.description} onChange={(e) => void saveGoal({ ...goal, description: e.target.value })} minRows={2} maxHeight={200} placeholder="Description…" />
+              <DraftTextarea value={goal.description} onCommit={(description) => void updateGoal(goal.id, { description })} minRows={2} maxHeight={200} placeholder="Description…" />
             </Field>
             <Field label="Category">
-              <NativeSelect value={goal.category} onChange={(c) => void saveGoal({ ...goal, category: c as ProjectCategory })} options={PROJECT_CATEGORIES.map((c) => ({ value: c, label: c }))} />
+              <NativeSelect value={goal.category} onChange={(c) => void updateGoal(goal.id, { category: c as ProjectCategory })} options={PROJECT_CATEGORIES.map((c) => ({ value: c, label: c }))} />
             </Field>
-            <Field label="Target date">
-              <Input type="date" value={goal.targetDate ?? ''} onChange={(e) => void saveGoal({ ...goal, targetDate: e.target.value || null, ongoing: !e.target.value })} />
+            <Field label={goal.ongoing ? 'Target date (ongoing: none)' : 'Target date'}>
+              <DraftInput type="date" value={goal.targetDate ?? ''} onCommit={(v) => void updateGoal(goal.id, v ? { targetDate: v, ongoing: false } : { targetDate: null })} />
             </Field>
             <Field label="Colour">
               <div className="flex flex-wrap gap-1.5">
                 {PROJECT_COLORS.map((c) => (
-                  <button key={c} type="button" onClick={() => void saveGoal({ ...goal, color: c })} className={cn('size-5 rounded-md cursor-pointer', goal.color === c && 'ring-2 ring-foreground/60 ring-offset-1')} style={{ background: c }} />
+                  <button key={c} type="button" onClick={() => void updateGoal(goal.id, { color: c })} className={cn('size-5 rounded-md cursor-pointer', goal.color === c && 'ring-2 ring-foreground/60 ring-offset-1')} style={{ background: c }} />
                 ))}
               </div>
             </Field>
             <div className="flex flex-wrap gap-1.5 pt-2">
               <Button size="sm" variant="outline" onClick={() => onAddProject(goal.id)}>
                 <Plus className="size-3.5" /> Add project
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => onAddTask({ goalId: goal.id })}>
+                <Plus className="size-3.5" /> Add task
               </Button>
               <Button size="sm" variant="ghost" onClick={() => openGoal(goal.id)}>
                 <ExternalLink className="size-3.5" /> Full editor
@@ -870,48 +951,46 @@ function PlannerInspector({
         {project && (
           <>
             <Field label={project.parentProjectId ? 'Sub-project name' : 'Project name'}>
-              <AutoTextarea value={project.name} onChange={(e) => void saveProject({ ...project, name: e.target.value })} minRows={1} maxHeight={140} />
+              <DraftTextarea required value={project.name} onCommit={(name) => void updateProject(project.id, { name })} minRows={1} maxHeight={140} />
             </Field>
             <Field label="Description">
-              <AutoTextarea value={project.description} onChange={(e) => void saveProject({ ...project, description: e.target.value })} minRows={2} maxHeight={200} placeholder="Description…" />
+              <DraftTextarea value={project.description} onCommit={(description) => void updateProject(project.id, { description })} minRows={2} maxHeight={200} placeholder="Description…" />
             </Field>
             <div className="grid grid-cols-2 gap-2">
               <Field label="Status">
-                <NativeSelect value={project.status} onChange={(s) => void saveProject({ ...project, status: s as ProjectStatus })} options={PROJECT_STATUSES.map((s) => ({ value: s, label: PROJECT_STATUS_META[s].label }))} />
+                <NativeSelect value={project.status} onChange={(s) => void updateProject(project.id, { status: s as ProjectStatus })} options={PROJECT_STATUSES.map((s) => ({ value: s, label: PROJECT_STATUS_META[s].label }))} />
               </Field>
               <Field label="Priority">
-                <NativeSelect value={project.priority} onChange={(p) => void saveProject({ ...project, priority: p as Priority })} options={PRIORITIES.map((p) => ({ value: p, label: PRIORITY_META[p].label }))} />
+                <NativeSelect value={project.priority} onChange={(p) => void updateProject(project.id, { priority: p as Priority })} options={PRIORITIES.map((p) => ({ value: p, label: PRIORITY_META[p].label }))} />
               </Field>
             </div>
             <Field label="Parent project (nest as sub-project)">
               <NativeSelect
                 value={project.parentProjectId ?? ''}
-                onChange={(v) => void saveProject({ ...project, parentProjectId: v || null })}
-                options={[{ value: '', label: 'None (top-level project)' }, ...projects.filter((p) => p.id !== project.id && !p.parentProjectId).map((p) => ({ value: p.id, label: p.name }))]}
+                onChange={(v) => void updateProject(project.id, { parentProjectId: v || null })}
+                options={[{ value: '', label: 'None (top-level project)' }, ...projects.filter((p) => !isDescendantProject(p.id, project.id, projectById)).map((p) => ({ value: p.id, label: p.name }))]}
               />
             </Field>
             <div className="grid grid-cols-2 gap-2">
               <Field label="Start">
-                <Input type="date" value={project.startDate ?? ''} onChange={(e) => void saveProject({ ...project, startDate: e.target.value || null })} />
+                <DraftInput type="date" value={project.startDate ?? ''} onCommit={(v) => void updateProject(project.id, { startDate: v || null })} />
               </Field>
               <Field label="End">
-                <Input type="date" value={project.endDate ?? ''} onChange={(e) => void saveProject({ ...project, endDate: e.target.value || null })} />
+                <DraftInput type="date" value={project.endDate ?? ''} onCommit={(v) => void updateProject(project.id, { endDate: v || null })} />
               </Field>
             </div>
             <Field label="Colour">
               <div className="flex flex-wrap gap-1.5">
                 {PROJECT_COLORS.map((c) => (
-                  <button key={c} type="button" onClick={() => void saveProject({ ...project, color: c })} className={cn('size-5 rounded-md cursor-pointer', project.color === c && 'ring-2 ring-foreground/60 ring-offset-1')} style={{ background: c }} />
+                  <button key={c} type="button" onClick={() => void updateProject(project.id, { color: c })} className={cn('size-5 rounded-md cursor-pointer', project.color === c && 'ring-2 ring-foreground/60 ring-offset-1')} style={{ background: c }} />
                 ))}
               </div>
             </Field>
             <div className="flex flex-wrap gap-1.5 pt-2">
-              {!project.parentProjectId && (
-                <Button size="sm" variant="outline" onClick={() => onAddSubproject(project.id)}>
-                  + Sub-project
-                </Button>
-              )}
-              <Button size="sm" variant="outline" onClick={() => onAddTask(project.id)}>
+              <Button size="sm" variant="outline" onClick={() => onAddSubproject(project.id)}>
+                + Sub-project
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => onAddTask({ projectId: project.id })}>
                 + Task
               </Button>
               <Button size="sm" variant="ghost" onClick={() => navigate('projects', project.id)}>
@@ -937,32 +1016,36 @@ function PlannerInspector({
         {task && (
           <>
             <Field label="Task title">
-              <AutoTextarea value={task.title} onChange={(e) => void updateTask(task.id, { title: e.target.value })} minRows={1} maxHeight={160} />
+              <DraftTextarea required value={task.title} onCommit={(title) => void updateTask(task.id, { title })} minRows={1} maxHeight={160} />
             </Field>
             <Field label="Description">
-              <AutoTextarea value={task.description} onChange={(e) => void updateTask(task.id, { description: e.target.value })} minRows={2} maxHeight={240} placeholder="Add description…" />
+              <DraftTextarea value={task.description} onCommit={(description) => void updateTask(task.id, { description })} minRows={2} maxHeight={240} placeholder="Add description…" />
             </Field>
             <div className="grid grid-cols-2 gap-2">
               <Field label="Status">
                 <NativeSelect value={task.status} onChange={(s) => void updateTask(task.id, { status: s as TaskStatus })} options={TASK_STATUSES.map((s) => ({ value: s, label: TASK_STATUS_META[s].label }))} />
               </Field>
               <Field label="Priority">
-                <NativeSelect value={task.priority} onChange={(p) => void updateTask(task.id, { priority: p as Priority })} options={PRIORITIES.map((p) => ({ value: p, label: PRIORITY_META[p].label }))} />
+                <NativeSelect value={task.priority} onChange={(p) => void updateTask(task.id, { priority: p as Priority, priorityOverride: true })} options={PRIORITIES.map((p) => ({ value: p, label: PRIORITY_META[p].label }))} />
               </Field>
             </div>
-            <Field label="Project / Sub-project">
+            <Field label="Project or goal">
               <NativeSelect
-                value={task.projectId ?? ''}
-                onChange={(v) => void updateTask(task.id, { projectId: v || null, goalId: v ? null : task.goalId })}
-                options={[{ value: '', label: 'None' }, ...projects.map((p) => ({ value: p.id, label: p.parentProjectId ? `↳ ${p.name}` : p.name }))]}
+                value={task.projectId ?? (task.goalId ? `goal:${task.goalId}` : '')}
+                onChange={(v) => void updateTask(task.id, v.startsWith('goal:') ? { projectId: null, goalId: v.slice(5) } : { projectId: v || null, goalId: null })}
+                options={[
+                  { value: '', label: 'None' },
+                  ...projects.map((p) => ({ value: p.id, label: p.parentProjectId ? `↳ ${p.name}` : p.name })),
+                  ...goals.map((g) => ({ value: `goal:${g.id}`, label: `Goal · ${g.title}` })),
+                ]}
               />
             </Field>
             <div className="grid grid-cols-2 gap-2">
               <Field label="Due date">
-                <Input type="date" value={task.dueDate ?? ''} onChange={(e) => void updateTask(task.id, { dueDate: e.target.value || null })} />
+                <DraftInput type="date" value={task.dueDate ?? ''} onCommit={(v) => void updateTask(task.id, { dueDate: v || null })} />
               </Field>
               <Field label="Estimate (hrs)">
-                <Input type="number" min={0} step={0.5} value={task.estimatedHours} onChange={(e) => void updateTask(task.id, { estimatedHours: Math.max(0, Number(e.target.value) || 0) })} />
+                <DraftInput type="number" min={0} step={0.5} value={String(task.estimatedHours)} onCommit={(v) => void updateTask(task.id, { estimatedHours: Math.max(0, Number(v) || 0) })} />
               </Field>
             </div>
             {teamOn && people.length > 0 && (

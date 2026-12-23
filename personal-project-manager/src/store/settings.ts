@@ -3,7 +3,7 @@ import { createStore, useStore } from './createStore';
 import { DESIGN_STORAGE_KEY, DESIGN_THEMES } from '@/lib/designThemes';
 import { isLayout, type LayoutId } from '@/lib/layouts';
 import { isDesktop } from '@/lib/desktop';
-import type { ActiveRoutineConfig, CustomRoutine } from '@/lib/routines';
+import { toggleRoutineBlock, type ActiveRoutineConfig, type CustomRoutine, type ResolvedRoutineBlock } from '@/lib/routines';
 import type { WisdomFormat, WisdomPin } from '@/lib/wisdomPrefs';
 
 declare const __STANDALONE__: boolean;
@@ -202,10 +202,10 @@ export function toggleFavorite(kind: 'favoriteDesigns' | 'favoriteLayouts', id: 
 export const activeRoutineOf = (s: Settings): ActiveRoutineConfig | null => (s.routines ? s.activeRoutine : null);
 
 /** Tick or untick a routine block for a local day. Days older than the last 60 are dropped to keep storage small. */
-export function toggleRoutineCheckin(day: string, blockId: string): void {
+export function toggleRoutineCheckin(day: string, block: Pick<ResolvedRoutineBlock, 'id' | 'legacyId'>): void {
   const { routineCheckins } = getSettings();
   const done = routineCheckins[day] ?? [];
-  const next: Record<string, string[]> = { ...routineCheckins, [day]: done.includes(blockId) ? done.filter((x) => x !== blockId) : [...done, blockId] };
+  const next: Record<string, string[]> = { ...routineCheckins, [day]: toggleRoutineBlock(done, block) };
   for (const old of Object.keys(next).sort().slice(0, -60)) delete next[old];
   updateSettings({ routineCheckins: next });
 }

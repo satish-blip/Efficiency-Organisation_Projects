@@ -26,6 +26,7 @@ import { navigate } from '@/hooks/useRoute';
 import { toast } from '@/store/toast';
 import { ProjectTeamFields } from '@/features/team/TeamFields';
 import { useSettings } from '@/store/settings';
+import { groupHistory } from '@/store/history';
 
 const TEMPLATE_ICONS = { brain: Brain, award: Award, code: Code2, flask: FlaskConical, briefcase: Briefcase, target: Target };
 
@@ -109,15 +110,17 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
       void runProjectRecurrences();
       return;
     }
-    await saveProject(final);
-    await syncProjectGoals(final.id);
+    await groupHistory(`${id ? 'edit' : 'create'} project “${final.name}”`, async () => {
+      await saveProject(final);
+      await syncProjectGoals(final.id);
+      if (id && original) {
+        // Dates changed: bring its tasks along (if chosen) and the projects that start after it.
+        const startDays = dayShift(original.startDate, final.startDate);
+        const endDays = dayShift(original.endDate, final.endDate) || startDays;
+        if (startDays || endDays) announceMove(await moveProject(id, { self: 0, ownTasks: moveTasks ? startDays : 0, after: endDays }), final.name);
+      }
+    });
     toast(id ? 'Project saved' : 'Project created', { description: final.name, tone: 'success' });
-    if (id && original) {
-      // Dates changed: bring its tasks along (if chosen) and the projects that start after it.
-      const startDays = dayShift(original.startDate, final.startDate);
-      const endDays = dayShift(original.endDate, final.endDate) || startDays;
-      if (startDays || endDays) announceMove(await moveProject(id, { self: 0, ownTasks: moveTasks ? startDays : 0, after: endDays }), final.name);
-    }
     onClose();
     if (!id) navigate('projects', final.id);
     void runProjectRecurrences();
@@ -369,6 +372,7 @@ function ProjectEditor({ id, initialTemplate, onClose }: { id: string | null; in
             {draft.progressMode === 'manual' && (
               <div className="min-w-0 flex-1">
                 <ProgressControl
+                  draft
                   compact
                   progress={draft.progress}
                   current={draft.progressCurrent}

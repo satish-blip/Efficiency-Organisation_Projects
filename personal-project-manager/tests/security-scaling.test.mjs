@@ -913,3 +913,299 @@ test('Completed export: completion dates, no formulas, Assignee only in Team mod
   assert.equal(completedAtFromDay(null, known), known);
   assert.ok(readFileSync(join(ROOT, 'src/db/backup.ts'), 'utf8').includes("'completedDate'"));
 });
+
+/* ------------------------------------------------------------ 2.7.0 stress test: one test per bug found */
+
+// The database code runs against an in-memory IndexedDB. Loaded on first use, so the tests above stay pure.
+let bench;
+const openBench = async () => {
+  if (!bench) {
+    await import('fake-indexeddb/auto');
+    const from = (path) => import(pathToFileURL(join(ROOT, 'src', `${path}.ts`)).href);
+    const [{ db }, repo, team, history] = await Promise.all([from('db/database'), from('db/repository'), from('db/teamRepo'), from('store/history')]);
+    bench = { db, repo, team, history, from };
+  }
+  await Promise.all(bench.db.tables.map((t) => t.clear()));
+  bench.history.clearHistory();
+  return bench;
+};
+const day = (offset) => {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const T = (id, o = {}) => ({ id, title: id, status: 'todo', priority: 'medium', projectId: null, goalId: null, progress: 0, estimatedHours: 1, actualHours: 0, dueDate: null, startDate: null, tags: [], dependencies: [], description: '', owner: 'Me', order: 0, createdAt: NOW, updatedAt: NOW, completedAt: null, ...o });
+const Pj = (id, o = {}) => ({ id, name: id, status: 'active', category: 'Work', progressMode: 'auto', progress: 0, color: '#111111', startDate: null, endDate: null, tags: [], ...o });
+const Gl = (id, o = {}) => ({ id, title: id, category: 'Career', projectIds: [], color: '#222222', targetDate: null, createdAt: NOW, updatedAt: NOW, ...o });
+
+test('goal tasks: the Goal and Project filters treat a direct goal task as part of its goal', async () => {
+  const { workScope, applyTaskFilter, projectsInGoals, EMPTY_FILTER } = await load('filters');
+  const goals = [Gl('g1', { projectIds: ['p1'] }), Gl('g2')];
+  const projects = [Pj('p1'), Pj('p2', { parentProjectId: 'p1' }), Pj('p3', { parentProjectId: 'p2' }), Pj('p9')];
+  const tasks = [T('direct', { goalId: 'g1' }), T('nested', { projectId: 'p3' }), T('other', { projectId: 'p9' }), T('loose')];
+  const ids = (goalPick, projectPick) => tasks.filter(workScope(goalPick, projectPick, goals, projects).task).map((t) => t.id);
+  assert.deepEqual(ids([], []), ['direct', 'nested', 'other', 'loose']);
+  assert.deepEqual(ids(['g1'], []), ['direct', 'nested']);
+  assert.deepEqual(ids([], ['p9']), ['other']);
+  assert.deepEqual(ids([], ['none']), ['direct', 'loose']);
+  assert.deepEqual(ids(['deleted-goal'], ['deleted-project']), ['direct', 'nested', 'other', 'loose'], 'a filter on something deleted is ignored');
+  assert.deepEqual(applyTaskFilter(tasks, { ...EMPTY_FILTER, goalIds: ['g1'] }, projects, goals).map((t) => t.id), ['direct', 'nested']);
+  const loop = [Pj('a', { parentProjectId: 'b' }), Pj('b', { parentProjectId: 'a' })];
+  assert.deepEqual([...projectsInGoals(new Set(['g']), [Gl('g', { projectIds: ['a'] })], loop)].sort(), ['a', 'b']);
+});
+
+test('goal tasks: name and colour come from the goal, and time logged on them is not "Unassigned"', async () => {
+  const { taskHome } = await load('taskHome');
+  const { entryHomes, timeByProject } = await load('metrics');
+  const goals = [Gl('g1', { title: 'Read' })];
+  const home = taskHome({ projectId: null, goalId: 'g1' }, new Map(), new Map([['g1', goals[0]]]));
+  assert.equal(home.color, '#222222');
+  assert.ok(home.label.includes('Read'));
+  assert.equal(taskHome({ projectId: 'gone', goalId: null }, new Map(), new Map()), undefined);
+  const entries = [{ id: 'e', taskId: 't', projectId: null, minutes: 60, start: NOW, end: NOW }];
+  const [row] = timeByProject(entries, [], undefined, entryHomes([], goals, [T('t', { goalId: 'g1' })]));
+  assert.ok(row.label.includes('Read'));
+});
+
+test('progress roll-up: partial tasks, nested sub-projects, cancelled work and loops', async () => {
+  const { projectProgressMap, goalProgress, goalProgressMap } = await load('metrics');
+  const goal = (tasks, projects = [], projectIds = []) => {
+    const g = Gl('g', { projectIds });
+    const progress = projectProgressMap(projects, tasks);
+    const one = goalProgress(g, projects, progress, tasks);
+    assert.equal(goalProgressMap([g], projects, progress, tasks).get('g'), one, 'both ways of asking agree');
+    return one;
+  };
+  assert.equal(goal([]), 0);
+  assert.equal(goal([T('a', { goalId: 'g', status: 'in_progress', progress: 20 })]), 20, '20/100 on a direct task');
+  assert.equal(goal([T('a', { projectId: 'kid', progress: 50, status: 'in_progress' })], [Pj('top'), Pj('kid', { parentProjectId: 'top' })], ['top']), 50);
+  // A sub-project linked beside its parent is not counted twice.
+  const both = [Pj('top'), Pj('kid', { parentProjectId: 'top' })];
+  assert.equal(goal([T('a', { projectId: 'kid', progress: 100, status: 'done' }), T('b', { projectId: 'top' })], both, ['top', 'kid']), goal([T('a', { projectId: 'kid', progress: 100, status: 'done' }), T('b', { projectId: 'top' })], both, ['top']));
+  assert.equal(goal([T('a', { projectId: 'x' }), T('b', { projectId: 'live', progress: 100, status: 'done' })], [Pj('x', { status: 'cancelled' }), Pj('live')], ['x', 'live']), 100);
+  const loop = projectProgressMap([Pj('a', { parentProjectId: 'b' }), Pj('b', { parentProjectId: 'a' })], [T('t', { projectId: 'a', progress: 40, status: 'in_progress' })]);
+  assert.ok([...loop.values()].every(Number.isFinite), 'a loop ends');
+  const deep = Array.from({ length: 5000 }, (_, i) => Pj(`d${i}`, i ? { parentProjectId: `d${i - 1}` } : {}));
+  assert.equal(projectProgressMap(deep, [T('t', { projectId: 'd4999', progress: 60, status: 'in_progress' })]).get('d0'), 60, 'deep nesting does not run out of stack');
+});
+
+test('progress input: fractions, percentages and nonsense', async () => {
+  const { parseProgressInput } = await load('progressInput');
+  const p = (s) => parseProgressInput(s)?.progress ?? null;
+  assert.deepEqual(['20/100', '0/100', '150/100', '3 of 12', '45%'].map(p), [20, 0, 100, 25, 45]);
+  assert.deepEqual(['0/0', '-5', '-5/10', 'abc', '', '1/'].map(p), [null, null, null, null, null, null]);
+});
+
+test('overdue starts the day after the due date, whatever the time', async () => {
+  const { isOverdue } = await load('metrics');
+  const now = new Date(2026, 11, 23, 23, 30);
+  assert.equal(isOverdue(T('a', { dueDate: '2026-12-23' }), now), false);
+  assert.equal(isOverdue(T('a', { dueDate: '2026-12-22' }), now), true);
+  assert.equal(isOverdue(T('a', { dueDate: '2026-12-22', status: 'done' }), now), false);
+});
+
+test('routines: check-offs and switched-off blocks survive another wake time', async () => {
+  const { ROUTINES, resolveRoutineDay, toggleRoutineBlock, hasRoutineBlock } = await load('routines');
+  for (const r of ROUTINES) {
+    const at = (wakeMinutes) => resolveRoutineDay(r, new Date(2026, 11, 23), { wakeMinutes, mode: 'full', weekNumber: 4, disabledBlockIds: [] }).blocks;
+    for (let wake = 240; wake <= 600; wake += 30) {
+      const blocks = at(wake);
+      assert.equal(blocks[0].startMin, 0);
+      assert.equal(blocks.at(-1).endMin, 1440);
+      for (let i = 1; i < blocks.length; i++) assert.equal(blocks[i].startMin, blocks[i - 1].endMin, `${r.name} has no gap at wake ${wake}`);
+      assert.ok(blocks.filter((x) => x.category === 'sleep').reduce((n, x) => n + x.endMin - x.startMin, 0) >= 420, `${r.name} sleeps 7 hours`);
+    }
+    const [early, late] = [at(300), at(420)];
+    const pick = early.find((x) => x.category === 'meals') ?? early.find((x) => x.category !== 'sleep');
+    const saved = new Set(toggleRoutineBlock([], pick));
+    assert.ok(late.some((x) => x.activity === pick.activity && hasRoutineBlock(saved, x)), `${r.name}: the same block stays ticked`);
+    assert.deepEqual(toggleRoutineBlock([...saved], pick), []);
+  }
+  const zen = ROUTINES.find((r) => r.dateBasedMonth);
+  const type = (d) => resolveRoutineDay(zen, new Date(2026, 11, d)).dayType;
+  for (const d of [4, 9, 14, 19, 24, 29]) assert.match(type(d), /Care day/);
+  for (const d of [3, 8, 13, 18, 23, 28]) assert.match(type(d), /Cleaning/);
+  assert.match(type(1), /Opening/);
+  assert.match(type(15), /renewal/);
+});
+
+test('links: a broken % in the address does not stop the app', async () => {
+  const src = readFileSync(join(ROOT, 'src/hooks/useRoute.ts'), 'utf8');
+  assert.ok(!/param: param \? decodeURIComponent/.test(src));
+  const { parseHash } = await import(pathToFileURL(join(ROOT, 'src/hooks/useRoute.ts')).href);
+  assert.equal(parseHash('#/goals/100%').param, '100%');
+  assert.equal(parseHash('#/goals/a%20b').param, 'a b');
+});
+
+test('orbit dial: goal names never sit on a task label, a marker or each other', async () => {
+  const { placeSectorNames } = await load('orbitLayout');
+  const bounds = { minX: -122, minY: 14, maxX: 722, maxY: 586 };
+  const sectors = [0, 1, 2, 3].map((i) => ({ label: 'AN EXTREMELY LO…', start: -60 + i * 90, end: 30 + i * 90 }));
+  const taken = Array.from({ length: 24 }, (_, i) => ({ x: 300 + 250 * Math.cos((i * Math.PI) / 12) - 60, y: 300 + 250 * Math.sin((i * Math.PI) / 12) - 11, w: 120, h: 22 }));
+  const boxes = placeSectorNames(sectors, taken, { cx: 300, cy: 300, bounds }).filter(Boolean).map((s) => ({ x: s.x - 60, y: s.y - 10, w: 120, h: 14 }));
+  const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  boxes.forEach((a, i) => {
+    assert.ok(!taken.some((b) => hit(a, b)));
+    assert.ok(!boxes.some((b, j) => i !== j && hit(a, b)));
+  });
+  assert.equal(placeSectorNames(sectors, [], { cx: 300, cy: 300, bounds }).filter(Boolean).length, 4);
+});
+
+test('mind map: nested sub-projects stay on their goal\'s island, and loops end', async () => {
+  const { computeMindMapLayout } = await load('mindMapLayout');
+  const { projectProgressMap } = await load('metrics');
+  const run = (goals, projects, tasks) =>
+    computeMindMapLayout({ goals, projects, tasks, notes: [], people: [], teamUnits: [], entities: [], progress: projectProgressMap(projects, tasks), layout: 'balanced', showKinds: { goal: true, project: true, task: true, note: true, person: true, team: true }, onlyConnected: false, showHierarchy: true, search: '', collapsed: new Set(), goalFilterId: null });
+  const { nodes, islands } = run([Gl('g', { projectIds: ['a'] })], [Pj('a'), Pj('b', { parentProjectId: 'a' }), Pj('c', { parentProjectId: 'b' })], [T('t', { projectId: 'c' }), T('d', { goalId: 'g' })]);
+  const island = nodes.find((n) => n.kind === 'goal').islandId;
+  assert.equal(nodes.filter((n) => n.islandId === island).length, 6);
+  for (const a of islands) for (const b of islands) if (a !== b) assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, 'islands do not overlap');
+  assert.ok(run([], [Pj('a', { parentProjectId: 'b' }), Pj('b', { parentProjectId: 'a' })], []).nodes.length >= 2);
+});
+
+test('team: a manager loop hides nobody', async () => {
+  const { reportsByManager } = await load('team');
+  const people = [{ id: 'a', name: 'A', manager_id: 'b' }, { id: 'b', name: 'B', manager_id: 'a' }, { id: 'c', name: 'C', manager_id: 'gone' }];
+  const map = reportsByManager(people);
+  const seen = new Set();
+  const walk = (id) => (map.get(id) ?? []).forEach((p) => { if (!seen.has(p.id)) { seen.add(p.id); walk(p.id); } });
+  walk(null);
+  assert.deepEqual([...seen].sort(), ['a', 'b', 'c']);
+});
+
+test('executive brief: work goal tasks are in, personal ones only when asked', async () => {
+  const { buildExecutiveBrief } = await load('executiveBrief');
+  const now = new Date(2026, 11, 23, 12);
+  const goals = [Gl('work'), Gl('home', { category: 'Personal' })];
+  const tasks = [T('w', { title: 'Ship it', goalId: 'work', dueDate: '2026-12-25', milestone: true }), T('h', { title: 'Buy cake', goalId: 'home', dueDate: '2026-12-25', milestone: true })];
+  const text = (includePersonal) => JSON.stringify(buildExecutiveBrief({ projects: [], goals, tasks, timeEntries: [], progress: new Map(), people: null, meId: null, period: 'week', weekStartsOn: 1, includePersonal, now }));
+  assert.ok(text(false).includes('Ship it') && !text(false).includes('Buy cake'));
+  assert.ok(text(true).includes('Buy cake'));
+});
+
+test('database: a half-typed fraction, a goal swap and undo keep a task whole', async () => {
+  const { db, repo, history } = await openBench();
+  await db.projects.put(repo.newProject({ id: 'p', name: 'P' }));
+  await db.goals.put(repo.newGoal({ id: 'g', title: 'G' }));
+  await db.tasks.put(repo.newTask({ id: 't', title: 'T', goalId: 'g' }));
+  await repo.updateTask('t', { progress: 20, progressCurrent: 20, progressTarget: 100 });
+  assert.deepEqual((({ progress, status }) => [progress, status])(await db.tasks.get('t')), [20, 'in_progress']);
+  await repo.updateTask('t', { progress: Number.NaN });
+  assert.equal((await db.tasks.get('t')).progress, 20, 'not a number is never saved');
+  await repo.updateTask('t', { projectId: 'p' });
+  assert.equal((await db.tasks.get('t')).goalId, null, 'a task sits in one place');
+  await history.undoLast();
+  assert.deepEqual((({ projectId, goalId }) => [projectId, goalId])(await db.tasks.get('t')), [null, 'g']);
+  await db.tasks.put(repo.newTask({ id: 'u', title: 'U' }));
+  history.clearHistory();
+  await repo.bulkUpdateTasks(['t', 'u'], { status: 'done' });
+  await history.undoLast();
+  assert.deepEqual((await db.tasks.bulkGet(['t', 'u'])).map((t) => t.status), ['in_progress', 'todo'], 'a bulk change is one step');
+});
+
+test('database: deleting a project, goal, task, person or team leaves nothing pointing at it', async () => {
+  const { db, repo, team, history } = await openBench();
+  const fill = async () => {
+    await db.projects.bulkPut([repo.newProject({ id: 'p', name: 'P' }), repo.newProject({ id: 'kid', name: 'K', parentProjectId: 'p' })]);
+    await db.goals.put(repo.newGoal({ id: 'g', title: 'G', projectIds: ['p'] }));
+    await db.tasks.bulkPut([repo.newTask({ id: 't', title: 'T', projectId: 'p' }), repo.newTask({ id: 'd', title: 'D', goalId: 'g', dependencies: ['t'], assigneeId: 'h' })]);
+    await db.notes.put(repo.newNote({ id: 'n', title: 'N', projectId: 'p', projectIds: ['p'], goalIds: ['g'], taskIds: ['t'], personIds: ['h'], teamUnitIds: ['u'] }));
+    await db.people.put({ id: 'h', name: 'H', job_title: '', manager_id: null, team_id: 'u', skills: [], responsibilities: '', notes: '' });
+    await db.teamUnits.put({ id: 'u', name: 'Unit' });
+    await db.meetings.put({ id: 'm', date: NOW.slice(0, 10), meeting_type: 'team', title: 'M', project_id: 'p', attendee_ids: ['h'], notes: '', decisions: '', action_items: [] });
+  };
+  // An undone record carries a new change time on purpose, so it also wins on another synced device.
+  const everything = async () => JSON.stringify(await Promise.all(['projects', 'goals', 'tasks', 'notes', 'people', 'meetings', 'timeEntries'].map((t) => db.table(t).toArray())), (k, v) => (k === 'updatedAt' ? undefined : v));
+  for (const [id, remove] of [['p', () => repo.deleteProject('p', true)], ['g', () => repo.deleteGoal('g')], ['t', () => repo.deleteTasks(['t'])], ['h', () => team.removePerson('h')], ['u', () => team.deleteTeamUnit('u')]]) {
+    await Promise.all(db.tables.map((t) => t.clear()));
+    history.clearHistory();
+    await fill();
+    const before = await everything();
+    await remove();
+    assert.ok(!(await everything()).includes(`"${id}"`), `nothing points at the deleted ${id}`);
+    await history.undoLast();
+    assert.equal(await everything(), before, `undo brings back everything around ${id}`);
+  }
+});
+
+test('database: a repeating task starts its next round clean, once', async () => {
+  const { db, repo } = await openBench();
+  await db.tasks.put(repo.newTask({ id: 'r', title: 'Run', dueDate: day(0), recurrence: { frequency: 'weekly', interval: 1 }, status: 'in_progress', progress: 60, progressCurrent: 6, progressTarget: 10, subtasks: [{ id: 's', title: 'Shoes', done: true }] }));
+  await repo.updateTask('r', { status: 'done' });
+  await repo.updateTask('r', { status: 'todo' });
+  await repo.updateTask('r', { status: 'done' });
+  const next = (await db.tasks.toArray()).filter((t) => t.id !== 'r');
+  assert.equal(next.length, 1, 'finishing, reopening and finishing again makes one follow-up');
+  assert.deepEqual([next[0].status, next[0].progress, next[0].progressCurrent ?? 0, next[0].completedAt, next[0].subtasks[0].done, next[0].dueDate], ['todo', 0, 0, null, false, day(7)]);
+});
+
+test('database: time stays when its task is gone', async () => {
+  const { db, repo } = await openBench();
+  await repo.logTime({ taskId: 'deleted', projectId: null, start: NOW, end: NOW, minutes: 25, source: 'pomodoro', note: '' });
+  const [entry] = await db.timeEntries.toArray();
+  assert.deepEqual([entry.taskId, entry.minutes], [null, 25]);
+});
+
+test('history: restoring a backup or starting fresh forgets the old steps', async () => {
+  const { db, repo, history, from } = await openBench();
+  const { importBackup } = await from('db/backup');
+  await db.tasks.put(repo.newTask({ id: 't', title: 'Old' }));
+  await repo.updateTask('t', { title: 'New' });
+  assert.equal(history.canUndo(), true);
+  await importBackup({ app: 'orbit', schemaVersion: 1, exportedAt: NOW, projects: [], tasks: [{ id: 'legacy', title: 'Legacy', status: 'done' }] }, 'replace');
+  assert.equal(history.canUndo(), false);
+  assert.deepEqual((await db.tasks.toArray()).map((t) => t.id), ['legacy']);
+});
+
+test('spreadsheets: goals come back, missing columns change nothing, odd numbers are kept in range', async () => {
+  const { db, repo, from } = await openBench();
+  const { importCSV, TASK_CSV_COLUMNS } = await from('db/backup');
+  assert.ok(TASK_CSV_COLUMNS.includes('goal'));
+  await db.goals.put(repo.newGoal({ id: 'g', title: 'Read' }));
+  await db.projects.bulkPut([repo.newProject({ id: 'p1', name: 'Same' }), repo.newProject({ id: 'p2', name: 'Same', budget: 500 })]);
+  await db.tasks.bulkPut([repo.newTask({ id: 't', title: 'T', goalId: 'g', dueDate: '2026-12-30', status: 'in_progress', progress: 20 }), repo.newTask({ id: 'q', title: 'Q', projectId: 'p1' })]);
+  await importCSV('id,title,dueDate\nt,Renamed,30/12/2026\n');
+  const t = await db.tasks.get('t');
+  assert.deepEqual([t.title, t.goalId, t.dueDate, t.status, t.progress], ['Renamed', 'g', '2026-12-30', 'in_progress', 20]);
+  await importCSV('id,title,project,goal,progress\nq,Q,Same,,250%\n,A,,New goal,\n,B,,New goal,\n');
+  assert.deepEqual([(await db.tasks.get('q')).projectId, (await db.tasks.get('q')).progress], ['p1', 100], 'a task stays in its own project when two share a name');
+  const made = (await db.goals.toArray()).filter((g) => g.title === 'New goal');
+  assert.equal(made.length, 1);
+  assert.equal((await db.tasks.toArray()).filter((x) => x.goalId === made[0].id).length, 2);
+  await importCSV('id,name\np2,Same\n');
+  assert.equal((await db.projects.get('p2')).budget, 500);
+});
+
+test('focus timer: a session is logged once, at the time it ended, and the count starts again each day', async () => {
+  const { db, repo, from } = await openBench();
+  await db.tasks.put(repo.newTask({ id: 't', title: 'T' }));
+  const timer = await from('store/timer');
+  const endsAt = Date.now() - 3 * 3_600_000;
+  timer.pomodoroStore.set({ phase: 'work', running: true, endsAt, remainingMs: 0, completedWork: 7, day: '2020-01-01', taskId: 't' });
+  await Promise.all([timer.tickPomodoro(), timer.tickPomodoro()]);
+  const entries = await db.timeEntries.toArray();
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0].end, new Date(endsAt).toISOString());
+  assert.equal(timer.sessionsToday(timer.pomodoroStore.get()), 1);
+});
+
+test('speed: grouping, filters, progress and the flow around 20,000 tasks stay quick', async () => {
+  const { projectProgressMap, goalProgressMap } = await load('metrics');
+  const { applyTaskFilter, EMPTY_FILTER } = await load('filters');
+  const projects = Array.from({ length: 200 }, (_, i) => Pj(`p${i}`, { parentProjectId: i % 10 ? `p${i - 1}` : null }));
+  const goals = Array.from({ length: 20 }, (_, i) => Gl(`g${i}`, { projectIds: [`p${i * 10}`] }));
+  const tasks = Array.from({ length: 20_000 }, (_, i) => T(`t${i}`, i % 5 ? { projectId: `p${i % 200}`, progress: i % 100 } : { goalId: `g${i % 20}` }));
+  const work = () => {
+    const at = performance.now();
+    const progress = projectProgressMap(projects, tasks);
+    goalProgressMap(goals, projects, progress, tasks);
+    applyTaskFilter(tasks, { ...EMPTY_FILTER, goalIds: ['g1', 'g2'] }, projects, goals);
+    return performance.now() - at;
+  };
+  // The fastest of a few runs: the first one also pays for compiling, and other tests share the machine.
+  const best = Math.min(...Array.from({ length: 5 }, work));
+  assert.ok(best < 50, `took ${best.toFixed(1)} ms`);
+  // Lists draw what is on the screen, not all 20,000 rows: this is what made Tasks take 35 seconds.
+  for (const [file, marker] of [['features/tasks/TaskTable.tsx', 'WhenNear'], ['features/tasks/KanbanBoard.tsx', 'i < limit'], ['features/tasks/TaskFlowChart.tsx', 'inView('], ['features/notes/MindMapView.tsx', 'nodeOnScreen']])
+    assert.ok(readFileSync(join(ROOT, 'src', file), 'utf8').includes(marker), file);
+});

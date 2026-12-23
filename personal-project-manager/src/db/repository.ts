@@ -12,8 +12,34 @@ import { categoryColor } from '@/lib/constants';
 import { cascadeOn, getSettings } from '@/store/settings';
 import { celebrate } from '@/lib/confetti';
 import { toast } from '@/store/toast';
-import { recordHistory, type HistoryEntry } from '@/store/history';
-import { removeWithUndo } from './removal';
+import { groupHistory, recordHistory, undoEntry, type HistoryEntry } from '@/store/history';
+import { removeWithUndo, type Removal } from './removal';
+
+/* ------------------------------------------------------------------------------ History */
+
+/** One row a change touched: how it was (missing: it was created) and how it is now (missing: it was deleted). */
+interface RowChange {
+  table: 'tasks' | 'projects' | 'goals';
+  before?: Task | Project | Goal;
+  after?: Task | Project | Goal;
+}
+
+async function writeRows(changes: RowChange[], side: 'before' | 'after'): Promise<void> {
+  const now = nowISO();
+  await db.transaction('rw', [db.tasks, db.projects, db.goals], async () => {
+    for (const c of side === 'before' ? [...changes].reverse() : changes) {
+      const row = c[side];
+      // A row put back counts as edited now, so a synced device takes it over the version it replaces.
+      if (row) await db.table(c.table).put({ ...row, updatedAt: now });
+      else await db.table(c.table).delete((c.before ?? c.after)!.id);
+    }
+  });
+}
+
+/** Record everything one change touched, so Ctrl+Z puts all of it back and not only the row that was edited. */
+function recordRows(label: string, changes: RowChange[]): HistoryEntry {
+  return recordHistory({ label, undo: () => writeRows(changes, 'before'), redo: () => writeRows(changes, 'after') });
+}
 
 /* ----------------------------------------------------------------------------- Projects */
 
@@ -49,33 +75,23 @@ export function normaliseProject<T extends Partial<Project>>(p: T): T {
   else if (next.status && next.status !== 'completed' && next.completedAt) next = { ...next, completedAt: null };
   // An end before the start can't be drawn: the end moves up to the start.
   if (next.startDate && next.endDate && next.startDate > next.endDate) next = { ...next, endDate: next.startDate };
-  return next;
+  if (next.progress === undefined) return next;
+  const progress = Math.max(0, Math.min(100, Math.round(Number(next.progress)) || 0));
+  return matchFraction({ ...next, progress });
 }
 
 export async function saveProject(p: Project): Promise<Project> {
   const before = await db.projects.get(p.id);
   const next = normaliseProject({ ...p, updatedAt: nowISO() });
   await db.projects.put(next);
-  recordHistory({
-    label: before ? `edit project “${next.name}”` : `create project “${next.name}”`,
-    undo: async () => {
-      if (before) await db.projects.put(before);
-      else await db.projects.delete(next.id);
-    },
-    redo: async () => {
-      await db.projects.put(next);
-    },
-  });
-  if (before) await followParentDates({ projectId: p.id }, [before.startDate, before.endDate], [next.startDate, next.endDate]);
+  const followed = before ? await followParentDates({ projectId: p.id }, [before.startDate, before.endDate], [next.startDate, next.endDate]) : [];
+  recordRows(before ? `edit project “${next.name}”` : `create project “${next.name}”`, [{ table: 'projects', before, after: next }, ...followed]);
   return next;
 }
 
 export async function updateProject(id: ID, changes: Partial<Project>): Promise<void> {
   const current = await db.projects.get(id);
-  if (!current) return;
-  const next = normaliseProject({ ...current, ...changes, updatedAt: nowISO() });
-  await db.projects.put(next);
-  await followParentDates({ projectId: id }, [current.startDate, current.endDate], [next.startDate, next.endDate]);
+  if (current) await saveProject({ ...current, ...changes });
 }
 
 /* -------------------------------------------------- Task dates that follow their project or goal */
@@ -100,17 +116,18 @@ async function parentDates(t: Pick<Task, 'projectId' | 'goalId'>): Promise<DateP
  * A project or goal's dates changed: its open tasks that still carry the old dates it gave them
  * move to the new ones. Tasks whose dates were changed by hand keep them.
  */
-export async function followParentDates(parent: { projectId?: ID; goalId?: ID }, before: DatePair, after: DatePair): Promise<number> {
-  if ((before[0] ?? null) === (after[0] ?? null) && (before[1] ?? null) === (after[1] ?? null)) return 0;
+export async function followParentDates(parent: { projectId?: ID; goalId?: ID }, before: DatePair, after: DatePair): Promise<RowChange[]> {
+  if ((before[0] ?? null) === (after[0] ?? null) && (before[1] ?? null) === (after[1] ?? null)) return [];
   const list = parent.projectId ? await db.tasks.where('projectId').equals(parent.projectId).toArray() : (await db.tasks.toArray()).filter((t) => t.goalId === parent.goalId && !t.projectId);
-  let n = 0;
+  const changed: RowChange[] = [];
   for (const t of list) {
     if (!t.datesFromParent || t.status === 'done') continue;
     if ((t.startDate ?? null) !== (before[0] ?? null) || (t.dueDate ?? null) !== (before[1] ?? null)) continue;
-    await db.tasks.put(normaliseTask({ ...t, startDate: after[0] ?? null, dueDate: after[1] ?? null, updatedAt: nowISO() }, t));
-    n++;
+    const next = normaliseTask({ ...t, startDate: after[0] ?? null, dueDate: after[1] ?? null, updatedAt: nowISO() }, t);
+    await db.tasks.put(next);
+    changed.push({ table: 'tasks', before: t, after: next });
   }
-  return n;
+  return changed;
 }
 
 /** A note's links to goals, projects or tasks that are being deleted; without any left it becomes a personal note. */
@@ -137,7 +154,7 @@ export async function deleteProject(id: ID, withTasks = false): Promise<HistoryE
     name = project.name;
     const gone = new Set([id]);
     const tasks = await db.tasks.where('projectId').equals(id).toArray();
-    if (withTasks) await r.drop(db.tasks, tasks);
+    if (withTasks) await dropTasks(r, tasks);
     else await r.edit(db.tasks, tasks, () => ({ projectId: null }));
     await r.edit(db.goals, await db.goals.where('projectIds').equals(id).toArray(), (g) => ({ projectIds: g.projectIds.filter((x) => x !== id) }));
     // A project note without its project becomes a personal note (a task note stays with its task).
@@ -202,8 +219,10 @@ export function newTask(partial: Partial<Task> = {}): Task {
  *  - Progress dragged to 100%: Done. Progress raised above 0 on a Todo task: In progress.
  */
 export function normaliseTask(t: Task, previous?: Task): Task {
-  const next: Task = { ...t };
+  const next: Task = { ...t, progress: Number.isFinite(Number(t.progress)) ? Number(t.progress) : previous?.progress ?? 0 };
   next.priority = effectivePriority(next);
+  // A new task that already has progress starts in the column that says so.
+  if (!previous && next.status === 'todo' && next.progress > 0) next.status = next.progress >= 100 ? 'done' : 'in_progress';
   const statusChanged = !!previous && previous.status !== next.status;
   const progressChanged = !!previous && previous.progress !== next.progress;
   if (!statusChanged && progressChanged) {
@@ -228,7 +247,30 @@ export function normaliseTask(t: Task, previous?: Task): Task {
   if (next.startDate && next.dueDate && next.startDate > next.dueDate) next.startDate = next.dueDate;
   next.actualHours = Math.max(0, Number(next.actualHours) || 0);
   next.progress = Math.max(0, Math.min(100, Math.round(next.progress)));
-  return next;
+  return matchFraction(next);
+}
+
+/** Progress for a fresh copy of a task: nothing done yet, with its checklist and "of 320" kept. */
+export function unstarted(t: Pick<Task, 'progressTarget' | 'subtasks'>): Pick<Task, 'progress' | 'progressCurrent' | 'progressTarget' | 'subtasks'> {
+  return {
+    progress: 0,
+    // "12/320 pages" starts again at 0/320, not at nothing.
+    progressCurrent: t.progressTarget ? 0 : null,
+    progressTarget: t.progressTarget ?? null,
+    subtasks: t.subtasks?.map((s) => ({ ...s, done: false })),
+  };
+}
+
+/** Keep "20/100" in step with the percentage when the percentage was changed some other way (Done, a drop, a slider). */
+function matchFraction<T extends { progress: number; progressCurrent?: number | null; progressTarget?: number | null }>(row: T): T {
+  const { progressCurrent: current, progressTarget: target } = row;
+  if (current == null || !target || !(target > 0)) return row;
+  const shown = Math.max(0, Math.min(100, Math.round((current / target) * 100)));
+  if (shown === row.progress) return row;
+  const next = (row.progress / 100) * target;
+  // Whole numbers where they give the same percentage ("4 of 12"), one decimal place where they do not.
+  const whole = Math.round(next);
+  return { ...row, progressCurrent: Math.round((whole / target) * 100) === row.progress ? whole : Math.round(next * 10) / 10 };
 }
 
 function nextOccurrence(task: Task): Task | null {
@@ -243,70 +285,94 @@ function nextOccurrence(task: Task): Task | null {
   };
   const due = shift(task.dueDate ?? toISODate(new Date()));
   if (r.until && due && due > r.until) return null;
+  const now = nowISO();
   return newTask({
     ...task,
+    ...unstarted(task),
     id: uid(),
     status: 'todo',
-    progress: 0,
-    progressCurrent: null,
-    progressTarget: null,
+    repeatOf: task.id,
     actualHours: 0,
     completedAt: null,
     scheduledAt: null,
     scheduledMinutes: null,
     reminderAt: null,
-    subtasks: task.subtasks?.map((s) => ({ ...s, done: false })),
     startDate: shift(task.startDate),
     dueDate: due,
     attachments: [],
-    createdAt: nowISO(),
+    createdAt: now,
+    updatedAt: now,
     order: Date.now(),
   });
 }
 
+/** The next repeat that finishing this task made, if nobody has started or changed it since. */
+const untouchedRepeat = async (id: ID): Promise<Task | undefined> =>
+  db.tasks.filter((t) => t.repeatOf === id && t.status === 'todo' && t.progress === 0 && t.updatedAt === t.createdAt).first();
+
 export async function saveTask(t: Task): Promise<Task> {
-  const previous = await db.tasks.get(t.id);
-  const next = normaliseTask({ ...t, updatedAt: nowISO() }, previous);
-  // Joining a project or goal with no dates of its own: start with the project's or goal's dates.
-  const parentChanged = !previous || (previous.projectId ?? null) !== (next.projectId ?? null) || (previous.goalId ?? null) !== (next.goalId ?? null);
-  const datesUntouched = !previous || ((previous.startDate ?? null) === (next.startDate ?? null) && (previous.dueDate ?? null) === (next.dueDate ?? null));
-  if (parentChanged && datesUntouched && ((!next.startDate && !next.dueDate) || previous?.datesFromParent)) {
-    const dates = await parentDates(next);
-    next.startDate = dates?.[0] ?? null;
-    next.dueDate = dates?.[1] ?? null;
-    next.datesFromParent = !!dates;
-  } else if (!datesUntouched) next.datesFromParent = false;
+  return (await commitTask(t.id, () => t))!.task;
+}
+
+/**
+ * Write one task and everything that follows from it, as one change with one undo. The row is read
+ * and written in the same transaction, so two quick edits can't overwrite each other.
+ */
+async function commitTask(id: ID, build: (current: Task | undefined) => Task | null): Promise<{ task: Task; entry: HistoryEntry } | null> {
   const moved: Moved = { tasks: [], projects: [] };
+  const extra: RowChange[] = [];
   let finished = false;
-  await db.transaction('rw', [db.tasks, db.projects], async () => {
+  const saved = await db.transaction('rw', [db.tasks, db.projects, db.goals], async () => {
+    const previous = await db.tasks.get(id);
+    const wanted = build(previous);
+    if (!wanted) return null;
+    const next = normaliseTask({ ...wanted, updatedAt: nowISO() }, previous);
+    // Joining a project or goal with no dates of its own: start with the project's or goal's dates.
+    const parentChanged = !previous || (previous.projectId ?? null) !== (next.projectId ?? null) || (previous.goalId ?? null) !== (next.goalId ?? null);
+    const datesUntouched = !previous || ((previous.startDate ?? null) === (next.startDate ?? null) && (previous.dueDate ?? null) === (next.dueDate ?? null));
+    if (parentChanged && datesUntouched && ((!next.startDate && !next.dueDate) || previous?.datesFromParent)) {
+      const dates = await parentDates(next);
+      next.startDate = dates?.[0] ?? null;
+      next.dueDate = dates?.[1] ?? null;
+      next.datesFromParent = !!dates;
+    } else if (!datesUntouched) next.datesFromParent = false;
     await db.tasks.put(next);
     // Work started or finished on a task: a project still marked Not started becomes Active.
     if (next.projectId && next.status !== 'todo' && (!previous || previous.status !== next.status)) {
       const project = await db.projects.get(next.projectId);
-      if (project?.status === 'not_started') await db.projects.put({ ...project, status: 'active', updatedAt: nowISO() });
+      if (project?.status === 'not_started') {
+        const active: Project = { ...project, status: 'active', updatedAt: nowISO() };
+        await db.projects.put(active);
+        extra.push({ table: 'projects', before: project, after: active });
+      }
     }
     if (next.status === 'done' && previous && previous.status !== 'done') {
       finished = true;
-      const follow = nextOccurrence(next);
-      if (follow) await db.tasks.put(follow);
+      const follow = next.recurrence && !(await untouchedRepeat(next.id)) ? nextOccurrence(next) : null;
+      if (follow) {
+        await db.tasks.put(follow);
+        extra.push({ table: 'tasks', after: follow });
+      }
+    }
+    // Ticked off by mistake: reopening it takes back the next repeat, so finishing it again makes one, not two.
+    if (previous?.status === 'done' && next.status !== 'done' && next.recurrence) {
+      const follow = await untouchedRepeat(next.id);
+      if (follow) {
+        await db.tasks.delete(follow.id);
+        extra.push({ table: 'tasks', before: follow });
+      }
     }
     // The task moved: move what comes after it by the same number of days.
     const days = previous ? dayShift(previous.dueDate ?? previous.startDate, next.dueDate ?? next.startDate) : 0;
     if (days && cascadeOn()) await shiftDependentTasks([next.id], days, new Set([next.id]), moved);
+    return { previous, next };
   });
+  if (!saved) return null;
+  const { previous, next } = saved;
   announceMove(moved, next.title);
-  recordHistory({
-    label: previous ? `edit task “${next.title}”` : `create task “${next.title}”`,
-    undo: async () => {
-      if (previous) await db.tasks.put(previous);
-      else await db.tasks.delete(next.id);
-    },
-    redo: async () => {
-      await db.tasks.put(next);
-    },
-  });
+  const entry = recordRows(previous ? `edit task “${next.title}”` : `create task “${next.title}”`, [{ table: 'tasks', before: previous, after: next }, ...extra, ...(await movedRows(moved))]);
   if (finished) celebrate();
-  return next;
+  return { task: next, entry };
 }
 
 /* ------------------------------------------------------------------- Moving dependent work */
@@ -315,6 +381,17 @@ export async function saveTask(t: Task): Promise<Task> {
 export interface Moved {
   tasks: Task[];
   projects: Project[];
+}
+
+/** What a move changed, before and after, for the undo list. */
+async function movedRows(moved: Moved): Promise<RowChange[]> {
+  if (!moved.tasks.length && !moved.projects.length) return [];
+  const tasks = await db.tasks.bulkGet(moved.tasks.map((t) => t.id));
+  const projects = await db.projects.bulkGet(moved.projects.map((p) => p.id));
+  return [
+    ...moved.projects.map((before, i): RowChange => ({ table: 'projects', before, after: projects[i] })),
+    ...moved.tasks.map((before, i): RowChange => ({ table: 'tasks', before, after: tasks[i] })),
+  ];
 }
 
 const shiftISO = (d: string | null, days: number): string | null => {
@@ -413,6 +490,8 @@ export async function moveProject(id: ID, opts: { self: number; ownTasks: number
       await shiftDependentTasks([...movedTasks], byDays, movedTasks, moved);
     }
   });
+  const rows = await movedRows(moved);
+  if (rows.length) recordRows(`move “${(await db.projects.get(id))?.name ?? 'project'}”`, rows);
   return moved;
 }
 
@@ -453,28 +532,54 @@ export function announceMove(moved: Moved, what: string): void {
   toast(`Moved ${parts} that follow`, { description: `To keep them after ${what}.`, action: { label: 'Undo', onClick: () => void undoMove(moved) } });
 }
 
-export async function updateTask(id: ID, changes: Partial<Task>): Promise<void> {
-  const current = await db.tasks.get(id);
-  if (!current) return;
-  await saveTask({ ...current, ...changes });
+/** Change some fields of a task. Returns the undo entry, for a message's Undo button (see `undoChange`). */
+export async function updateTask(id: ID, changes: Partial<Task>): Promise<HistoryEntry | null> {
+  // A task sits in one place: joining a project takes it out of the goal it was directly in.
+  const patch = changes.projectId && !('goalId' in changes) ? { ...changes, goalId: null } : changes;
+  return (await commitTask(id, (current) => (current ? { ...current, ...patch } : null)))?.entry ?? null;
 }
 
-export async function bulkUpdateTasks(ids: ID[], changes: Partial<Task>): Promise<void> {
-  for (const id of ids) await updateTask(id, changes);
+/** An Undo button that puts back everything the change touched, not only the field that was clicked. */
+export function undoChange(entry: HistoryEntry | null) {
+  return { label: 'Undo', onClick: () => void (entry && undoEntry(entry)) };
+}
+
+/** Change several tasks as one step, so one Ctrl+Z puts them all back. */
+export async function bulkUpdateTasks(ids: ID[], changes: Partial<Task> | ((t: Task) => Partial<Task>), label?: string): Promise<HistoryEntry | null> {
+  return groupHistory(label ?? (ids.length === 1 ? 'edit task' : `edit ${ids.length} tasks`), async () => {
+    for (const id of ids) {
+      if (typeof changes !== 'function') await updateTask(id, changes);
+      else {
+        const t = await db.tasks.get(id);
+        if (t) await updateTask(id, changes(t));
+      }
+    }
+  });
+}
+
+/** Take tasks out inside a delete: nothing may still point at them (what waited for them, notes, logged time). */
+async function dropTasks(r: Removal, tasks: Task[]): Promise<void> {
+  const gone = new Set(tasks.map((t) => t.id));
+  await r.edit(db.tasks, await db.tasks.filter((t) => !gone.has(t.id) && t.dependencies.some((d) => gone.has(d))).toArray(), (t) => ({ dependencies: t.dependencies.filter((d) => !gone.has(d)) }));
+  await r.edit(db.notes, await db.notes.filter((n) => noteLinksTo(n, 'task', gone)).toArray(), (n) => unlinkNote(n, 'task', gone));
+  await r.edit(db.timeEntries, await db.timeEntries.where('taskId').anyOf([...gone]).toArray(), () => ({ taskId: null }));
+  await r.edit(db.tasks, await db.tasks.filter((t) => !gone.has(t.id) && !!t.repeatOf && gone.has(t.repeatOf)).toArray(), () => ({ repeatOf: null }));
+  // The follow-up or action it was made from remembers that, so Team does not make the task again.
+  await r.edit(db.feedback, await db.feedback.filter((f) => !!f.taskId && gone.has(f.taskId)).toArray(), () => ({ taskId: null, taskDeleted: true }));
+  await r.edit(db.meetings, await db.meetings.filter((m) => m.action_items.some((a) => !!a.taskId && gone.has(a.taskId))).toArray(), (m) => ({
+    action_items: m.action_items.map((a) => (a.taskId && gone.has(a.taskId) ? { ...a, taskId: null, taskDeleted: true } : a)),
+  }));
+  await r.drop(db.tasks, tasks);
 }
 
 /** Delete tasks. Tasks that waited for them no longer do; their notes and logged time are kept. */
 export async function deleteTasks(ids: ID[]): Promise<HistoryEntry | null> {
   let label = '';
-  return removeWithUndo(() => label, [db.tasks, db.notes, db.timeEntries], async (r) => {
+  return removeWithUndo(() => label, [db.tasks, db.notes, db.timeEntries, db.feedback, db.meetings], async (r) => {
     const tasks = (await db.tasks.bulkGet(ids)).filter((t): t is Task => !!t);
     if (!tasks.length) return false;
     label = tasks.length === 1 ? `delete “${tasks[0].title}”` : `delete ${tasks.length} tasks`;
-    const gone = new Set(tasks.map((t) => t.id));
-    await r.edit(db.tasks, await db.tasks.filter((t) => !gone.has(t.id) && t.dependencies.some((d) => gone.has(d))).toArray(), (t) => ({ dependencies: t.dependencies.filter((d) => !gone.has(d)) }));
-    await r.edit(db.notes, await db.notes.filter((n) => noteLinksTo(n, 'task', gone)).toArray(), (n) => unlinkNote(n, 'task', gone));
-    await r.edit(db.timeEntries, await db.timeEntries.where('taskId').anyOf([...gone]).toArray(), () => ({ taskId: null }));
-    await r.drop(db.tasks, tasks);
+    await dropTasks(r, tasks);
   });
 }
 
@@ -506,18 +611,14 @@ export async function saveGoal(g: Goal): Promise<void> {
   const before = await db.goals.get(g.id);
   const next = { ...g, updatedAt: nowISO() };
   await db.goals.put(next);
-  recordHistory({
-    label: before ? `edit goal “${next.title}”` : `create goal “${next.title}”`,
-    undo: async () => {
-      if (before) await db.goals.put(before);
-      else await db.goals.delete(next.id);
-    },
-    redo: async () => {
-      await db.goals.put(next);
-    },
-  });
   const span = (x: Goal): DatePair => (!x.ongoing && x.targetDate ? [x.startDate ?? null, x.targetDate] : [null, null]);
-  if (before) await followParentDates({ goalId: g.id }, span(before), span(g));
+  const followed = before ? await followParentDates({ goalId: g.id }, span(before), span(next)) : [];
+  recordRows(before ? `edit goal “${next.title}”` : `create goal “${next.title}”`, [{ table: 'goals', before, after: next }, ...followed]);
+}
+
+export async function updateGoal(id: ID, changes: Partial<Goal>): Promise<void> {
+  const current = await db.goals.get(id);
+  if (current) await saveGoal({ ...current, ...changes });
 }
 
 export async function reorderGoals(orderedIds: ID[]): Promise<void> {
@@ -610,6 +711,7 @@ export async function logTime(entry: Omit<TimeEntry, 'id'>): Promise<void> {
   if (entry.minutes <= 0) return;
   await db.transaction('rw', [db.timeEntries, db.tasks], async () => {
     let projectId = entry.projectId;
+    let taskId = entry.taskId;
     if (entry.taskId) {
       const task = await db.tasks.get(entry.taskId);
       if (task) {
@@ -619,9 +721,12 @@ export async function logTime(entry: Omit<TimeEntry, 'id'>): Promise<void> {
           actualHours: Math.round((task.actualHours + entry.minutes / 60) * 100) / 100,
           updatedAt: nowISO(),
         });
+      } else {
+        // The task was deleted while the timer ran: the time is still yours, without a link to nothing.
+        taskId = null;
       }
     }
-    await db.timeEntries.add({ ...entry, projectId, id: uid() });
+    await db.timeEntries.add({ ...entry, taskId, projectId, id: uid() });
   });
 }
 
@@ -659,9 +764,11 @@ function freshCopy(t: Task, changes: Partial<Task>): Task {
   const now = nowISO();
   return normaliseTask({
     ...t,
+    ...unstarted(t),
     id: uid(),
     status: 'todo',
-    progress: 0,
+    repeatOf: null,
+    reminderAt: null,
     actualHours: 0,
     completedAt: null,
     scheduledAt: null,
@@ -677,13 +784,14 @@ function freshCopy(t: Task, changes: Partial<Task>): Task {
  * Copy tasks. Links between the copied tasks are kept between the copies; links to other tasks
  * stay as they are. `suffix` marks the copies (" (copy)") when they land next to the originals.
  */
-export async function copyTasks(ids: ID[], opts: { suffix?: string } = {}): Promise<Task[]> {
+export async function copyTasks(ids: ID[], opts: { suffix?: string; toProject?: ID } = {}): Promise<Task[]> {
   const originals = (await db.tasks.bulkGet(ids)).filter((t): t is Task => !!t);
   const map = new Map(originals.map((t) => [t.id, uid()]));
   const copies = originals.map((t, i) =>
     freshCopy(t, {
       id: map.get(t.id)!,
       title: `${t.title}${opts.suffix ?? ' (copy)'}`,
+      ...(opts.toProject ? { projectId: opts.toProject, goalId: null } : {}),
       dependencies: t.dependencies.map((d) => map.get(d) ?? d),
       order: Date.now() + i,
     }),
@@ -717,7 +825,10 @@ export async function copyProject(id: ID, opts: { name: string; shiftDays: numbe
     id: uid(),
     name: opts.name.trim() || `${project.name} (copy)`,
     status: 'planning',
-    progress: project.progressMode === 'manual' ? 0 : project.progress,
+    progress: 0,
+    progressCurrent: project.progressTarget ? 0 : null,
+    completedAt: null,
+    reminderAt: null,
     startDate: shift(project.startDate),
     endDate: shift(project.endDate),
     recurrence: null,

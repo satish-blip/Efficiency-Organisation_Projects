@@ -193,6 +193,8 @@ or your own dates), and narrow it by project or search. **Export to Excel** down
 list as a CSV file that opens in Excel, Numbers or Sheets, with completion dates. Tasks imported
 without a completion date only show under **All time**. The same view opens from **Review → Period
 review → Completed**. **Settings → Data & backups → Tasks CSV** also has a `completedDate` column.
+It has a `goal` column too, for tasks that sit straight in a goal. When you import a sheet, columns you
+leave out keep what the task already had.
 
 ## Calendar: drag to change dates
 

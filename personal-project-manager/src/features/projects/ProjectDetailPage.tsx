@@ -1,3 +1,5 @@
+import { getNoteLinks } from '@/lib/noteLinks';
+import { RenameInput } from '@/components/common/RenameInput';
 import { AskList, useAsks } from '@/features/notes/Asks';
 import { openHandover } from '@/components/forms/HandoverDialog';
 import { openMerge } from '@/components/forms/MergeDialog';
@@ -41,17 +43,10 @@ export function ProjectDetailPage({ id }: { id: string }) {
   const [sort, setSort] = usePersistentState<TaskSort>('project-sort', DEFAULT_SORT);
   const project = projectById.get(id);
   const [renaming, setRenaming] = useState(false);
-  const [nameDraft, setNameDraft] = useState(project?.name ?? '');
   useEffect(() => {
-    setNameDraft(project?.name ?? '');
+    setRenaming(false);
     if (project) setActiveSelection({ kind: 'project', id: project.id, label: project.name });
   }, [project?.id, project?.name]);
-  const commitRename = () => {
-    setRenaming(false);
-    const trimmed = nameDraft.trim();
-    if (project && trimmed && trimmed !== project.name) void updateProject(project.id, { name: trimmed });
-    else setNameDraft(project?.name ?? '');
-  };
   const own = useMemo(() => tasks.filter((t) => t.projectId === id), [tasks, id]);
   const sorted = useMemo(() => sortTasks(own, sort, projects), [own, sort, projects]);
 
@@ -72,7 +67,12 @@ export function ProjectDetailPage({ id }: { id: string }) {
   const remainingDays = daysUntil(project.endDate);
   const ownIds = new Set(own.map((t) => t.id));
   // Notes on the project itself and on any of its tasks, newest first.
-  const projectNotes = notes.filter((n) => n.projectId === id || (n.taskId && ownIds.has(n.taskId))).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const projectNotes = notes
+    .filter((n) => {
+      const l = getNoteLinks(n);
+      return l.projectIds.includes(id) || l.taskIds.some((t) => ownIds.has(t));
+    })
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const taskTitle = new Map(own.map((t) => [t.id, t.title]));
   const linkedGoals = goals.filter((g) => g.projectIds.includes(id));
   const series = project.seriesId ? projects.filter((p) => p.seriesId === project.seriesId).sort((a, b) => (a.startDate ?? '').localeCompare(b.startDate ?? '')) : [];
@@ -91,20 +91,14 @@ export function ProjectDetailPage({ id }: { id: string }) {
             <div className="min-w-0">
               <p className="text-[0.7rem] font-medium uppercase tracking-wider text-muted-foreground">{project.category}</p>
               {renaming ? (
-                <input
-                  autoFocus
-                  value={nameDraft}
-                  onChange={(e) => setNameDraft(e.target.value)}
-                  onBlur={commitRename}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') commitRename();
-                    if (e.key === 'Escape') {
-                      setNameDraft(project.name);
-                      setRenaming(false);
-                    }
+                <RenameInput
+                  value={project.name}
+                  label="Rename project"
+                  className="w-full max-w-lg px-1.5 text-2xl font-semibold tracking-tight"
+                  onDone={(name) => {
+                    setRenaming(false);
+                    if (name) void updateProject(project.id, { name });
                   }}
-                  className="w-full max-w-lg rounded bg-background px-1.5 text-2xl font-semibold tracking-tight outline-none ring-1 ring-primary"
-                  aria-label="Rename project"
                 />
               ) : (
                 <h1
@@ -175,8 +169,7 @@ export function ProjectDetailPage({ id }: { id: string }) {
               {formatHours(actual)} <span className="text-sm font-normal text-muted-foreground">/ {formatHours(planned)}</span>
             </p>
             <p className={cn('text-[0.7rem] font-medium', variance > 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400')}>
-              Variance {variance > 0 ? '+' : '−'}
-              {formatHours(Math.abs(variance))}
+              {variance === 0 ? 'On plan' : `Variance ${variance > 0 ? '+' : '−'}${formatHours(Math.abs(variance))}`}
             </p>
           </Card>
           <Card className="p-4">
@@ -337,11 +330,11 @@ export function ProjectDetailPage({ id }: { id: string }) {
                 <DeleteButton label={`Delete the note ${n.title || 'Untitled'}`} className="-mr-1.5 -mt-1.5 shrink-0" onClick={() => void askDeleteNote(n.id)} />
               </CardHeader>
               <CardContent>
-                {n.taskId && taskTitle.has(n.taskId) && (
-                  <p className="mb-1 inline-flex max-w-full items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[0.68rem] text-muted-foreground">
-                    <ListTodo className="size-3 shrink-0" /> <span className="truncate">{taskTitle.get(n.taskId)}</span>
+                {getNoteLinks(n).taskIds.filter((t) => taskTitle.has(t)).slice(0, 2).map((t) => (
+                  <p key={t} className="mb-1 mr-1 inline-flex max-w-full items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[0.68rem] text-muted-foreground">
+                    <ListTodo className="size-3 shrink-0" /> <span className="truncate">{taskTitle.get(t)}</span>
                   </p>
-                )}
+                ))}
                 <p className="line-clamp-3 text-xs text-muted-foreground">{excerpt(n.content, 200)}</p>
                 <p className="mt-2 text-[0.68rem] text-muted-foreground">Edited {timeAgo(n.updatedAt)}</p>
               </CardContent>

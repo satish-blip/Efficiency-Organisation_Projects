@@ -20,6 +20,22 @@ export function reportsByManager(people: Person[]): Map<ID | null, Person[]> {
     if (!out.has(m)) out.set(m, []);
     out.get(m)!.push(p);
   }
+  // Imported data can hold a loop (two people who manage each other). Someone in it goes to the top, so nobody is hidden.
+  const seen = new Set<ID>();
+  const reach = (id: ID | null) => {
+    const todo = [id];
+    while (todo.length) for (const p of out.get(todo.pop()!) ?? []) if (!seen.has(p.id)) (seen.add(p.id), todo.push(p.id));
+  };
+  reach(null);
+  for (const p of people) {
+    if (seen.has(p.id)) continue;
+    const list = out.get(p.manager_id!)!;
+    list.splice(list.indexOf(p), 1);
+    if (!out.has(null)) out.set(null, []);
+    out.get(null)!.push(p);
+    seen.add(p.id);
+    reach(p.id);
+  }
   for (const list of out.values()) list.sort((a, b) => a.name.localeCompare(b.name));
   return out;
 }

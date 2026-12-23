@@ -1,4 +1,4 @@
-# Sundial — System Architecture & Product Specification (`v2.6.0`)
+# Sundial — System Architecture & Product Specification (`v2.7.0`)
 
 > **Complete reproducibility blueprint.** Every data model, IndexedDB table, route, store, algorithm, formula, desktop IPC command, and CI/CD release step required to reproduce Sundial `v2.2.2` from scratch.
 
@@ -20,7 +20,7 @@ Sundial is an offline-first, client-only personal & team work operating system b
 
 ## 2. Tech Stack, Build Targets & Directory Map
 
-### 2.1 Core Dependencies (`personal-project-manager/package.json`, `v2.6.0`)
+### 2.1 Core Dependencies (`personal-project-manager/package.json`, `v2.7.0`)
 - **UI & Build:** React `19.3.1`, TypeScript `7.0.2`, Vite `8.4.2`, Tailwind CSS `4.3.5` (`@tailwindcss/vite`), `lucide-react` `1.91.0`, `framer-motion` `15.0.2`, `cmdk` `1.1.1`, `class-variance-authority`, `clsx`, `tailwind-merge`
 - **Radix Primitives:** `@radix-ui/react-checkbox`, `dialog`, `dropdown-menu`, `popover`, `slot`, `switch`, `tabs`, `tooltip`
 - **Data & Offline:** `dexie` `4.4.7`, `dexie-react-hooks` `4.4.0`, `fake-indexeddb` `6.2.9`, `vite-plugin-pwa` `2.0.0`, `vite-plugin-singlefile` `2.3.4`
@@ -227,6 +227,20 @@ TipTap (ProseMirror) on one page. `Note.content` and `Task.notes` stay Markdown 
 `askDelete` warns, deletes and shows the message. `removeWithUndo(label, tables, work)` runs in one Dexie transaction and records the rows it drops and the fields it changes elsewhere. Undo puts the rows back and resets only those fields, so later edits are kept. The message's Undo button and Ctrl+Z share one history entry (`undoEntry`), so nothing is undone twice.
 
 ---
+
+### 5.16 Where a Task Lives (`src/lib/taskHome.ts`, `src/lib/filters.ts`)
+- A task sits in one project, or straight in one goal (`goalId` set, `projectId` null), or in neither. Setting one clears the other.
+- Every view asks the same code: `homeOf(task)` from `useWorkspace()` for the name, color and category; `projectsInGoals` for a goal's projects with sub-projects at any depth; `workScope` for the Goals and Projects filters. A filter on something deleted is ignored. Never read `projectById.get(task.projectId)` alone to label a task.
+
+### 5.17 Lists at 20,000 Tasks
+- Only what is on or near the screen is drawn: Tasks groups (`WhenNear`), Board columns (100 cards at a time), Flow, Timeline, Planner and Mind map (`inView`, `nodeOnScreen`). A new list needs the same.
+- Never build a group with `[...list, item]` or a `filter` per group; one pass with a `Map` is enough.
+
+### 5.18 Undo as One Step (`src/store/history.ts`)
+- `groupHistory(label, work)` turns everything one action changes into one Ctrl+Z. `clearHistory()` runs after a restore, a fresh start or a cleared team, since old steps would bring back rows that no longer belong.
+
+### 5.19 Spreadsheets (`importCSV`)
+- Tasks CSV has a `goal` column beside `project`. A missing column, or a date Excel rewrote in its own format, leaves the record as it was; an empty cell clears it.
 
 ## 6. Screen-by-Screen Summary (All 18 Routes)
 

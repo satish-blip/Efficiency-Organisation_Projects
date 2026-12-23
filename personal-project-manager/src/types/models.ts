@@ -163,6 +163,8 @@ export interface Task {
   /** Part of the current sprint (shown in Focus mode). */
   inSprint: boolean;
   recurrence: Recurrence | null;
+  /** On the next repeat of a recurring task: the finished task it follows. */
+  repeatOf?: ID | null;
   /** Time slot on My day, as local "yyyy-MM-ddTHH:mm" (absent on older data). */
   scheduledAt?: string | null;
   /** Length of that slot in minutes. Kept apart from the effort estimate, so planning a long task in a short block leaves its estimate alone. */

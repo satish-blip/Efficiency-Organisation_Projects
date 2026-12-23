@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Field, Input, NativeSelect } from '@/components/ui/input';
 import { AutoTextarea } from '@/components/ui/auto-textarea';
 import { useTeam } from '@/hooks/useTeam';
-import { deleteLine, newPerson, removePerson, saveLine, savePerson, saveTeamUnit } from '@/db/teamRepo';
+import { deleteLine, newPerson, removePerson, saveLine, savePerson } from '@/db/teamRepo';
 import { askDelete } from '@/lib/deleteActions';
 import { RELATIONSHIPS, type Person, type Relationship } from '@/types/team';
 import { getSettings, updateSettings } from '@/store/settings';
@@ -36,14 +36,13 @@ function PersonEditor({ initial, onClose }: { initial: Person; onClose: () => vo
   const myLines = team.lines.filter((l) => l.employee_id === draft.id);
 
   const save = async (another = false) => {
-    const unit = teamName.trim() ? await saveTeamUnit(teamName) : null;
-    const err = await savePerson({ ...draft, team_id: unit?.id ?? null, skills: skills.split(/[;,]/).map((s) => s.trim()).filter(Boolean) });
+    const err = await savePerson({ ...draft, skills: skills.split(/[;,]/).map((s) => s.trim()).filter(Boolean) }, teamName);
     if (err) return toast(err, { tone: 'error' });
     if (isMe) updateSettings({ meId: draft.id });
     else if (getSettings().meId === draft.id) updateSettings({ meId: null });
     toast(isNew ? `${draft.name.trim()} added` : 'Saved', { tone: 'success' });
     if (another) {
-      setDraft(newPerson({ manager_id: draft.manager_id, team_id: unit?.id ?? null }));
+      setDraft(newPerson({ manager_id: draft.manager_id }));
       setSkills('');
       setIsMe(false);
     } else onClose();
@@ -135,7 +134,7 @@ function PersonEditor({ initial, onClose }: { initial: Person; onClose: () => vo
                 const reports = team.people.filter((p) => p.manager_id === draft.id).length;
                 void askDelete({
                   title: `Remove ${draft.name} from the team?`,
-                  detail: `Their tasks become unassigned${reports ? ` and their ${reports === 1 ? 'report' : pluralize(reports, 'report')} move${reports === 1 ? 's' : ''} up a level` : ''}. Notes about them are kept.`,
+                  detail: `Their tasks become unassigned, feedback about them is deleted${reports ? ` and their ${reports === 1 ? 'report' : pluralize(reports, 'report')} move${reports === 1 ? 's' : ''} up a level` : ''}. Notes and meetings are kept.`,
                   verb: 'Remove',
                   run: () => removePerson(draft.id),
                   done: `${draft.name} removed`,

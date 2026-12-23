@@ -315,3 +315,36 @@ export function placeOrbitLabels(params: {
     hiddenLabelCount: first.hiddenLabelCount,
   };
 }
+
+/**
+ * Where a goal's name goes around the quadrant dial: beside its own wedge, clear of every task label,
+ * marker and ring title. A name with no free spot is left out; its colour still marks the wedge.
+ */
+export function placeSectorNames(
+  sectors: { label: string; start: number; end: number }[],
+  taken: Rect[],
+  { cx, cy, bounds, charWidth = 8.4, height = 14 }: { cx: number; cy: number; bounds: { minX: number; minY: number; maxX: number; maxY: number }; charWidth?: number; height?: number },
+): ({ x: number; y: number } | null)[] {
+  const used = [...taken];
+  return sectors.map((s) => {
+    const w = s.label.length * charWidth;
+    const mid = (s.start + s.end) / 2;
+    const half = Math.max(0, (s.end - s.start) / 2 - 6);
+    for (let turn = 0; turn <= half; turn += 4) {
+      for (const side of turn ? [1, -1] : [1]) {
+        const a = ((mid + side * turn) * Math.PI) / 180;
+        for (const r of [264, 282, 300, 330]) {
+          // Beside the dial the name grows outward; above and below it is centered.
+          const x = cx + r * Math.cos(a) + (Math.cos(a) * w) / 2;
+          const y = cy + r * Math.sin(a);
+          const box: Rect = { x: x - w / 2, y: y - height / 2, w, h: height };
+          if (box.x < bounds.minX || box.x + w > bounds.maxX || box.y < bounds.minY || box.y + height > bounds.maxY) continue;
+          if (used.some((u) => overlapArea(box, u, 2) > 0)) continue;
+          used.push(box);
+          return { x, y: y + height / 2 - 3 };
+        }
+      }
+    }
+    return null;
+  });
+}

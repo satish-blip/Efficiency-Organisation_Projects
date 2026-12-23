@@ -1,3 +1,7 @@
+import { RenameInput } from '@/components/common/RenameInput';
+import { DeleteButton } from '@/components/common/DeleteButton';
+import { askDelete } from '@/lib/deleteActions';
+import { toast } from '@/store/toast';
 /**
  * Team mode's home: org chart with work on it, people, reports, feedback, meetings, and moving the
  * team in and out of Team OS. Only reachable when Team mode is on in Settings.
@@ -15,7 +19,7 @@ import { Badge } from '@/components/ui/badge';
 import { useTeam } from '@/hooks/useTeam';
 import { navigate, useRoute } from '@/hooks/useRoute';
 import { useWorkspace } from '@/hooks/useData';
-import { newPerson, syncLinkedTasks } from '@/db/teamRepo';
+import { newPerson, deleteTeamUnit, renameTeamUnit, syncLinkedTasks } from '@/db/teamRepo';
 import { updateSettings, useSettings } from '@/store/settings';
 import { readTeamOSLocal, planTeamImport } from '@/lib/teamos';
 import { responsibleId } from '@/lib/team';
@@ -243,6 +247,47 @@ function PeopleList({ team, onEdit }: { team: ReturnType<typeof useTeam>; onEdit
         {list.length === 0 && <p className="p-4 text-[0.8rem] text-muted-foreground">Nobody matches.</p>}
         <AddRow label="Add person" onClick={() => onEdit(newPerson({ manager_id: team.meId }))} />
       </Card>
+      <TeamUnits team={team} />
     </div>
+  );
+}
+
+/** The teams people are in: rename one, or delete it. */
+function TeamUnits({ team }: { team: ReturnType<typeof useTeam> }) {
+  const [renaming, setRenaming] = useState<string | null>(null);
+  if (!team.units.length) return null;
+  const size = new Map<string, number>();
+  for (const p of team.people) if (p.team_id) size.set(p.team_id, (size.get(p.team_id) ?? 0) + 1);
+  return (
+    <Card className="p-3" data-team-units>
+      <h2 className="mb-2 text-sm font-semibold">Teams</h2>
+      <ul className="divide-y">
+        {[...team.units].sort((a, b) => a.name.localeCompare(b.name)).map((u) => (
+          <li key={u.id} className="flex items-center gap-2 py-1.5 text-[0.8rem]">
+            {renaming === u.id ? (
+              <RenameInput
+                value={u.name}
+                label="Rename team"
+                className="flex-1 px-1"
+                onDone={(name) => {
+                  setRenaming(null);
+                  if (name) void renameTeamUnit(u.id, name).then((err) => err && toast(err, { tone: 'error' }));
+                }}
+              />
+            ) : (
+              <span className="min-w-0 flex-1 truncate font-medium">{u.name}</span>
+            )}
+            <span className="shrink-0 text-[0.72rem] text-muted-foreground">{pluralize(size.get(u.id) ?? 0, 'person', 'people')}</span>
+            <Button variant="ghost" size="sm" onClick={() => setRenaming(u.id)} aria-label={`Rename the team ${u.name}`}>
+              Rename
+            </Button>
+            <DeleteButton
+              label={`Delete the team ${u.name}`}
+              onClick={() => void askDelete({ title: `Delete the team “${u.name}”?`, detail: 'Its people, projects and notes stay, without this team.', run: () => deleteTeamUnit(u.id), done: 'Team deleted' })}
+            />
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }

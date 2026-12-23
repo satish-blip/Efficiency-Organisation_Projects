@@ -1,3 +1,4 @@
+import { RenameInput } from '@/components/common/RenameInput';
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   closestCorners,
@@ -40,19 +41,11 @@ function buildColumns(tasks: Task[]): Columns {
 const HideProject = createContext(false);
 
 function TaskCard({ task, overlay }: { task: Task; overlay?: boolean }) {
-  const { projectById } = useWorkspace();
+  const { homeOf } = useWorkspace();
   const hideProject = useContext(HideProject);
-  const p = task.projectId && !hideProject ? projectById.get(task.projectId) : undefined;
+  const home = hideProject ? undefined : homeOf(task);
   const checks = checklistStats(task.notes);
   const [editing, setEditing] = useState(false);
-  const [titleDraft, setTitleDraft] = useState(task.title);
-  useEffect(() => setTitleDraft(task.title), [task.title]);
-  const commitTitle = () => {
-    setEditing(false);
-    const trimmed = titleDraft.trim();
-    if (trimmed && trimmed !== task.title) void updateTask(task.id, { title: trimmed });
-    else setTitleDraft(task.title);
-  };
   return (
     <div
       onMouseEnter={() => !overlay && setActiveSelection({ kind: 'tasks', ids: [task.id], label: task.title })}
@@ -83,29 +76,21 @@ function TaskCard({ task, overlay }: { task: Task; overlay?: boolean }) {
         </span>
       </div>
       {editing ? (
-        <input
-          autoFocus
-          value={titleDraft}
-          onClick={(e) => e.stopPropagation()}
-          onChange={(e) => setTitleDraft(e.target.value)}
-          onBlur={commitTitle}
-          onKeyDown={(e) => {
-            e.stopPropagation();
-            if (e.key === 'Enter') commitTitle();
-            if (e.key === 'Escape') {
-              setTitleDraft(task.title);
-              setEditing(false);
-            }
+        <RenameInput
+          value={task.title}
+          label="Rename task"
+          className="w-full px-1 text-[0.82rem] font-medium"
+          onDone={(title) => {
+            setEditing(false);
+            if (title) void updateTask(task.id, { title });
           }}
-          className="w-full rounded bg-background px-1 text-[0.82rem] font-medium outline-none ring-1 ring-primary"
-          aria-label="Rename task"
         />
       ) : (
         <p className={cn('break-words text-[0.82rem] font-medium leading-snug [overflow-wrap:anywhere]', task.status === 'done' && 'text-muted-foreground line-through decoration-muted-foreground/40')}>{task.title}</p>
       )}
-      {p && (
+      {home && (
         <p className="mt-1 flex items-center gap-1.5 text-[0.7rem] text-muted-foreground">
-          <ProjectDot color={p.color} /> <span className="truncate">{p.name}</span>
+          <ProjectDot color={home.color} /> <span className="truncate">{home.label}</span>
         </p>
       )}
       {task.tags.length > 0 && (
@@ -167,10 +152,18 @@ function Column({ status, ids, byId }: { status: TaskStatus; ids: string[]; byId
   // A long Done column buries the board: show the most recently finished unless asked.
   const [expanded, setExpanded] = useState(false);
   const DONE_LIMIT = 12;
+  // Thousands of cards would take many seconds to draw, so a column shows them a hundred at a time.
+  const PAGE = 100;
+  const [limit, setLimit] = useState(PAGE);
   // Keep the column's own order (so drag positions match) and only hide the older ones. A card being
   // dragged in has no completion time yet: it counts as the newest, so it never vanishes mid-drag.
   const tasks = useMemo(() => {
-    if (status !== 'done' || expanded || all.length <= DONE_LIMIT) return all;
+    if (status !== 'done' || expanded) {
+      if (all.length <= limit) return all;
+      // A card being dragged in always shows, wherever it lands.
+      return all.filter((t, i) => i < limit || t.status !== status);
+    }
+    if (all.length <= DONE_LIMIT) return all;
     const recent = new Set(
       [...all]
         .sort((a, b) => (b.status !== 'done' ? '~' : b.completedAt ?? '').localeCompare(a.status !== 'done' ? '~' : a.completedAt ?? ''))
@@ -178,7 +171,7 @@ function Column({ status, ids, byId }: { status: TaskStatus; ids: string[]; byId
         .map((t) => t.id),
     );
     return all.filter((t) => recent.has(t.id));
-  }, [all, status, expanded]);
+  }, [all, status, expanded, limit]);
   const shownIds = useMemo(() => (tasks === all ? ids : tasks.map((t) => t.id)), [tasks, all, ids]);
   return (
     <div className="flex w-[290px] shrink-0 flex-col rounded-xl bg-muted/50 border border-border/60 sm:w-auto sm:min-w-0 sm:flex-1">
@@ -201,8 +194,8 @@ function Column({ status, ids, byId }: { status: TaskStatus; ids: string[]; byId
             </div>
           ))}
           {tasks.length < all.length && (
-            <button onClick={() => setExpanded(true)} className="rounded-md py-1.5 text-xs text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer">
-              Show all {all.length} done
+            <button onClick={() => (status === 'done' && !expanded ? setExpanded(true) : setLimit((n) => n + PAGE))} className="rounded-md py-1.5 text-xs text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer">
+              {status === 'done' && !expanded ? `Show ${all.length <= PAGE ? 'all ' : ''}${Math.min(all.length, PAGE)}${all.length <= PAGE ? '' : ` of ${all.length}`} done` : `Show ${Math.min(PAGE, all.length - tasks.length)} more (${all.length - tasks.length} hidden)`}
             </button>
           )}
           {tasks.length === 0 && <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed py-8 text-xs text-muted-foreground">Drop tasks here</div>}

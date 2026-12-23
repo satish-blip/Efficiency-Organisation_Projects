@@ -18,7 +18,7 @@ const PAGE_SIZE = 100;
 
 /** Everything ticked off in a period, newest first, with an export for Excel. */
 export function CompletedTasks({ tasks }: { tasks: Task[] }) {
-  const { projects, goals, projectById } = useWorkspace();
+  const { projects, goals, homeOf } = useWorkspace();
   const weekStartsOn = useSettings((s) => s.weekStartsOn);
   const teamMode = useSettings((s) => s.teamMode);
   const team = useTeam();
@@ -109,7 +109,7 @@ export function CompletedTasks({ tasks }: { tasks: Task[] }) {
               <tr>
                 <th className="w-32 px-4 py-2 font-medium max-sm:w-24 max-sm:px-3">Completed</th>
                 <th className="px-3 py-2 font-medium">Task</th>
-                <th className="px-3 py-2 font-medium max-sm:hidden">Project</th>
+                <th className="px-3 py-2 font-medium max-sm:hidden">Project or goal</th>
                 <th className="px-3 py-2 font-medium max-md:hidden">Priority</th>
                 <th className="px-3 py-2 font-medium max-sm:hidden">Due</th>
                 <th className="px-4 py-2 font-medium max-sm:hidden">On time</th>
@@ -117,7 +117,7 @@ export function CompletedTasks({ tasks }: { tasks: Task[] }) {
             </thead>
             <tbody className="divide-y">
               {items.slice(0, limit).map(({ task: t, day, lateDays }) => {
-                const project = t.projectId ? projectById.get(t.projectId) : undefined;
+                const home = homeOf(t);
                 const late = lateDays !== null && lateDays > 0;
                 return (
                   <tr key={t.id} className="hover:bg-accent/40">
@@ -127,13 +127,13 @@ export function CompletedTasks({ tasks }: { tasks: Task[] }) {
                         {t.title}
                       </button>
                       <div className="mt-0.5 text-[0.72rem] text-muted-foreground sm:hidden">
-                        {[project?.name, onTimeLabel(lateDays)].filter(Boolean).join(' · ')}
+                        {[home?.label, onTimeLabel(lateDays)].filter(Boolean).join(' · ')}
                       </div>
                     </td>
                     <td className="px-3 py-2 align-top max-sm:hidden">
-                      {project && (
+                      {home && (
                         <span className="inline-flex items-center gap-2">
-                          <ProjectDot color={project.color} /> {project.name}
+                          <ProjectDot color={home.color} /> {home.label}
                         </span>
                       )}
                     </td>

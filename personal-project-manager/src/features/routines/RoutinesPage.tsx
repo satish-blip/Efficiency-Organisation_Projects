@@ -51,6 +51,8 @@ import {
   type RoutineCategory,
   type RoutineGenre,
   type RoutineTemplate,
+  toggleRoutineBlock,
+  type ResolvedRoutineBlock,
 } from '@/lib/routines';
 import { RoutineEditor } from './RoutineEditor';
 
@@ -248,12 +250,9 @@ export default function RoutinesPage() {
     }
   };
 
-  const toggleBlock = (blockId: string) => {
+  const toggleBlock = (block: ResolvedRoutineBlock) => {
     if (!isSelectedActive) return;
-    const set = new Set(activeRoutine.disabledBlockIds);
-    if (set.has(blockId)) set.delete(blockId);
-    else set.add(blockId);
-    updateSettings({ activeRoutine: { ...activeRoutine, disabledBlockIds: [...set] } });
+    updateSettings({ activeRoutine: { ...activeRoutine, disabledBlockIds: toggleRoutineBlock(activeRoutine.disabledBlockIds, block) } });
   };
 
   const todayISO = toISODate(today);
@@ -573,7 +572,7 @@ export default function RoutinesPage() {
                         <input
                           type="checkbox"
                           checked={seg.enabled}
-                          onChange={() => toggleBlock(seg.id)}
+                          onChange={() => toggleBlock(seg)}
                           aria-label={`Include ${seg.activity}`}
                           className="size-3.5 cursor-pointer rounded accent-[var(--primary)]"
                         />

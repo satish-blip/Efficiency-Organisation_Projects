@@ -1,5 +1,6 @@
 import type { Goal, ID, Note, NoteType, Project, Task } from '@/types/models';
 import type { Person, TeamUnit } from '@/types/team';
+import { taskHome } from './taskHome';
 
 export type NoteEntityKind = 'goal' | 'project' | 'task' | 'note' | 'person' | 'team';
 
@@ -99,6 +100,7 @@ export function buildNoteEntities(
   teamUnits: TeamUnit[] = [],
 ): NoteEntity[] {
   const projectById = new Map(projects.map((p) => [p.id, p]));
+  const goalById = new Map(goals.map((g) => [g.id, g]));
   return [
     ...goals.map((g) => ({ kind: 'goal' as const, id: g.id, label: g.title, color: g.color, subtitle: g.category })),
     ...projects.map((p) => ({ kind: 'project' as const, id: p.id, label: p.name, color: p.color, subtitle: p.category })),
@@ -106,8 +108,8 @@ export function buildNoteEntities(
       kind: 'task' as const,
       id: t.id,
       label: t.title,
-      color: t.color ?? (t.projectId ? projectById.get(t.projectId)?.color : undefined) ?? '#5b5bd6',
-      subtitle: t.projectId ? projectById.get(t.projectId)?.name : undefined,
+      color: t.color || taskHome(t, projectById, goalById)?.color || '#5b5bd6',
+      subtitle: taskHome(t, projectById, goalById)?.label,
     })),
     ...notes.map((n) => ({ kind: 'note' as const, id: n.id, label: n.title || 'Untitled note', color: '#d97706', subtitle: 'Note' })),
     ...people.map((p) => ({ kind: 'person' as const, id: p.id, label: p.name, color: '#0ea5e9', subtitle: p.job_title || 'Person' })),

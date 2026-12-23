@@ -3,7 +3,7 @@ import { db } from './database';
 import { newTask, saveTask } from './repository';
 import { writeSnapshot } from './backup';
 import { removeWithUndo } from './removal';
-import type { HistoryEntry } from '@/store/history';
+import { clearHistory, type HistoryEntry } from '@/store/history';
 import type { ID, Task } from '@/types/models';
 import type { Feedback, Meeting, Person, ReportingLine, TeamUnit } from '@/types/team';
 import { nowISO, uid } from '@/lib/utils';
@@ -13,12 +13,15 @@ export const newPerson = (p: Partial<Person> = {}): Person => ({
   id: uid(), name: '', job_title: '', manager_id: null, team_id: null, skills: [], responsibilities: '', notes: '', ...p,
 });
 
-export async function savePerson(p: Person): Promise<string | null> {
+/** Save a person. `teamName` puts them in that team, making it if it is new. Returns an error message or null. */
+export async function savePerson(p: Person, teamName?: string): Promise<string | null> {
   const people = await db.people.toArray();
   if (!p.name.trim()) return 'A person needs a name.';
   if (people.some((x) => x.id !== p.id && x.name.trim().toLowerCase() === p.name.trim().toLowerCase())) return `There is already someone called ${p.name.trim()}.`;
   if (wouldLoop(p.id, p.manager_id, people)) return 'That manager would make a loop: someone would end up managing themself.';
-  await db.people.put({ ...p, name: p.name.trim() });
+  // Only once the rest is fine, so a refused save leaves no empty team behind.
+  const unit = teamName === undefined ? undefined : teamName.trim() ? await saveTeamUnit(teamName) : null;
+  await db.people.put({ ...p, name: p.name.trim(), ...(unit === undefined ? {} : { team_id: unit?.id ?? null }) });
   return null;
 }
 
@@ -30,10 +33,13 @@ export async function setManager(personId: ID, managerId: ID | null): Promise<st
   return null;
 }
 
-/** Remove a person: their reports move up to their manager and their tasks become unassigned. */
+/**
+ * Remove a person: their reports move up to their manager, their tasks and open actions become
+ * unassigned, and feedback about them goes with them. Nothing still points at them afterwards.
+ */
 export async function removePerson(id: ID): Promise<HistoryEntry | null> {
   let name = '';
-  return removeWithUndo(() => `remove ${name}`, [db.people, db.tasks, db.reportingLines, db.projects, db.notes], async (r) => {
+  return removeWithUndo(() => `remove ${name}`, [db.people, db.tasks, db.reportingLines, db.projects, db.notes, db.feedback, db.meetings], async (r) => {
     const person = await db.people.get(id);
     if (!person) return false;
     name = person.name;
@@ -66,8 +72,15 @@ export async function removePerson(id: ID): Promise<HistoryEntry | null> {
     );
     await r.edit(db.notes, await db.notes.filter((n) => n.personId === id || !!n.personIds?.includes(id)).toArray(), (n) => {
       const left = without(n.personIds);
-      return { personId: left[0] ?? null, personIds: left, type: n.type === 'person' && !left.length ? 'personal' : n.type };
+      return { personId: left[0] ?? null, personIds: left, type: n.type === 'person' && !left.length && !n.teamUnitIds?.length ? 'personal' : n.type };
     });
+    await r.edit(
+      db.meetings,
+      await db.meetings.filter((m) => m.attendee_ids.includes(id) || m.action_items.some((a) => a.owner_id === id)).toArray(),
+      (m) => ({ attendee_ids: without(m.attendee_ids), action_items: m.action_items.map((a) => (a.owner_id === id ? { ...a, owner_id: null } : a)) }),
+    );
+    await r.edit(db.feedback, await db.feedback.filter((f) => f.reviewer_id === id && f.employee_id !== id).toArray(), () => ({ reviewer_id: null }));
+    await r.drop(db.feedback, await db.feedback.where('employee_id').equals(id).toArray());
     await r.drop(db.reportingLines, await db.reportingLines.filter((l) => l.employee_id === id || l.manager_id === id).toArray());
     await r.drop(db.people, [person]);
   });
@@ -82,32 +95,33 @@ export async function saveTeamUnit(name: string): Promise<TeamUnit> {
   return t;
 }
 
-export async function renameTeamUnit(id: ID, name: string): Promise<void> {
+/** Rename a team. Returns an error message, or null when it is saved. */
+export async function renameTeamUnit(id: ID, name: string): Promise<string | null> {
   const clean = name.trim();
-  if (!clean) return;
+  if (!clean) return 'A team needs a name.';
+  if ((await db.teamUnits.toArray()).some((u) => u.id !== id && u.name.trim().toLowerCase() === clean.toLowerCase())) return `There is already a team called ${clean}.`;
   await db.teamUnits.update(id, { name: clean });
+  return null;
 }
 
-export async function deleteTeamUnit(id: ID): Promise<void> {
-  const [people, projects, notes] = await Promise.all([db.people.toArray(), db.projects.toArray(), db.notes.toArray()]);
-  await db.transaction('rw', [db.teamUnits, db.people, db.projects, db.notes], async () => {
-    for (const p of people) {
-      if (p.team_id === id) await db.people.update(p.id, { team_id: null });
-    }
-    for (const pr of projects) {
-      if (pr.team?.unitIds?.includes(id)) {
-        await db.projects.update(pr.id, {
-          team: { ...pr.team, unitIds: pr.team.unitIds.filter((x) => x !== id) },
-          updatedAt: nowISO(),
-        });
-      }
-    }
-    for (const n of notes) {
-      if (n.teamUnitIds?.includes(id)) {
-        await db.notes.update(n.id, { teamUnitIds: n.teamUnitIds.filter((x) => x !== id) });
-      }
-    }
-    await db.teamUnits.delete(id);
+/** Delete a team. Its people, projects and notes stay, without the team; teams under it move up. */
+export async function deleteTeamUnit(id: ID): Promise<HistoryEntry | null> {
+  let name = '';
+  return removeWithUndo(() => `delete team “${name}”`, [db.teamUnits, db.people, db.projects, db.notes], async (r) => {
+    const unit = await db.teamUnits.get(id);
+    if (!unit) return false;
+    name = unit.name;
+    await r.edit(db.people, await db.people.filter((p) => p.team_id === id).toArray(), () => ({ team_id: null }));
+    await r.edit(db.projects, await db.projects.filter((p) => !!p.team?.unitIds?.includes(id)).toArray(), (p) => ({
+      team: { ...p.team!, unitIds: p.team!.unitIds!.filter((x) => x !== id) },
+      updatedAt: nowISO(),
+    }));
+    await r.edit(db.notes, await db.notes.filter((n) => !!n.teamUnitIds?.includes(id)).toArray(), (n) => {
+      const left = n.teamUnitIds!.filter((x) => x !== id);
+      return { teamUnitIds: left, type: n.type === 'person' && !left.length && !n.personId && !n.personIds?.length ? 'personal' : n.type };
+    });
+    await r.edit(db.teamUnits, await db.teamUnits.filter((u) => u.parent_team_id === id).toArray(), () => ({ parent_team_id: unit.parent_team_id ?? null }));
+    await r.drop(db.teamUnits, [unit]);
   });
 }
 
@@ -143,7 +157,7 @@ export async function syncLinkedTasks(): Promise<number> {
   for (const f of feedback) {
     const open = f.follow_up_actions.trim() && (f.follow_up_status === 'open' || f.follow_up_status === 'in_progress');
     const linked = f.taskId ? byId.get(f.taskId) : undefined;
-    if (open && !linked) {
+    if (open && !linked && !f.taskId && !f.taskDeleted) {
       const t = newTask({
         title: f.follow_up_actions.trim().split('\n')[0].slice(0, 200),
         description: `Follow-up from ${people.get(f.employee_id) ?? 'feedback'} (${f.date}).`,
@@ -164,7 +178,7 @@ export async function syncLinkedTasks(): Promise<number> {
     let changed = false;
     const items = m.action_items.map((a) => {
       const linked = a.taskId ? byId.get(a.taskId) : undefined;
-      if (!a.done && a.description.trim() && !linked) {
+      if (!a.done && a.description.trim() && !linked && !a.taskId && !a.taskDeleted) {
         const t = newTask({
           title: a.description.trim().slice(0, 200),
           description: `Action from "${m.title}" (${m.date}).`,
@@ -255,4 +269,5 @@ export async function clearTeam(): Promise<void> {
       }
     }
   });
+  clearHistory();
 }

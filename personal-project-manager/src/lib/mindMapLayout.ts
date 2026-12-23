@@ -185,6 +185,33 @@ export function computeMindMapLayout(input: MindMapLayoutInput): MindMapLayoutRe
     }
   }
 
+  // A sub-project hangs from its parent project, at any depth, and belongs to the parent's goal unless
+  // it is linked to a goal of its own. Two projects that name each other as parent are both kept.
+  const parentProject = new Map<string, string>();
+  for (const p of projects) {
+    const parent = p.parentProjectId;
+    if (!parent || parent === p.id || !projectById.has(parent)) continue;
+    let up: string | undefined = parent;
+    while (up && up !== p.id) up = parentProject.get(up);
+    if (!up) parentProject.set(p.id, parent);
+  }
+  const projectsTopDown: Project[] = [];
+  {
+    const kids = new Map<string, Project[]>();
+    for (const p of projects) {
+      const parent = parentProject.get(p.id);
+      if (!parent) projectsTopDown.push(p);
+      else if (kids.has(parent)) kids.get(parent)!.push(p);
+      else kids.set(parent, [p]);
+    }
+    for (let i = 0; i < projectsTopDown.length; i++) {
+      const p = projectsTopDown[i];
+      const parentGoal = projectPrimaryGoal.get(parentProject.get(p.id) ?? '');
+      if (parentGoal && !projectPrimaryGoal.has(p.id)) projectPrimaryGoal.set(p.id, parentGoal);
+      projectsTopDown.push(...(kids.get(p.id) ?? []));
+    }
+  }
+
   // Parse all inline note links once
   const noteInlineLinks = new Map<string, ReturnType<typeof parseNoteLinks>>();
   for (const n of notes) {
@@ -242,10 +269,12 @@ export function computeMindMapLayout(input: MindMapLayoutInput): MindMapLayoutRe
 
   // 2. Projects
   if (showKinds.project) {
-    for (const p of projects) {
+    for (const p of projectsTopDown) {
       const primaryGid = projectPrimaryGoal.get(p.id);
       if (goalFilterId && primaryGid !== goalFilterId) continue;
-      const parentKey = showHierarchy && primaryGid && draftMap.has(`goal:${primaryGid}`) ? `goal:${primaryGid}` : null;
+      const parentId = parentProject.get(p.id);
+      const parent = showHierarchy && parentId && projectPrimaryGoal.get(parentId) === primaryGid ? draftMap.get(`project:${parentId}`) : undefined;
+      const parentKey = parent?.key ?? (showHierarchy && primaryGid && draftMap.has(`goal:${primaryGid}`) ? `goal:${primaryGid}` : null);
       const islandId = primaryGid && goalById.has(primaryGid) ? `goal:${primaryGid}` : STANDALONE_ISLAND_ID;
       const pct = progress.get(p.id) ?? p.progress;
       const stats = taskCountByProject.get(p.id) ?? { total: 0, done: 0 };
@@ -259,7 +288,7 @@ export function computeMindMapLayout(input: MindMapLayoutInput): MindMapLayoutRe
         color: p.color,
         islandId,
         parentKey,
-        depth: parentKey ? 1 : 0,
+        depth: parent ? (Math.min(3, parent.depth + 1) as 1 | 2 | 3) : parentKey ? 1 : 0,
         ...NODE_SIZE.project,
         progress: pct,
         children: [],
@@ -280,7 +309,7 @@ export function computeMindMapLayout(input: MindMapLayoutInput): MindMapLayoutRe
       if (showHierarchy) {
         if (t.projectId && draftMap.has(`project:${t.projectId}`)) {
           parentKey = `project:${t.projectId}`;
-          depth = (draftMap.get(parentKey)!.depth + 1) as 1 | 2;
+          depth = Math.min(3, draftMap.get(parentKey)!.depth + 1) as 1 | 2 | 3;
         } else if (resolvedGid && draftMap.has(`goal:${resolvedGid}`)) {
           parentKey = `goal:${resolvedGid}`;
           depth = 1;

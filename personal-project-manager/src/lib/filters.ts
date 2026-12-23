@@ -1,8 +1,10 @@
 /** Task filtering, sorting and built-in smart views. */
 import { addDays, endOfWeek, startOfDay, startOfWeek } from 'date-fns';
-import type { Goal, Project, Task, TaskFilter, TaskSort } from '@/types/models';
+import type { Goal, ID, Project, Task, TaskFilter, TaskSort } from '@/types/models';
 import { PRIORITY_RANK, riskScore } from './priority';
+import { taskHome } from './taskHome';
 import { parseDate, toISODate } from './utils';
+import { getSettings } from '@/store/settings';
 
 export const EMPTY_FILTER: TaskFilter = {
   search: '',
@@ -40,23 +42,72 @@ export function openDependencyCount(t: Task, byId: Map<string, Task>): number {
   return t.dependencies.filter((d) => byId.get(d)?.status !== 'done' && byId.has(d)).length;
 }
 
+/** The projects in these goals, with the sub-projects nested in them at any depth. */
+export function projectsInGoals(goalIds: ReadonlySet<ID>, goals: Goal[], projects: Project[]): Set<ID> {
+  const out = new Set(goals.filter((g) => goalIds.has(g.id)).flatMap((g) => g.projectIds));
+  const kids = new Map<ID, ID[]>();
+  for (const p of projects) {
+    if (!p.parentProjectId) continue;
+    const list = kids.get(p.parentProjectId);
+    if (list) list.push(p.id);
+    else kids.set(p.parentProjectId, [p.id]);
+  }
+  // A Set visits what is added while it is walked, and never the same id twice, so loops end.
+  for (const id of out) for (const kid of kids.get(id) ?? []) out.add(kid);
+  return out;
+}
+
+export interface WorkScope {
+  /** The picked ids that still exist. */
+  goalIds: ID[];
+  projectIds: ID[];
+  task: (t: Pick<Task, 'projectId' | 'goalId'>) => boolean;
+  project: (p: Pick<Project, 'id'>) => boolean;
+  goal: (g: Goal) => boolean;
+}
+
+/**
+ * One reading of the Goals and Projects filters, shared by Tasks, Timeline and Calendar:
+ *  - a goal brings its projects (and their sub-projects) and the tasks added straight to it;
+ *  - a project filter narrows the projects. With a goal picked too, that goal's own tasks stay;
+ *  - `none` in the project filter means "in no project", which is where a goal's own tasks are;
+ *  - filters are remembered between visits, so ids of deleted items are ignored instead of hiding everything.
+ */
+export function workScope(goalPick: readonly ID[], projectPick: readonly ID[], goals: Goal[], projects: Project[]): WorkScope {
+  const goalSet = new Set(goals.map((g) => g.id));
+  const projectSet = new Set(projects.map((p) => p.id));
+  const goalIds = goalPick.filter((id) => goalSet.has(id));
+  const projectIds = projectPick.filter((id) => id === 'none' || projectSet.has(id));
+  const g = new Set(goalIds);
+  const p = new Set(projectIds);
+  const goalProjects = g.size ? projectsInGoals(g, goals, projects) : null;
+  const project = (id: ID) => (!p.size || p.has(id)) && (!goalProjects || goalProjects.has(id));
+  return {
+    goalIds,
+    projectIds,
+    project: (x) => project(x.id),
+    goal: (x) => (g.size ? g.has(x.id) : !p.size || p.has('none') || x.projectIds.some((id) => p.has(id))),
+    task: (t) => {
+      const pid = t.projectId && projectSet.has(t.projectId) ? t.projectId : null;
+      const picked = !!t.goalId && g.has(t.goalId);
+      if (pid) return (!p.size || p.has(pid)) && (!goalProjects || goalProjects.has(pid) || picked);
+      return g.size ? picked : !p.size || p.has('none');
+    },
+  };
+}
+
 export function applyTaskFilter(tasks: Task[], f: TaskFilter, projects: Project[], goals: Goal[] = []): Task[] {
   const projectById = new Map(projects.map((p) => [p.id, p]));
-  const goalProjectIds = f.goalIds?.length
-    ? new Set(goals.filter((g) => f.goalIds!.includes(g.id)).flatMap((g) => g.projectIds))
-    : null;
+  const goalById = new Map(goals.map((g) => [g.id, g]));
+  const scope = workScope(f.goalIds ?? [], f.projectIds, goals, projects);
   const q = f.search.trim().toLowerCase();
   return tasks.filter((t) => {
     if (q && !`${t.title} ${t.description} ${t.tags.join(' ')}`.toLowerCase().includes(q)) return false;
     if (f.statuses.length && !f.statuses.includes(t.status)) return false;
     if (f.priorities.length && !f.priorities.includes(t.priority)) return false;
-    if (f.projectIds.length && !f.projectIds.includes(t.projectId ?? 'none')) return false;
-    if (f.goalIds?.length) {
-      const inGoal = (t.goalId && f.goalIds.includes(t.goalId)) || (t.projectId && goalProjectIds?.has(t.projectId));
-      if (!inGoal) return false;
-    }
+    if (!scope.task(t)) return false;
     if (f.categories.length) {
-      const cat = t.projectId ? projectById.get(t.projectId)?.category : undefined;
+      const cat = taskHome(t, projectById, goalById)?.category;
       if (!cat || !f.categories.includes(cat)) return false;
     }
     if (f.tags.length && !f.tags.some((tag) => t.tags.includes(tag))) return false;
@@ -73,9 +124,10 @@ function invertDate(d: string): string {
   return d.replace(/\d/g, (c) => String(9 - Number(c)));
 }
 
-export function sortTasks(tasks: Task[], sort: TaskSort, projects: Project[]): Task[] {
+export function sortTasks(tasks: Task[], sort: TaskSort, projects: Project[], goals: Goal[] = []): Task[] {
   const byId = new Map(tasks.map((t) => [t.id, t]));
-  const projectName = new Map(projects.map((p) => [p.id, p.name]));
+  const projectById = new Map(projects.map((p) => [p.id, p]));
+  const goalById = new Map(goals.map((g) => [g.id, g]));
   const dir = sort.direction === 'asc' ? 1 : -1;
   const far = '9999-12-31';
   const value = (t: Task): number | string => {
@@ -90,7 +142,11 @@ export function sortTasks(tasks: Task[], sort: TaskSort, projects: Project[]): T
       case 'progress':
         return t.progress;
       case 'project':
-        return (t.projectId && projectName.get(t.projectId)) || '~';
+        // Projects by name, then goals (tasks that sit straight in one), then tasks in neither.
+        {
+          const home = taskHome(t, projectById, goalById);
+          return !home ? '2' : `${home.kind === 'goal' ? 1 : 0}${home.label.toLowerCase()}`;
+        }
       case 'estimated':
         return t.estimatedHours;
       case 'actual':
@@ -144,8 +200,8 @@ export const SMART_VIEWS: SmartView[] = [
     build: () => ({
       filter: {
         ...EMPTY_FILTER,
-        dateFrom: toISODate(startOfWeek(new Date(), { weekStartsOn: 1 })),
-        dateTo: toISODate(endOfWeek(new Date(), { weekStartsOn: 1 })),
+        dateFrom: toISODate(startOfWeek(new Date(), { weekStartsOn: getSettings().weekStartsOn })),
+        dateTo: toISODate(endOfWeek(new Date(), { weekStartsOn: getSettings().weekStartsOn })),
       },
       sort: { key: 'deadline', direction: 'asc' },
     }),

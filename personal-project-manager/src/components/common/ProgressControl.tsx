@@ -17,7 +17,9 @@ interface ProgressControlProps {
   ariaLabel?: string;
   compact?: boolean;
   showPresets?: boolean;
-  onComplete100?: () => void;
+  /** The values go into a form that is saved later, so every keystroke may be passed on. Without it, the
+   *  change is saved once, when the slider is let go or the box is left (typing 20/100 passes through 20/1). */
+  draft?: boolean;
 }
 
 /**
@@ -31,7 +33,7 @@ export function ProgressControl({
   ariaLabel = 'Progress',
   compact,
   showPresets,
-  onComplete100,
+  draft,
 }: ProgressControlProps) {
   const formatted = formatProgressInputValue(progress, current, target);
   const [text, setText] = useState(formatted);
@@ -44,7 +46,7 @@ export function ProgressControl({
   const commit = (raw: string, revertIfInvalid: boolean) => {
     const parsed = parseProgressInput(raw);
     if (parsed) {
-      onChange({
+      if (raw !== formatted) onChange({
         progress: parsed.progress,
         progressCurrent: parsed.current,
         progressTarget: parsed.target,
@@ -55,6 +57,14 @@ export function ProgressControl({
     } else if (revertIfInvalid) {
       setText(formatted);
     }
+  };
+
+  /** Where the slider is while it is being dragged. */
+  const [sliding, setSliding] = useState<number | null>(null);
+  const settle = () => {
+    if (sliding === null) return;
+    setSliding(null);
+    if (sliding !== progress) applyPercent(sliding);
   };
 
   const applyPercent = (nextPct: number) => {
@@ -74,8 +84,12 @@ export function ProgressControl({
           min={0}
           max={100}
           step={1}
-          value={progress}
-          onChange={(e) => applyPercent(Number(e.target.value))}
+          value={sliding ?? progress}
+          onChange={(e) => (draft ? applyPercent(Number(e.target.value)) : setSliding(Number(e.target.value)))}
+          onPointerUp={settle}
+          onPointerCancel={settle}
+          onKeyUp={settle}
+          onBlur={settle}
           className={cn('min-w-[80px] flex-1 accent-[var(--primary)] cursor-pointer', compact ? 'h-6' : 'h-8')}
           aria-label={ariaLabel}
         />
@@ -90,20 +104,20 @@ export function ProgressControl({
           onChange={(e) => {
             const v = e.target.value;
             setText(v);
-            commit(v, false);
+            if (draft) commit(v, false);
           }}
           onBlur={() => {
             setFocused(false);
             commit(text, true);
           }}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') {
+            if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey) {
               e.preventDefault();
-              commit(text, true);
               e.currentTarget.blur();
-            } else if (e.key === 'Escape') {
+            } else if (e.key === 'Escape' && text !== formatted) {
+              // Put the old value back; the second Escape closes whatever this sits in.
+              e.stopPropagation();
               setText(formatted);
-              e.currentTarget.blur();
             }
           }}
           placeholder="20/100"
@@ -123,7 +137,6 @@ export function ProgressControl({
               type="button"
               onClick={() => {
                 applyPercent(v);
-                if (v === 100) onComplete100?.();
               }}
               className="rounded bg-muted px-1.5 py-0.5 text-[0.7rem] hover:bg-accent cursor-pointer"
             >

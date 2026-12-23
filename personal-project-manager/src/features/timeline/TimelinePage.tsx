@@ -11,7 +11,9 @@ import { GanttChart } from './GanttChart';
 import { useWorkspace } from '@/hooks/useData';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { TASK_STATUS_META } from '@/lib/constants';
-import { toISODate } from '@/lib/utils';
+import { workScope } from '@/lib/filters';
+import { homeKey } from '@/lib/taskHome';
+import { parseDate, toISODate } from '@/lib/utils';
 import { TASK_STATUSES, type TaskStatus } from '@/types/models';
 
 type TimeWindow = 'all' | 'month' | 'quarter' | 'year' | 'next90' | 'custom';
@@ -27,7 +29,7 @@ function windowBounds(win: TimeWindow, customFrom: string, customTo: string): [s
 }
 
 export function TimelinePage() {
-  const { tasks, projects, goals } = useWorkspace();
+  const { tasks, projects, goals, homeOf } = useWorkspace();
   const [search, setSearch] = useState('');
   const [goalIds, setGoalIds] = usePersistentState<string[]>('timeline-goals', []);
   const [projectIds, setProjectIds] = usePersistentState<string[]>('timeline-projects', []);
@@ -37,15 +39,7 @@ export function TimelinePage() {
   const [customTo, setCustomTo] = useState('');
   const [show, setShow] = usePersistentState<'both' | 'projects'>('timeline-show', 'both');
 
-  const goalProjectIds = useMemo(() => {
-    if (!goalIds.length) return null;
-    const set = new Set<string>();
-    for (const g of goals) {
-      if (goalIds.includes(g.id)) g.projectIds.forEach((pid) => set.add(pid));
-    }
-    return set;
-  }, [goals, goalIds]);
-
+  const scope = useMemo(() => workScope(goalIds, projectIds, goals, projects), [goalIds, projectIds, goals, projects]);
   const [winFrom, winTo] = useMemo(() => windowBounds(timeWindow, customFrom, customTo), [timeWindow, customFrom, customTo]);
   const overlapsWindow = (start: string | null | undefined, end: string | null | undefined) => {
     if (!winFrom && !winTo) return true;
@@ -59,54 +53,45 @@ export function TimelinePage() {
 
   const q = search.trim().toLowerCase();
 
-  const visibleProjects = useMemo(
-    () =>
-      projects.filter((p) => {
-        if (projectIds.length && !projectIds.includes(p.id)) return false;
-        if (goalProjectIds && !goalProjectIds.has(p.id)) return false;
-        if (q && !p.name.toLowerCase().includes(q) && !tasks.some((t) => t.projectId === p.id && t.title.toLowerCase().includes(q))) return false;
-        if ((winFrom || winTo) && !overlapsWindow(p.startDate, p.endDate) && !tasks.some((t) => t.projectId === p.id && overlapsWindow(t.startDate, t.dueDate))) return false;
-        return true;
+  // One pass over the tasks. A name match on a project or goal keeps all of its tasks.
+  const { visible, visibleProjects, visibleGoals } = useMemo(() => {
+    const named = (text: string) => !q || text.toLowerCase().includes(q);
+    const hits = new Set([
+      ...projects.filter((p) => named(p.name)).map((p) => `project:${p.id}`),
+      ...goals.filter((g) => named(`${g.title} ${g.description}`)).map((g) => `goal:${g.id}`),
+    ]);
+    // Projects and goals that have something to show, or whose own name and dates match.
+    const homes = new Set<string>();
+    const shown = tasks.filter((t) => {
+      if (!scope.task(t)) return false;
+      if (statuses.length && !statuses.includes(t.status)) return false;
+      const home = homeKey(homeOf(t));
+      if (!hits.has(home) && !named(`${t.title} ${t.description} ${t.tags.join(' ')}`)) return false;
+      if (!overlapsWindow(t.startDate, t.dueDate)) return false;
+      homes.add(home);
+      return true;
+    });
+    return {
+      visible: shown,
+      visibleProjects: projects.filter((p) => {
+        if (!scope.project(p)) return false;
+        const key = `project:${p.id}`;
+        return homes.has(key) || (hits.has(key) && overlapsWindow(p.startDate, p.endDate));
       }),
-    [projects, projectIds, goalProjectIds, q, tasks, winFrom, winTo],
-  );
-
-  const visibleGoals = useMemo(
-    () =>
-      goals.filter((g) => {
-        if (goalIds.length && !goalIds.includes(g.id)) return false;
-        if (!goalIds.length && projectIds.length && !g.projectIds.some((pid) => projectIds.includes(pid))) return false;
-        if (q && !`${g.title} ${g.description}`.toLowerCase().includes(q) && !tasks.some((t) => t.goalId === g.id && t.title.toLowerCase().includes(q))) return false;
-        if (winFrom || winTo) {
-          if (g.ongoing) {
-            const start = g.startDate ?? g.createdAt?.slice(0, 10) ?? toISODate(new Date());
-            if (winTo && start > winTo) return false;
-          } else if (!overlapsWindow(g.startDate ?? g.createdAt?.slice(0, 10), g.targetDate) && !tasks.some((t) => t.goalId === g.id && overlapsWindow(t.startDate, t.dueDate))) {
-            return false;
-          }
-        }
-        return true;
+      visibleGoals: goals.filter((g) => {
+        if (!scope.goal(g)) return false;
+        const key = `goal:${g.id}`;
+        if (homes.has(key)) return true;
+        if (!hits.has(key)) return false;
+        const start = g.startDate ?? toISODate(parseDate(g.createdAt) ?? new Date());
+        // An ongoing goal has no end, so any window after its start shows it.
+        return g.ongoing ? !winTo || start <= winTo : overlapsWindow(g.targetDate && start > g.targetDate ? g.targetDate : start, g.targetDate ?? start);
       }),
-    [goals, goalIds, projectIds, q, tasks, winFrom, winTo],
-  );
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tasks, projects, goals, homeOf, scope, statuses, q, winFrom, winTo]);
 
-  const visible = useMemo(
-    () =>
-      tasks.filter((t) => {
-        if (projectIds.length && !projectIds.includes(t.projectId ?? 'none')) return false;
-        if (goalIds.length) {
-          const inGoal = (t.goalId && goalIds.includes(t.goalId)) || (t.projectId && goalProjectIds?.has(t.projectId));
-          if (!inGoal) return false;
-        }
-        if (statuses.length && !statuses.includes(t.status)) return false;
-        if (q && !`${t.title} ${t.description} ${t.tags.join(' ')}`.toLowerCase().includes(q)) return false;
-        if (!overlapsWindow(t.startDate, t.dueDate)) return false;
-        return true;
-      }),
-    [tasks, projectIds, goalIds, goalProjectIds, statuses, q, winFrom, winTo],
-  );
-
-  const activeFilters = (search.trim() ? 1 : 0) + (goalIds.length ? 1 : 0) + (projectIds.length ? 1 : 0) + (statuses.length ? 1 : 0) + (timeWindow !== 'all' ? 1 : 0);
+  const activeFilters = (search.trim() ? 1 : 0) + (scope.goalIds.length ? 1 : 0) + (scope.projectIds.length ? 1 : 0) + (statuses.length ? 1 : 0) + (timeWindow !== 'all' ? 1 : 0);
 
   return (
     <div>
@@ -116,28 +101,28 @@ export function TimelinePage() {
           value={show}
           onChange={setShow}
           options={[
-            { value: 'both', label: 'Projects and tasks' },
-            { value: 'projects', label: 'Projects only' },
+            { value: 'both', label: 'With tasks' },
+            { value: 'projects', label: 'Goals and projects only' },
           ]}
         />
         <div className="relative">
           <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Filter tasks or projects…" className="h-7 w-44 pl-7 text-xs" aria-label="Filter timeline" />
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Filter by any name…" className="h-7 w-44 pl-7 text-xs" aria-label="Filter timeline" />
         </div>
         {goals.length > 0 && (
           <MultiSelect
             label="Goals"
             icon={<Target />}
             options={goals.map((g) => ({ value: g.id, label: <span className="inline-flex items-center gap-2"><ProjectDot color={g.color} />{g.title}</span> }))}
-            selected={goalIds}
+            selected={scope.goalIds}
             onChange={setGoalIds}
           />
         )}
         <MultiSelect
           label="Projects"
           icon={<Folder />}
-          options={projects.map((p) => ({ value: p.id, label: <span className="inline-flex items-center gap-2"><ProjectDot color={p.color} />{p.name}</span> }))}
-          selected={projectIds}
+          options={[...projects.map((p) => ({ value: p.id, label: <span className="inline-flex items-center gap-2"><ProjectDot color={p.color} />{p.name}</span> })), { value: 'none', label: 'No project (goal tasks and loose tasks)' }]}
+          selected={scope.projectIds}
           onChange={setProjectIds}
         />
         <MultiSelect label="Status" icon={<CircleDot />} options={TASK_STATUSES.map((s) => ({ value: s, label: TASK_STATUS_META[s].label }))} selected={statuses} onChange={setStatuses} />

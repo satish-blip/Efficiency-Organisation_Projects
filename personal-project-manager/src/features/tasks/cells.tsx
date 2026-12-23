@@ -13,6 +13,7 @@ import { MAX_ESTIMATE_HOURS, cn, daysUntil, shortDate } from '@/lib/utils';
 import { DurationPicker } from '@/components/common/DurationPicker';
 import { ProgressControl } from '@/components/common/ProgressControl';
 import { formatProgressFraction } from '@/lib/progressInput';
+import { finishedDate, useDraft } from '@/components/common/DraftFields';
 
 export function StatusCell({ task }: { task: Task }) {
   const meta = TASK_STATUS_META[task.status];
@@ -105,6 +106,7 @@ export function ProjectCell({ task, projects, projectById }: { task: Task; proje
 }
 
 export function DateCell({ task }: { task: Task }) {
+  const due = useDraft(task.dueDate ?? '', (v) => (!v || finishedDate(v)) && void updateTask(task.id, { dueDate: v || null }), finishedDate);
   const d = daysUntil(task.dueDate);
   const late = task.status !== 'done' && d !== null && d < 0;
   // Shows "16 Dec" like the rest of SS; the native picker opens on click (its own text is hidden because it follows the browser locale).
@@ -113,8 +115,9 @@ export function DateCell({ task }: { task: Task }) {
       <span className="pointer-events-none">{task.dueDate ? shortDate(task.dueDate) : 'No date'}</span>
       <input
         type="date"
-        value={task.dueDate ?? ''}
-        onChange={(e) => void updateTask(task.id, { dueDate: e.target.value || null })}
+        value={due.value}
+        onChange={(e) => due.change(e.target.value)}
+        onBlur={due.leave}
         onClick={(e) => {
           try {
             e.currentTarget.showPicker?.();
@@ -158,7 +161,6 @@ export function ProgressCell({ task }: { task: Task }) {
           current={task.progressCurrent}
           target={task.progressTarget}
           onChange={(patch) => void updateTask(task.id, patch)}
-          onComplete100={() => void updateTask(task.id, { status: 'done' })}
           ariaLabel={`${task.title} progress`}
         />
       </PopoverContent>

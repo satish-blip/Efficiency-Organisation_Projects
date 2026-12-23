@@ -109,7 +109,7 @@ try {
   await put({
     projects: [{ ...project, id: 'p-sub', name: 'Sub of it', parentProjectId: project.id, dependsOn: [project.id], team: { unitIds: [], accountableId: 'ann', consulted: ['ann'], informed: [], members: [{ employee_id: 'ann', project_role: 'Lead', allocation_percentage: 50 }] } }],
     tasks: [
-      { ...task, id: 't-goal', title: 'Straight to the goal', projectId: null, goalId: goal.id, dependencies: [task.id], assigneeId: 'ann', raci: { accountableId: 'ann', consulted: ['ann'], informed: [] } },
+      { ...task, id: 't-goal', title: 'Straight to the goal', status: 'todo', progress: 0, completedAt: null, projectId: null, goalId: goal.id, dependencies: [task.id], assigneeId: 'ann', raci: { accountableId: 'ann', consulted: ['ann'], informed: [] } },
       { ...other, id: 't-late', title: 'Waits for it', dependencies: [task.id] },
     ],
     notes: [{ id: 'n-all', title: 'About everything', content: 'Hello', type: 'project', projectId: project.id, projectIds: [project.id, 'p-sub'], goalId: goal.id, goalIds: [goal.id], taskId: task.id, taskIds: [task.id], personId: 'ann', personIds: ['ann'], tags: [], pinned: false, createdAt: now, updatedAt: now }],
@@ -134,7 +134,19 @@ try {
   await open('notes');
   await roundTrip('Note in the list', () => page.getByRole('button', { name: 'Delete the note About everything' }).click(), (d) => !d.notes.some((n) => n.id === 'n-all'));
   await open('planner');
+  // The canvas draws only the cards on the screen, so bring this goal to the top and step back first.
+  const showGoal = async (card) => {
+    await page.locator('[aria-label="Filter by goal"]').selectOption(goal.id);
+    for (let i = 0; i < 4; i++) await page.locator('[aria-label="Zoom out"]').click();
+    await page.mouse.move(900, 500);
+    for (let i = 0; i < 20 && !(await page.locator(`[data-planner-node][aria-label="${card}"]`).count()); i++) {
+      await page.mouse.wheel(0, 400);
+      await pause(80);
+    }
+  };
+  await showGoal(`Goal ${goal.title}`);
   await roundTrip('Planner goal card', () => page.locator('[data-planner-node]').getByRole('button', { name: `Delete ${goal.title}`, exact: true }).first().click(), (d) => !d.goals.some((g) => g.id === goal.id));
+  await showGoal('Task Straight to the goal');
   await roundTrip('Planner task card', () => page.locator('[data-planner-node]').getByRole('button', { name: 'Delete Straight to the goal', exact: true }).first().dispatchEvent('click'), (d) => !d.tasks.some((t) => t.id === 't-goal'));
   await open('team/ann');
   await page.getByRole('button', { name: /edit/i }).first().click();

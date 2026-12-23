@@ -228,3 +228,18 @@ A full security, malware/supply-chain, data-leak, architecture, and scaling audi
 - New dependency-free Excel writer and reader (`xlsx.ts`, `xlsxRead.ts`). Checked with openpyxl and with a file saved again by LibreOffice.
 - **Desktop:** `save_download` also saves `.xlsx` (base64 in, zip signature checked). `base64` was already in the dependency tree.
 - Tests: `tests/handover.test.mjs`.
+
+## 2026-12-23 — `Sundial-v2.7.0`: Full Stress Test and Bug Fixes
+- **Goal tasks on Timeline (reported):** a task straight in a goal (`goalId`, no `projectId`) was dropped by Timeline and mislabelled in about 14 views. One rule now (`taskHome.ts`, `workScope`, `projectsInGoals`) serves Timeline, Calendar, Orbit, Planner, Mind map, Flow, Tasks, Today, Briefing, Goals, Review and the executive brief. Undated tasks and empty goals have rows too.
+- **Progress:** no double count of a sub-project linked beside its parent, no stack overflow or endless loop, nothing saved from half-typed fractions.
+- **Deletes and undo:** projects, tasks, people and teams left references behind (feedback, meetings, notes, repeats). Bulk edits, dialogs, drags and Promote are now one undo step. A restore or fresh start clears the undo list.
+- **Repeats:** finishing, reopening and finishing again made duplicates; copies and next rounds kept old progress and subtasks.
+- **Planner:** the cursor jumped while typing; sub-projects deeper than one level were missing; drags could stick.
+- **Today, Calendar, Routines, Focus:** 4:30 tasks were drawn at 6:00; routine blocks took half the width and blocked drags on Calendar; ticks were lost after a new wake time; focus sessions could be logged twice or at the wrong hour, and the daily count never reset.
+- **Team:** a manager loop hid people; deleted follow-up tasks came back; teams can now be renamed and deleted.
+- **Notes:** the Back button was trapped; Promote made duplicates; dropping a note on a project replaced its other links.
+- **Layout:** Team, Wellness and Review could not be reached from the top menu below about 1700px (now under **More**); goal names covered task labels on the Orbit quadrant dial; several pages overflowed on phones.
+- **Speed at 20,000 tasks:** Tasks took 35 seconds to open and Mind map 6. Only what is on the screen is drawn now.
+- **Spreadsheets:** goal tasks lost their goal; a sheet with few columns reset the rest; a project's budget was wiped.
+- **Automatic backup** missed edits to goals, notes and people; it now watches every table.
+- Tests: 19 more in `security-scaling.test.mjs` (some on an in-memory IndexedDB) and `tests/e2e-interactivity.test.mjs`.

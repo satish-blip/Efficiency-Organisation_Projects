@@ -181,3 +181,6 @@ export function slotMinutes(t: { scheduledMinutes?: number | null; estimatedHour
   if (t.scheduledMinutes && t.scheduledMinutes > 0) return t.scheduledMinutes;
   return Math.min(120, Math.max(30, Math.round((t.estimatedHours || 0.5) * 60)));
 }
+
+/** A shortcut as people read it on this computer: "⌘Z" on a Mac, "Ctrl+Z" elsewhere. */
+export const shortcutText = (key: string, shift = false): string => (modKey === '⌘' ? `${shift ? '⇧' : ''}⌘${key}` : `Ctrl+${shift ? 'Shift+' : ''}${key}`);

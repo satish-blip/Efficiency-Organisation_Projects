@@ -10,14 +10,14 @@ import { Progress, Ring } from '@/components/ui/progress';
 import { FullscreenWrap } from '@/components/common/FullscreenWrap';
 import { useWorkspace } from '@/hooks/useData';
 import { useSettings } from '@/store/settings';
-import { burndown, completedPerWeek, dashboardStats, inInterval, lastWeeks, priorityDistribution, timeByCategory, velocityPerWeek } from '@/lib/metrics';
+import { burndown, completedPerWeek, dashboardStats, entryHomes, inInterval, lastWeeks, priorityDistribution, timeByCategory, velocityPerWeek } from '@/lib/metrics';
 import { PRIORITY_META } from '@/lib/constants';
 import { PRIORITIES } from '@/types/models';
 import { formatHours, parseDate, round, sum } from '@/lib/utils';
 
 /** Trends (the Review page's second tab): this week's scores, burndown, velocity, distributions, completion rate, progress. */
 export function Trends() {
-  const { tasks, projects, timeEntries, progress } = useWorkspace();
+  const { tasks, projects, goals, timeEntries, progress } = useWorkspace();
   const weekStartsOn = useSettings((s) => s.weekStartsOn);
   const focusTarget = useSettings((s) => s.weeklyFocusTargetHours);
   const stats = useMemo(() => dashboardStats(projects, tasks, timeEntries, weekStartsOn, focusTarget), [projects, tasks, timeEntries, weekStartsOn, focusTarget]);
@@ -48,7 +48,7 @@ export function Trends() {
   const avgVelocity = round(sum(finished) / Math.max(1, finished.length), 1);
   const dist = priorityDistribution(scope);
   const scopedEntries = projectId ? timeEntries.filter((e) => e.projectId === projectId) : timeEntries;
-  const byCategory = timeByCategory(scopedEntries, projects);
+  const byCategory = timeByCategory(scopedEntries, projects, undefined, entryHomes(projects, goals, tasks));
 
   // Completion rate per week: share of tasks due that week that were done by the end of the week.
   const completionRate = weeks.map((w) => {

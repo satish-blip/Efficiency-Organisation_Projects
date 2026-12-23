@@ -62,7 +62,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pageKey = `${route.name}/${route.param ?? ''}`;
   useEffect(() => {
     mainRef.current?.scrollTo({ top: 0 });
+    // Back, a shortcut or a link can open a page too, not only the menu itself.
+    uiStore.set({ mobileNavOpen: false });
   }, [pageKey]);
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && uiStore.set({ mobileNavOpen: false });
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mobileOpen]);
 
   useEffect(() => {
     const id = setInterval(() => void tickPomodoro(), 1000);

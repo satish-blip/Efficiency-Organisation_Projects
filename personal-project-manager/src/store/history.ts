@@ -16,6 +16,8 @@ const future: HistoryEntry[] = [];
 /** Entries undone at the moment, so a message's Undo button and Ctrl+Z never undo the same change twice. */
 const undone = new WeakSet<HistoryEntry>();
 let replaying = false;
+/** Changes made inside `groupHistory`, waiting to become one entry. */
+let group: HistoryEntry[] | null = null;
 
 export function isReplayingHistory(): boolean {
   return replaying;
@@ -23,10 +25,42 @@ export function isReplayingHistory(): boolean {
 
 export function recordHistory(entry: HistoryEntry): HistoryEntry {
   if (replaying) return entry;
+  if (group) {
+    group.push(entry);
+    return entry;
+  }
   past.push(entry);
   if (past.length > MAX_HISTORY) past.shift();
   future.length = 0;
   return entry;
+}
+
+/** Make every change `work` records into one step: one Ctrl+Z puts all of it back. */
+export async function groupHistory(label: string, work: () => Promise<unknown>): Promise<HistoryEntry | null> {
+  // Already inside a group: this is part of that step.
+  if (group || replaying) {
+    await work();
+    return null;
+  }
+  const parts: HistoryEntry[] = [];
+  group = parts;
+  try {
+    await work();
+  } finally {
+    group = null;
+    if (parts.length === 1) recordHistory(parts[0]);
+    else if (parts.length)
+      recordHistory({
+        label,
+        undo: async () => {
+          for (const p of [...parts].reverse()) await p.undo();
+        },
+        redo: async () => {
+          for (const p of parts) await p.redo();
+        },
+      });
+  }
+  return parts.length ? past.at(-1)! : null;
 }
 
 export function canUndo(): boolean {
@@ -85,4 +119,9 @@ export function forgetHistory(entries: Iterable<HistoryEntry>): void {
       if (at >= 0) list.splice(at, 1);
     }
   }
+}
+
+/** Forget every step. After a restore or a fresh start, undoing an old change would put back rows that no longer belong. */
+export function clearHistory(): void {
+  forgetHistory([...past, ...future]);
 }

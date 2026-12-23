@@ -57,10 +57,7 @@ export async function pasteClipboardItem(targetProjectId?: string | null): Promi
     return { ok: true, message: `Pasted note “${created.title}”` };
   }
   if (copied.kind === 'tasks') {
-    const made = await copyTasks(copied.ids, { suffix: ' (copy)' });
-    if (targetProjectId && made.length) {
-      await db.tasks.bulkPut(made.map((t) => ({ ...t, projectId: targetProjectId })));
-    }
+    const made = await copyTasks(copied.ids, { suffix: ' (copy)', toProject: targetProjectId ?? undefined });
     if (!made.length) return { ok: false, message: 'Original task no longer exists' };
     return {
       ok: true,

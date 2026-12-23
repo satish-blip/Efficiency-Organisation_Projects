@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Progress } from '@/components/ui/progress';
 import { useWorkspace } from '@/hooks/useData';
 import { navigate } from '@/hooks/useRoute';
-import { updateTask } from '@/db/repository';
+import { undoChange, updateTask } from '@/db/repository';
 import { buildBriefing, type PlanItem } from '@/lib/briefing';
 import { draggableProps, droppedItem, endDrag, getDragging } from '@/lib/drag';
 import { usePersistentState } from '@/hooks/usePersistentState';
@@ -43,9 +43,9 @@ function PlanRow({
   onDropRow?: (fromId: string) => void;
   onMove?: (delta: -1 | 1) => void;
 }) {
-  const { projectById } = useWorkspace();
+  const { homeOf } = useWorkspace();
   const t = item.task;
-  const p = t.projectId ? projectById.get(t.projectId) : undefined;
+  const home = homeOf(t);
   return (
     <li
       {...draggableProps({ kind: 'task', id: t.id, label: t.title })}
@@ -75,8 +75,8 @@ function PlanRow({
       <span className="w-5 shrink-0 text-center text-xs font-semibold tabular-nums text-muted-foreground">{index + 1}</span>
       <button
         onClick={async () => {
-          await updateTask(t.id, { status: 'done' });
-          toast('Done', { description: t.title, tone: 'success', action: { label: 'Undo', onClick: () => void updateTask(t.id, { status: t.status, progress: t.progress }) } });
+          const entry = await updateTask(t.id, { status: 'done' });
+          toast('Done', { description: t.title, tone: 'success', action: undoChange(entry) });
         }}
         className="flex size-4 shrink-0 items-center justify-center rounded-full border-2 border-muted-foreground/40 text-transparent hover:border-emerald-600 hover:text-emerald-600 cursor-pointer"
         aria-label={`Mark ${t.title} done`}
@@ -86,9 +86,9 @@ function PlanRow({
       <button onClick={() => openTask(t.id)} className="min-w-0 flex-1 text-left cursor-pointer">
         <span className="block truncate text-[0.85rem] font-medium">{t.title}</span>
         <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[0.68rem] text-muted-foreground">
-          {p && (
-            <span className="inline-flex items-center gap-1">
-              <ProjectDot color={p.color} /> {p.name}
+          {home && (
+            <span className="inline-flex max-w-full min-w-0 items-center gap-1">
+              <ProjectDot color={home.color} /> <span className="truncate">{home.label}</span>
             </span>
           )}
           {item.reasons.map((r) => (

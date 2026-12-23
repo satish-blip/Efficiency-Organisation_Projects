@@ -34,11 +34,12 @@ import { activeRoutineOf, updateSettings, useSettings } from '@/store/settings';
 import { getRoutineById, resolveRoutineDay, ROUTINE_CATEGORIES } from '@/lib/routines';
 import { PRIORITY_META, resolveTaskColor, TASK_STATUS_META } from '@/lib/constants';
 import { cn, parseDate, slotMinutes, toISODate } from '@/lib/utils';
+import { groupHistory } from '@/store/history';
+import { workScope } from '@/lib/filters';
 
 /** Calendar with month, week, day and agenda views of tasks, deadlines and milestones. */
 export default function CalendarPage() {
-  const { tasks, projects, goals, projectById } = useWorkspace();
-  const goalById = useMemo(() => new Map(goals.map((g) => [g.id, g])), [goals]);
+  const { tasks, projects, goals, projectById, goalById, homeOf } = useWorkspace();
   const weekStartsOn = useSettings((s) => s.weekStartsOn);
   const activeRoutine = useSettings(activeRoutineOf);
   const customRoutines = useSettings((s) => s.customRoutines);
@@ -104,21 +105,14 @@ export default function CalendarPage() {
     if (!arg.allDay) await updateTask(id, { scheduledAt: format(arg.date, "yyyy-MM-dd'T'HH:mm") });
   };
 
-  const goalProjectIds = useMemo(() => {
-    if (!goalIds.length) return null;
-    const set = new Set<string>();
-    for (const g of goals) if (goalIds.includes(g.id)) g.projectIds.forEach((pid) => set.add(pid));
-    return set;
-  }, [goals, goalIds]);
+  const scope = useMemo(() => workScope(goalIds, projectIds, goals, projects), [goalIds, projectIds, goals, projects]);
 
   const events = useMemo<EventInput[]>(() => {
     const q = search.trim().toLowerCase();
-    const inScope = (pid: string | null) => !projectIds.length || projectIds.includes(pid ?? 'none');
-    const inGoalScope = (t: Task) => !goalIds.length || (t.goalId && goalIds.includes(t.goalId)) || (t.projectId && goalProjectIds?.has(t.projectId));
     const inWindow = (start: string, end: string) => !visibleRange || (end >= visibleRange.start && start <= visibleRange.end);
     const out: EventInput[] = [];
     tasks.forEach((t) => {
-      if (!t.dueDate || !inScope(t.projectId) || !inGoalScope(t) || (!showDone && t.status === 'done')) return;
+      if (!t.dueDate || !scope.task(t) || (!showDone && t.status === 'done')) return;
       if (statuses.length && !statuses.includes(t.status)) return;
       if (q && !`${t.title} ${t.description} ${t.tags.join(' ')}`.toLowerCase().includes(q)) return;
       const spanStart = showSpans && t.startDate && t.startDate < t.dueDate ? t.startDate : t.dueDate;
@@ -140,7 +134,7 @@ export default function CalendarPage() {
     });
     // Time slots planned on Today show at their time in the week and day views.
     tasks.forEach((t) => {
-      if (!t.scheduledAt || !inScope(t.projectId) || !inGoalScope(t) || (!showDone && t.status === 'done')) return;
+      if (!t.scheduledAt || !scope.task(t) || (!showDone && t.status === 'done')) return;
       if (statuses.length && !statuses.includes(t.status)) return;
       if (q && !`${t.title} ${t.description} ${t.tags.join(' ')}`.toLowerCase().includes(q)) return;
       const day = t.scheduledAt.slice(0, 10);
@@ -162,7 +156,8 @@ export default function CalendarPage() {
       });
     });
     projects.forEach((p) => {
-      if (!p.endDate || !inScope(p.id) || p.status === 'cancelled') return;
+      if (!p.endDate || !scope.project(p) || p.status === 'cancelled') return;
+      if (q && !p.name.toLowerCase().includes(q)) return;
       if (!inWindow(p.endDate, p.endDate)) return;
       out.push({
         id: `project:${p.id}`,
@@ -202,10 +197,10 @@ export default function CalendarPage() {
                 allDay: false,
                 editable: false,
                 backgroundColor: `${cat.fill}2e`,
-                borderColor: cat.fill,
-                textColor: 'var(--foreground)',
-                extendedProps: { kind: 'routine', id: b.id },
-                classNames: ['opacity-80'],
+                // Drawn behind the day, so a task at the same hour keeps its full width and stays easy to drag.
+                display: 'background',
+                extendedProps: { kind: 'routine', id: b.id, line: cat.fill },
+                classNames: ['orbit-routine'],
               });
             }
           }
@@ -232,7 +227,7 @@ export default function CalendarPage() {
       }
     }
     return out;
-  }, [tasks, projects, projectById, goalById, projectIds, goalIds, goalProjectIds, statuses, search, showSpans, showDone, visibleRange, routineTemplate, activeRoutine, external]);
+  }, [tasks, projects, projectById, goalById, scope, statuses, search, showSpans, showDone, visibleRange, routineTemplate, activeRoutine, external]);
 
   const onClick = (arg: EventClickArg) => {
     const { kind, id } = arg.event.extendedProps as { kind: string; id: string };
@@ -257,6 +252,11 @@ export default function CalendarPage() {
   /** Resizing an all-day task bar changes its start or due date. */
   const onResize = async (arg: EventResizeDoneArg) => {
     const { kind, id } = arg.event.extendedProps as { kind: string; id: string };
+    // Dropped on the all-day row: it is due that day, with no time planned.
+    if (kind === 'slot' && arg.event.allDay) {
+      arg.revert();
+      return void updateTask(id, { scheduledAt: null, dueDate: toISODate(arg.event.start ?? new Date()) });
+    }
     if (kind === 'slot') return void saveSlot(id, arg.event.start, arg.event.end);
     if (kind !== 'task' || !arg.event.start) return;
     const start = toISODate(arg.event.start);
@@ -267,6 +267,11 @@ export default function CalendarPage() {
   const onDrop = async (arg: EventDropArg) => {
     const { kind, id } = arg.event.extendedProps as { kind: string; id: string };
     const days = arg.delta.days + arg.delta.months * 30 + arg.delta.years * 365;
+    // Dropped on the all-day row: it is due that day, with no time planned.
+    if (kind === 'slot' && arg.event.allDay) {
+      arg.revert();
+      return void updateTask(id, { scheduledAt: null, dueDate: toISODate(arg.event.start ?? new Date()) });
+    }
     if (kind === 'slot') return void saveSlot(id, arg.event.start, arg.event.end);
     // An all-day task dropped on a time in week or day view is planned for that time on My day.
     if (kind === 'task' && !arg.event.allDay) {
@@ -283,13 +288,15 @@ export default function CalendarPage() {
     } else {
       const p = projectById.get(id);
       if (p?.endDate) {
-        await updateProject(id, { endDate: toISODate(addDays(parseDate(p.endDate)!, days)) });
-        announceMove(await moveProject(id, { self: 0, ownTasks: 0, after: days }), p.name);
+        await groupHistory(`move the end of “${p.name}”`, async () => {
+          await updateProject(id, { endDate: toISODate(addDays(parseDate(p.endDate)!, days)) });
+          announceMove(await moveProject(id, { self: 0, ownTasks: 0, after: days }), p.name);
+        });
       }
     }
   };
 
-  const activeFilters = (search.trim() ? 1 : 0) + (goalIds.length ? 1 : 0) + (projectIds.length ? 1 : 0) + (statuses.length ? 1 : 0);
+  const activeFilters = (search.trim() ? 1 : 0) + (scope.goalIds.length ? 1 : 0) + (scope.projectIds.length ? 1 : 0) + (statuses.length ? 1 : 0);
 
   return (
     <div {...fileDrop.props} className={cn('rounded-lg', fileDrop.over && 'ring-2 ring-primary/50 ring-offset-4 ring-offset-background')}>
@@ -313,15 +320,15 @@ export default function CalendarPage() {
             label="Goals"
             icon={<Target />}
             options={goals.map((g) => ({ value: g.id, label: <span className="inline-flex items-center gap-2"><ProjectDot color={g.color} />{g.title}</span> }))}
-            selected={goalIds}
+            selected={scope.goalIds}
             onChange={setGoalIds}
           />
         )}
         <MultiSelect
           label="Projects"
           icon={<Folder />}
-          options={projects.map((p) => ({ value: p.id, label: <span className="inline-flex items-center gap-2"><ProjectDot color={p.color} />{p.name}</span> }))}
-          selected={projectIds}
+          options={[...projects.map((p) => ({ value: p.id, label: <span className="inline-flex items-center gap-2"><ProjectDot color={p.color} />{p.name}</span> })), { value: 'none', label: 'No project (goal tasks and loose tasks)' }]}
+          selected={scope.projectIds}
           onChange={setProjectIds}
         />
         <MultiSelect label="Status" icon={<CircleDot />} options={TASK_STATUSES.map((s) => ({ value: s, label: TASK_STATUS_META[s].label }))} selected={statuses} onChange={setStatuses} />
@@ -381,6 +388,13 @@ export default function CalendarPage() {
           nowIndicator
           weekNumbers={false}
           eventDisplay="block"
+          eventDidMount={(a) => {
+            const line = a.event.extendedProps.line as string | undefined;
+            if (line) {
+              a.el.style.setProperty('--routine', line);
+              a.el.title = a.event.title;
+            }
+          }}
           droppable
           drop={(a) => void onExternalDrop(a)}
         />
@@ -394,7 +408,7 @@ export default function CalendarPage() {
         <div ref={trayRef} className="flex-1 space-y-1.5 overflow-y-auto">
           {tray.length === 0 && <p className="py-6 text-center text-xs text-muted-foreground">{tab === 'none' ? 'Every open task has a date.' : 'Nothing overdue.'}</p>}
           {tray.map((t) => {
-            const p = t.projectId ? projectById.get(t.projectId) : undefined;
+            const home = homeOf(t);
             return (
               <div
                 key={t.id}
@@ -405,7 +419,7 @@ export default function CalendarPage() {
                 title="Drag onto the calendar · double-click to open"
               >
                 <GripVertical className="size-3.5 shrink-0 text-muted-foreground/50" />
-                {p && <ProjectDot color={p.color} />}
+                {home && <ProjectDot color={home.color} />}
                 <span className="min-w-0 flex-1 truncate">{t.title}</span>
               </div>
             );

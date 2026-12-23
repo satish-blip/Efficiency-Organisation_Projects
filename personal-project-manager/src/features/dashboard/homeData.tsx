@@ -1,7 +1,7 @@
 import { Check } from 'lucide-react';
 import { draggableProps } from '@/lib/drag';
 import { DueLabel, PriorityBadge, ProjectDot } from '@/components/common/badges';
-import { updateTask } from '@/db/repository';
+import { undoChange, updateTask } from '@/db/repository';
 import { toast } from '@/store/toast';
 import { openTask } from '@/store/ui';
 import type { Task } from '@/types/models';
@@ -17,8 +17,8 @@ export function UpNextRow({ task: t, projectName, projectColor }: { task: Task; 
     <div {...draggableProps({ kind: 'task', id: t.id, label: t.title })} className="group flex w-full cursor-grab items-start gap-3 px-5 py-2.5 transition-colors hover:bg-accent/50 active:cursor-grabbing">
       <button
         onClick={async () => {
-          await updateTask(t.id, { status: 'done' });
-          toast('Marked done', { description: t.title, tone: 'success', action: { label: 'Undo', onClick: () => void updateTask(t.id, { status: t.status, progress: t.progress }) } });
+          const entry = await updateTask(t.id, { status: 'done' });
+          toast('Marked done', { description: t.title, tone: 'success', action: undoChange(entry) });
         }}
         className="relative mt-0.5 flex size-4 shrink-0 items-center before:absolute before:-inset-1.5 before:content-[''] max-sm:before:-inset-3 justify-center rounded-full border-2 border-muted-foreground/40 text-transparent transition-colors hover:border-emerald-600 hover:text-emerald-600 cursor-pointer"
         aria-label={`Mark ${t.title} done`}

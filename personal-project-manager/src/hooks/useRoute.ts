@@ -41,6 +41,15 @@ const ALIASES: Record<string, { name: RouteName; query?: Record<string, string> 
   analytics: { name: 'review', query: { tab: 'trends' } },
 };
 
+/** A half-copied link (a lone %) must not stop the app from opening. */
+function safeDecode(s: string): string {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+}
+
 export function parseHash(hash: string): Route {
   const [path, qs = ''] = hash.replace(/^#\/?/, '').split('?');
   const [rawName, param] = path.split('/');
@@ -50,7 +59,7 @@ export function parseHash(hash: string): Route {
   const name = alias?.name ?? rawName;
   return {
     name: (NAMES as string[]).includes(name) ? (name as RouteName) : 'dashboard',
-    param: param ? decodeURIComponent(param) : null,
+    param: param ? safeDecode(param) : null,
     query,
   };
 }
@@ -65,7 +74,10 @@ export function useRoute(): Route {
   return parseHash(hash);
 }
 
-export function navigate(name: RouteName, param?: string | null, query?: Record<string, string>): void {
+/** Go to a page. With `replace`, the page it came from is left out of the Back button's history. */
+export function navigate(name: RouteName, param?: string | null, query?: Record<string, string>, replace = false): void {
   const qs = query ? `?${new URLSearchParams(query).toString()}` : '';
-  window.location.hash = `/${name}${param ? `/${encodeURIComponent(param)}` : ''}${qs}`;
+  const hash = `/${name}${param ? `/${encodeURIComponent(param)}` : ''}${qs}`;
+  if (replace) window.location.replace(`#${hash}`);
+  else window.location.hash = hash;
 }

@@ -28,6 +28,7 @@ import { plainLine } from '@/lib/plainText';
 import { NOTE_TYPE_LABEL } from '@/lib/constants';
 import type { Note, NoteType } from '@/types/models';
 import { LinkPicker } from './LinkPicker';
+import { groupHistory } from '@/store/history';
 import { cn, formatDate, timeAgo } from '@/lib/utils';
 import { toast } from '@/store/toast';
 import { setActiveSelection } from '@/store/clipboard';
@@ -96,7 +97,7 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
   }, [shownNotes.length, list.length]);
 
   useEffect(() => {
-    if (!noteId && list.length && window.matchMedia('(min-width: 1024px)').matches) navigate('notes', list[0].id);
+    if (!noteId && list.length && window.matchMedia('(min-width: 1024px)').matches) navigate('notes', list[0].id, undefined, true);
   }, [noteId, list]);
 
   const create = async () => {
@@ -139,6 +140,13 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
     await saveNote(n);
     setView('notes');
     navigate('notes', n.id);
+  };
+
+  /** The neighbour in the list, shown after a note is deleted (on phones: back to the list). */
+  const nextTo = (id: string): string | null => {
+    if (!window.matchMedia('(min-width: 1024px)').matches) return null;
+    const i = list.findIndex((n) => n.id === id);
+    return (list[i + 1] ?? list[i - 1])?.id ?? null;
   };
 
   const current = noteId ? notes.find((n) => n.id === noteId) : undefined;
@@ -279,7 +287,7 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
                 <DeleteButton
                   label={`Delete the note ${n.title || 'Untitled'}`}
                   className="absolute bottom-1.5 right-1.5"
-                  onClick={() => void askDeleteNote(n.id, { after: () => n.id === noteId && navigate('notes') })}
+                  onClick={() => void askDeleteNote(n.id, { after: () => n.id === noteId && navigate('notes', nextTo(n.id)) })}
                 />
                 </div>
               );
@@ -299,6 +307,7 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
           <NoteEditor
             key={current.id}
             note={current}
+            nextId={nextTo(current.id)}
             listCollapsed={listCollapsed}
             immersive={immersive}
             onToggleList={() => setListCollapsed((c) => !c)}
@@ -333,12 +342,15 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
 
 function NoteEditor({
   note,
+  nextId,
   listCollapsed,
   immersive,
   onToggleList,
   onShowInMindMap,
 }: {
   note: Note;
+  /** The note to show once this one is deleted. */
+  nextId: string | null;
   listCollapsed: boolean;
   immersive: boolean;
   onToggleList: () => void;
@@ -409,28 +421,43 @@ function NoteEditor({
     },
   });
 
+  /** Unticked checklist lines that are not a task yet: pressing the button again never adds the same task twice. */
+  const toPromote = useMemo(() => {
+    const linked = new Set(getNoteLinks(draft).taskIds);
+    const have = new Set(tasks.filter((t) => linked.has(t.id)).map((t) => t.title.trim().toLowerCase()));
+    const out: string[] = [];
+    for (const line of draft.content.split(/\r?\n/)) {
+      const title = plainLine(/^\s*[-*+]\s*\[\s\]\s+(.+)$/.exec(line)?.[1]?.trim() ?? '').slice(0, 200).trim();
+      if (!title || have.has(title.toLowerCase())) continue;
+      have.add(title.toLowerCase());
+      out.push(title);
+    }
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft.content, draft.taskId, draft.taskIds, tasks]);
+
   const promoteChecklist = async () => {
-    const unchecked = draft.content
-      .split(/\r?\n/)
-      .map((l) => /^\s*-\s*\[\s\]\s+(.+)$/.exec(l)?.[1]?.trim())
-      .filter((x): x is string => !!x)
-      .map(plainLine)
-      .filter(Boolean);
-    if (!unchecked.length) return;
     const links = getNoteLinks(draft);
-    const createdIds: string[] = [];
-    for (const title of unchecked) {
-      const t = newTask({
-        title: title.slice(0, 200),
+    const made = toPromote.map((title) =>
+      newTask({
+        title,
         projectId: links.projectIds[0] ?? null,
         goalId: links.projectIds.length ? null : links.goalIds[0] ?? null,
         assigneeId: links.personIds[0] && links.personIds[0] !== team.meId ? links.personIds[0] : null,
-      });
-      await saveTask(t);
-      createdIds.push(t.id);
-    }
-    setLinks({ ...links, taskIds: [...links.taskIds, ...createdIds] });
-    toast(`Created ${createdIds.length} ${createdIds.length === 1 ? 'task' : 'tasks'} from checklist`, { tone: 'success' });
+      }),
+    );
+    if (!made.length) return;
+    clearTimeout(timer.current);
+    dirty.current = false;
+    // The links and the tasks are one step, so Undo never leaves the note linked to tasks that are gone.
+    const next = { ...latest.current, ...noteLinkPatch({ ...links, taskIds: [...links.taskIds, ...made.map((t) => t.id)] }) };
+    setDraft(next);
+    await groupHistory(`create ${made.length} ${made.length === 1 ? 'task' : 'tasks'} from a checklist`, async () => {
+      for (const t of made) await saveTask(t);
+      await saveNote(next);
+    });
+    setSaved(true);
+    toast(`Created ${made.length} ${made.length === 1 ? 'task' : 'tasks'} from checklist`, { tone: 'success' });
   };
 
   const outgoingLinks = useMemo(
@@ -483,7 +510,7 @@ function NoteEditor({
           onChange={setLinks}
         />
         <span className="ml-auto text-[0.68rem] text-muted-foreground">{saved ? 'Saved' : 'Saving…'}</span>
-        {/^\s*-\s*\[\s\]\s+\S/m.test(draft.content) && (
+        {toPromote.length > 0 && (
           <Button variant="outline" size="sm" className="h-7 px-2 text-xs" onClick={() => void promoteChecklist()} title="Create tasks from the unticked checklist lines in this note">
             <ListTodo className="size-3.5" /> Promote tasks
           </Button>
@@ -506,7 +533,7 @@ function NoteEditor({
               await saveNote(latest.current);
               setSaved(true);
             }
-            await askDeleteNote(note.id, { after: () => navigate('notes'), onUndo: () => navigate('notes', note.id) });
+            await askDeleteNote(note.id, { after: () => navigate('notes', nextId), onUndo: () => navigate('notes', note.id) });
           }}
         >
           <Trash2 />

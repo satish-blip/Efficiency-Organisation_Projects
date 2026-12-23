@@ -36,17 +36,17 @@ async function copyBrief(markdown: string): Promise<void> {
 
 /** One page on the portfolio: copy it into a message, or print it (or save it as a PDF). */
 export function ExecutiveBriefDialog({ onClose }: { onClose: () => void }) {
-  const { projects, tasks, timeEntries, progress } = useWorkspace();
+  const { goals, projects, tasks, timeEntries, progress } = useWorkspace();
   const team = useTeam();
   const teamMode = useSettings((s) => s.teamMode);
   const weekStartsOn = useSettings((s) => s.weekStartsOn);
   const [period, setPeriod] = useState<BriefPeriod>('week');
   const [includePersonal, setIncludePersonal] = useState(false);
-  const hasPersonal = projects.some((p) => p.category === 'Personal') || tasks.some((t) => !t.projectId);
+  const hasPersonal = projects.some((p) => p.category === 'Personal') || goals.some((g) => g.category === 'Personal') || tasks.some((t) => !t.projectId && !t.goalId);
 
   const brief = useMemo(
-    () => buildExecutiveBrief({ projects, tasks, timeEntries, progress, people: teamMode ? team.people : null, meId: team.meId, period, weekStartsOn, includePersonal, now: new Date() }),
-    [projects, tasks, timeEntries, progress, teamMode, team.people, team.meId, period, weekStartsOn, includePersonal],
+    () => buildExecutiveBrief({ projects, goals, tasks, timeEntries, progress, people: teamMode ? team.people : null, meId: team.meId, period, weekStartsOn, includePersonal, now: new Date() }),
+    [projects, goals, tasks, timeEntries, progress, teamMode, team.people, team.meId, period, weekStartsOn, includePersonal],
   );
 
   // While this is open, printing (also with the keyboard) prints only the page below.

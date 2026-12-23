@@ -390,7 +390,8 @@ function ActivityLogger({ day, activities }: { day: string; activities: Activity
 /* ------------------------------------------------------------------ week */
 function WeekView({ day }: { day: string }) {
   const s = useSettings((x) => x);
-  const from = toISODate(startOfWeek(parseISO(day), { weekStartsOn: 1 }));
+  const weekStartsOn = useSettings((x) => x.weekStartsOn);
+  const from = toISODate(startOfWeek(parseISO(day), { weekStartsOn }));
   const to = toISODate(addDays(parseISO(from), 6));
   const meals = useLiveQuery(() => db.meals.where('date').between(from, to, true, true).toArray(), [from, to]) ?? [];
   const week = useWeekActivity(day);

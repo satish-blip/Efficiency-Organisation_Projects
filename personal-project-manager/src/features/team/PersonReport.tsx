@@ -11,7 +11,7 @@ import { navigate } from '@/hooks/useRoute';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { useSettings } from '@/store/settings';
 import { getNoteLinks } from '@/lib/noteLinks';
-import { feedbackFor, personStats, responsibleId, rolesOn } from '@/lib/team';
+import { feedbackFor, localDayOf, personStats, responsibleId, rolesOn } from '@/lib/team';
 import { downloadFile, shortDate, todayISO } from '@/lib/utils';
 import { openTask } from '@/store/ui';
 import { FEEDBACK_TYPES, FOLLOW_UP, type Person } from '@/types/team';
@@ -21,7 +21,7 @@ import { NotebookPen } from 'lucide-react';
 import { Avatar, MiniBars, PeriodPicker, periodRange, toCsvRows, type PeriodKey } from './ui';
 
 export function PersonReport({ person, team, onEdit, onFeedback }: { person: Person; team: TeamData; onEdit: () => void; onFeedback: () => void }) {
-  const { tasks, projects, projectById } = useWorkspace();
+  const { tasks, projects, projectById, homeOf } = useWorkspace();
   const weekStartsOn = useSettings((s) => s.weekStartsOn);
   const { asks } = useAsks();
   const [periodKey, setPeriodKey] = usePersistentState<PeriodKey>('team-period', 'last30');
@@ -78,8 +78,8 @@ export function PersonReport({ person, team, onEdit, onFeedback }: { person: Per
       ['Person', person.name], ['Job title', person.job_title], ['Period', `${period.from} to ${period.to}`],
       ['Open tasks', stats.open], ['Overdue', stats.overdue], ['Done in period', stats.done],
       ['On time %', stats.onTimePct ?? ''], ['Average days late', stats.avgDaysLate ?? ''], ['Average rating', fb.avgRating ?? ''],
-      [], ['Open task', 'Project', 'Due', 'Status'],
-      ...open.map((t) => [t.title, t.projectId ? projectById.get(t.projectId)?.name : '', t.dueDate ?? '', t.status]),
+      [], ['Open task', 'Project or goal', 'Due', 'Status'],
+      ...open.map((t) => [t.title, homeOf(t)?.label ?? '', t.dueDate ?? '', t.status]),
       [], ['Feedback date', 'Type', 'Rating', 'Comments', 'Follow-up'],
       ...fb.list.map((f) => [f.date, FEEDBACK_TYPES[f.feedback_type], f.rating ?? '', f.comments, f.follow_up_actions]),
     ];
@@ -195,7 +195,7 @@ export function PersonReport({ person, team, onEdit, onFeedback }: { person: Per
               <li key={t.id}>
                 <button onClick={() => openTask(t.id)} className="flex w-full items-center gap-2 py-1.5 text-left text-[0.8rem] hover:bg-accent/40 cursor-pointer">
                   <span className="flex-1 truncate">{t.title}</span>
-                  <span className="hidden text-muted-foreground sm:inline">{t.projectId ? projectById.get(t.projectId)?.name : ''}</span>
+                  <span className="hidden text-muted-foreground sm:inline">{homeOf(t)?.label ?? ''}</span>
                   <span className={t.dueDate && t.dueDate < today ? 'text-red-600 dark:text-red-400' : 'text-muted-foreground'}>{t.dueDate ? shortDate(t.dueDate) : ''}</span>
                   <TaskStatusBadge status={t.status} />
                 </button>
@@ -337,7 +337,7 @@ function PersonNotes({ person }: { person: Person }) {
                 <button onClick={() => navigate('notes', n.id)} className="flex w-full items-center gap-2 rounded px-1.5 py-1 text-left text-[0.8rem] hover:bg-accent cursor-pointer">
                   <NotebookPen className="size-3.5 shrink-0 text-muted-foreground" />
                   <span className="flex-1 truncate">{n.title || 'Untitled'}</span>
-                  <span className="text-[0.68rem] text-muted-foreground">{shortDate(n.updatedAt.slice(0, 10))}</span>
+                  <span className="text-[0.68rem] text-muted-foreground">{shortDate(localDayOf(n.updatedAt))}</span>
                 </button>
               </li>
             ))}

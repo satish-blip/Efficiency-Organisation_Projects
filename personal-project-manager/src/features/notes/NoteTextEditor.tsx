@@ -331,6 +331,19 @@ export function NoteTextEditor({ value, onChange, minHeight = 260, fillHeight = 
     return () => window.removeEventListener('keydown', on, true);
   }, [open]);
 
+  // Esc closes the picture first, before anything behind it.
+  useEffect(() => {
+    if (!lightboxSrc) return;
+    const on = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation();
+      setLightboxSrc(null);
+    };
+    window.addEventListener('keydown', on, true);
+    return () => window.removeEventListener('keydown', on, true);
+  }, [lightboxSrc]);
+
   if (!editor) return null;
   return (
     <div ref={box} data-note-editor className={cn('relative rounded-lg border bg-card', fillHeight && 'flex min-h-0 flex-1 flex-col', className)}>

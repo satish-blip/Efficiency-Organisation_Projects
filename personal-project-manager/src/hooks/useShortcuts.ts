@@ -21,7 +21,7 @@ import { copyActiveItem, pasteClipboardItem } from '@/store/clipboard';
 import { exportBackup, writeSnapshot } from '@/db/backup';
 import { writeNativeBackup } from '@/lib/desktop';
 import { writeFolderBackup } from '@/lib/folderBackup';
-import { modKey } from '@/lib/utils';
+import { shortcutText } from '@/lib/utils';
 
 export const GOTO_KEYS: Record<string, RouteName> = {
   d: 'dashboard',
@@ -86,7 +86,7 @@ export function useGlobalShortcuts(): void {
             writeNativeBackup(json),
             writeFolderBackup(backup),
           ]);
-          notifyShortcut('Snapshot saved', `${backup.projects.length} projects · ${backup.tasks.length} tasks (${modKey}S)`, 'success');
+          notifyShortcut('Snapshot saved', `${backup.projects.length} projects · ${backup.tasks.length} tasks (${shortcutText('S')})`, 'success');
         })();
         return;
       }
@@ -98,7 +98,7 @@ export function useGlobalShortcuts(): void {
         e.preventDefault();
         const opening = !uiStore.get().paletteOpen;
         uiStore.set({ paletteOpen: opening });
-        if (opening) notifyShortcut('Command palette', `${modKey}K`);
+        if (opening) notifyShortcut('Command palette', shortcutText('K'));
         return;
       }
 
@@ -152,13 +152,13 @@ export function useGlobalShortcuts(): void {
         e.preventDefault();
         if (e.shiftKey) {
           void redoLast().then((label) => {
-            if (label) notifyShortcut(`Redone: ${label}`, `⇧${modKey}Z`, 'success');
-            else notifyShortcut('Nothing to redo', `⇧${modKey}Z`);
+            if (label) notifyShortcut(`Redone: ${label}`, shortcutText('Z', true), 'success');
+            else notifyShortcut('Nothing to redo', shortcutText('Z', true));
           });
         } else {
           void undoLast().then((label) => {
-            if (label) notifyShortcut(`Undone: ${label}`, `${modKey}Z`, 'success');
-            else notifyShortcut('Nothing to undo', `${modKey}Z`);
+            if (label) notifyShortcut(`Undone: ${label}`, shortcutText('Z'), 'success');
+            else notifyShortcut('Nothing to undo', shortcutText('Z'));
           });
         }
         return;
@@ -166,8 +166,8 @@ export function useGlobalShortcuts(): void {
       if (mod && !e.altKey && !e.shiftKey && !typing && lower === 'y') {
         e.preventDefault();
         void redoLast().then((label) => {
-          if (label) notifyShortcut(`Redone: ${label}`, `${modKey}Y`, 'success');
-          else notifyShortcut('Nothing to redo', `${modKey}Y`);
+          if (label) notifyShortcut(`Redone: ${label}`, shortcutText('Y'), 'success');
+          else notifyShortcut('Nothing to redo', shortcutText('Y'));
         });
         return;
       }
@@ -177,7 +177,7 @@ export function useGlobalShortcuts(): void {
         const res = copyActiveItem();
         if (res.ok) {
           e.preventDefault();
-          notifyShortcut(res.message, `Press ${modKey}V to paste`, 'success');
+          notifyShortcut(res.message, `Press ${shortcutText('V')} to paste`, 'success');
         }
         return;
       }
@@ -188,7 +188,7 @@ export function useGlobalShortcuts(): void {
         const projMatch = /^#\/projects\/([^/?#]+)/.exec(hash);
         const targetProjectId = projMatch ? decodeURIComponent(projMatch[1]) : null;
         void pasteClipboardItem(targetProjectId).then((res) => {
-          if (res.ok) notifyShortcut(res.message, `${modKey}V`, 'success');
+          if (res.ok) notifyShortcut(res.message, shortcutText('V'), 'success');
         });
         return;
       }

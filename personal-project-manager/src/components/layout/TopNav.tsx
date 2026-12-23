@@ -6,6 +6,7 @@
  * The Planner has its own button beside the search, so it stays in sight on every screen size.
  * The Dock layout shows Home, Plan and Work here; Personal and Look back sit in the dock at the bottom.
  */
+import { useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown, LifeBuoy, Maximize2, Menu, Moon, Plus, Search, Settings, Sun } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tooltip } from '@/components/ui/tooltip';
@@ -38,14 +39,14 @@ function PagePill({ item }: { item: NavItem }) {
   const on = route.name === item.name || subActive;
   if (!hasSubs)
     return (
-      <button onClick={() => navigate(item.name)} aria-current={on ? 'page' : undefined} title={`${item.label} (${item.shortcut})`} className={cn(pill(on), 'px-2.5 2xl:px-3')}>
+      <button onClick={() => navigate(item.name)} aria-current={on ? 'page' : undefined} title={`${item.label} (${item.shortcut})`} className={cn(pill(on), 'px-2.5 min-[1820px]:px-3')}>
         {item.label}
       </button>
     );
   const active = projects.filter(isActiveProject).slice(0, 8);
   return (
     <span className={cn(pill(on), 'flex items-center')}>
-      <button onClick={() => navigate(item.name)} aria-current={route.name === item.name ? 'page' : undefined} title={`${item.label} (${item.shortcut})`} className="h-full rounded-l-full pl-2.5 pr-1 cursor-pointer 2xl:pl-3">
+      <button onClick={() => navigate(item.name)} aria-current={route.name === item.name ? 'page' : undefined} title={`${item.label} (${item.shortcut})`} className="h-full rounded-l-full pl-2.5 pr-1 cursor-pointer min-[1820px]:pl-3">
         {item.label}
       </button>
       <DropdownMenu>
@@ -85,10 +86,33 @@ function PagePill({ item }: { item: NavItem }) {
   );
 }
 
+/** Which pages don't fit on the bar at this width. They move into a "More" menu instead of being cut off. */
+function useCutOff(pages: string) {
+  const list = useRef<HTMLDivElement>(null);
+  const [cut, setCut] = useState<string[]>([]);
+  useLayoutEffect(() => {
+    const el = list.current;
+    if (!el) return;
+    const measure = () => {
+      const end = el.getBoundingClientRect().right + 1;
+      const out = [...el.querySelectorAll<HTMLElement>('[data-nav-pill]')].filter((p) => p.getBoundingClientRect().right > end).map((p) => p.dataset.navPill!);
+      setCut((was) => (was.join() === out.join() ? was : out));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [pages]);
+  return { list, cut };
+}
+
 export function TopNav({ dock = false }: { dock?: boolean }) {
   const route = useRoute();
   const [minimal, setMinimal] = useMinimalisticMode();
   const groups = groupNav(useNavItems().filter((i) => !FOOT_ITEMS.has(i.name))).filter((g) => !dock || !DOCK_BAR_SECTIONS.has(g.section.id));
+  const items = groups.flatMap((g) => g.items).filter((i) => i.name !== 'planner');
+  const { list, cut } = useCutOff(items.map((i) => i.name).join());
+  const rest = items.filter((i) => cut.includes(i.name));
   return (
     <header className="glass sticky top-0 z-30 flex h-14 items-center gap-2 border-b px-3 sm:px-5">
       <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => uiStore.set({ mobileNavOpen: true })} aria-label="Open navigation">
@@ -98,20 +122,41 @@ export function TopNav({ dock = false }: { dock?: boolean }) {
         <Logo size={28} />
         <span className="hidden text-[0.95rem] font-semibold tracking-tight sm:inline lg:max-xl:hidden">Sundial</span>
       </button>
-      <nav aria-label="Pages" className={cn('hidden min-w-0 items-center gap-0.5 overflow-x-auto rounded-full bg-muted p-1 lg:flex', dock ? 'mx-auto' : 'ml-3')}>
-        {groups.map(({ section, items }, gi) => (
-          <div key={section.id} role="group" aria-label={section.label || 'Start'} className="flex shrink-0 items-center gap-0.5">
-            {gi > 0 && <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-border" />}
-            {section.label && (
-              <span aria-hidden className="hidden shrink-0 select-none px-1.5 text-[0.62rem] font-semibold uppercase tracking-wider text-muted-foreground/70 2xl:inline">
-                {section.label}
-              </span>
-            )}
-            {items.filter((i) => i.name !== 'planner').map((i) => (
-              <PagePill key={i.name} item={i} />
-            ))}
-          </div>
-        ))}
+      <nav aria-label="Pages" className={cn('hidden min-w-0 items-center rounded-full bg-muted p-1 lg:flex', dock ? 'mx-auto' : 'ml-3')}>
+        <div ref={list} className="relative flex min-w-0 items-center gap-0.5 overflow-hidden">
+          {groups.map(({ section, items }, gi) => (
+            <div key={section.id} role="group" aria-label={section.label || 'Start'} className="flex shrink-0 items-center gap-0.5">
+              {gi > 0 && <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-border" />}
+              {section.label && (
+                <span aria-hidden className="hidden shrink-0 select-none px-1.5 text-[0.62rem] font-semibold uppercase tracking-wider text-muted-foreground/70 min-[1820px]:inline">
+                  {section.label}
+                </span>
+              )}
+              {items.filter((i) => i.name !== 'planner').map((i) => (
+                <span key={i.name} data-nav-pill={i.name} className={cn('flex shrink-0', cut.includes(i.name) && 'invisible')}>
+                  <PagePill item={i} />
+                </span>
+              ))}
+            </div>
+          ))}
+        </div>
+        {rest.length > 0 && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button className={cn(pill(rest.some((i) => i.name === route.name)), 'flex items-center gap-0.5 pl-2.5 pr-2')} aria-label="More pages" data-nav-more>
+                {rest.find((i) => i.name === route.name)?.label ?? 'More'} <ChevronDown className="size-3.5" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-[13rem]">
+              {rest.map((i) => (
+                <DropdownMenuItem key={i.name} onSelect={() => navigate(i.name)} className={cn(route.name === i.name && 'bg-accent')}>
+                  <i.icon /> <span className="flex-1">{i.label}</span>
+                  <span className="text-[0.65rem] text-muted-foreground">{i.shortcut}</span>
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
       </nav>
       <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
         <PlannerButton />

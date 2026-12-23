@@ -54,8 +54,10 @@ export interface Feedback {
   project_id: ID | null;
   /** Optional goal link. */
   goal_id?: ID | null;
-  /** SS task made from the follow-up action (SS only). */
+  /** Sundial task made from the follow-up action. */
   taskId?: ID | null;
+  /** That task was deleted on purpose, so it is not made again. */
+  taskDeleted?: boolean;
 }
 
 export const MEETING_TYPES = { one_on_one: '1:1', project_review: 'Project review', team_meeting: 'Team meeting', coaching: 'Coaching' } as const;
@@ -66,8 +68,10 @@ export interface ActionItem {
   owner_id: ID | null;
   due_date: ISODate | null;
   done: boolean;
-  /** SS task made from this action item (SS only). */
+  /** Sundial task made from this action item. */
   taskId?: ID | null;
+  /** That task was deleted on purpose, so it is not made again. */
+  taskDeleted?: boolean;
 }
 
 export interface Meeting {

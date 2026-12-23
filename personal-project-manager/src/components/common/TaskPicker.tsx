@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown, Search, X } from 'lucide-react';
 import { ProjectDot } from '@/components/common/badges';
 import { useWorkspace } from '@/hooks/useData';
+import { homeKey, type TaskHome } from '@/lib/taskHome';
 import { isOverdue } from '@/lib/metrics';
 import { PRIORITY_RANK } from '@/lib/priority';
 import { cn, toISODate } from '@/lib/utils';
@@ -28,7 +29,7 @@ export function TaskPicker({
   className?: string;
   autoOpen?: boolean;
 }) {
-  const { tasks, projectById, taskById } = useWorkspace();
+  const { tasks, homeOf, taskById } = useWorkspace();
   const [open, setOpen] = useState(autoOpen);
   const [q, setQ] = useState('');
   const [cursor, setCursor] = useState(0);
@@ -40,19 +41,27 @@ export function TaskPicker({
     const query = q.trim().toLowerCase();
     const open = tasks
       .filter((t) => t.status !== 'done')
-      .filter((t) => !query || `${t.title} ${(t.projectId && projectById.get(t.projectId)?.name) || ''}`.toLowerCase().includes(query))
+      .filter((t) => !query || `${t.title} ${homeOf(t)?.label ?? ''}`.toLowerCase().includes(query))
       .sort((a, b) => PRIORITY_RANK[b.priority] - PRIORITY_RANK[a.priority] || (a.dueDate ?? '9').localeCompare(b.dueDate ?? '9'));
     const isToday = (t: Task) => isOverdue(t) || t.dueDate === today || !!t.scheduledAt?.startsWith(today) || t.status === 'in_progress';
     const out: { label: string; color?: string; tasks: Task[] }[] = [];
     const todays = open.filter(isToday);
     if (todays.length) out.push({ label: 'Today', tasks: todays });
     const rest = open.filter((t) => !isToday(t));
-    const byProject = new Map<string, Task[]>();
-    for (const t of rest) byProject.set(t.projectId ?? '', [...(byProject.get(t.projectId ?? '') ?? []), t]);
-    const names = [...byProject.keys()].sort((a, b) => (!a ? 1 : !b ? -1 : (projectById.get(a)?.name ?? '').localeCompare(projectById.get(b)?.name ?? '')));
-    for (const id of names) out.push({ label: id ? projectById.get(id)?.name ?? 'Project' : 'No project', color: id ? projectById.get(id)?.color : undefined, tasks: byProject.get(id)! });
+    // Projects by name, then goals (for tasks that sit straight in one), then the rest.
+    const byHome = new Map<string, { home: TaskHome | undefined; tasks: Task[] }>();
+    for (const t of rest) {
+      const home = homeOf(t);
+      const key = homeKey(home);
+      const group = byHome.get(key);
+      if (group) group.tasks.push(t);
+      else byHome.set(key, { home, tasks: [t] });
+    }
+    const rank = (h: TaskHome | undefined) => (!h ? 2 : h.kind === 'goal' ? 1 : 0);
+    const homes = [...byHome.values()].sort((a, b) => rank(a.home) - rank(b.home) || (a.home?.label ?? '').localeCompare(b.home?.label ?? ''));
+    for (const g of homes) out.push({ label: g.home?.label ?? 'No project or goal', color: g.home?.color, tasks: g.tasks });
     return out;
-  }, [tasks, projectById, q]);
+  }, [tasks, homeOf, q]);
 
   const flat = useMemo(() => [null as Task | null, ...groups.flatMap((g) => g.tasks)], [groups]);
 
@@ -88,7 +97,7 @@ export function TaskPicker({
         className={cn('flex h-8 w-full items-center gap-2 rounded-md border border-input bg-card px-2.5 text-left text-[0.82rem] cursor-pointer hover:border-primary/40', className)}
         aria-haspopup="listbox"
       >
-        {selected?.projectId && <ProjectDot color={projectById.get(selected.projectId)?.color} />}
+        {selected && homeOf(selected) && <ProjectDot color={homeOf(selected)!.color} />}
         <span className={cn('min-w-0 flex-1 truncate', !selected && 'text-muted-foreground')}>{selected?.title ?? placeholder}</span>
         {selected ? (
           <span

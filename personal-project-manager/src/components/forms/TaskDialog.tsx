@@ -1,5 +1,5 @@
 import { ReminderPicker } from '@/components/common/ReminderPicker';
-import { copyTasks } from '@/db/repository';
+import { copyTasks, updateTask } from '@/db/repository';
 import { useDropTarget } from '@/lib/drag';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Copy, Diamond, ExternalLink, FileOutput, FileText, Link2, NotebookPen, Paperclip, Play, Plus, Repeat, Timer, Trash2 } from 'lucide-react';
@@ -37,6 +37,7 @@ import { NoteTextEditor } from '@/features/notes/NoteTextEditor';
 import { SavedIndicator, useMinimalisticMode, useToolAutosave } from '@/lib/minimalMode';
 import { cn } from '@/lib/utils';
 import { AssigneeField, TaskRaciFields, useTeamMode } from '@/features/team/TeamFields';
+import { groupHistory } from '@/store/history';
 
 /** Fields a new-task draft keeps across reloads in Minimalistic Mode (no attachments: they can be large files). */
 type TaskDraftFields = Pick<Task, 'title' | 'description' | 'status' | 'projectId' | 'dueDate'>;
@@ -195,14 +196,16 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
       toast('These links make a loop', { tone: 'error', description: `${loopText}. Remove one link so the order can be worked out.` });
       return false;
     }
-    await saveTask({ ...draft, title: draft.title.trim() });
-    // "Comes before": add or remove this task in the other tasks' dependencies.
-    const before = new Set(tasks.filter((t) => t.dependencies.includes(draft.id)).map((t) => t.id));
-    const now = new Set(blocks);
-    for (const t of tasks) {
-      if (now.has(t.id) && !before.has(t.id)) await db.tasks.update(t.id, { dependencies: [...t.dependencies, draft.id] });
-      if (!now.has(t.id) && before.has(t.id)) await db.tasks.update(t.id, { dependencies: t.dependencies.filter((d) => d !== draft.id) });
-    }
+    await groupHistory(`${isNew ? 'create' : 'edit'} task “${draft.title.trim()}”`, async () => {
+      await saveTask({ ...draft, title: draft.title.trim() });
+      // "Comes before": add or remove this task in the other tasks' dependencies.
+      const before = new Set(tasks.filter((t) => t.dependencies.includes(draft.id)).map((t) => t.id));
+      const now = new Set(blocks);
+      for (const t of tasks) {
+        if (now.has(t.id) && !before.has(t.id)) await updateTask(t.id, { dependencies: [...t.dependencies, draft.id] });
+        if (!now.has(t.id) && before.has(t.id)) await updateTask(t.id, { dependencies: t.dependencies.filter((d) => d !== draft.id) });
+      }
+    });
     if (isNew) autosave.clear();
     toast(isNew ? 'Task created' : 'Task saved', { description: draft.title, tone: 'success' });
     if (another) {
@@ -423,6 +426,7 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
                 })()}
               >
                 <ProgressControl
+                  draft
                   progress={draft.progress}
                   current={draft.progressCurrent}
                   target={draft.progressTarget}
@@ -547,7 +551,7 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
                         <span className="shrink-0 text-muted-foreground">{formatDate(n.createdAt, 'd MMM yyyy')}</span>
                       </button>
                     ))}
-                  {!notes.some((n) => n.taskId === id) && <p className="text-xs text-muted-foreground">No notes linked to this task yet.</p>}
+                  {!notes.some((n) => getNoteLinks(n).taskIds.includes(id) || parseNoteLinks(n.content, noteEntities).some((l) => l.target?.kind === 'task' && l.target.id === id)) && <p className="text-xs text-muted-foreground">No notes linked to this task yet.</p>}
                 </div>
               </div>
             )}

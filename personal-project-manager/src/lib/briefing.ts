@@ -184,7 +184,7 @@ export function buildBriefing(tasks: Task[], projects: Project[], progress: Map<
     pausedProjects: projects.filter((p) => ['blocked', 'waiting', 'on_hold'].includes(p.status)),
     upcoming: upcoming.slice(0, 8),
     atRisk: atRisk.slice(0, 5),
-    doneYesterday: tasks.filter((t) => t.completedAt?.startsWith(yesterday) || (t.completedAt && toDay(new Date(t.completedAt)) === yesterday)).length,
+    doneYesterday: tasks.filter((t) => t.status === 'done' && !!t.completedAt && toDay(new Date(t.completedAt)) === yesterday).length,
     reminders,
   };
 }
