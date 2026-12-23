@@ -208,3 +208,9 @@ A full security, malware/supply-chain, data-leak, architecture, and scaling audi
 - **Merging:** goals or projects, by drag, button, dock or Planner (goals), with a preview and full Undo (`combine.ts`, `combineRepo.ts`, `MergeDialog.tsx`).
 - **Routines switch:** Settings → Routines. Off hides the page and its overlays and keeps the data. On by default.
 - **Planner:** its own button in the top bar on every page, kept in Minimalistic Mode, plus **Open Planner** on Goals and Projects.
+
+## 2026-12-23 — Completed Tasks View & Excel Export (ships in the next release)
+- **Tasks → Completed** (`completed.ts`, `CompletedTasks.tsx`): finished tasks by week, month, quarter, year, all time or chosen dates, with project and search filters. Also opens from Period review and the command palette.
+- **Export to Excel:** a CSV of the list on screen with completion dates, on-time result, hours and tags.
+- **Tasks CSV (Settings):** new last column `completedDate`, read back on import. Before, importing a finished task that was not already in Sundial stamped it as completed today.
+- CSV files from Tasks, Projects and Completed start with a byte-order mark, so Excel no longer garbles accents and dashes.

@@ -210,6 +210,9 @@ RFC 5545 in plain TypeScript. Import keeps wall clock plus zone (IANA, Windows a
 ### 5.10 Executive Brief (`src/lib/executiveBrief.ts`)
 One pass over projects, tasks and time entries, with capped lists. RAG comes from `portfolioHealth.ts`. "Upcoming" is always the next 14 days. Personal projects and tasks without a project are left out unless included. Team load needs Team mode: estimated hours due in 7 days against `weeklyCapacityHours`.
 
+### 5.12 Completed Tasks (`src/lib/completed.ts`, `CompletedTasks.tsx`)
+`completedItems()` filters done tasks by their local completion day (`doneDay()`, never UTC) in one pass, newest first. Days late = completion day minus due day, never below 0. Done tasks with no `completedAt` only show in **All time**. The export is a CSV with a byte-order mark, so Excel reads accents correctly, and formula-like text is escaped. The Tasks CSV in Settings has `completedDate`; importing it keeps the exact time when the day is unchanged.
+
 ---
 
 ## 6. Screen-by-Screen Summary (All 18 Routes)
@@ -218,7 +221,7 @@ One pass over projects, tasks and time entries, with capped lists. RAG comes fro
 2. **Today (`today`):** Hour-by-hour timeblocking, drag/reorder tasks, 1-click Rollover of unfinished tasks, Today's meetings, `My work | My team` scope, Focus Mode launch.
 3. **Planner (`planner`):** Infinite dot-grid whiteboard for Goals → Projects → Sub-projects → Tasks, drag-to-position & drag-to-reparent (with cycle guard), Bézier connectors, double-click quick add, Characteristics Inspector, fullscreen.
 4. **Briefing (`briefing`):** Ranked daily plan fitting `dailyHours`, waiting items, upcoming week, at-risk projects, 1-click "Plan today".
-5. **Tasks (`tasks`):** Table (grouped, inline-editable, bulk edit, saved views), Kanban Board, and Flow dependency chart.
+5. **Tasks (`tasks`):** Table (grouped, inline-editable, bulk edit, saved views), Kanban Board, Flow dependency chart, and **Completed** (`#/tasks?layout=completed`: finished tasks by period, with an Excel export).
 6. **Projects (`projects` & `projects/:id`):** Grid/List view, templates, Copy Project, repeating projects; Detail page with Board, Table, Timeline, Notes, and Accountability (RACI) tabs.
 7. **Goals (`goals`):** Reorderable goal cards with progress rings (partial `%` roll-up), inline quick edit, linked projects & direct tasks, linked notes.
 8. **Notes (`notes`):** Collapsible search/list pane, `NativeSelect` type filter, multi-link `LinkPicker` chips, `MarkdownEditor` (Write/Split/Preview, 200-step undo/redo, colors/highlights, images + lightbox, `[[` & `@` autocomplete, templates, `Promote tasks`), Mind Map toggle.

@@ -245,3 +245,7 @@ Any layout works with any design theme. Minimalistic Mode always forces `classic
 
 ### 5.14 Full-Screen Immersion & Page Actions
 - `PageHeader` keeps its buttons clear of the floating Plan / Notes / Exit pill. Pages with their own header must do the same.
+
+### 5.15 Completed Tasks (`CompletedTasks.tsx`)
+- A calm read-only table: date completed, task, project, priority, due, and **On time** or **N days late** in words, never color alone. Phones show the date and task, with project and result under the title.
+- The period is one `<NativeSelect>`; **Choose dates** opens two date boxes filled with the period already on screen. The capture bar and task filters are hidden here. **Export to Excel** always matches the list on screen.

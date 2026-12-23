@@ -1,11 +1,12 @@
 import { useEffect, useMemo } from 'react';
-import { CheckSquare, GitFork, KanbanSquare, Table2 } from 'lucide-react';
+import { CheckCheck, CheckSquare, GitFork, KanbanSquare, Table2 } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { TaskFilterBar } from '@/components/common/TaskFilterBar';
 import { NativeSelect } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/tabs';
 import { TaskTable, type GroupBy } from './TaskTable';
 import { KanbanBoard } from './KanbanBoard';
+import { CompletedTasks } from './CompletedTasks';
 import { TaskFlowChart } from './TaskFlowChart';
 import { useWorkspace } from '@/hooks/useData';
 import { navigate, useRoute } from '@/hooks/useRoute';
@@ -19,17 +20,18 @@ import { useTeam } from '@/hooks/useTeam';
 import { subtreeIds } from '@/lib/team';
 
 /**
- * All tasks, as a table or a board (one page; the old Board page link, #/board, opens it as a board).
+ * All tasks, as a table, a board or a flow chart, plus the ones already completed (one page; the old
+ * Board page link, #/board, opens it as a board, and #/tasks?layout=completed opens Completed).
  * New tasks come from the capture bar here or the top bar's New task button.
  */
 export function TasksPage() {
   const { tasks, projects, goals } = useWorkspace();
   const route = useRoute();
-  const [view, setView] = usePersistentState<'table' | 'kanban' | 'flow'>('tasks-view', 'table');
+  const [view, setView] = usePersistentState<'table' | 'kanban' | 'flow' | 'completed'>('tasks-view', 'table');
   const layoutParam = route.query.get('layout');
   useEffect(() => {
-    if (layoutParam === 'board') {
-      setView('kanban');
+    if (layoutParam === 'board' || layoutParam === 'completed') {
+      setView(layoutParam === 'board' ? 'kanban' : 'completed');
       navigate('tasks');
     }
   }, [layoutParam, setView]);
@@ -61,9 +63,10 @@ export function TasksPage() {
     if (who === 'team') return team.meId ? new Set<string | null>([...subtreeIds(team.meId, team.people, team.lines)].filter((x) => x !== team.meId)) : new Set<string | null>(team.people.map((p) => p.id));
     return new Set<string | null>([who]);
   }, [teamMode, who, team]);
+  const mine = useMemo(() => (whoIds ? tasks.filter((t) => whoIds.has(t.assigneeId ?? null)) : tasks), [tasks, whoIds]);
   const visible = useMemo(
-    () => sortTasks(applyTaskFilter(tasks, filter, projects, goals).filter((t) => !whoIds || whoIds.has(t.assigneeId ?? null)), sort, projects),
-    [tasks, filter, sort, projects, goals, whoIds],
+    () => sortTasks(applyTaskFilter(mine, filter, projects, goals), sort, projects),
+    [mine, filter, sort, projects, goals],
   );
   const effectiveGroup: GroupBy = !teamMode && groupBy === 'assignee' ? 'project' : groupBy;
   const open = visible.filter((t) => t.status !== 'done');
@@ -73,7 +76,7 @@ export function TasksPage() {
       <PageHeader
         icon={<CheckSquare />}
         title="Tasks"
-        description={`${pluralize(visible.length, 'task')} · ${open.length} open · ${formatHours(sum(open.map((t) => t.estimatedHours)))} remaining estimate`}
+        description={view === 'completed' ? 'Everything ticked off, newest first' : `${pluralize(visible.length, 'task')} · ${open.length} open · ${formatHours(sum(open.map((t) => t.estimatedHours)))} remaining estimate`}
         actions={
           <>
             <Segmented
@@ -83,6 +86,7 @@ export function TasksPage() {
                 { value: 'table', label: 'Table', icon: <Table2 /> },
                 { value: 'kanban', label: 'Board', icon: <KanbanSquare /> },
                 { value: 'flow', label: 'Flow', icon: <GitFork /> },
+                { value: 'completed', label: 'Completed', icon: <CheckCheck /> },
               ]}
             />
             {teamMode && (
@@ -114,11 +118,17 @@ export function TasksPage() {
           </>
         }
       />
-      <QuickCaptureBar className="mb-3" />
-      <div className="mb-4">
-        <TaskFilterBar filter={filter} onFilter={setFilter} sort={sort} onSort={setSort} hideSort={view !== 'table'} />
-      </div>
-      {view === 'table' ? (
+      {view !== 'completed' && (
+        <>
+          <QuickCaptureBar className="mb-3" />
+          <div className="mb-4">
+            <TaskFilterBar filter={filter} onFilter={setFilter} sort={sort} onSort={setSort} hideSort={view !== 'table'} />
+          </div>
+        </>
+      )}
+      {view === 'completed' ? (
+        <CompletedTasks tasks={mine} />
+      ) : view === 'table' ? (
         <TaskTable tasks={visible} sort={sort} onSort={setSort} groupBy={effectiveGroup} />
       ) : view === 'kanban' ? (
         <KanbanBoard tasks={visible} />
