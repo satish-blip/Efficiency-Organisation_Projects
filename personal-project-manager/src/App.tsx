@@ -1,5 +1,9 @@
 import { BriefingPage } from '@/features/briefing/BriefingPage';
 import { lazy, Suspense } from 'react';
+import { CalendarClock } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/empty';
+import { updateSettings, useSettings } from '@/store/settings';
 import { AppShell } from '@/components/layout/AppShell';
 import { useRoute } from '@/hooks/useRoute';
 import { useWorkspace } from '@/hooks/useData';
@@ -38,9 +42,22 @@ function PageSkeleton() {
   );
 }
 
+/** Routines are switched off in Settings, but the page was opened from a link or shortcut. */
+function RoutinesOff() {
+  return (
+    <EmptyState
+      icon={<CalendarClock />}
+      title="Routines are switched off"
+      description="Your own routines and check-ins are kept."
+      action={<Button onClick={() => updateSettings({ routines: true })}>Switch on routines</Button>}
+    />
+  );
+}
+
 export default function App() {
   const route = useRoute();
   const { loaded } = useWorkspace();
+  const routinesOn = useSettings((s) => s.routines);
 
   const page = (() => {
     switch (route.name) {
@@ -53,7 +70,7 @@ export default function App() {
       case 'today':
         return <MyDayPage />;
       case 'routines':
-        return <RoutinesPage />;
+        return routinesOn ? <RoutinesPage /> : <RoutinesOff />;
       case 'planner':
         return <PlannerPage />;
       case 'tasks':

@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
-import { ArrowDown, ArrowRight, Calendar, Check, CheckSquare, ChevronDown, Copy, Crosshair, FileText, FolderKanban, GanttChartSquare, GripVertical, Home, Keyboard, LifeBuoy, LineChart, MousePointerClick, Newspaper, NotebookPen, PartyPopper, Settings, Sun, Target, Trash2, MoonStar, Repeat } from 'lucide-react';
+import { ArrowDown, ArrowRight, Calendar, Check, CheckSquare, ChevronDown, Copy, Crosshair, FileText, FolderKanban, GanttChartSquare, GripVertical, Home, Keyboard, LifeBuoy, LineChart, MousePointerClick, Newspaper, NotebookPen, PartyPopper, Settings, Sun, Target, Trash2, Workflow, MoonStar, Repeat } from 'lucide-react';
 import { navigate, type RouteName } from '@/hooks/useRoute';
 import { openGoal, openProject, openQuickAdd } from '@/store/ui';
 import { cn } from '@/lib/utils';
@@ -732,16 +732,18 @@ const PAGES: { name: RouteName; label: string; icon: ReactNode; q: string; key: 
   { name: 'calendar', label: 'Calendar', icon: <Calendar />, q: 'What is due, and which meetings do I have?', key: 'G C' },
   { name: 'routines', label: 'Routines', icon: <Repeat />, q: 'What shape should my day have?', key: 'G U' },
   { name: 'shutdown', label: 'Shutdown', icon: <MoonStar />, q: 'How do I close the day calmly?', key: 'G E' },
+  { name: 'planner', label: 'Planner', icon: <Workflow />, q: 'How does it all fit together?', key: 'G B' },
   { name: 'timeline', label: 'Timeline', icon: <GanttChartSquare />, q: 'How do my projects line up over weeks?', key: 'G L' },
   { name: 'review', label: 'Review', icon: <LineChart />, q: 'What did I get done, and what slipped?', key: 'G R' },
   { name: 'settings', label: 'Settings', icon: <Settings />, q: 'Theme, backups, reminders and more.', key: 'G S' },
 ];
 
 function PageMap() {
+  const routinesOn = useSettings((s) => s.routines);
   return (
     <Section id="pages" n={8} title="Where things are" intro="Each page answers one question. Click a card to go there. The keys show the shortcut: press G, then the letter.">
       <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
-        {PAGES.map((p) => (
+        {PAGES.filter((p) => p.name !== 'routines' || routinesOn).map((p) => (
           <button
             key={p.name}
             onClick={() => navigate(p.name)}
@@ -802,6 +804,14 @@ const faqFor = (ex: Examples): { q: string; a: ReactNode }[] => [
   {
     q: 'Can I make my own daily routine?',
     a: 'Yes. On Routines, press Duplicate & edit on any routine, or New routine to start empty. Move a time and the block next to it follows, so the day always adds up to 24 hours. Sundial asks for at least 7 hours of sleep before it saves. Press Use this routine to see it on Today and Calendar.',
+  },
+  {
+    q: 'Can I hide routines?',
+    a: 'Yes. Switch off Use routines in Settings → Routines. The page and everything it adds to Today, Calendar and Evening shutdown go away. Your own routines and check-ins are kept, so you can switch it back on any time.',
+  },
+  {
+    q: 'How do I merge two goals or two projects?',
+    a: 'Drag one onto the other. On Goals, a card then offers two places: Move to this place, or Merge into it. On Projects, dropping one card on another merges them. Sundial shows the result first: all the tasks together, from the earlier start date to the later end date. Each task keeps its own dates. You can also press the Merge button, and Undo puts both back.',
   },
   {
     q: 'How do I send a one-page update?',
@@ -1035,7 +1045,7 @@ function PlannerCanvasGuide() {
       id="planner-canvas"
       n={2}
       title="Planner Canvas: design your hierarchy on whitespace"
-      intro="Open Plan → Planner (G B) for an infinite dot-grid whiteboard where you map Goals → Projects → Sub-projects → Tasks visually, drag to arrange or reparent, and edit every characteristic in a live side inspector."
+      intro="Press Planner in the top bar (G B) for an infinite dot-grid whiteboard where you map Goals → Projects → Sub-projects → Tasks visually, drag to arrange or reparent, and edit every characteristic in a live side inspector."
     >
       <div className="grid gap-4 lg:grid-cols-[1.25fr_1fr]">
         <div className="overflow-hidden rounded-2xl border bg-card p-5 shadow-[var(--shadow-soft)]">
@@ -1099,7 +1109,7 @@ function PlannerCanvasGuide() {
           <h3 className="font-semibold">What you can do on the Planner Canvas</h3>
           <ul className="space-y-2 text-muted-foreground">
             <li><strong className="text-foreground">Double-click anywhere</strong> on empty space to drop a new Goal, Project, or Task right where you clicked.</li>
-            <li><strong className="text-foreground">Drag &amp; drop to reparent:</strong> drop a Project onto a Goal to link it, onto another Project to make it a <em>Sub-project</em>, or drop a Task onto any Project/Sub-project.</li>
+            <li><strong className="text-foreground">Drag &amp; drop to reparent:</strong> drop a Goal onto another Goal to merge them, a Project onto a Goal to link it, onto another Project to make it a <em>Sub-project</em>, or drop a Task onto any Project/Sub-project.</li>
             <li><strong className="text-foreground">Live Characteristics Inspector:</strong> click any card to edit its full multi-line title, description, dates, priority, subtasks, progress fraction (<code className="rounded bg-muted px-1">20/100</code>), colour, or assignee.</li>
             <li><strong className="text-foreground">Auto-arrange &amp; Full Screen:</strong> snap everything back into a tidy tree anytime, or expand to full-screen immersion.</li>
           </ul>

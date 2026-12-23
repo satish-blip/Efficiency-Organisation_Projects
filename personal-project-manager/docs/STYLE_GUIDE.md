@@ -1,4 +1,4 @@
-# Sundial — Design System & Visual Style Guide (`v2.4.1`)
+# Sundial — Design System & Visual Style Guide (`v2.5.0`)
 
 > **Authoritative visual & interaction specification.** Consult this document before every UI, CSS, layout, or component change in `personal-project-manager/`. Together with [`ARCHITECTURE_AND_PRODUCT_SPEC.md`](ARCHITECTURE_AND_PRODUCT_SPEC.md) and [`ENGINEERING_RULES_AND_CHECKLIST.md`](ENGINEERING_RULES_AND_CHECKLIST.md), it defines every design choice needed to reproduce or extend Sundial cleanly.
 
@@ -211,6 +211,10 @@ Any layout works with any design theme. Minimalistic Mode always forces `classic
 ### 5.6 Planner Canvas & Mind Map
 - **Planner Canvas (`#/planner`, `G B`):** Infinite dot-grid whitespace whiteboard with Goals → Projects → Sub-projects → Tasks cards, smooth Bézier hierarchy connectors, drag-to-position, drag-to-reparent (with cycle guard), double-click quick add, and a live Characteristics Inspector.
 - **Mind Map (`MindMapView.tsx` & `mindMapLayout.ts`):** XMind/Miro-inspired non-overlapping **Goal islands** + dedicated **Team & People** island + Standalone island, with Balanced and Tree layouts, collapse/expand, search highlight, and inline `[[link]]` cross-edges.
+
+### 5.6a Drag Choices & Planner Entry
+- When one drop place can mean two things, show both as labelled zones (`GoalZone`: **Move to this place** / **Merge into …**). Never guess from pointer position alone. A merge always opens `MergeDialog` first, and every drag action also has a button.
+- `PlannerButton` (tinted pill, icon only below `sm`) stays in `Topbar` and `TopNav` on every page and in Minimalistic Mode.
 
 ### 5.7 Toasts & Shortcut Confirmation (`Toaster.tsx`)
 - Bottom-right toast notifications confirm every applied keyboard shortcut (`shortcutToasts` setting, default `true`, `2400ms` duration). Users can disable shortcut toasts in **Settings → Appearance**.

@@ -80,6 +80,8 @@ export interface Settings {
   orbitLabelMode: OrbitLabelMode;
   /** Show a random Daily Wisdom welcome pop-up when opening Sundial from scratch. */
   welcomeQuote: boolean;
+  /** Routines page and its overlay on Today, Calendar and shutdown. Saved routines are kept when off. */
+  routines: boolean;
   /** Active pre-approved daily routine overlay configuration (null = off). */
   activeRoutine: ActiveRoutineConfig | null;
   /** Calm daily routine check-ins keyed by local yyyy-MM-dd (no streak resets on missed days). */
@@ -138,6 +140,7 @@ export const DEFAULT_SETTINGS: Settings = {
   orbitDialStyle: 'thermal',
   orbitLabelMode: 'auto',
   welcomeQuote: true,
+  routines: true,
   activeRoutine: null,
   routineCheckins: {},
   customRoutines: [],
@@ -194,6 +197,9 @@ export function toggleFavorite(kind: 'favoriteDesigns' | 'favoriteLayouts', id: 
   const list = getSettings()[kind] as string[];
   updateSettings({ [kind]: list.includes(id) ? list.filter((x) => x !== id) : [...list, id] } as Partial<Settings>);
 }
+
+/** The routine in use, or null while routines are switched off in Settings. */
+export const activeRoutineOf = (s: Settings): ActiveRoutineConfig | null => (s.routines ? s.activeRoutine : null);
 
 /** Tick or untick a routine block for a local day. Days older than the last 60 are dropped to keep storage small. */
 export function toggleRoutineCheckin(day: string, blockId: string): void {

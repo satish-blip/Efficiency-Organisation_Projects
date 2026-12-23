@@ -17,6 +17,8 @@ test('tauri.conf.json keeps identifier, sets productName Sundials and Sticks, en
   const conf = JSON.parse(readFileSync(join(ROOT, 'desktop/src-tauri/tauri.conf.json'), 'utf8'));
   assert.equal(conf.identifier, 'io.github.satishblip.orbit');
   assert.equal(conf.productName, 'Sundial');
+  // Tauri's own drop handler swallows every HTML drop in the app when this is on.
+  assert.equal(conf.app.windows[0].dragDropEnabled, false);
   assert.equal(typeof conf.app?.security?.csp, 'string');
   assert.ok(conf.app.security.csp.includes("object-src 'none'"));
   assert.ok(conf.app.security.csp.includes("frame-ancestors 'none'"));
@@ -797,4 +799,59 @@ test('release workflow fills a draft and publishes it last', () => {
   assert.ok(!/types: \[published\]/.test(yml));
   const at = ['gh release create "$RELEASE_TAG" --draft', 'gh release upload "$RELEASE_TAG" files/*', 'is missing, so the draft was not published', '--draft=false --latest'].map((x) => yml.indexOf(x));
   assert.ok(at.every((x, i) => x > (at[i - 1] ?? 0)), String(at));
+});
+
+test('goal order: a dragged goal takes the place it is dropped on, in both directions', async () => {
+  const { moveToPlaceOf } = await load('combine');
+  assert.deepEqual(moveToPlaceOf(['a', 'b', 'c'], 'a', 'b'), ['b', 'a', 'c']);
+  assert.deepEqual(moveToPlaceOf(['a', 'b', 'c'], 'a', 'c'), ['b', 'c', 'a']);
+  assert.deepEqual(moveToPlaceOf(['a', 'b', 'c'], 'c', 'a'), ['c', 'a', 'b']);
+  assert.deepEqual(moveToPlaceOf(['a', 'b'], 'a', 'a'), ['a', 'b']);
+  assert.deepEqual(moveToPlaceOf(['a', 'b'], 'x', 'a'), ['a', 'b']);
+});
+
+test('merging goals: earlier start, later end, nothing lost', async () => {
+  const { combineGoals } = await load('combine');
+  const goal = (x) => ({ id: 'g', title: 'G', description: '', category: 'Work', targetDate: null, projectIds: [], color: '#000', createdAt: NOW, updatedAt: NOW, ...x });
+  const a = goal({ id: 'a', title: 'A', description: 'from a', startDate: '2026-01-05', targetDate: '2026-06-30', projectIds: ['p1', 'p2'] });
+  const b = goal({ id: 'b', title: 'B', description: 'from b', startDate: '2026-03-01', targetDate: '2026-12-31', projectIds: ['p2', 'p3'] });
+  for (const [s, t] of [[a, b], [b, a]]) {
+    const m = combineGoals(s, t);
+    assert.equal(m.id, t.id);
+    assert.equal(m.title, t.title);
+    assert.deepEqual([m.startDate, m.targetDate], ['2026-01-05', '2026-12-31']);
+    assert.deepEqual([...m.projectIds].sort(), ['p1', 'p2', 'p3']);
+    assert.ok(m.description.includes('from a') && m.description.includes('from b'));
+  }
+  // One date missing: the known one counts. Ongoing has no end, which is later than any end.
+  assert.equal(combineGoals(goal({ targetDate: '2026-05-01' }), b).targetDate, '2026-12-31');
+  assert.equal(combineGoals(goal({}), b).startDate, '2026-03-01');
+  const on = combineGoals(goal({ ongoing: true }), b);
+  assert.deepEqual([on.ongoing, on.targetDate, on.startDate], [true, null, '2026-03-01']);
+});
+
+test('merging projects: dates, status, sub-projects and links without loops', async () => {
+  const { combineProjects, relinkProjects, renameWikiLinks } = await load('combine');
+  const p = (id, x = {}) => ({ id, name: id, description: '', notes: '', status: 'active', startDate: null, endDate: null, progressMode: 'manual', progress: 40, budget: null, tags: [], ...x });
+  const s = p('s', { startDate: '2026-02-01', endDate: '2026-09-01', tags: ['x'], dependsOn: ['t', 'z'] });
+  const t = p('t', { startDate: '2026-04-01', endDate: '2026-05-01', status: 'completed', tags: ['x', 'y'], dependsOn: ['k'] });
+  const m = combineProjects(s, t, true);
+  assert.deepEqual([m.startDate, m.endDate, m.status, m.progressMode], ['2026-02-01', '2026-09-01', 'active', 'auto']);
+  assert.deepEqual([m.tags, m.dependsOn], [['x', 'y'], ['k', 'z']]);
+
+  // k starts after s, so once s is t, t cannot also start after k.
+  const all = [s, t, p('z'), p('k', { dependsOn: ['s'] }), p('kid', { parentProjectId: 's' })];
+  const out = new Map(relinkProjects(all, s, m).map((x) => [x.id, x]));
+  assert.deepEqual(out.get('t').dependsOn, ['z']);
+  assert.deepEqual(out.get('k').dependsOn, ['t']);
+  assert.equal(out.get('kid').parentProjectId, 't');
+  assert.ok(!out.has('s') && !out.has('z'));
+
+  // Merging a parent into its own grandchild leaves no cycle of parents.
+  const tree = [p('s', { parentProjectId: 'top' }), p('mid', { parentProjectId: 's' }), p('t', { parentProjectId: 'mid' }), p('top')];
+  const up = new Map(relinkProjects(tree, tree[0], combineProjects(tree[0], tree[2], false)).map((x) => [x.id, x]));
+  assert.equal(up.get('t').parentProjectId, 'top');
+  assert.equal(up.get('mid').parentProjectId, 't');
+
+  assert.equal(renameWikiLinks('See [[Goal: Read Books]] and [[Project: Read Books]]', 'goal', 'read books', 'Read $& more'), 'See [[Goal: Read $& more]] and [[Project: Read Books]]');
 });

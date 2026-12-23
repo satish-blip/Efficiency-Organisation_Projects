@@ -1,6 +1,6 @@
 import { useDropTarget } from '@/lib/drag';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Bell, Cloud, Database, FolderOpen, HeartPulse, Network, RefreshCw, ShieldCheck, SlidersHorizontal, Download, HardDrive, History, Laptop, Monitor, Moon, Palette, RotateCcw, Settings, Smartphone, Sparkles, Sun, Timer, Trash2, Upload, User } from 'lucide-react';
+import { Bell, Cloud, Database, FolderOpen, CalendarClock, HeartPulse, Network, RefreshCw, ShieldCheck, SlidersHorizontal, Download, HardDrive, History, Laptop, Monitor, Moon, Palette, RotateCcw, Settings, Smartphone, Sparkles, Sun, Timer, Trash2, Upload, User } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -605,6 +605,16 @@ export function SettingsPage() {
             <Switch checked={s.moveDependents} onCheckedChange={(c) => updateSettings({ moveDependents: c })} aria-label="Move dependent work together" />
           </Row>
         )}
+      </Section>
+
+      <Section
+        icon={<CalendarClock />}
+        title="Routines"
+        description="A daily shape for your day: ready-made routines, or your own, shown behind your tasks."
+      >
+        <Row label="Use routines" hint="Yes adds the Routines page (G U) and shows your routine on Today, Calendar and Evening shutdown. No hides all of it; your routines and check-ins are kept for when you switch back.">
+          <Switch checked={s.routines} onCheckedChange={(routines) => updateSettings({ routines })} aria-label="Use routines" />
+        </Row>
       </Section>
 
       <Section

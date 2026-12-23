@@ -61,13 +61,14 @@ export const SHUTDOWN_ITEM: NavItem = { name: 'shutdown', label: 'Evening shutdo
 /** Shown under Today in the sidebar and top bar, in the order of the day. */
 export const EXTRA_ITEMS: NavItem[] = [BRIEFING_ITEM, FOCUS_ITEM, SHUTDOWN_ITEM];
 
-/** Team mode adds Team; Wellness adds Wellness. Both stay out of the menu when switched off. */
+/** Team mode adds Team; Wellness adds Wellness. These and Routines stay out of the menu when switched off. */
 export const TEAM_ITEM: NavItem = { name: 'team', label: 'Team', icon: Network, shortcut: 'G M' };
 export const WELLNESS_ITEM: NavItem = { name: 'wellness', label: 'Wellness', icon: HeartPulse, shortcut: 'G W' };
 
-export function withOptional(items: NavItem[], team: boolean, wellness: boolean): NavItem[] {
+export function withOptional(items: NavItem[], team: boolean, wellness: boolean, routines = true): NavItem[] {
   const out: NavItem[] = [];
   for (const i of items) {
+    if (i.name === 'routines' && !routines) continue;
     out.push(i);
     if (i.name === 'projects' && team) out.push(TEAM_ITEM);
     if (i.name === 'goals' && wellness) out.push(WELLNESS_ITEM);
@@ -122,5 +123,6 @@ export function orderedNav(items: NavItem[]): NavItem[] {
 export function useNavItems(): NavItem[] {
   const team = useSettings((s) => s.teamMode);
   const wellness = useSettings((s) => s.wellness);
-  return withOptional(NAV_ITEMS, team, wellness);
+  const routines = useSettings((s) => s.routines);
+  return withOptional(NAV_ITEMS, team, wellness, routines);
 }

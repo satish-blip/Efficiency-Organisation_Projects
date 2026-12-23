@@ -201,3 +201,10 @@ A full security, malware/supply-chain, data-leak, architecture, and scaling audi
 - `Sundial-v2.4.0` was published by hand before its installers were built. Releases in this repository are immutable, so it stays empty for good; 2.4.1 carries all of its features.
 - **Release workflow:** fills a draft, checks the installers and `latest.json` are there, then publishes. It stops early when the version is already published, no longer runs on `release: published`, and can be started with one click (Run workflow), which creates the tag.
 - **Update check (`newestRelease` in `desktop.ts`):** when `latest.json` cannot be reached, a release is only offered once it holds this computer's installer, and the link goes to that exact release. The card no longer promises an in-place install when only the installer is available.
+
+## 2026-12-23 — `Sundial-v2.5.0`: Working Drags, Merging, Routines Switch & Visible Planner
+- **Drag and drop in the desktop app:** Tauri's file-drop handler returned `true` for every drag, so WKWebView and WebView2 never saw a drop. Set `dragDropEnabled: false`; a test keeps it.
+- **Goal order:** dropping a goal on the next one put it back where it was. It now takes that goal's place in both directions (`moveToPlaceOf`).
+- **Merging:** goals or projects, by drag, button, dock or Planner (goals), with a preview and full Undo (`combine.ts`, `combineRepo.ts`, `MergeDialog.tsx`).
+- **Routines switch:** Settings → Routines. Off hides the page and its overlays and keeps the data. On by default.
+- **Planner:** its own button in the top bar on every page, kept in Minimalistic Mode, plus **Open Planner** on Goals and Projects.

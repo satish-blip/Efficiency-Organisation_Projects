@@ -1,7 +1,8 @@
 import { AskList, useAsks } from '@/features/notes/Asks';
+import { openMerge } from '@/components/forms/MergeDialog';
 import { openCopyProject } from '@/components/forms/CopyProjectDialog';
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, CalendarDays, CalendarPlus, Copy, ListTodo, Repeat, Clock, GanttChartSquare, KanbanSquare, NotebookPen, Pencil, Plus, Table2, Target } from 'lucide-react';
+import { ArrowLeft, CalendarDays, CalendarPlus, Copy, ListTodo, Repeat, Clock, GanttChartSquare, KanbanSquare, Merge, NotebookPen, Pencil, Plus, Table2, Target } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Ring } from '@/components/ui/progress';
@@ -128,13 +129,18 @@ export function ProjectDetailPage({ id }: { id: string }) {
               </div>
             </div>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button variant="outline" onClick={() => openProject(id)}>
               <Pencil /> Edit
             </Button>
             <Button variant="outline" onClick={() => openCopyProject(id)} title="Copy this project and its tasks">
               <Copy /> Copy
             </Button>
+            {projects.length > 1 && (
+              <Button variant="outline" onClick={() => openMerge('project', id)} title="Merge this project into another">
+                <Merge /> Merge
+              </Button>
+            )}
             <Button onClick={() => openQuickAdd({ projectId: id })}>
               <Plus /> Add task
             </Button>

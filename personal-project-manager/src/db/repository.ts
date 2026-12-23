@@ -42,7 +42,7 @@ export function newProject(partial: Partial<Project> = {}): Project {
 }
 
 /** A completed project with a hand-set progress figure is 100% (auto progress already reads 100). */
-function normaliseProject<T extends Partial<Project>>(p: T): T {
+export function normaliseProject<T extends Partial<Project>>(p: T): T {
   let next = p.status === 'completed' && p.progressMode === 'manual' ? { ...p, progress: 100 } : p;
   if (next.status === 'completed' && !next.completedAt) next = { ...next, completedAt: nowISO() };
   else if (next.status && next.status !== 'completed' && next.completedAt) next = { ...next, completedAt: null };

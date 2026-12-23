@@ -17,7 +17,7 @@ import { clock } from '@/lib/dayPlan';
 import { fmtMin, getRoutineById, resolveRoutineDay } from '@/lib/routines';
 import { activeProjectIds, completedOn, DAILY_REVIEW_TAG, nextDay, readReflection, reviewNoteFor, rollChanges, unfinishedOn, writeReflection, type Reflection, type RollTo } from '@/lib/shutdown';
 import { cn, nowISO, parseDate, pluralize, relativeDue, toISODate } from '@/lib/utils';
-import { toggleRoutineCheckin, useSettings } from '@/store/settings';
+import { activeRoutineOf, toggleRoutineCheckin, useSettings } from '@/store/settings';
 import { toast } from '@/store/toast';
 import { openTask } from '@/store/ui';
 import type { Task } from '@/types/models';
@@ -111,7 +111,7 @@ const quiet = 'rounded-lg border border-dashed px-3 py-5 text-center text-xs tex
 function DoneStep({ day, headingRef }: StepProps) {
   const { tasks, projectById } = useWorkspace();
   const done = useMemo(() => completedOn(tasks, day), [tasks, day]);
-  const activeRoutine = useSettings((s) => s.activeRoutine);
+  const activeRoutine = useSettings(activeRoutineOf);
   const customRoutines = useSettings((s) => s.customRoutines);
   const checkins = useSettings((s) => s.routineCheckins);
   const routine = getRoutineById(activeRoutine?.routineId, customRoutines);
@@ -318,7 +318,8 @@ function ReflectStep({ day, headingRef }: StepProps) {
 function TomorrowStep({ day, headingRef }: StepProps) {
   const { tasks, projects, progress, projectById } = useWorkspace();
   const dailyHours = useSettings((s) => s.dailyHours);
-  const activeRoutine = useSettings((s) => s.activeRoutine);
+  const routinesOn = useSettings((s) => s.routines);
+  const activeRoutine = useSettings(activeRoutineOf);
   const customRoutines = useSettings((s) => s.customRoutines);
   const tomorrow = nextDay(day);
   const date = parseDate(tomorrow)!;
@@ -373,7 +374,7 @@ function TomorrowStep({ day, headingRef }: StepProps) {
                 <span className="min-w-0 flex-1 truncate">{anchor.activity}</span>
                 <RoutineCategoryPill category={anchor.category} compact />
               </li>
-            ) : (
+            ) : routinesOn ? (
               <li className={rowCls}>
                 <CalendarClock className="size-4 shrink-0 text-muted-foreground" />
                 <span className="min-w-0 flex-1 text-xs text-muted-foreground">No active routine.</span>
@@ -381,6 +382,8 @@ function TomorrowStep({ day, headingRef }: StepProps) {
                   Choose one
                 </Button>
               </li>
+            ) : (
+              !meeting && <li className={cn(rowCls, 'text-xs text-muted-foreground')}>Nothing fixed. Start when you are ready.</li>
             )}
             {meeting && (
               <li className={rowCls}>

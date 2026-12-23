@@ -1,4 +1,4 @@
-# Sundial — System Architecture & Product Specification (`v2.4.1`)
+# Sundial — System Architecture & Product Specification (`v2.5.0`)
 
 > **Complete reproducibility blueprint.** Every data model, IndexedDB table, route, store, algorithm, formula, desktop IPC command, and CI/CD release step required to reproduce Sundial `v2.2.2` from scratch.
 
@@ -20,7 +20,7 @@ Sundial is an offline-first, client-only personal & team work operating system b
 
 ## 2. Tech Stack, Build Targets & Directory Map
 
-### 2.1 Core Dependencies (`personal-project-manager/package.json`, `v2.4.1`)
+### 2.1 Core Dependencies (`personal-project-manager/package.json`, `v2.5.0`)
 - **UI & Build:** React `19.3.1`, TypeScript `7.0.2`, Vite `8.4.2`, Tailwind CSS `4.3.5` (`@tailwindcss/vite`), `lucide-react` `1.91.0`, `framer-motion` `15.0.2`, `cmdk` `1.1.1`, `class-variance-authority`, `clsx`, `tailwind-merge`
 - **Radix Primitives:** `@radix-ui/react-checkbox`, `dialog`, `dropdown-menu`, `popover`, `slot`, `switch`, `tabs`, `tooltip`
 - **Data & Offline:** `dexie` `4.4.7`, `dexie-react-hooks` `4.4.0`, `fake-indexeddb` `6.2.9`, `vite-plugin-pwa` `2.0.0`, `vite-plugin-singlefile` `2.3.4`
@@ -112,6 +112,8 @@ Database name: `"orbit"`. Falls back automatically to `fake-indexeddb` in memory
 ### 3.3 Settings Store (`src/store/settings.ts`, key `orbit:settings`)
 Key defaults: `theme: 'system'`, `design: 'classic'`, `layout: 'bento'`, `weekStartsOn: 1`, `density: 'comfortable'`, `dailyHours: 6`, `briefingTime: '08:30'`, `advanced: false`, `teamMode: false`, `wellness: false`, `remoteFonts: !(isDesktop || __STANDALONE__)`, `autoCheckUpdates: true`, `shortcutToasts: true`, `timelineHorizonYears: 2`, `orbitTimeWeight: 50`, `orbitCriticalityWeight: 50`, `orbitDialStyle: 'thermal'`, `orbitLabelMode: 'auto'`.
 
+Added in 2.5.0: `routines: true` (shows Routines and its overlays; read the active routine through `activeRoutineOf`, which is null when off).
+
 Added in 2.4.0: `customRoutines: []` (max 50), `wisdomFavorites: []`, `wisdomFormat: 'all'`, `wisdomPin: 'off'`, `wisdomPinId: null`. The Sync Folder keeps its own per-device settings in `orbit:sync` and what it remembers of each record in the Dexie `meta` table (`sync-state`); neither is part of a backup.
 
 ### 3.4 Sync Folder (`src/lib/syncFolder.ts`, `merge.ts`, `cryptoBox.ts`)
@@ -202,6 +204,9 @@ A day is a gapless `00:00–24:00` list of blocks. `validateDay()` refuses gaps,
 ### 5.9 iCalendar (`src/lib/ics.ts`, `icsExport.ts`, `externalCalendars.ts`)
 RFC 5545 in plain TypeScript. Import keeps wall clock plus zone (IANA, Windows and fixed-offset names), so a 09:00 meeting stays at 09:00 across a clock change. Recurrence (`DAILY` to `YEARLY` with `INTERVAL, COUNT, UNTIL, BYDAY, BYMONTHDAY, BYMONTH, BYSETPOS, WKST`), `EXDATE`, `RDATE` and moved occurrences are expanded only for the days on screen. Limits: 10 MB, 20,000 events. Unsupported rules are reported, not guessed. Busy events count when Sundial looks for a free slot.
 
+### 5.11 Merging Goals & Projects (`src/lib/combine.ts`, `src/db/combineRepo.ts`)
+`mergeInto(kind, sourceId, targetId, name)` runs in one Dexie transaction. Start = the earlier known start; end = the later known end; an ongoing goal has no end, so it wins. Tasks move to the target and keep their own dates. Notes (ids and `[[Goal: …]]` text), time entries, feedback, meetings, saved views, goal links, sub-projects and `dependsOn` follow; links that would loop are dropped. A closed target reopens when the source is open, and progress becomes automatic when there are tasks. Undo and Redo restore every row with a new `updatedAt`, so a synced device takes the restored version.
+
 ### 5.10 Executive Brief (`src/lib/executiveBrief.ts`)
 One pass over projects, tasks and time entries, with capped lists. RAG comes from `portfolioHealth.ts`. "Upcoming" is always the next 14 days. Personal projects and tasks without a project are left out unless included. Team load needs Team mode: estimated hours due in 7 days against `weeklyCapacityHours`.
 
@@ -236,6 +241,7 @@ One pass over projects, tasks and time entries, with capped lists. RAG comes fro
 - `productName`: `"Sundial"` · `version`: `"../../package.json"` · **`identifier`: `"io.github.satishblip.orbit"` (NEVER CHANGE)**.
 - Default window: `1320×860` (`minWidth: 380`, `minHeight: 520`, centered).
 - **Strict CSP:** `default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'none'; frame-ancestors 'none'`.
+- **`dragDropEnabled: false` (required):** Tauri's own file-drop handler otherwise takes every drop on macOS and Windows, and no HTML drag and drop works in the app.
 - **Updater:** Minisign public key verified against `https://github.com/satish-blip/Efficiency-Organisation_Projects/releases/latest/download/latest.json`.
 
 ### 7.2 Rust IPC Commands (`desktop/src-tauri/src/lib.rs` & `reminders.rs`)
