@@ -96,6 +96,7 @@ const NoteImage = Node.create({
       const img = document.createElement('img');
       img.alt = node.attrs.alt || 'Picture';
       img.draggable = true;
+      img.dataset.ref = src;
       if (isBlobRef(src)) void resolveBlobUrl(src).then((url) => (url ? (img.src = url) : (img.alt = `${img.alt} (picture not found on this device)`)));
       else img.src = src;
       img.addEventListener('dblclick', () => img.src && ctx.ctx.openImage?.(img.src));

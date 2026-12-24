@@ -21,6 +21,7 @@ registerHooks({
 const load = (n) => import(pathToFileURL(join(ROOT, 'src/lib', `${n}.ts`)).href);
 const { parseNote, serializeNote, looksLikeMarkdown } = await load('noteDoc');
 const { plainLine } = await load('plainText');
+const { noteDocx, noteFileName, noteText, picturesIn } = await load('noteExport');
 
 /** The document without what a reader cannot see: how lines were stored, spaces at line ends. */
 function look(n) {
@@ -207,4 +208,37 @@ test('a 2,000-line note opens and saves quickly', () => {
   const parsed = parseNote(md);
   serializeNote(parsed.doc);
   assert.ok(performance.now() - start < 1500, `${Math.round(performance.now() - start)}ms`);
+});
+
+/* -------------------------------------------------------------------------------- Export */
+
+const EXPORT = [
+  '# Plan', 'First line', 'Second **bold** line with [a site](https://example.com/x) & <u>more</u>',
+  '3. three\n4. four\n   - deep', '- [x] done\n- [ ] open', '> quoted', '| A | B |\n| --- | --- |\n| 1 | two |',
+  '```\ncode  here\n  indented\n```', '---', 'See [[goal: Read more]] ![chart](orbit-blob://pic-1) ![gone](orbit-blob://pic-2)',
+].join('\n\n');
+const PNG = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0));
+
+test('export as text: readable, with no formatting codes', () => {
+  const out = noteText('Plan', EXPORT);
+  assert.equal(out.match(/Plan/g).length, 1, 'a heading that repeats the title is written once');
+  assert.match(out, /^Plan\n====\n\nFirst line\nSecond bold line with a site \(https:\/\/example\.com\/x\) & more\n/);
+  for (const part of ['3. three\n4. four\n   - deep', '[x] done\n[ ] open', '  quoted', 'A\tB\n1\ttwo', 'code  here\n  indented', 'See Read more [picture: chart]']) assert.ok(out.includes(part), `${part}\n---\n${out}`);
+  assert.doesNotMatch(out, /\*\*|<u>|\[\[|orbit-blob/);
+  assert.equal(noteText('', ''), '\n');
+});
+
+test('export as Word: pictures inside, everything escaped', () => {
+  assert.deepEqual(picturesIn(EXPORT), ['orbit-blob://pic-1', 'orbit-blob://pic-2']);
+  const file = noteDocx('A <b> & "c"', EXPORT, new Map([['orbit-blob://pic-1', { bytes: PNG, ext: 'png', width: 2000, height: 1000 }]]));
+  const text = new TextDecoder('latin1').decode(file);
+  const doc = new TextDecoder().decode(file).match(/<w:document[\s\S]*<\/w:document>/)[0];
+  assert.equal(text.slice(0, 2), 'PK');
+  assert.ok(text.includes('word/media/image1.png') && text.includes(new TextDecoder('latin1').decode(PNG)), 'the picture is in the file');
+  assert.ok(doc.includes('A &lt;b&gt; &amp; &quot;c&quot;'));
+  assert.ok(doc.includes('[picture: gone]') && doc.includes('Read more') && !doc.includes('orbit-blob'));
+  assert.ok(doc.includes(`cx="${600 * 9525}" cy="${300 * 9525}"`), 'a wide picture fits the page');
+  assert.ok(text.includes('<w:startOverride w:val="3"/>'), 'numbering starts where the note does');
+  assert.equal(noteFileName('Q4 / Réserving: plan?', '2026-12-24'), 'q4-reserving-plan-2026-12-24');
+  assert.equal(noteFileName('計画', '2026-12-24'), 'sundial-note-2026-12-24');
 });

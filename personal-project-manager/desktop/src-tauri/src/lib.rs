@@ -111,17 +111,21 @@ fn has_allowed_export_ext(name: &str) -> bool {
     if stem.is_empty() || stem.chars().all(|c| c == '.') {
         return false;
     }
-    matches!(ext.to_ascii_lowercase().as_str(), "json" | "csv" | "md" | "txt" | "ics" | "xlsx")
+    matches!(ext.to_ascii_lowercase().as_str(), "json" | "csv" | "md" | "txt" | "ics" | "xlsx" | "docx" | "png")
 }
 
-/// The bytes of an export. Excel files arrive as base64 and must really be a zip, which every .xlsx is.
+/// The bytes of an export. Excel, Word and picture files arrive as base64 and must start the way
+/// those files do: .xlsx and .docx are zip files inside.
 fn export_bytes(name: &str, content: String) -> Result<Vec<u8>, String> {
-    if !name.to_ascii_lowercase().ends_with(".xlsx") {
-        return Ok(content.into_bytes());
-    }
+    let ext = name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
+    let magic: &[u8] = match ext.as_str() {
+        "xlsx" | "docx" => b"PK\x03\x04",
+        "png" => b"\x89PNG\r\n\x1a\n",
+        _ => return Ok(content.into_bytes()),
+    };
     let bytes = base64::engine::general_purpose::STANDARD.decode(content).map_err(|e| e.to_string())?;
-    if !bytes.starts_with(b"PK\x03\x04") {
-        return Err("Not an Excel file".into());
+    if !bytes.starts_with(magic) {
+        return Err(format!("Not a .{ext} file"));
     }
     Ok(bytes)
 }
@@ -304,13 +308,13 @@ fn open_backup_folder(app: AppHandle) -> Result<(), String> {
     r.map(|_| ()).map_err(|e| e.to_string())
 }
 
-/// Exports (JSON, CSV, Markdown, text, calendar, Excel) go to ~/Downloads, never over an existing file.
+/// Exports (JSON, CSV, Markdown, text, calendar, Excel, Word, pictures) go to ~/Downloads, never over an existing file.
 #[tauri::command]
 async fn save_download(app: AppHandle, filename: String, content: String) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let name = clean(&filename);
         if name.is_empty() || !has_allowed_export_ext(&name) {
-            return Err("Only .json, .csv, .md, .txt, .ics and .xlsx exports can be saved".into());
+            return Err("Only .json, .csv, .md, .txt, .ics, .xlsx, .docx and .png exports can be saved".into());
         }
         let bytes = export_bytes(&name, content)?;
         let dir = app.path().download_dir().map_err(|e| e.to_string())?;
@@ -843,6 +847,9 @@ mod tests {
         assert!(has_allowed_export_ext("notes.txt"));
         assert!(has_allowed_export_ext("sundial-2026-12-23.ics"));
         assert!(has_allowed_export_ext("sundial-handover-website-2026-12-23.xlsx"));
+        assert!(has_allowed_export_ext("prompt-designing-2026-12-24.docx"));
+        assert!(has_allowed_export_ext("sundial-picture.png"));
+        assert!(!has_allowed_export_ext("macro.docm"));
         assert!(!has_allowed_export_ext("macro.xlsm"));
         assert!(!has_allowed_export_ext("payload.command"));
         assert!(!has_allowed_export_ext("run.bat"));
@@ -852,11 +859,15 @@ mod tests {
     }
 
     #[test]
-    fn excel_exports_are_decoded_and_checked() {
+    fn binary_exports_are_decoded_and_checked() {
         assert_eq!(export_bytes("a.txt", "UEsDBA==".into()).unwrap(), b"UEsDBA==");
         assert_eq!(export_bytes("a.xlsx", "UEsDBA==".into()).unwrap(), b"PK\x03\x04");
         assert!(export_bytes("a.XLSX", "aGVsbG8=".into()).is_err());
         assert!(export_bytes("a.xlsx", "not base64!".into()).is_err());
+        assert_eq!(export_bytes("a.docx", "UEsDBA==".into()).unwrap(), b"PK\x03\x04");
+        assert!(export_bytes("a.docx", "iVBORw0KGgo=".into()).is_err());
+        assert_eq!(export_bytes("a.png", "iVBORw0KGgo=".into()).unwrap(), b"\x89PNG\r\n\x1a\n");
+        assert!(export_bytes("a.png", "UEsDBA==".into()).is_err());
     }
 
     #[test]

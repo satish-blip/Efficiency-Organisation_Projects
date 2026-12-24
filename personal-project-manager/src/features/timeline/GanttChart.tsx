@@ -415,7 +415,7 @@ export function GanttChart({
             {/* Grid background */}
             <div className="pointer-events-none absolute" style={{ left: LEFT, top: HEADER, width, height: rows.length * ROW }}>
               {bottom.map((b) => (
-                <div key={b.d.toISOString()} className={cn('absolute top-0 bottom-0 border-l border-border/50', b.weekend && 'bg-foreground/[0.025]')} style={{ left: x(b.d), width: b.days * px }} />
+                <div key={b.d.toISOString()} data-behind-text className={cn('absolute top-0 bottom-0 border-l border-border/50', b.weekend && 'bg-foreground/[0.025]')} style={{ left: x(b.d), width: b.days * px }} />
               ))}
               <div className="absolute top-0 bottom-0 z-10 w-px bg-red-500" style={{ left: x(today) + px / 2 }}>
                 <span className="absolute -top-0 left-1 rounded bg-red-500 px-1 text-[0.6rem] font-semibold text-white">Today</span>

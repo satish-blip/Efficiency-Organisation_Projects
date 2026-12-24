@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { EditorContent, getSchema, useEditor, useEditorState, type Editor } from '@tiptap/react';
-import { EditorState, Selection } from '@tiptap/pm/state';
+import { EditorState, NodeSelection, Selection } from '@tiptap/pm/state';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { Slice, Fragment } from '@tiptap/pm/model';
 import {
-  Bold, Code, Columns3, ExternalLink, Hash, Highlighter, Image, Italic, Link2, List, ListChecks, ListOrdered, Maximize2, Minus, Network, Palette, Quote, Redo2,
+  Bold, Code, Columns3, Copy, ExternalLink, Hash, Highlighter, Image, Italic, Link2, List, ListChecks, ListOrdered, Maximize2, Minus, Network, Palette, Quote, Redo2,
   RemoveFormatting, Rows3, SquareCode, Strikethrough, Table, Trash2, Underline, Undo2, X,
 } from 'lucide-react';
 import { Tooltip } from '@/components/ui/tooltip';
 import { Input, NativeSelect } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { SAFE_HREF } from '@/lib/markdown';
+import { SAFE_HREF, SAFE_IMG } from '@/lib/markdown';
+import { HIGHLIGHT_COLORS, TEXT_COLORS } from '@/lib/noteColors';
+import { copyPicture, lastCopiedPicture } from '@/lib/pictures';
 import { looksLikeMarkdown, parseNote, serializeNote, type BlockSource, type DocNode } from '@/lib/noteDoc';
 import { formatWikiLink, type NoteEntity, type NoteEntityKind } from '@/lib/noteLinks';
 import { saveBlob } from '@/db/blobs';
@@ -27,28 +29,6 @@ import { LineNumbers } from './LineNumbers';
  * ever shown. The text is stored as Markdown behind the scenes (lib/noteDoc.ts), so everything
  * that reads notes (search, checklists, asks, mind map, backups) works as before.
  */
-const TEXT_COLORS = [
-  { id: 'red', label: 'Red', swatch: '#dc2626' },
-  { id: 'orange', label: 'Orange', swatch: '#ea580c' },
-  { id: 'amber', label: 'Amber', swatch: '#d97706' },
-  { id: 'green', label: 'Green', swatch: '#16a34a' },
-  { id: 'teal', label: 'Teal', swatch: '#0d9488' },
-  { id: 'blue', label: 'Blue', swatch: '#2563eb' },
-  { id: 'violet', label: 'Violet', swatch: '#7c3aed' },
-  { id: 'pink', label: 'Pink', swatch: '#db2777' },
-  { id: 'gray', label: 'Gray', swatch: '#6b7280' },
-] as const;
-
-const HIGHLIGHT_COLORS = [
-  { id: 'yellow', label: 'Yellow', swatch: '#fde047' },
-  { id: 'green', label: 'Green', swatch: '#86efac' },
-  { id: 'blue', label: 'Blue', swatch: '#93c5fd' },
-  { id: 'pink', label: 'Pink', swatch: '#f9a8d4' },
-  { id: 'purple', label: 'Purple', swatch: '#c4b5fd' },
-  { id: 'orange', label: 'Orange', swatch: '#fdba74' },
-  { id: 'red', label: 'Red', swatch: '#fca5a5' },
-] as const;
-
 type TextStyle = 'text' | '1' | '2' | '3' | '4' | '5' | '6';
 const MAX_IMAGE = 2 * 1024 * 1024;
 
@@ -67,6 +47,18 @@ function openText(text: string): { doc: DocNode; sources: (BlockSource | null)[]
 }
 
 const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+/** The picture, when it is the only thing selected. */
+function onlyPicture({ selection }: EditorState): string | null {
+  if (selection.empty) return null;
+  if (selection instanceof NodeSelection) return selection.node.type.name === 'noteImage' ? String(selection.node.attrs.src) : null;
+  const found: string[] = [];
+  let other = false;
+  selection.content().content.descendants((n) => {
+    if (n.type.name === 'noteImage') found.push(String(n.attrs.src));
+    else if (n.isText ? n.text!.trim() : n.isLeaf) other = true;
+  });
+  return !other && found.length === 1 ? found[0] : null;
+}
 /** A first line "# Title" that only repeats the note's title (shown above the page) stays hidden. */
 function repeatedTitle(text: string, title?: string): string {
   if (!title?.trim()) return '';
@@ -245,12 +237,34 @@ export function NoteTextEditor({ value, onChange, minHeight = 260, fillHeight = 
         openWebLink(a.getAttribute('href') ?? '');
         return true;
       },
+      handleDOMEvents: {
+        // A picture on its own is copied as a picture. As page content it would reach other apps as text or not at all.
+        copy: (view, e) => {
+          const src = onlyPicture(view.state);
+          if (!src || !SAFE_IMG.test(src)) return false;
+          e.preventDefault();
+          void copyPicture(src);
+          return true;
+        },
+        cut: (view, e) => {
+          const src = onlyPicture(view.state);
+          if (!src || !SAFE_IMG.test(src)) return false;
+          e.preventDefault();
+          void copyPicture(src).then((ok) => {
+            if (ok && !view.isDestroyed && onlyPicture(view.state) === src) view.dispatch(view.state.tr.deleteSelection());
+          });
+          return true;
+        },
+      },
       handlePaste: (_view, e) => {
         // Word and Excel also put a picture of the text on the clipboard: the text wins.
         const file = Array.from(e.clipboardData?.files ?? []).find((f) => f.type.startsWith('image/'));
         if (!file || e.clipboardData?.getData('text/plain').trim()) return false;
         e.preventDefault();
-        void addImage(editorRef.current!, file);
+        // Copied from a note just now: the same picture, not a second copy of it.
+        const own = lastCopiedPicture();
+        if (own) editorRef.current!.chain().focus().insertContent({ type: 'noteImage', attrs: { src: own, alt: 'Picture' } }).run();
+        else void addImage(editorRef.current!, file);
         return true;
       },
       handleDrop: (view, e) => {
@@ -395,7 +409,7 @@ export function NoteTextEditor({ value, onChange, minHeight = 260, fillHeight = 
           <button type="button" autoFocus onClick={() => setLightboxSrc(null)} className="absolute right-4 top-4 rounded-full bg-white/15 p-2 text-white hover:bg-white/25 cursor-pointer" aria-label="Close image preview">
             <X className="size-5" />
           </button>
-          <img src={lightboxSrc} alt="Full size preview" className="max-h-[90vh] max-w-[92vw] rounded-lg object-contain shadow-2xl" onClick={(e) => e.stopPropagation()} />
+          <img src={lightboxSrc} alt="Full size preview" data-picture className="max-h-[90vh] max-w-[92vw] rounded-lg object-contain shadow-2xl" onClick={(e) => e.stopPropagation()} />
         </div>
       )}
     </div>
@@ -702,6 +716,7 @@ function ContextBar({ editor, onOpenImage }: { editor: Editor; onOpenImage: (src
             const el = editor.view.nodeDOM(editor.state.selection.from);
             if (el instanceof HTMLImageElement && el.src) onOpenImage(el.src);
           })}
+          {act('Copy picture', <Copy />, () => void copyPicture(String(editor.getAttributes('noteImage').src)))}
           {act('Remove picture', <Trash2 />, () => run().deleteSelection().run(), true)}
         </>
       )}

@@ -5,6 +5,7 @@ import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
 import { TopNav } from './TopNav';
 import { BottomDock } from './BottomDock';
+import { PictureMenu } from '@/components/common/PictureMenu';
 import { Toaster } from './Toaster';
 import { CommandPalette } from '@/components/command/CommandPalette';
 import { QuickAddDialog } from '@/components/command/QuickAddDialog';
@@ -163,6 +164,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <StartFreshDialog />
       <ConfirmDialog />
       <Toaster />
+      <PictureMenu />
       <DropDock />
       <CopyProjectDialog />
       <MergeDialog />

@@ -10,7 +10,7 @@ import { checkUpdatesNow, openUpdateDialog, updaterStore } from '@/store/updater
 import { backupNudgeDue, initFolderBackup, resumeFolderBackup } from '@/lib/folderBackup';
 import { initSync, syncFolderReady } from '@/lib/syncFolder';
 import { seedSampleData } from '@/db/seed';
-import { applyDesign, applyTheme, getSettings, readDesign, settingsStore, updateSettings } from '@/store/settings';
+import { applyDesign, applyLines, applyTheme, getSettings, readDesign, settingsStore, updateSettings } from '@/store/settings';
 import { DESIGN_STORAGE_KEY } from '@/lib/designThemes';
 import { runProjectRecurrences } from '@/lib/projectRecurrence';
 import { toast } from '@/store/toast';
@@ -24,6 +24,8 @@ async function bootstrap() {
   settingsStore.subscribe(() => applyTheme(getSettings().theme));
   applyDesign(getSettings().design);
   settingsStore.subscribe(() => applyDesign(getSettings().design));
+  applyLines(getSettings().blackLines);
+  settingsStore.subscribe(() => applyLines(getSettings().blackLines));
   // Another tab (or another tool on this site) changed the design theme.
   window.addEventListener('storage', (e) => {
     if (e.key === DESIGN_STORAGE_KEY && readDesign() !== getSettings().design) updateSettings({ design: readDesign() });

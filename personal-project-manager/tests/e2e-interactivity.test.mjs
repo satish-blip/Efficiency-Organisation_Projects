@@ -360,6 +360,39 @@ const parts = {
     await page.waitForTimeout(250);
     check((await page.locator('[aria-label="Image preview"]').count()) === 0, 'Notes: Escape closes it');
 
+    // Copying a picture puts the picture on the clipboard and nothing else, by key and by right-click.
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    const clipboard = async () => {
+      for (let i = 0; i < 20; i++) {
+        const types = await page.evaluate(async () => (await navigator.clipboard.read()).flatMap((x) => [...x.types]));
+        if (types.join() === 'image/png') return 'image/png';
+        await page.waitForTimeout(100);
+      }
+      return 'not a picture';
+    };
+    const clear = () => page.evaluate(() => navigator.clipboard.writeText('before'));
+    const picture = editor.locator('img[data-ref]').first();
+    const blobs = (await rows(page, 'blobs')).length;
+    await clear();
+    await picture.click();
+    await page.keyboard.press('Control+c');
+    check((await clipboard()) === 'image/png', 'Notes: Ctrl+C on a picture copies only the picture');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Control+v');
+    await page.waitForTimeout(900);
+    check((await editor.locator('img[data-ref]').count()) === 2 && (await rows(page, 'blobs')).length === blobs, 'Notes: pasting it back uses the stored picture');
+    await page.keyboard.press('Control+z');
+    await clear();
+    await picture.click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Copy picture' }).click();
+    check((await clipboard()) === 'image/png', 'Notes: right-click, Copy picture copies only the picture');
+    for (const [name, ext] of [[/^Word document/, 'docx'], [/^Plain text/, 'txt']]) {
+      await page.getByRole('button', { name: 'Export note' }).click();
+      const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name }).click()]);
+      const bytes = await readFile(await file.path());
+      check(file.suggestedFilename() === `empty-${iso()}.${ext}` && (ext === 'txt' ? /AA/.test(String(bytes)) : bytes.includes('word/media/image1.png')), `Notes: exports as .${ext}`, file.suggestedFilename());
+    }
+
     // Line numbers: one for each line as it shows, whatever the width.
     const numbers = () => page.locator('.note-lines').innerText().then((t) => t.trim().split(/\s+/).map(Number));
     const onPage = () => editor.evaluate((el) => [...el.querySelectorAll('p')].reduce((n, p) => {
@@ -406,6 +439,14 @@ const parts = {
     check((await page.locator('.note-lines').count()) === 0, 'Notes: line numbers stay off once switched off');
     await page.getByRole('button', { name: 'Line numbers', exact: true }).click();
     check((await numbers()).length > 5, 'Notes: and come back');
+
+    await go(page, 'settings');
+    const line = async () => (await page.waitForTimeout(400), page.locator('.border-input').first().evaluate((el) => getComputedStyle(el).borderTopColor));
+    const pale = await line();
+    await page.getByRole('switch', { name: 'Black lines and boxes' }).click();
+    check((await line()) === 'rgb(0, 0, 0)' && pale !== 'rgb(0, 0, 0)', 'Settings: black lines and boxes', await line());
+    await page.getByRole('switch', { name: 'Black lines and boxes' }).click();
+    check((await line()) === pale, 'Settings: and back to grey');
 
     await go(page, 'notes/list');
     await page.getByText('Promote tasks').click();

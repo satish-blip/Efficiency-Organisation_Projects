@@ -439,6 +439,9 @@ export function SettingsPage() {
             ]}
           />
         </Row>
+        <Row label="Black lines and boxes" hint="Draws the lines, boxes and tables on every page in black instead of light grey. In dark mode they turn white.">
+          <Switch checked={s.blackLines} onCheckedChange={(blackLines) => updateSettings({ blackLines })} aria-label="Black lines and boxes" />
+        </Row>
         <Row label="Minimalistic Mode" hint="Even fewer distractions: the few next steps only, calm colours, no motion, extra options tucked away, and drafts kept while you type. Shared with the other tools. Shortcut: Alt+M">
           {/* The shared tools' toggle (same markup and On/Off label as Team OS and Learn SAS). */}
           <button type="button" className="eo-mm-toggle" data-eo-minimal-toggle aria-pressed={minimal} aria-label="Minimalistic Mode" onClick={() => setMinimal(!minimal)}>

@@ -15,6 +15,7 @@
 import type { Attachment, Goal, ID, Note, Priority, Project, ProjectStatus, Recurrence, StoredBlob, Task, TaskStatus } from '@/types/models';
 import { PRIORITIES, PROJECT_CATEGORIES, PROJECT_FREQUENCIES, PROJECT_STATUSES, TASK_STATUSES } from '@/types/models';
 import type { Person } from '@/types/team';
+import { plainText } from './plainText';
 import { PRIORITY_META, PROJECT_STATUS_META, TASK_STATUS_META, categoryColor } from './constants';
 import { toBase64 } from './desktop';
 import { fingerprint } from './merge';
@@ -168,26 +169,6 @@ export function packHandover(kind: HandoverKind, c: Omit<Collected, 'notes'> & {
 }
 
 /* --------------------------------------------------------------------------------- Reading */
-
-/** A note as plain text: pictures become a word, and formatting marks go away. Checklists and lists stay. */
-export function plainText(source: string): string {
-  return source
-    .replace(/!\[([^\]]*)\]\([^)]*\)/g, (_m, alt: string) => `[picture${alt ? `: ${alt}` : ''}]`)
-    .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '$1 ($2)')
-    .replace(/\[\[(?:goal|project|task|note|person|team)\s*:\s*([^\][]+)\]\]/gi, '$1')
-    .replace(/<\/?(?:span|mark|u|b|i|strong|em|sub|sup)\b[^>]*>/gi, '')
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/^#{1,6}\s+/gm, '')
-    .replace(/(\*\*|__|~~)(?=\S)([^\n]*?\S)\1/g, '$2')
-    .replace(/(^|[\s(])\*(?=\S)([^*\n]*\S)\*(?=$|[\s).,;:!?])/gm, '$1$2')
-    .replace(/^```.*\n?/gm, '')
-    .replace(/`([^`\n]+)`/g, '$1')
-    // Typed characters the notes editor stored with a backslash, and its separator between two lists.
-    .replace(/\\([\\`*_{}[\]()#+\-.!~|<>])/g, '$1')
-    .replace(/^<!-- -->\n?/gm, '')
-    .replace(/&nbsp;/g, ' ')
-    .trim();
-}
 
 /** Work made before someone entered their name is owned by "Me". */
 const isSender = (owner: string, d: Pick<HandoverData, 'from'>): boolean => !owner || owner === 'Me' || owner === d.from;
@@ -449,7 +430,7 @@ export function handoverText(d: HandoverData): string {
 
 /** "sundial-handover-website-redesign-2026-12-23" */
 export function handoverFileName(d: Pick<HandoverData, 'title' | 'exportedAt'>): string {
-  const slug = d.title.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50).replace(/-+$/, '');
+  const slug = d.title.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50).replace(/-+$/, '');
   return `sundial-handover-${slug ? `${slug}-` : ''}${localDay(d.exportedAt)}`;
 }
 

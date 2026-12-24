@@ -208,8 +208,14 @@ Any layout works with any design theme. Minimalistic Mode always forces `classic
 - **Full Screen:** `noteFullscreen` in `ui.ts` pins the same card over the window (`z-45`, under dialogs, menus and toasts), so the text, cursor and undo are kept. `Esc` leaves (`Alt+F` too, when not typing).
 - **What you see is what you get:** one page, no Preview, no codes. Toolbar: Undo, Redo, style box, Bold, Italic, Underline, Strikethrough, Text colour, Highlight, Bullets, Numbers, Checklist, Web link, Link to your work, Image, Table, Quote, Line, Code, Code block, Clear formatting. On phones it is one row that scrolls sideways. Links, tables and pictures show their own bar when selected. Typed `*`, `_`, `#` and `>` stay as typed; only `- `, `1. ` and `[ ] ` start a list.
 - **Editor Undo/Redo:** The editor's own history (`Ctrl/⌘+Z`, `Ctrl/⌘+Y`, `⇧⌘Z`, toolbar buttons), kept apart from the app-wide one while you type.
+- **Line Spacing:** `.note-page` uses `line-height: 1.4` and almost no gap between paragraphs, so Enter never opens a space.
+- **Copying Pictures:** always through `copyPicture` (`src/lib/pictures.ts`), PNG only. The browser's own Copy Image also writes the picture's `data:` address as text, so `PictureMenu` replaces the right-click menu on note pictures (`data-picture` marks others).
+- **Export:** `NoteExportMenu` in the note's header: `.docx` with pictures, or `.txt`.
 - **Images & Lightbox:** Pasted/uploaded images (max 2 MB) save to Dexie `blobs` as `orbit-blob://<id>`, show on the page, and open full size on a double-click.
 - **Knowledge Graph:** `[[` autocomplete links Goals, Projects, Tasks, People, Teams, and Notes; `@` mentions populate `@Asks` with 1-click `+ Task`; `Promote tasks` converts `- [ ]` lines into real tasks.
+
+### 5.5b Black Lines and Boxes
+`settings.blackLines` sets `data-black-lines` on `<html>`, which turns `--border` black (white in dark mode) over every theme. Draw lines with `border-border`, `border-input` or `var(--border)`, never a fixed grey, and never fill a control with `--border`.
 
 ### 5.5a Deleting
 - **Bin:** `<DeleteButton label onClick>` on every card and row of a goal, project or note, and on Planner cards. Always visible (phones have no hover), muted, red when pointed at. A card that is itself a button gets the bin as a sibling, never inside.

@@ -1142,7 +1142,8 @@ function NotesStudioGuide() {
             <li><strong className="text-foreground">Full screen:</strong> press the arrows at the top right of a note and it fills the whole window. Press Esc to go back. You can also just fold away the list on the left.</li>
             <li><strong className="text-foreground">Line numbers:</strong> each line on the page has a number, handy when you talk about a note with someone. The # button hides or shows them.</li>
             <li><strong className="text-foreground">Text colours &amp; highlights:</strong> pick from 9 text colours and 7 soft highlights right in the toolbar (light &amp; dark mode aware).</li>
-            <li><strong className="text-foreground">Pictures:</strong> paste or drop a screenshot onto the page. Double-click it to see it full size.</li>
+            <li><strong className="text-foreground">Pictures:</strong> paste or drop a screenshot onto the page. Double-click it to see it full size. Right-click it to copy or save it.</li>
+            <li><strong className="text-foreground">Export:</strong> the down arrow at the top right saves the note as a Word document, pictures included, or as plain text.</li>
             <li><strong className="text-foreground">Links to your work:</strong> press the link button, or type <code className="rounded bg-muted px-1">[[</code>, to connect a goal, project, task, person or note. Type <code className="rounded bg-muted px-1">@</code> and a name to ask someone something. <em>Promote tasks</em> turns unticked checklist lines into tasks.</li>
           </ul>
         </div>
