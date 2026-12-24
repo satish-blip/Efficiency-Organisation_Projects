@@ -250,3 +250,10 @@ A full security, malware/supply-chain, data-leak, architecture, and scaling audi
 - **Full screen** for one note, on phones too. Esc goes back.
 - **Also fixed:** in full screen charts (`FullscreenWrap`), dialogs and menus opened behind the chart, and Esc closed both at once.
 - Tests: 12 more checks in the `notes` part of `tests/e2e-interactivity.test.mjs`.
+
+## 2026-12-24 — `Sundial-v2.9.0`: Note Spacing, Export, Clean Picture Copy & Black Lines
+- **Copied pictures (reported):** pasting one in another app also pasted pages of letters. WebKit's Copy Image writes the image address as text, and note pictures are `data:` addresses, so the text was the whole picture in base64. Ctrl+C on a picture copied no picture at all. Both now copy a PNG and nothing else (`pictures.ts`, `PictureMenu.tsx`).
+- **Line spacing** in notes: 1.4 instead of 1.625, with almost no gap between paragraphs.
+- **Export note** as Word (`.docx`, pictures inside) or plain text (`noteExport.ts`). `save_download` allows `.docx` and `.png`, checked by their first bytes.
+- **Black lines and boxes** (Settings, Appearance): off by default, every theme and layout, white in dark mode.
+- **Also fixed:** accents split words in handover file names (`re-serving`).

@@ -164,14 +164,22 @@ main { scrollbar-gutter: stable; }
 .prose-orbit img { @apply my-3 max-w-full rounded-lg border; cursor: zoom-in; max-height: 480px; object-fit: contain; }
 .prose-orbit hr { @apply my-6; }
 /* The notes page (NoteTextEditor): the same look as .prose-orbit, plus what editing needs. */
-.note-page { min-height: 100%; padding: 0.75rem 1rem 1.5rem; outline: none; white-space: pre-wrap; overflow-wrap: anywhere; }
+.note-page { line-height: 1.4; min-height: 100%; padding: 0.75rem 1rem 1.5rem; outline: none; white-space: pre-wrap; overflow-wrap: anywhere; }
 .note-page > :first-child { margin-top: 0; }
-.note-page p { margin-block: 0.4rem; min-height: 1.5em; }
+.note-page p { margin-block: 0.1rem; min-height: 1.4em; }
+/* Lines sit close together, as in OneNote: pressing Enter does not open a gap. */
+.note-page ul, .note-page ol { margin-block: 0.1rem; }
+.note-page li + li { margin-top: 0.1rem; }
+.note-page h1 { margin-block: 0.6rem 0.2rem; }
+.note-page h2 { margin-block: 0.7rem 0.15rem; }
+.note-page h3, .note-page h4, .note-page h5, .note-page h6 { margin-block: 0.5rem 0.1rem; }
+.note-page table, .note-page pre, .note-page blockquote, .note-page img { margin-block: 0.4rem; }
+.note-page hr { margin-block: 0.75rem; }
 .note-page li > p, .note-page td > p, .note-page th > p, .note-page li > div > p { margin-block: 0; }
 .note-page ul:not([data-type]) ul { list-style-type: circle; }
 .note-page ul[data-type='taskList'] { list-style: none; padding-left: 0.1rem; }
 .note-page ul[data-type='taskList'] > li { display: flex; align-items: flex-start; gap: 0.5rem; }
-.note-page ul[data-type='taskList'] > li > label { flex: none; display: inline-flex; align-items: center; height: 1.625em; }
+.note-page ul[data-type='taskList'] > li > label { flex: none; display: inline-flex; align-items: center; height: 1.4em; }
 .note-page ul[data-type='taskList'] > li > label input { width: 1rem; height: 1rem; cursor: pointer; accent-color: var(--primary); }
 .note-page ul[data-type='taskList'] > li > div { flex: 1; min-width: 0; }
 .note-page ul[data-type='taskList'] > li[data-checked='true'] > div > p:first-child { color: var(--muted-foreground); text-decoration: line-through; }
@@ -272,6 +280,13 @@ main { scrollbar-gutter: stable; }
   html[data-print-sheet] body > *:not(.print-sheet) { display: none !important; }
   html[data-print-sheet] .print-sheet { display: block; page: sheet; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
+
+/* Settings > Appearance > Black lines and boxes: over every theme and mode. */
+:root[data-black-lines] { --border: #000 !important; }
+:root[data-black-lines].dark { --border: #fff !important; }
+/* Lines drawn paler than the rest, except where text sits on top of them. --input itself stays, since switches are filled with it. */
+:root[data-black-lines] .border-input, :root[data-black-lines] [class*='border-border/']:not([data-behind-text]),
+:root[data-black-lines]:is([data-design='moss'], [data-design='travertine']) .print-card { border-color: var(--border); }
 
 @media print {
   :root, .dark {

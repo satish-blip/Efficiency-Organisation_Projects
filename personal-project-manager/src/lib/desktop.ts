@@ -180,9 +180,9 @@ export function toBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-/** Save an export to ~/Downloads and show it in Finder. Returns the saved path. Excel files travel as base64. */
+/** Save an export to ~/Downloads and show it in Finder. Returns the saved path. Excel, Word and picture files travel as base64. */
 export async function saveToDownloads(filename: string, content: string | Blob): Promise<string> {
-  const text = typeof content === 'string' ? content : filename.endsWith('.xlsx') ? toBase64(new Uint8Array(await content.arrayBuffer())) : await content.text();
+  const text = typeof content === 'string' ? content : /\.(?:xlsx|docx|png)$/i.test(filename) ? toBase64(new Uint8Array(await content.arrayBuffer())) : await content.text();
   return invoke<string>('save_download', { filename, content: text });
 }
 

@@ -28,6 +28,7 @@ import { plainLine } from '@/lib/plainText';
 import { NOTE_TYPE_LABEL } from '@/lib/constants';
 import type { Note, NoteType } from '@/types/models';
 import { LinkPicker } from './LinkPicker';
+import { NoteExportMenu } from './NoteExportMenu';
 import { groupHistory } from '@/store/history';
 import { cn, formatDate, timeAgo } from '@/lib/utils';
 import { toast } from '@/store/toast';
@@ -543,6 +544,7 @@ function NoteEditor({
           </Button>
         )}
         {teamOn && <AskButton onAsk={(name, q) => set({ content: appendLine(latest.current.content, askLine(name, q)) })} />}
+        <NoteExportMenu read={() => latest.current} />
         <Button variant="ghost" size="icon-sm" onClick={() => set({ pinned: !draft.pinned })} aria-label={draft.pinned ? 'Unpin' : 'Pin'}>
           {draft.pinned ? <PinOff /> : <Pin />}
         </Button>

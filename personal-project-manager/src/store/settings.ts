@@ -18,6 +18,8 @@ export interface Settings {
   design: string;
   /** Page layout ('classic' = sidebar and cards). Works with any design theme. */
   layout: LayoutId;
+  /** Draw every line and box in black (white in dark mode) instead of light grey. */
+  blackLines: boolean;
   /** Design themes and layouts marked with a star: listed first in Settings. */
   favoriteDesigns: string[];
   favoriteLayouts: LayoutId[];
@@ -104,6 +106,7 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: 'system',
   design: 'classic',
   layout: 'bento',
+  blackLines: false,
   favoriteDesigns: [],
   favoriteLayouts: [],
   sidebarCollapsed: false,
@@ -219,6 +222,11 @@ export function applyTheme(pref: ThemePreference): void {
   const dark = pref === 'dark' || (pref === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.classList.toggle('dark', dark);
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#111113' : '#ffffff');
+}
+
+/** Black lines and boxes, over whatever theme is on (see index.css). */
+export function applyLines(black: boolean): void {
+  document.documentElement.toggleAttribute('data-black-lines', black);
 }
 
 /** Apply a design theme: sets <html data-design> and optionally loads the theme's web fonts. */

@@ -22,6 +22,7 @@ registerHooks({
 globalThis.__APP_VERSION__ = 'test';
 const load = (name) => import(pathToFileURL(join(ROOT, 'src/lib', `${name}.ts`)).href);
 const h = await load('handover');
+const { plainText } = await load('plainText');
 const { buildXlsx, dateToSerial } = await load('xlsx');
 const { readXlsx } = await load('xlsxRead');
 
@@ -232,8 +233,8 @@ test('handover: the text report holds tasks, subtasks and notes, and says which 
   const text = h.handoverText(data);
   for (const part of ['GOAL: Launch', 'PROJECT: Project p2', 'Part of: Project p1', '[x] First', '[ ] Second', 'Call them', 'Note: Note n1', '[ ] Ship it', '[picture: shot]', 'See Project p1', 'TASKS WITHOUT A PROJECT', 'import the Excel file']) assert.ok(text.includes(part), part);
   assert.ok(!text.includes('**') && !text.includes('orbit-blob') && !text.includes('Private'));
-  assert.equal(h.plainText('An *impact* report, 2*3*4 and * stars\n```js\na *= b\n```'), 'An impact report, 2*3*4 and * stars\na *= b');
-  assert.equal(h.handoverFileName({ title: 'Q4: Réserving / plan', exportedAt: '2026-12-23T12:00:00.000Z' }), 'sundial-handover-q4-re-serving-plan-2026-12-23');
+  assert.equal(plainText('An *impact* report, 2*3*4 and * stars\n```js\na *= b\n```'), 'An impact report, 2*3*4 and * stars\na *= b');
+  assert.equal(h.handoverFileName({ title: 'Q4: Réserving / plan', exportedAt: '2026-12-23T12:00:00.000Z' }), 'sundial-handover-q4-reserving-plan-2026-12-23');
 });
 
 test('handover: 20,000 tasks are planned quickly', () => {

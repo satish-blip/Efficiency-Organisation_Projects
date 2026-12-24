@@ -223,6 +223,8 @@ One pass over projects, tasks and time entries, with capped lists. RAG comes fro
 ### 5.14 Notes Editor (`src/lib/noteDoc.ts`, `noteExtensions.ts`, `NoteTextEditor.tsx`)
 TipTap (ProseMirror) on one page. `Note.content` and `Task.notes` stay Markdown strings, so nothing migrates and older versions, backups and sync read them. `parseNote` turns the text into a document and remembers the source of each block; `serializeNote` writes unedited blocks back word for word and escapes typed characters that would otherwise turn into formatting. HTML it has no button for is kept as a locked block. Pasted content passes through the schema, remote images are not loaded, and links are limited to the safe schemes.
 
+**Export (`src/lib/noteExport.ts`):** `noteText` and `noteDocx` build both files from the parsed document, with no dependency (`zip.ts` is shared with the Excel export). `NoteExportMenu` reads pictures from `blobs`; WebP and AVIF become PNG for Word.
+
 ### 5.15 Deleting & Exact Undo (`src/db/removal.ts`, `src/store/confirm.ts`, `src/lib/deleteActions.ts`)
 `askDelete` warns, deletes and shows the message. `removeWithUndo(label, tables, work)` runs in one Dexie transaction and records the rows it drops and the fields it changes elsewhere. Undo puts the rows back and resets only those fields, so later edits are kept. The message's Undo button and Ctrl+Z share one history entry (`undoEntry`), so nothing is undone twice.
 
@@ -280,7 +282,7 @@ TipTap (ProseMirror) on one page. `Note.content` and `Task.notes` stay Markdown 
 3. `read_backup` *(async)* — reads validated backup file.
 4. `clear_backups` *(async)* — clears disk backups & `reminders-shown.json`.
 5. `open_backup_folder` — opens `Backups/` in Finder / Explorer.
-6. `save_download` *(async)* — allowlisted `.json`, `.csv`, `.md`, `.txt`, `.ics`, `.xlsx` export to `~/Downloads`. Excel content arrives as base64 and must be a zip.
+6. `save_download` *(async)* — allowlisted `.json`, `.csv`, `.md`, `.txt`, `.ics`, `.xlsx`, `.docx`, `.png` export to `~/Downloads`. Excel content arrives as base64 and must be a zip.
 7. `open_release_page` — opens strictly validated GitHub Releases URL.
 8. `check_app_update` *(async)* — 15s timeout, caches `PendingUpdate` in memory so Install skips re-fetching manifest.
 9. `get_update_progress` — returns live download bytes, total, speed, and phase.
