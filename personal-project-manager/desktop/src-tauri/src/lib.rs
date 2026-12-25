@@ -130,6 +130,40 @@ fn export_bytes(name: &str, content: String) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 
+/// The kinds of file a task attachment may be saved as: documents, pictures, sound, video and
+/// archives. Never something that runs when it is opened.
+const ATTACHMENT_EXTS: &[&str] = &[
+    "pdf", "txt", "md", "rtf", "csv", "tsv", "json", "ics", "eml", "msg", "doc", "docx", "xls", "xlsx", "ppt", "pptx",
+    "odt", "ods", "odp", "pages", "numbers", "key", "png", "jpg", "jpeg", "gif", "webp", "heic", "bmp", "tif", "tiff",
+    "mp3", "m4a", "wav", "mp4", "mov", "zip",
+];
+
+/// A file name that keeps its spaces and accents, without anything that could change the folder.
+/// None when the file is not one of the kinds above.
+fn attachment_name(name: &str) -> Option<String> {
+    let safe: String = name
+        .chars()
+        .map(|c| if c.is_control() || matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') { '-' } else { c })
+        .collect();
+    let (stem, ext) = safe.rsplit_once('.')?;
+    let ext = ext.to_ascii_lowercase();
+    if !ATTACHMENT_EXTS.contains(&ext.as_str()) {
+        return None;
+    }
+    let stem: String = stem.trim_matches(|c: char| c == '.' || c.is_whitespace()).chars().take(80).collect();
+    Some(format!("{}.{ext}", if stem.is_empty() { "attachment" } else { &stem }))
+}
+
+/// A web or email address in the form it is handed to the computer; None for anything else.
+fn web_link(url: &str) -> Option<String> {
+    let parsed = tauri::Url::parse(url.trim()).ok()?;
+    match parsed.scheme() {
+        "http" | "https" if parsed.has_host() => Some(parsed.into()),
+        "mailto" => Some(parsed.into()),
+        _ => None,
+    }
+}
+
 fn is_safe_release_url(url: &str) -> bool {
     let Some(rest) = url.strip_prefix(RELEASES_PREFIX) else {
         return false;
@@ -308,6 +342,51 @@ fn open_backup_folder(app: AppHandle) -> Result<(), String> {
     r.map(|_| ()).map_err(|e| e.to_string())
 }
 
+/// `name` in `dir`, or "name (2)", "name (3)"… when it is taken: a file is never replaced.
+fn free_path(dir: &std::path::Path, name: &str) -> PathBuf {
+    let (stem, ext) = match name.rsplit_once('.') {
+        Some((s, e)) => (s.to_string(), format!(".{e}")),
+        None => (name.to_string(), String::new()),
+    };
+    let mut path = dir.join(name);
+    let mut n = 2;
+    while path.exists() {
+        path = dir.join(format!("{stem} ({n}){ext}"));
+        n += 1;
+    }
+    path
+}
+
+/// A file attached to a task (base64) goes to ~/Downloads too.
+#[tauri::command]
+async fn save_attachment(app: AppHandle, filename: String, content: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let name = attachment_name(&filename).ok_or("This kind of file can't be saved from the app")?;
+        let bytes = base64::engine::general_purpose::STANDARD.decode(content).map_err(|e| e.to_string())?;
+        let path = free_path(&app.path().download_dir().map_err(|e| e.to_string())?, &name);
+        fs::write(&path, bytes).map_err(|e| e.to_string())?;
+        let _ = reveal(&path);
+        Ok(path.to_string_lossy().into_owned())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// A link in a note or on a task, opened in the person's own browser or mail app. The app's window
+/// opens no other windows, so without this a click on a link does nothing.
+#[tauri::command]
+fn open_web_link(url: String) -> Result<(), String> {
+    let url = web_link(&url).ok_or("Only web and email links can be opened")?;
+    #[cfg(target_os = "macos")]
+    let r = Command::new("open").arg(&url).spawn();
+    // Not explorer.exe (it mishandles addresses with a ?) and not cmd (it would read & as a command).
+    #[cfg(target_os = "windows")]
+    let r = Command::new("rundll32").arg("url.dll,FileProtocolHandler").arg(&url).spawn();
+    #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
+    let r = Command::new("xdg-open").arg(&url).spawn();
+    r.map(|_| ()).map_err(|e| e.to_string())
+}
+
 /// Exports (JSON, CSV, Markdown, text, calendar, Excel, Word, pictures) go to ~/Downloads, never over an existing file.
 #[tauri::command]
 async fn save_download(app: AppHandle, filename: String, content: String) -> Result<String, String> {
@@ -318,16 +397,7 @@ async fn save_download(app: AppHandle, filename: String, content: String) -> Res
         }
         let bytes = export_bytes(&name, content)?;
         let dir = app.path().download_dir().map_err(|e| e.to_string())?;
-        let (stem, ext) = match name.rsplit_once('.') {
-            Some((s, e)) => (s.to_string(), format!(".{e}")),
-            None => (name.clone(), String::new()),
-        };
-        let mut path = dir.join(&name);
-        let mut n = 2;
-        while path.exists() {
-            path = dir.join(format!("{stem} ({n}){ext}"));
-            n += 1;
-        }
+        let path = free_path(&dir, &name);
         fs::write(&path, bytes).map_err(|e| e.to_string())?;
         let _ = reveal(&path);
         Ok(path.to_string_lossy().into_owned())
@@ -785,6 +855,8 @@ pub fn run() {
             clear_backups,
             open_backup_folder,
             save_download,
+            save_attachment,
+            open_web_link,
             open_release_page,
             check_app_update,
             get_update_progress,
@@ -868,6 +940,30 @@ mod tests {
         assert!(export_bytes("a.docx", "iVBORw0KGgo=".into()).is_err());
         assert_eq!(export_bytes("a.png", "iVBORw0KGgo=".into()).unwrap(), b"\x89PNG\r\n\x1a\n");
         assert!(export_bytes("a.png", "UEsDBA==".into()).is_err());
+    }
+
+    #[test]
+    fn attachment_names_are_safe_and_readable() {
+        assert_eq!(attachment_name("Q4 report.pdf").unwrap(), "Q4 report.pdf");
+        assert_eq!(attachment_name("報告.PDF").unwrap(), "報告.pdf");
+        assert_eq!(attachment_name("../../.ssh/x.txt").unwrap(), "-..-.ssh-x.txt");
+        assert_eq!(attachment_name(".pdf").unwrap(), "attachment.pdf");
+        assert!(attachment_name("run.command").is_none());
+        assert!(attachment_name("setup.exe").is_none());
+        assert!(attachment_name("report.pdf.app").is_none());
+        assert!(attachment_name("page.html").is_none());
+        assert!(attachment_name("noext").is_none());
+    }
+
+    #[test]
+    fn only_web_and_email_links_open() {
+        assert_eq!(web_link("https://example.com/a?b=1&c=2").unwrap(), "https://example.com/a?b=1&c=2");
+        assert_eq!(web_link(" http://example.com/a b\"c ").unwrap(), "http://example.com/a%20b%22c");
+        assert!(web_link("mailto:a@example.com").is_some());
+        assert!(web_link("file:///Applications/Calculator.app").is_none());
+        assert!(web_link("javascript:alert(1)").is_none());
+        assert!(web_link("-a Calculator").is_none());
+        assert!(web_link("x-apple.systempreferences:").is_none());
     }
 
     #[test]

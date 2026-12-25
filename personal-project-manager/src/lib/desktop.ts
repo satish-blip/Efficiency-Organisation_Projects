@@ -186,6 +186,53 @@ export async function saveToDownloads(filename: string, content: string | Blob):
   return invoke<string>('save_download', { filename, content: text });
 }
 
+/** Save a file attached to a task to the Downloads folder. */
+export async function saveAttachment(filename: string, content: Blob): Promise<string> {
+  return invoke<string>('save_attachment', { filename, content: toBase64(new Uint8Array(await content.arrayBuffer())) });
+}
+
+/** Open a web or email link in the person's own browser or mail app. The caller checks it is a safe link. */
+export function openWebLink(href: string): void {
+  if (isDesktop) {
+    void invoke('open_web_link', { url: href }).catch(() => import('@/store/toast').then(({ toast }) => toast('Could not open the link', { description: href, tone: 'error' })));
+    return;
+  }
+  const a = document.createElement('a');
+  a.href = href;
+  a.target = '_blank';
+  a.rel = 'noreferrer noopener';
+  a.click();
+}
+
+/**
+ * The desktop app opens no second window, so a link that asks for a new tab would do nothing there:
+ * send every one to the person's browser instead. Call once at start.
+ */
+export function sendWebLinksToBrowser(): void {
+  if (!isDesktop) return;
+  document.addEventListener('click', (e) => {
+    const a = (e.target as Element | null)?.closest?.<HTMLAnchorElement>('a[target="_blank"]');
+    if (!a || e.defaultPrevented || a.isContentEditable || !/^(https?|mailto):/i.test(a.href)) return;
+    e.preventDefault();
+    openWebLink(a.href);
+  });
+}
+
+/** Print the page, or save it as a PDF. `title` is the suggested file name. */
+export async function printPage(title?: string): Promise<void> {
+  const before = document.title;
+  if (title) document.title = title;
+  try {
+    // In a browser this waits for the print window; the desktop app answers with a promise.
+    await (window.print() as void | Promise<void>);
+  } catch {
+    const { toast } = await import('@/store/toast');
+    toast('Could not print', { tone: 'error' });
+  } finally {
+    document.title = before;
+  }
+}
+
 /** Open a GitHub page in the default browser (the Rust side only allows this repository's pages). */
 export function openReleasePage(url: string): Promise<void> {
   return invoke('open_release_page', { url });

@@ -6,6 +6,8 @@
  */
 import type { Attachment, Task } from '@/types/models';
 import { resolveBlobUrl } from '@/db/blobs';
+import { isDesktop, saveAttachment } from '@/lib/desktop';
+import { toast } from '@/store/toast';
 
 const SAFE_LINK_RE = /^https?:\/\//i;
 const BLOB_REF_RE = /^orbit-blob:\/\/[a-z0-9-]+$/i;
@@ -45,9 +47,20 @@ export function sanitizeTaskAttachments(t: Task): Task {
 export async function downloadAttachment(a: Attachment): Promise<void> {
   if (!isSafeFileUrl(a.url)) return;
   const resolved = BLOB_REF_RE.test(a.url) ? await resolveBlobUrl(a.url) : a.url;
-  if (!resolved) return;
+  if (!resolved) {
+    toast('This file is no longer stored', { description: a.name, tone: 'error' });
+    return;
+  }
   const res = await fetch(resolved);
   const blob = await res.blob();
+  if (isDesktop) {
+    // The desktop app has no download bar: save to the Downloads folder and show it there.
+    await saveAttachment(a.name || 'attachment', blob).then(
+      () => toast('Saved to Downloads', { description: a.name, tone: 'success' }),
+      (e) => toast('Could not save the file', { description: String(e), tone: 'error' }),
+    );
+    return;
+  }
   const objUrl = URL.createObjectURL(blob);
   const el = document.createElement('a');
   el.href = objUrl;

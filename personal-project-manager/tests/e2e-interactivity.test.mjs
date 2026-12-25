@@ -5,7 +5,7 @@
  *   npm run build:pages && node tests/e2e-interactivity.test.mjs
  *
  * Welcome quote → goal with a task straight in it → Timeline, Calendar, Orbit, Mind map, Tasks → routine on Today →
- * Planner → notes editor → every layout, Minimal and full screen → speed with 20,000 tasks.
+ * Planner → notes editor → a goal's notes, and links, files and Print in the desktop app → every layout, Minimal and full screen → speed with 20,000 tasks.
  *
  * Any console error, page error, sideways overflow or missing element fails the run. Set ORBIT_APP to test
  * another built folder, and ONLY="notes" to run one part.
@@ -43,10 +43,17 @@ const LONG = 'A very long title that keeps going well past any sensible width wi
 const browser = await chromium.launch();
 
 /** A window of its own, with its own data. `page.problems` collects every console and page error. */
-async function open({ data = {}, settings = {}, ls = {}, width = 1360, height = 860, seedSettings = true } = {}) {
+async function open({ data = {}, settings = {}, ls = {}, width = 1360, height = 860, seedSettings = true, desktop = false } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, serviceWorkers: 'block' });
   await context.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
   const page = await context.newPage();
+  // As in the Mac and Windows apps: what the page asks the app to do is kept in `asked`.
+  if (desktop) await page.addInitScript(() => {
+    window.asked = [];
+    const answers = { list_backups: [], reminder_status: null, check_legacy_app: { exists: false, path: null, canAutoRemove: false } };
+    window.__TAURI_INTERNALS__ = { invoke: async (cmd, args) => { window.asked.push({ cmd, args }); return cmd in answers ? answers[cmd] : null; } };
+    window.print = () => window.__TAURI_INTERNALS__.invoke('plugin:webview|print');
+  });
   page.setDefaultTimeout(8000);
   page.problems = [];
   page.outside = [];
@@ -462,6 +469,79 @@ const parts = {
     await undo(page);
     check(!!(await row(page, 'notes', 'list')), 'Notes: Ctrl+Z brings it back');
     await finish(page, 'Notes');
+  },
+
+  /** A goal's note buttons open Notes with only that goal's notes; links, files and Print work in the desktop app. */
+  async links() {
+    const goals = [goal('g', { title: 'Learning' }), goal('h', { title: 'Other' }), goal('none', { title: 'No notes' })];
+    const about = (id, g, o = {}) => note(id, { type: 'goal', goalId: g, goalIds: [g], ...o });
+    const mine = ['n0', 'n1', 'n2', 'n3', 'n4'];
+    const data = { goals, notes: [...mine.map((id) => about(id, 'g')), note('mention', { content: 'See [[Goal: Learning]]' }), about('elsewhere', 'h'), note('loose')] };
+    const page = await open({ data, ls: { 'orbit:ui:notes-list-collapsed': true } });
+    const listed = () => page.locator('main [data-drag-kind="note"]').evaluateAll((l) => l.map((e) => e.querySelector('.font-medium').textContent).sort().join());
+    const card = page.locator('#goal-g');
+    const all = [...mine, 'mention'].sort().join();
+    const from = async (what, button) => {
+      await go(page, 'goals');
+      await button.click();
+      await page.waitForTimeout(450);
+      check((await listed()) === all && (await page.locator('[data-notes-goal]').innerText()).includes('Only Learning'), `Goal: ${what} opens Notes with only its notes`, await listed());
+    };
+    await from('the notes count', card.getByRole('button', { name: 'All notes for Learning' }));
+    await from('+2 more', card.getByRole('button', { name: '+2 more' }));
+    const chip = card.locator('button[title^="n"], button[title="mention"]').first();
+    await go(page, 'goals');
+    const name = await chip.innerText();
+    await from('a note’s own button', chip);
+    check((await page.getByLabel('Note title').inputValue()) === name, 'Goal: a note’s own button opens that note');
+
+    await page.locator('main [data-drag-kind="note"]').last().click();
+    await page.waitForTimeout(300);
+    check((await listed()) === all, 'Notes: picking another note keeps the goal filter', await listed());
+    await page.getByRole('button', { name: /^New note/ }).first().click();
+    await page.waitForTimeout(450);
+    check((await rows(page, 'notes')).some((n) => !data.notes.some((d) => d.id === n.id) && n.goalIds?.includes('g')), 'Notes: a new note made there belongs to the goal');
+    await page.getByRole('button', { name: 'Show all notes' }).click();
+    await page.waitForTimeout(300);
+    check((await listed()).includes('elsewhere') && (await page.locator('[data-notes-goal]').count()) === 0, 'Notes: the filter comes off');
+
+    await page.getByLabel('Filter notes by type').selectOption('goal');
+    await page.getByPlaceholder('Search notes…').fill('n1');
+    await page.locator('main [data-drag-kind="note"]').first().click();
+    await page.waitForTimeout(300);
+    check((await listed()) === 'n1' && (await page.getByPlaceholder('Search notes…').inputValue()) === 'n1', 'Notes: opening a note keeps the search and the type', await listed());
+
+    await go(page, 'goals');
+    await page.getByRole('button', { name: 'All notes for No notes' }).click();
+    await page.waitForTimeout(300);
+    check((await page.locator('main').innerText()).includes('No notes for this goal yet.'), 'Goal: without notes, Notes says so');
+    await finish(page, 'Goal notes');
+
+    const file = { id: 'f', name: 'Q4 plan.pdf', type: 'application/pdf', size: 4, url: 'data:application/pdf;base64,JVBERg==' };
+    const link = { id: 'l', name: 'The course', type: 'link', size: 0, url: 'https://example.com/a?b=1&c=2' };
+    const app = await open({ desktop: true, data: { tasks: [task('t', { title: 'With files', attachments: [file, link] })], notes: [note('w', { content: '[the site](https://example.com/note)' })] } });
+    const asked = async (cmd) => (await app.evaluate((c) => window.asked.filter((a) => a.cmd === c).map((a) => a.args), cmd));
+    await go(app, 'tasks');
+    await app.getByRole('button', { name: 'Open With files' }).click();
+    const form = app.getByRole('dialog');
+    await form.getByRole('button', { name: /More details/ }).click();
+    await form.getByText('The course').click();
+    await form.getByText('Q4 plan.pdf').click();
+    await app.waitForTimeout(400);
+    check((await asked('open_web_link'))[0]?.url === link.url, 'Desktop app: a task’s web link opens in the browser', JSON.stringify(await asked('open_web_link')));
+    check((await asked('save_attachment'))[0]?.content === 'JVBERg==', 'Desktop app: an attached file is saved', JSON.stringify(await asked('save_attachment')));
+    check(app.context().pages().length === 1, 'Desktop app: no second window is asked for');
+    await app.keyboard.press('Escape');
+    await go(app, 'notes/w');
+    await app.locator('.note-page a[href]').click({ modifiers: ['ControlOrMeta'] });
+    await app.waitForTimeout(300);
+    check((await asked('open_web_link')).at(-1)?.url === 'https://example.com/note' && (await asked('open_web_link')).length === 2, 'Desktop app: a link in a note opens in the browser, once');
+    await go(app, 'review?tab=period');
+    await app.getByRole('button', { name: /print|pdf/i }).first().click();
+    await app.waitForTimeout(300);
+    const allowed = JSON.parse(await readFile(join(dirname(fileURLToPath(import.meta.url)), '../desktop/src-tauri/capabilities/default.json'), 'utf8')).permissions;
+    check((await asked('plugin:webview|print')).length === 1 && allowed.includes('core:webview:allow-print'), 'Desktop app: Print is asked for and allowed');
+    await finish(app, 'Desktop app');
   },
 
   /** Every page in every layout, light and dark, wide and phone-sized, Minimal and full screen. */

@@ -13,6 +13,7 @@ import type { RagStatus } from '@/lib/portfolioHealth';
 import { shortDate } from '@/lib/utils';
 import { useSettings } from '@/store/settings';
 import { toast } from '@/store/toast';
+import { printPage } from '@/lib/desktop';
 
 type BriefPeriod = 'week' | 'month' | 'quarter';
 
@@ -64,13 +65,7 @@ export function ExecutiveBriefDialog({ onClose }: { onClose: () => void }) {
     }
   };
 
-  const print = () => {
-    // The page title becomes the suggested PDF name.
-    const title = document.title;
-    document.title = `${brief.title}, ${brief.periodLabel}`;
-    window.print();
-    document.title = title;
-  };
+  const print = () => void printPage(`${brief.title}, ${brief.periodLabel}`);
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>

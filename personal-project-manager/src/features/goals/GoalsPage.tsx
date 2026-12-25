@@ -28,7 +28,7 @@ import { openHandover } from '@/components/forms/HandoverDialog';
 import { openMerge } from '@/components/forms/MergeDialog';
 import { linkProjectToGoal, setTaskField, setTaskStatus, unlinkProjectFromGoal } from '@/lib/dropActions';
 import { newNote, reorderGoals, updateGoal, saveNote, updateTask } from '@/db/repository';
-import { getNoteLinks } from '@/lib/noteLinks';
+import { isGoalNote } from '@/lib/noteLinks';
 import { setActiveSelection } from '@/store/clipboard';
 import { ProjectDot } from '@/components/common/badges';
 import { PROJECT_CATEGORIES, type Goal, type Project, type ProjectCategory, type Task } from '@/types/models';
@@ -311,28 +311,41 @@ export function GoalsPage({ highlight }: { highlight: string | null }) {
                     ))}
                     <GoalTasks goal={g} tasks={direct} />
                     {(() => {
-                      const gNotes = notes.filter(
-                        (n) => getNoteLinks(n).goalIds.includes(g.id) || n.content.toLowerCase().includes(`[[goal: ${g.title.toLowerCase()}]]`),
-                      );
+                      // Every button here opens Notes showing only this goal's notes.
+                      const gNotes = notes.filter((n) => isGoalNote(n, g));
                       return (
                         <div className="flex flex-wrap items-center gap-1.5 px-5 py-2.5 text-xs">
-                          <FileText className="size-3.5 text-muted-foreground" />
+                          <button
+                            type="button"
+                            onClick={() => navigate('notes', null, { goal: g.id })}
+                            className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[0.7rem] font-medium text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
+                            aria-label={`All notes for ${g.title}`}
+                            title="Open Notes with only this goal's notes"
+                          >
+                            <FileText className="size-3.5" /> {pluralize(gNotes.length, 'note')}
+                          </button>
                           {gNotes.slice(0, 4).map((n) => (
                             <button
                               key={n.id}
                               type="button"
-                              onClick={() => navigate('notes', n.id)}
+                              onClick={() => navigate('notes', n.id, { goal: g.id })}
+                              title={n.title || 'Untitled note'}
                               className="inline-flex max-w-44 items-center gap-1 rounded-full border bg-muted/30 px-2 py-0.5 text-[0.7rem] hover:bg-accent cursor-pointer"
                             >
                               <span className="truncate">{n.title || 'Untitled note'}</span>
                             </button>
                           ))}
+                          {gNotes.length > 4 && (
+                            <button type="button" onClick={() => navigate('notes', null, { goal: g.id })} className="text-[0.7rem] font-medium text-primary hover:underline cursor-pointer">
+                              +{gNotes.length - 4} more
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={async () => {
                               const n = newNote({ type: 'goal', goalId: g.id, goalIds: [g.id], title: `${g.title} note` });
                               await saveNote(n);
-                              navigate('notes', n.id);
+                              navigate('notes', n.id, { goal: g.id });
                             }}
                             className="inline-flex items-center gap-1 text-[0.7rem] font-medium text-primary hover:underline cursor-pointer"
                           >

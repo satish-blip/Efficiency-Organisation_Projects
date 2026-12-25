@@ -11,6 +11,7 @@ import { Tooltip } from '@/components/ui/tooltip';
 import { Input, NativeSelect } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { openWebLink } from '@/lib/desktop';
 import { SAFE_HREF, SAFE_IMG } from '@/lib/markdown';
 import { HIGHLIGHT_COLORS, TEXT_COLORS } from '@/lib/noteColors';
 import { copyPicture, lastCopiedPicture } from '@/lib/pictures';
@@ -100,14 +101,8 @@ interface Suggest {
 
 const isMacKeyboard = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform);
 
-function openWebLink(href: string): void {
-  if (!SAFE_HREF.test(href.trim())) return;
-  // An anchor, not window.open: the desktop app sends these to the person's own browser.
-  const a = document.createElement('a');
-  a.href = href;
-  a.target = '_blank';
-  a.rel = 'noreferrer noopener';
-  a.click();
+function openNoteLink(href: string): void {
+  if (SAFE_HREF.test(href.trim())) openWebLink(href.trim());
 }
 
 export function NoteTextEditor({ value, onChange, minHeight = 260, fillHeight = false, className, title, placeholder = 'Start typing here…', lineNumbers = false, onEscape, people, entities, onOpenLink }: NoteTextEditorProps) {
@@ -234,7 +229,7 @@ export function NoteTextEditor({ value, onChange, minHeight = 260, fillHeight = 
         const a = (e.target as HTMLElement).closest('a[href]');
         if (!a || !(e.metaKey || e.ctrlKey)) return false;
         e.preventDefault();
-        openWebLink(a.getAttribute('href') ?? '');
+        openNoteLink(a.getAttribute('href') ?? '');
         return true;
       },
       handleDOMEvents: {
@@ -722,7 +717,7 @@ function ContextBar({ editor, onOpenImage }: { editor: Editor; onOpenImage: (src
       )}
       {s.href && !s.image && (
         <>
-          {act('Open link', <ExternalLink />, () => openWebLink(s.href!))}
+          {act('Open link', <ExternalLink />, () => openNoteLink(s.href!))}
           <span className="max-w-60 shrink truncate text-muted-foreground">{s.href}</span>
           {act('Remove link', <X />, () => run().extendMarkRange('link').unsetLink().run())}
         </>

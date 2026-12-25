@@ -379,6 +379,10 @@ task, **Linked notes** lists its notes and **New note for this task** starts one
 **Notes** tab lists every note on the project and its tasks, newest first, with the date each was
 written; the latest three also show on the project page.
 
+At the foot of a goal card are the goal's notes. The count, a note's own button, **+2 more** and
+**Add note** all open Notes showing only that goal's notes, and a new note made there belongs to the
+goal. The **×** next to the goal's name above the list shows every note again.
+
 ## Goal quick edit
 
 The sliders button on a goal card opens a quick editor: change the goal's title, target date and

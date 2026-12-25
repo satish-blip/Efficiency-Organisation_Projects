@@ -142,7 +142,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           )}
           <main ref={mainRef} className="flex-1 overflow-y-auto">
             <motion.div
-              key={`${route.name}/${route.param ?? ''}`}
+              // Picking another note keeps the list as it is: its search, filter and scroll.
+              key={route.name === 'notes' ? 'notes' : pageKey}
               data-route={route.name}
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}

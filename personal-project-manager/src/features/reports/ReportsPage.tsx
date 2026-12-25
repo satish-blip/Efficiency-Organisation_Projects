@@ -1,3 +1,4 @@
+import { printPage } from '@/lib/desktop';
 import { useMemo, useState } from 'react';
 import { Bar } from 'react-chartjs-2';
 import { addDays, addMonths, addQuarters, addWeeks, differenceInCalendarDays, eachWeekOfInterval, endOfWeek, format, startOfDay } from 'date-fns';
@@ -181,7 +182,7 @@ export function PeriodReview() {
             <Button variant="outline" onClick={exportMarkdown}>
               <Download /> Markdown
             </Button>
-            <Button variant="outline" onClick={() => window.print()}>
+            <Button variant="outline" onClick={() => void printPage()}>
               <Printer /> Print
             </Button>
         </div>
