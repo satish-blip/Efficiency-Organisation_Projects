@@ -38,6 +38,7 @@ const goal = (id, o = {}) => ({ id, title: id, description: '', category: 'Caree
 const project = (id, o = {}) => ({ id, name: id, description: '', category: 'Work', priority: 'medium', status: 'active', owner: 'Me', startDate: iso(-10), endDate: iso(40), progressMode: 'auto', progress: 0, budget: null, notes: '', tags: [], color: '#0d74ce', createdAt: NOW, updatedAt: NOW, ...o });
 const task = (id, o = {}) => ({ id, title: id, description: '', status: 'todo', projectId: null, goalId: null, importance: 3, impact: 3, urgency: 2, priorityOverride: true, priority: 'medium', startDate: null, dueDate: null, dependencies: [], notes: '', tags: [], estimatedHours: 1, actualHours: 0, attachments: [], progress: 0, owner: 'Me', milestone: false, inSprint: false, recurrence: null, order: 1, completedAt: null, createdAt: NOW, updatedAt: NOW, ...o });
 const note = (id, o = {}) => ({ id, title: id, content: '', type: 'personal', projectId: null, taskId: null, tags: [], pinned: false, createdAt: NOW, updatedAt: NOW, ...o });
+const DESKTOP_CSP = JSON.parse(await readFile(join(dirname(fileURLToPath(import.meta.url)), '../desktop/src-tauri/tauri.conf.json'), 'utf8')).app.security.csp;
 const LONG = 'A very long title that keeps going well past any sensible width with_an_unbroken_token_https://example.com/a/very/long/path';
 
 const browser = await chromium.launch();
@@ -47,7 +48,8 @@ async function open({ data = {}, settings = {}, ls = {}, width = 1360, height = 
   const context = await browser.newContext({ viewport: { width, height }, serviceWorkers: 'block' });
   await context.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
   const page = await context.newPage();
-  // As in the Mac and Windows apps: what the page asks the app to do is kept in `asked`.
+  // As in the Mac and Windows apps: the same security rules, and what the page asks the app to do is kept in `asked`.
+  if (desktop) await page.route(BASE, async (r) => { const res = await r.fetch(); await r.fulfill({ response: res, headers: { ...res.headers(), 'content-security-policy': DESKTOP_CSP } }); });
   if (desktop) await page.addInitScript(() => {
     window.asked = [];
     const answers = { list_backups: [], reminder_status: null, check_legacy_app: { exists: false, path: null, canAutoRemove: false } };
@@ -516,6 +518,14 @@ const parts = {
     await page.waitForTimeout(300);
     check((await page.locator('main').innerText()).includes('No notes for this goal yet.'), 'Goal: without notes, Notes says so');
     await finish(page, 'Goal notes');
+
+    const many = Array.from({ length: 8 }, (_, i) => project(`P${i}`));
+    const small = await open({ height: 700, data: { projects: many, goals: [goal('big', { projectIds: many.map((p) => p.id) })] } });
+    await go(small, 'goals');
+    await small.getByRole('button', { name: /^Edit goal/ }).click();
+    await small.getByRole('button', { name: 'All goal settings…' }).click();
+    check((await small.getByRole('dialog').filter({ hasText: 'Edit goal' }).count()) > 0, 'Goal quick edit: with many projects its last button can still be reached');
+    await finish(small, 'Goal quick edit');
 
     const file = { id: 'f', name: 'Q4 plan.pdf', type: 'application/pdf', size: 4, url: 'data:application/pdf;base64,JVBERg==' };
     const link = { id: 'l', name: 'The course', type: 'link', size: 0, url: 'https://example.com/a?b=1&c=2' };

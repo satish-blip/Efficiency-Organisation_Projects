@@ -264,6 +264,7 @@ A full security, malware/supply-chain, data-leak, architecture, and scaling audi
 - **Desktop app only, all silent before:**
   - Print buttons: Tauri replaces `window.print` with a command that needs `core:webview:allow-print`. Use `printPage` (`desktop.ts`).
   - Web links in notes and on tasks: the app window opens no second window. Use `openWebLink`; `sendWebLinksToBrowser` catches `target="_blank"` links. Rust: `open_web_link` (http, https and mailto only).
-  - Files attached to a task: a download link does nothing there. Rust: `save_attachment` (documents, pictures, sound, video and zip only).
+  - Files attached to a task: a download link does nothing there, and the CSP stops `fetch` reading a `data:` address. Rust: `save_attachment` (documents, pictures, sound, video and zip only).
 - **Copy handover as text** waited before using the clipboard, which WebKit refuses. It hands over the promise instead (`copyTextLater`).
+- **Goal quick edit** ran off the screen with several projects, hiding its last buttons. Every popover now fits the window and scrolls.
 - Tests: `links` part of `tests/e2e-interactivity.test.mjs`, two Rust tests.
