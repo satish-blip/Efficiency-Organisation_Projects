@@ -1,7 +1,7 @@
 import { draggableProps, useDropTarget } from '@/lib/drag';
 import { AddRow } from '@/components/common/AddHere';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CheckSquare, FileText, ListTodo, Maximize2, Minimize2, Network, NotebookPen, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Plus, Search, Trash2 } from 'lucide-react';
+import { CheckSquare, FileText, ListTodo, Maximize2, Minimize2, Network, NotebookPen, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Plus, Search, Target, Trash2, X } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ProjectDot } from '@/components/common/badges';
 import { Card } from '@/components/ui/card';
@@ -13,12 +13,12 @@ import { EmptyState } from '@/components/ui/empty';
 import { TagInput } from '@/components/forms/TagInput';
 import { NoteTextEditor } from './NoteTextEditor';
 import { MindMapView } from './MindMapView';
-import { buildNoteEntities, getNoteLinks, noteLinkPatch, parseNoteLinks, type NoteEntityKind, type NoteLinks } from '@/lib/noteLinks';
+import { buildNoteEntities, getNoteLinks, isGoalNote, noteLinkPatch, parseNoteLinks, type NoteEntityKind, type NoteLinks } from '@/lib/noteLinks';
 import { newTask, saveTask } from '@/db/repository';
 import { openTask, setNoteFullscreen, uiStore, useUI } from '@/store/ui';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { useWorkspace } from '@/hooks/useData';
-import { navigate } from '@/hooks/useRoute';
+import { navigate, useRoute } from '@/hooks/useRoute';
 import { db } from '@/db/database';
 import { newNote, saveNote } from '@/db/repository';
 import { askDeleteNote } from '@/lib/deleteActions';
@@ -52,12 +52,27 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
   const [view, setView] = useState<'notes' | 'mindmap'>('notes');
   const [mapFocus, setMapFocus] = useState<string | null>(null);
   const [type, setType] = useState<NoteType | 'all'>('all');
+  // #/notes?goal=<id>, from a goal's card: only that goal's notes, until the filter is taken off.
+  const goalParam = useRoute().query.get('goal');
+  const onlyGoal = goalParam ? goals.find((g) => g.id === goalParam) : undefined;
+  /** Open a note (or, with null, the list) and keep the goal filter. */
+  const open = (id: string | null, replace = false) => navigate('notes', id, onlyGoal ? { goal: onlyGoal.id } : undefined, replace);
   const [listCollapsed, setListCollapsed] = usePersistentState('notes-list-collapsed', false);
   const immersive = useUI((s) => s.fullscreenMode);
   // Following a link to another note keeps full screen; leaving Notes ends it.
   useEffect(() => () => {
     if (!/^#\/notes\//.test(window.location.hash)) setNoteFullscreen(false);
   }, []);
+  // Arriving from a goal: its notes must be in view, whatever was searched or folded away before.
+  useEffect(() => {
+    if (!onlyGoal?.id) return;
+    setQuery('');
+    setType('all');
+    setView('notes');
+    setListCollapsed(false);
+  }, [onlyGoal?.id, setListCollapsed]);
+  // A note opened from elsewhere (⌘K, a link) shows the note, not the mind map.
+  useEffect(() => setView('notes'), [noteId]);
   const [noteLimit, setNoteLimit] = useState(60);
   const loadMoreRef = useRef<HTMLDivElement>(null);
 
@@ -65,6 +80,7 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
     const q = query.toLowerCase();
     return notes
       .filter((n) => {
+        if (onlyGoal && !isGoalNote(n, onlyGoal)) return false;
         if (type !== 'all') {
           const l = getNoteLinks(n);
           const matchType =
@@ -83,11 +99,11 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
         return !q || `${n.title} ${n.content} ${n.tags.join(' ')}`.toLowerCase().includes(q);
       })
       .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt.localeCompare(a.updatedAt));
-  }, [notes, query, type]);
+  }, [notes, query, type, onlyGoal]);
 
   useEffect(() => {
     setNoteLimit(60);
-  }, [query, type]);
+  }, [query, type, onlyGoal?.id]);
 
   const shownNotes = list.length > noteLimit ? list.slice(0, noteLimit) : list;
 
@@ -102,13 +118,17 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
   }, [shownNotes.length, list.length]);
 
   useEffect(() => {
-    if (!noteId && list.length && window.matchMedia('(min-width: 1024px)').matches) navigate('notes', list[0].id, undefined, true);
+    if (!noteId && list.length && window.matchMedia('(min-width: 1024px)').matches) open(list[0].id, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [noteId, list]);
 
+  /** A note made while only one goal's notes are shown belongs to that goal. */
+  const forGoal = (): Partial<Note> => (onlyGoal ? { type: 'goal', goalId: onlyGoal.id, goalIds: [onlyGoal.id] } : { type: type === 'all' ? 'personal' : type });
+
   const create = async () => {
-    const n = newNote({ type: type === 'all' ? 'personal' : type });
+    const n = newNote(forGoal());
     await saveNote(n);
-    navigate('notes', n.id);
+    open(n.id);
   };
 
   const createFromTemplate = async (kind: 'one_on_one' | 'meeting' | 'brief' | 'decision' | 'daily') => {
@@ -141,10 +161,10 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
       },
     };
     const tpl = templates[kind];
-    const n = newNote({ title: tpl.title, content: tpl.content, tags: tpl.tags, type: type === 'all' ? 'personal' : type });
+    const n = newNote({ title: tpl.title, content: tpl.content, tags: tpl.tags, ...forGoal() });
     await saveNote(n);
     setView('notes');
-    navigate('notes', n.id);
+    open(n.id);
   };
 
   /** The neighbour in the list, shown after a note is deleted (on phones: back to the list). */
@@ -234,10 +254,21 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
                 { value: 'personal', label: 'Personal notes' },
               ]}
             />
+            {onlyGoal && (
+              <div data-notes-goal className="flex items-center gap-1.5 rounded-md bg-primary/10 py-1 pl-2 pr-1 text-xs font-medium text-primary">
+                <Target className="size-3.5 shrink-0" />
+                <span className="min-w-0 flex-1 truncate" title={onlyGoal.title}>
+                  Only {onlyGoal.title}
+                </span>
+                <button type="button" onClick={() => navigate('notes', noteId)} className="rounded p-1 hover:bg-primary/15 cursor-pointer" aria-label="Show all notes" title="Show all notes">
+                  <X className="size-3.5" />
+                </button>
+              </div>
+            )}
           </div>
           <div className="flex-1 overflow-y-auto p-1.5">
             <AddRow label="New note" onClick={() => void create()} className="mb-0.5 rounded-lg px-3" />
-            {list.length === 0 && <p className="p-4 text-center text-xs text-muted-foreground">No notes found.</p>}
+            {list.length === 0 && <p className="p-4 text-center text-xs text-muted-foreground">{onlyGoal && !query && type === 'all' ? 'No notes for this goal yet.' : 'No notes found.'}</p>}
             {shownNotes.map((n) => {
               const c = checklistStats(n.content);
               const p = n.projectId ? projectById.get(n.projectId) : undefined;
@@ -246,7 +277,7 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
               const waits = teamOn ? waitingOn.get(n.id) ?? [] : [];
               return (
                 <div key={n.id} className="group/note relative">
-                <button {...draggableProps({ kind: 'note', id: n.id, label: n.title || 'Untitled' })} onClick={() => navigate('notes', n.id)} className={cn('mb-0.5 block w-full rounded-lg px-3 py-2.5 text-left transition-colors cursor-pointer', n.id === noteId ? 'bg-accent' : 'hover:bg-accent/50')}>
+                <button {...draggableProps({ kind: 'note', id: n.id, label: n.title || 'Untitled' })} onClick={() => open(n.id)} className={cn('mb-0.5 block w-full rounded-lg px-3 py-2.5 text-left transition-colors cursor-pointer', n.id === noteId ? 'bg-accent' : 'hover:bg-accent/50')}>
                   <div className="flex items-center gap-1.5">
                     {n.pinned && <Pin className="size-3 shrink-0 text-primary" />}
                     <span className="flex-1 truncate text-[0.82rem] font-medium">{n.title || 'Untitled'}</span>
@@ -292,7 +323,7 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
                 <DeleteButton
                   label={`Delete the note ${n.title || 'Untitled'}`}
                   className="absolute bottom-1.5 right-1.5"
-                  onClick={() => void askDeleteNote(n.id, { after: () => n.id === noteId && navigate('notes', nextTo(n.id)) })}
+                  onClick={() => void askDeleteNote(n.id, { after: () => n.id === noteId && open(nextTo(n.id)) })}
                 />
                 </div>
               );
@@ -313,6 +344,7 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
             key={current.id}
             note={current}
             nextId={nextTo(current.id)}
+            onOpen={open}
             listCollapsed={listCollapsed}
             immersive={immersive}
             onToggleList={() => setListCollapsed((c) => !c)}
@@ -348,6 +380,7 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
 function NoteEditor({
   note,
   nextId,
+  onOpen,
   listCollapsed,
   immersive,
   onToggleList,
@@ -356,6 +389,8 @@ function NoteEditor({
   note: Note;
   /** The note to show once this one is deleted. */
   nextId: string | null;
+  /** Open a note, or the list, keeping the filter it was opened with. */
+  onOpen: (id: string | null) => void;
   listCollapsed: boolean;
   immersive: boolean;
   onToggleList: () => void;
@@ -508,7 +543,7 @@ function NoteEditor({
       <div {...drop.props} data-drop-note-link className={cn('flex shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2 transition-colors', drop.active && 'bg-primary/[0.04]', drop.over && 'bg-primary/10 outline-2 -outline-offset-2 outline-dashed outline-primary')}>
         {!fullscreen && (
           <>
-            <button onClick={() => navigate('notes')} className="text-xs text-muted-foreground hover:text-foreground lg:hidden cursor-pointer">
+            <button onClick={() => onOpen(null)} className="text-xs text-muted-foreground hover:text-foreground lg:hidden cursor-pointer">
               ← Notes
             </button>
             <Button
@@ -562,7 +597,7 @@ function NoteEditor({
               await saveNote(latest.current);
               setSaved(true);
             }
-            await askDeleteNote(note.id, { after: () => navigate('notes', nextId), onUndo: () => navigate('notes', note.id) });
+            await askDeleteNote(note.id, { after: () => onOpen(nextId), onUndo: () => onOpen(note.id) });
           }}
         >
           <Trash2 />

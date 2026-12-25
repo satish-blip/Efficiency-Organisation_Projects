@@ -291,6 +291,9 @@ TipTap (ProseMirror) on one page. `Note.content` and `Task.notes` stay Markdown 
 12. `check_legacy_app` / `remove_legacy_app` — detects & cleans up legacy `Sundials and Sticks.app` / `SS.app` on macOS.
 13. `schedule_reminders` / `notify_now` — 10s background reminder polling thread & native OS notifications.
 14. `sync_choose_folder` / `sync_folder` / `sync_forget_folder` / `sync_list` / `sync_read` / `sync_write` — the Sync Folder. The folder comes only from the native picker, never from the page, and only `orbit-sync-*.json` names are accepted.
+15. `save_attachment` *(async)* — a task's attached file (base64) to `~/Downloads`; documents, pictures, sound, video and zip only.
+16. `open_web_link` — opens an http, https or mailto address in the person's own browser or mail app. The window opens no second window, so every web link goes through this (`openWebLink`, `sendWebLinksToBrowser` in `src/lib/desktop.ts`).
+- **Printing** is Tauri's own command and needs `core:webview:allow-print` in `capabilities/default.json`; call `printPage`, never `window.print` directly.
 - **macOS Fullscreen-Safe Close:** Uses `HIDE_GEN` + `app.hide()` (exiting fullscreen cleanly before hiding) so closing the window never leaves a black screen on macOS.
 
 ### 7.3 CI/CD Release Pipeline (`.github/workflows/orbit-mac-app.yml`)

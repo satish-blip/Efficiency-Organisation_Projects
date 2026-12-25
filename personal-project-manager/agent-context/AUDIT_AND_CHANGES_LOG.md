@@ -257,3 +257,14 @@ A full security, malware/supply-chain, data-leak, architecture, and scaling audi
 - **Export note** as Word (`.docx`, pictures inside) or plain text (`noteExport.ts`). `save_download` allows `.docx` and `.png`, checked by their first bytes.
 - **Black lines and boxes** (Settings, Appearance): off by default, every theme and layout, white in dark mode.
 - **Also fixed:** accents split words in handover file names (`re-serving`).
+
+## 2026-12-25 — Unreleased: Goal Notes Filter & Dead Links in the Desktop App
+- **Goal cards:** the notes count, each note, "+N more" and Add note open `#/notes/<id>?goal=<id>`: Notes with only that goal's notes (`isGoalNote` in `noteLinks.ts`), and a × to show all.
+- **Notes list:** opening a note reset the search and the type filter, because `AppShell` rebuilt the page for every note. Notes now keeps one page key.
+- **Desktop app only, all silent before:**
+  - Print buttons: Tauri replaces `window.print` with a command that needs `core:webview:allow-print`. Use `printPage` (`desktop.ts`).
+  - Web links in notes and on tasks: the app window opens no second window. Use `openWebLink`; `sendWebLinksToBrowser` catches `target="_blank"` links. Rust: `open_web_link` (http, https and mailto only).
+  - Files attached to a task: a download link does nothing there, and the CSP stops `fetch` reading a `data:` address. Rust: `save_attachment` (documents, pictures, sound, video and zip only).
+- **Copy handover as text** waited before using the clipboard, which WebKit refuses. It hands over the promise instead (`copyTextLater`).
+- **Goal quick edit** ran off the screen with several projects, hiding its last buttons. Every popover now fits the window and scrolls.
+- Tests: `links` part of `tests/e2e-interactivity.test.mjs`, two Rust tests.

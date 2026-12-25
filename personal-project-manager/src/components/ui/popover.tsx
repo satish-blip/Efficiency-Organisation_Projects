@@ -12,7 +12,8 @@ export function PopoverContent({ className, align = 'start', sideOffset = 6, ...
       <PopoverPrimitive.Content
         align={align}
         sideOffset={sideOffset}
-        className={cn('z-50 w-72 rounded-lg border bg-popover p-3 text-popover-foreground shadow-[var(--shadow-float)] outline-none data-[state=open]:animate-in', className)}
+        collisionPadding={8}
+        className={cn('z-50 max-h-(--radix-popover-content-available-height) w-72 overflow-y-auto rounded-lg border bg-popover p-3 text-popover-foreground shadow-[var(--shadow-float)] outline-none data-[state=open]:animate-in', className)}
         {...props}
       />
     </PopoverPrimitive.Portal>

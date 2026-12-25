@@ -1,4 +1,5 @@
 /** One person's work summary for a period: tasks, on-time rate, load, projects and roles, feedback. */
+import { printPage } from '@/lib/desktop';
 import { useMemo } from 'react';
 import { ArrowLeft, Download, MessageSquarePlus, Pencil, Plus, Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -132,7 +133,7 @@ export function PersonReport({ person, team, onEdit, onFeedback }: { person: Per
           <Button variant="outline" size="icon-sm" onClick={exportCsv} aria-label="Download CSV" title="Download CSV">
             <Download />
           </Button>
-          <Button variant="outline" size="icon-sm" onClick={() => window.print()} aria-label="Print or save as PDF" title="Print or save as PDF">
+          <Button variant="outline" size="icon-sm" onClick={() => void printPage()} aria-label="Print or save as PDF" title="Print or save as PDF">
             <Printer />
           </Button>
         </div>

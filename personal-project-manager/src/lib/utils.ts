@@ -138,6 +138,22 @@ export function downloadFile(filename: string, content: string | Blob, mime = 'a
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/**
+ * Copy text that is still being made. Safari and the Mac app only allow a copy that starts right in
+ * the click, so the clipboard is handed the promise instead of waiting for it first.
+ */
+export async function copyTextLater(text: Promise<string>): Promise<void> {
+  if (typeof ClipboardItem !== 'undefined' && navigator.clipboard.write) {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'text/plain': text.then((t) => new Blob([t], { type: 'text/plain' })) })]);
+      return;
+    } catch {
+      /* A browser that wants the text itself: below. */
+    }
+  }
+  await navigator.clipboard.writeText(await text);
+}
+
 export function readFileAsText(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const r = new FileReader();

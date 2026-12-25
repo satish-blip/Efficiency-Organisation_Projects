@@ -50,6 +50,11 @@ export function getNoteLinks(n: Pick<Note, 'projectId' | 'goalId' | 'taskId' | '
   };
 }
 
+/** A note belongs to a goal when it is linked to it, or mentions it as [[Goal: name]]. */
+export function isGoalNote(note: Note, goal: Pick<Goal, 'id' | 'title'>): boolean {
+  return getNoteLinks(note).goalIds.includes(goal.id) || note.content.toLowerCase().includes(`[[goal: ${goal.title.toLowerCase()}]]`);
+}
+
 /** Build a backwards-compatible Note patch keeping both arrays and legacy scalar IDs in sync. */
 export function noteLinkPatch(links: NoteLinks): Partial<Note> {
   const projectIds = uniq(links.projectIds);

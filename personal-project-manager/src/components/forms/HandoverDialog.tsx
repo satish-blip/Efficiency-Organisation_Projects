@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { exportHandoverExcel, handoverBlobs, makeHandoverText } from '@/db/handoverRepo';
 import { useWorkspace } from '@/hooks/useData';
 import { collectHandover, countsText, type HandoverScope } from '@/lib/handover';
-import { downloadFile, pluralize } from '@/lib/utils';
+import { copyTextLater, downloadFile, pluralize } from '@/lib/utils';
 import { createStore, useStore } from '@/store/createStore';
 import { toast } from '@/store/toast';
 
@@ -69,7 +69,7 @@ export function HandoverDialog() {
     });
   const copyText = () =>
     run(async () => {
-      await navigator.clipboard.writeText((await makeHandoverText(scope.kind, collected, chosen)).text);
+      await copyTextLater(makeHandoverText(scope.kind, collected, chosen).then((h) => h.text));
       toast('Handover copied as text', { tone: 'success' });
     });
 

@@ -5,7 +5,7 @@ import App from './App';
 import { DataProvider } from '@/hooks/useData';
 import { db, initDatabase } from '@/db/database';
 import { downloadJSONBackup, exportBackup, importBackup, readLatestSnapshot, readLatestSnapshotRaw, startAutoBackup, writeSnapshot } from '@/db/backup';
-import { APP_VERSION, checkLegacyApp, isDesktop, keepPreUpdateCopy, loginItem, markVersionStarted, newestNativeBackup, newestNativeBackupRaw, removeLegacyApp, thisDevice, writeNativeBackup } from '@/lib/desktop';
+import { APP_VERSION, checkLegacyApp, isDesktop, keepPreUpdateCopy, loginItem, markVersionStarted, newestNativeBackup, newestNativeBackupRaw, removeLegacyApp, sendWebLinksToBrowser, thisDevice, writeNativeBackup } from '@/lib/desktop';
 import { checkUpdatesNow, openUpdateDialog, updaterStore } from '@/store/updater';
 import { backupNudgeDue, initFolderBackup, resumeFolderBackup } from '@/lib/folderBackup';
 import { initSync, syncFolderReady } from '@/lib/syncFolder';
@@ -30,6 +30,8 @@ async function bootstrap() {
   window.addEventListener('storage', (e) => {
     if (e.key === DESIGN_STORAGE_KEY && readDesign() !== getSettings().design) updateSettings({ design: readDesign() });
   });
+
+  sendWebLinksToBrowser();
 
   if (__STANDALONE__) {
     // The single-file build has no separate icon file: inline the favicon.

@@ -6,6 +6,9 @@
  */
 import type { Attachment, Task } from '@/types/models';
 import { resolveBlobUrl } from '@/db/blobs';
+import { isDesktop, saveAttachment } from '@/lib/desktop';
+import { dataUrlBytes } from '@/lib/pictures';
+import { toast } from '@/store/toast';
 
 const SAFE_LINK_RE = /^https?:\/\//i;
 const BLOB_REF_RE = /^orbit-blob:\/\/[a-z0-9-]+$/i;
@@ -45,9 +48,22 @@ export function sanitizeTaskAttachments(t: Task): Task {
 export async function downloadAttachment(a: Attachment): Promise<void> {
   if (!isSafeFileUrl(a.url)) return;
   const resolved = BLOB_REF_RE.test(a.url) ? await resolveBlobUrl(a.url) : a.url;
-  if (!resolved) return;
-  const res = await fetch(resolved);
-  const blob = await res.blob();
+  if (!resolved) {
+    toast('This file is no longer stored', { description: a.name, tone: 'error' });
+    return;
+  }
+  // Read here, not with fetch: the desktop app's security rules do not let fetch read a data: address.
+  const [head] = resolved.split(',', 1);
+  const bytes = /;base64$/i.test(head) ? dataUrlBytes(resolved) : new TextEncoder().encode(decodeURIComponent(resolved.slice(head.length + 1)));
+  const blob = new Blob([bytes], { type: head.slice(5).split(';')[0] || 'application/octet-stream' });
+  if (isDesktop) {
+    // The desktop app has no download bar: save to the Downloads folder and show it there.
+    await saveAttachment(a.name || 'attachment', blob).then(
+      () => toast('Saved to Downloads', { description: a.name, tone: 'success' }),
+      (e) => toast('Could not save the file', { description: String(e), tone: 'error' }),
+    );
+    return;
+  }
   const objUrl = URL.createObjectURL(blob);
   const el = document.createElement('a');
   el.href = objUrl;

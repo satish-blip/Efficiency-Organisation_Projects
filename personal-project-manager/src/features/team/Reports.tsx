@@ -1,4 +1,5 @@
 /** Team report (one row per person under a manager) and project report (team projects). */
+import { printPage } from '@/lib/desktop';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -101,7 +102,7 @@ export function Reports({ team }: { team: TeamData }) {
         <Button variant="outline" size="sm" onClick={exportCsv}>
           <Download /> CSV
         </Button>
-        <Button variant="outline" size="sm" onClick={() => window.print()}>
+        <Button variant="outline" size="sm" onClick={() => void printPage()}>
           <Printer /> Print / PDF
         </Button>
       </div>
