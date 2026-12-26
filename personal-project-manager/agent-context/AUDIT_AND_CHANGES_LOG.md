@@ -286,7 +286,7 @@ A full security, malware/supply-chain, data-leak, architecture, and scaling audi
 - **Setting:** `shortcutHints` (Settings → Appearance → Shortcuts on screen), on by default.
 - **Tests:** the `hints` part of `tests/e2e-interactivity.test.mjs`.
 
-## Next release: Share Feedback in Help!
+## 2026-12-26 — `Sundial-v2.11.0`: Share Feedback in Help!
 - **Ask:** people can share feedback from Help!, and it is logged on GitHub.
 - **Built:** the last section of Help! (`FeedbackForm.tsx`), also a button at the top of the page. It fills in GitHub's new issue page (`lib/feedback.ts`), titled "Sundial feedback: Idea|Problem|Comment: …"; the person presses Create there, signed in.
 - **Why not send it directly:** Sundial has no server, and a GitHub key inside a public app can be read by anyone. Sending without an account needs a small service that holds the key.
@@ -294,7 +294,7 @@ A full security, malware/supply-chain, data-leak, architecture, and scaling audi
 - **Help! numbers** now come from `SECTIONS`, so the topic buttons and the headings agree.
 - **Tests:** the `feedback` part of `tests/e2e-interactivity.test.mjs`.
 
-## Next release: Flowcharts
+## 2026-12-26 — `Sundial-v2.11.0`: Flowcharts
 - **Ask:** a section to draw flowcharts, with people assigned to each step, that opens the files of the standalone app and edits them fully.
 - **Built:** the **Flowcharts** page (`G X`, Work section) shows the Flow Studio editor. Its source is `../actuarial-flow-studio/src/studio`, imported as `@studio`, so both apps always have the same editor and the same file. Sundial adds its database, Team, downloads and deletes with a warning (`features/flowcharts/FlowchartsPage.tsx`).
 - **Data:** table `flows` (schema version 5, additive), in backups, restore, Start fresh, and Sync between devices.
