@@ -293,9 +293,13 @@ main { scrollbar-gutter: stable; }
 /* Settings > Appearance > Guiding text: explanations marked data-guide go away and leave their space to the page. */
 :root[data-no-guide] [data-guide] { display: none !important; }
 
+/* A scrolling list or a rounded window trims whatever is drawn outside its edge, so the focus outline of these goes inside. */
+nav[aria-label='Pages'] button:focus-visible, [cmdk-input]:focus-visible { outline-offset: -3px !important; }
+
 /* Settings > Appearance > Black lines and boxes: over every theme and mode. */
 :root[data-black-lines] { --border: #000 !important; }
 :root[data-black-lines].dark { --border: #fff !important; }
+:root[data-black-lines] [class*='ring-border/'] { --tw-ring-color: var(--border); }
 /* Lines drawn paler than the rest, except where text sits on top of them. --input itself stays, since switches are filled with it. */
 :root[data-black-lines] .border-input, :root[data-black-lines] [class*='border-border/']:not([data-behind-text]),
 :root[data-black-lines]:is([data-design='moss'], [data-design='travertine']) .print-card { border-color: var(--border); }

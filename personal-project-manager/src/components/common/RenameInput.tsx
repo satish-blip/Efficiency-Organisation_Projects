@@ -49,7 +49,7 @@ export function RenameInput({ value, label, className, onDone }: { value: string
         // Browsers press a surrounding button when Space is let go.
         if (e.key === ' ') e.preventDefault();
       }}
-      className={cn('min-w-0 rounded bg-background outline-none ring-1 ring-primary', className)}
+      className={cn('min-w-0 rounded bg-background outline-none ring-1 ring-inset ring-primary', className)}
     />
   );
 }

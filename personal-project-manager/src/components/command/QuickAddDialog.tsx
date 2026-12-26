@@ -262,7 +262,7 @@ export function QuickAddDialog() {
                   {d.label}
                 </button>
               ))}
-              <Input type="date" className="h-7 w-[8.5rem] text-xs pointer-coarse:h-9" value={picks.dueDate ?? ''} onChange={(e) => set({ dueDate: e.target.value || null })} aria-label="Pick a due date" />
+              <Input type="date" className="h-7 w-[9.5rem] text-xs pointer-coarse:h-9" value={picks.dueDate ?? ''} onChange={(e) => set({ dueDate: e.target.value || null })} aria-label="Pick a due date" />
             </div>
             <div role="group" aria-label="Priority" className={row}>
               <Flag className="size-3.5 text-muted-foreground" aria-hidden />

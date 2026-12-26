@@ -27,7 +27,7 @@ import { useMinimalisticMode } from '@/lib/minimalMode';
 const pill = (on: boolean) =>
   cn(
     'h-8 shrink-0 rounded-full text-[0.82rem] font-medium transition-colors cursor-pointer',
-    on ? 'bg-card text-foreground shadow-[var(--shadow-soft)] ring-1 ring-border' : 'text-muted-foreground hover:text-foreground',
+    on ? 'bg-card text-foreground shadow-[var(--shadow-soft)] ring-1 ring-inset ring-border' : 'text-muted-foreground hover:text-foreground',
   );
 
 /** Today and Projects open a small menu with their sub-pages, like the sidebar's fold-outs. */

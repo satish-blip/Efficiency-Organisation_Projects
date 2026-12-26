@@ -275,5 +275,7 @@ A full security, malware/supply-chain, data-leak, architecture, and scaling audi
 - **Slim headings:** one row on every page, a 48px top bar, smaller page and card padding, Home greetings one size down. A note's title sits beside its buttons, with links, tags and dates in one line under it.
 - **Notes list** shows names only. Settings, Notes adds the date, first lines, project or goal, and checklist.
 - **Current line** (`CurrentLine.tsx`): a light band behind the line as shown, in five colours or off. Drawn beside the text, so never copied or saved.
-- **Minimalistic Mode:** less empty space above pages; 44px targets unchanged.
-- Tests: `space` part of `tests/e2e-interactivity.test.mjs`.
+- **Minimalistic Mode:** less empty space above pages; 44px targets unchanged, except 40px in the 48px top bar, where they touched its line.
+- **Trimmed outlines:** the selected page in the sidebar and top bar, options in lists, and the search box's focus outline were drawn outside boxes that trim, so an edge went missing. They are `ring-inset` now, or have a negative offset.
+- **Tasks table:** "100%" no longer wraps, and the columns button no longer covers "Progress" in Minimalistic Mode. Paler rings follow Black lines and boxes.
+- Tests: `space` and `edges` parts of `tests/e2e-interactivity.test.mjs`.

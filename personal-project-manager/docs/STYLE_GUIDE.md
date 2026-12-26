@@ -286,3 +286,4 @@ The person's rule: tighten every page so there is more room to work.
 - **Tall panels** use `ref={fillHeight}` and `h-[var(--fill)]` with a minimum height, never `calc(100vh - …)`. A line under the panel carries `data-below-fill`.
 - **Lists** show names first. Anything more is a setting.
 - **Page gaps** are `gap-3` and `space-y-3`; cards use `px-4`.
+- **Outlines stay inside** a scrolling list or `overflow-hidden` box, which trims anything drawn past its edge: use `ring-inset`, or a negative `outline-offset`. The `edges` part of the browser test checks this.

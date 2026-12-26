@@ -261,7 +261,7 @@ export function TaskTable({ tasks, sort, onSort, groupBy }: { tasks: Task[]; sor
             <div className="flex justify-center">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon-sm" aria-label="Choose columns" title="Choose columns">
+                  <Button variant="ghost" size="icon-sm" className="max-w-full !min-w-0" aria-label="Choose columns" title="Choose columns">
                     <Columns3 />
                   </Button>
                 </DropdownMenuTrigger>

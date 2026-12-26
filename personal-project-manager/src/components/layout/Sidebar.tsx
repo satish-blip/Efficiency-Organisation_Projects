@@ -48,7 +48,7 @@ function NavButton({ item, active, collapsed, onClick, sub = false, hint = true 
       {active && (
         <motion.span
           layoutId="nav-active"
-          className="absolute inset-0 rounded-md bg-card shadow-[var(--shadow-soft)] ring-1 ring-border"
+          className="absolute inset-0 rounded-md bg-card shadow-[var(--shadow-soft)] ring-1 ring-inset ring-border"
           transition={{ type: 'spring', bounce: 0.15, duration: 0.4 }}
         />
       )}

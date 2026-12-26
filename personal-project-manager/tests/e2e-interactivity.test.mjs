@@ -736,6 +736,53 @@ const parts = {
     }
     await finish(page, '20,000 tasks');
   },
+
+  /** No outline is trimmed by the scrolling list or rounded box around it, with black lines on so that a trimmed one shows. */
+  async edges() {
+    const cut = () => {
+      const found = [];
+      for (const e of document.body.querySelectorAll('*')) {
+        const r = e.getBoundingClientRect();
+        if (r.width < 3 || r.height < 3 || e.closest('svg') || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+        const s = getComputedStyle(e);
+        // How far the element draws past its own box: a ring is a shadow with a spread and no blur.
+        const ring = Math.max(0, ...[...s.boxShadow.matchAll(/(rgba?\([^)]*\)|[a-z]+\([^)]*\)) 0px 0px 0px ([\d.]+)px(?! inset)/g)].filter((m) => !/^rgba\(.*, 0\)$|\/ 0\)$/.test(m[1])).map((m) => +m[2]));
+        const outline = s.outlineStyle === 'none' ? 0 : parseFloat(s.outlineWidth) + parseFloat(s.outlineOffset);
+        const past = Math.max(ring, outline);
+        if (past <= 0) continue;
+        let position = s.position;
+        for (let a = e.parentElement; a && a !== document.documentElement && position !== 'fixed'; a = a.parentElement) {
+          const as = getComputedStyle(a);
+          if (position === 'absolute' && as.position === 'static' && as.transform === 'none') continue;
+          position = as.position;
+          if (as.overflowX === 'visible' && as.overflowY === 'visible') continue;
+          const box = a.getBoundingClientRect();
+          // Only the first and last few pixels: something half scrolled away is not a fault.
+          const over = [r.top - box.top - a.clientTop + a.scrollTop - past, r.left - box.left - a.clientLeft + a.scrollLeft - past];
+          if (over.some((v) => v < -0.6 && v > -12)) found.push(`${e.tagName} "${(e.getAttribute('aria-label') || e.innerText || e.parentElement.innerText || '').slice(0, 30)}" ${over.map((v) => v.toFixed(1))}`);
+          if (/auto|scroll/.test(as.overflowY + as.overflowX)) break;
+        }
+      }
+      return found;
+    };
+    for (const [look, minimal] of [['classic', false], ['classic', true], ['bento', false]]) {
+      const name = `${look}${minimal ? ', Minimalistic Mode' : ''}`;
+      const page = await open({ data: { projects: [project('P')], tasks: [task('T', { projectId: 'P', status: 'done', progress: 100 })] }, settings: { layout: look, blackLines: true }, ls: minimal ? { 'eo-minimal': '1' } : {} });
+      const found = [];
+      for (const route of ['dashboard', 'today', 'planner', 'routines', 'projects', 'tasks', 'calendar', 'timeline', 'goals', 'notes', 'review', 'settings', 'help']) {
+        await page.evaluate((h) => { location.hash = `/${h}`; }, route);
+        await page.waitForTimeout(600);
+        found.push(...(await page.evaluate(cut)).map((x) => `${route}: ${x}`));
+      }
+      await page.keyboard.press('Control+k');
+      await page.locator('[cmdk-input]').waitFor();
+      await page.waitForTimeout(400);
+      found.push(...(await page.evaluate(cut)).map((x) => `search: ${x}`));
+      check(!found.length, `Edges: no outline is trimmed (${name})`, JSON.stringify(found.slice(0, 5)));
+      await finish(page, `edges in ${name}`);
+      await page.context().close();
+    }
+  },
 };
 
 const only = process.env.ONLY?.split(',');
