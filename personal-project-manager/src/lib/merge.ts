@@ -17,7 +17,7 @@ import type { BackupFile } from '@/types/models';
 export const SYNC_COLLECTIONS = [
   'projects', 'tasks', 'goals', 'notes', 'timeEntries', 'savedViews',
   'people', 'teamUnits', 'reportingLines', 'feedback', 'meetings', 'meals', 'activities', 'foods',
-  'externalCalendars', 'customRoutines', 'wisdomFavorites',
+  'externalCalendars', 'flows', 'customRoutines', 'wisdomFavorites',
 ] as const;
 export type SyncCollection = (typeof SYNC_COLLECTIONS)[number];
 
@@ -40,6 +40,7 @@ export const COLLECTION_LABEL: Record<SyncCollection, [one: string, many: string
   activities: ['activity', 'activities'],
   foods: ['food', 'foods'],
   externalCalendars: ['calendar', 'calendars'],
+  flows: ['flowchart', 'flowcharts'],
   customRoutines: ['routine', 'routines'],
   wisdomFavorites: ['saved quote', 'saved quotes'],
 };

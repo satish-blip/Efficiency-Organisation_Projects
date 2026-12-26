@@ -293,3 +293,12 @@ A full security, malware/supply-chain, data-leak, architecture, and scaling audi
 - **Limits:** addresses stay within 2,000 characters (Windows opens no more than 2,083). A longer message is copied for the person to paste. No `labels` in the address: GitHub answers 404 to people who may not set them.
 - **Help! numbers** now come from `SECTIONS`, so the topic buttons and the headings agree.
 - **Tests:** the `feedback` part of `tests/e2e-interactivity.test.mjs`.
+
+## Next release: Flowcharts
+- **Ask:** a section to draw flowcharts, with people assigned to each step, that opens the files of the standalone app and edits them fully.
+- **Built:** the **Flowcharts** page (`G X`, Work section) shows the Flow Studio editor. Its source is `../actuarial-flow-studio/src/studio`, imported as `@studio`, so both apps always have the same editor and the same file. Sundial adds its database, Team, downloads and deletes with a warning (`features/flowcharts/FlowchartsPage.tsx`).
+- **Data:** table `flows` (schema version 5, additive), in backups, restore, Start fresh, and Sync between devices.
+- **People:** a file's people are matched to Team by id, then by name when only one person has it. Others stay on their steps.
+- **Keys:** with a flowchart open, undo, copy, delete, arrows and `Ctrl/⌘ K` belong to the flowchart. The rest are Sundial's.
+- **Desktop apps:** `save_download` also takes `.svg` and `.mmd`.
+- **Tests:** the `flowcharts` part of `tests/e2e-interactivity.test.mjs`; the editor's own tests are in `actuarial-flow-studio/tests`.

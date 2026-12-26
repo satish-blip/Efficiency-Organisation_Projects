@@ -80,6 +80,7 @@ cargo test --manifest-path desktop/src-tauri/Cargo.toml
 ```
 - [ ] `npm run typecheck` passes with 0 errors.
 - [ ] `npm run build:all` updates both `app/` (Web PWA) and `download/orbit-standalone.html` (Standalone + Desktop source) — both committed to Git.
+- [ ] After a change in `../actuarial-flow-studio/src/studio` (the Flowcharts editor, shared with Flow Studio): run its `npm test`, and `npm run build:all` in **both** folders.
 - [ ] All tests in `tests/security-scaling.test.mjs` pass (60/60+).
 - [ ] `node tests/e2e-interactivity.test.mjs` passes: no console error, page error or sideways overflow in any part.
 

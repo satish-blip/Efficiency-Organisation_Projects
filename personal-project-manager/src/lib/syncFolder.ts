@@ -306,7 +306,7 @@ export function applyMerge(withDeletions: boolean): Promise<void> {
     const record = (table: string, put: unknown[], remove: string[] = []) => undo.push({ table, put, remove });
     const routines = new Map<string, CustomRoutine>(settings.customRoutines.map((r) => [r.id, r]));
     const favorites = new Set(settings.wisdomFavorites);
-    const tables = ['projects', 'tasks', 'goals', 'notes', 'timeEntries', 'savedViews', 'people', 'teamUnits', 'reportingLines', 'feedback', 'meetings', 'meals', 'activities', 'foods', 'externalCalendars', 'externalEvents', 'blobs'];
+    const tables = ['projects', 'tasks', 'goals', 'notes', 'timeEntries', 'savedViews', 'people', 'teamUnits', 'reportingLines', 'feedback', 'meetings', 'meals', 'activities', 'foods', 'externalCalendars', 'externalEvents', 'flows', 'blobs'];
     await db.transaction('rw', tables.map((t) => db.table(t)), async () => {
       for (const x of changes) {
         if (x.collection === 'customRoutines') {

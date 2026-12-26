@@ -43,6 +43,7 @@ export const GOTO_KEYS: Record<string, RouteName> = {
   h: 'help',
   m: 'team',
   w: 'wellness',
+  x: 'flowcharts',
 };
 
 export function isTyping(target: EventTarget | null): boolean {

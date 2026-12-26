@@ -16,6 +16,7 @@ import {
   Settings,
   Sun,
   Target,
+  Waypoints,
   Workflow,
   type LucideIcon,
 } from 'lucide-react';
@@ -32,7 +33,7 @@ export interface NavItem {
 /**
  * The sidebar, one page per question:
  *  Home: where things stand · Today: what to do now (with Focus mode inside it) · Tasks: all work,
- *  as a table or a board · Projects, Goals, Notes · Calendar and Timeline: work over time ·
+ *  as a table or a board · Projects, Goals, Flowcharts, Notes · Calendar and Timeline: work over time ·
  *  Review: looking back (period review and trends).
  * Settings and Help! sit at the foot of the sidebar.
  * The morning Briefing opens from Home and Today (G I); Focus mode from Today (F); the Evening
@@ -46,6 +47,7 @@ export const NAV_ITEMS: NavItem[] = [
   { name: 'tasks', label: 'Tasks', icon: CheckSquare, shortcut: 'G T' },
   { name: 'projects', label: 'Projects', icon: FolderKanban, shortcut: 'G P' },
   { name: 'goals', label: 'Goals', icon: Target, shortcut: 'G O' },
+  { name: 'flowcharts', label: 'Flowcharts', icon: Waypoints, shortcut: 'G X' },
   { name: 'notes', label: 'Notes', icon: NotebookPen, shortcut: 'G N' },
   { name: 'calendar', label: 'Calendar', icon: Calendar, shortcut: 'G C' },
   { name: 'timeline', label: 'Timeline', icon: GanttChartSquare, shortcut: 'G L' },
@@ -90,7 +92,7 @@ export interface NavSection {
 export const NAV_SECTIONS: NavSection[] = [
   { id: 'start', label: '', items: ['dashboard'] },
   { id: 'plan', label: 'Plan', items: ['today', 'routines', 'planner', 'calendar', 'timeline'] },
-  { id: 'work', label: 'Work', items: ['tasks', 'projects', 'goals', 'team'] },
+  { id: 'work', label: 'Work', items: ['tasks', 'projects', 'goals', 'flowcharts', 'team'] },
   { id: 'personal', label: 'Personal', items: ['notes', 'wellness'] },
   { id: 'review', label: 'Look back', items: ['review'] },
 ];

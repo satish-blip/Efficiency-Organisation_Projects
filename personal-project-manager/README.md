@@ -25,6 +25,7 @@ Everything you enter stays in your browser (IndexedDB). There is no backend and 
 | Area | What you get |
 |---|---|
 | **Home** | A calm start page: up next (overdue first, then priority), goals, what is due in the next 14 days and four counts (active projects, overdue, due this week, due in 14 days); charts live on Review |
+| **Flowcharts** | Draw workflows, processes and dependencies with the Flow Studio editor, put people from your Team on each step, and open or export Flow Studio files |
 | **Projects** | Unlimited projects with name, description, category, priority, 8 statuses, dates, auto or manual progress, notes, tags and colour; card and list layouts; filters and sorting; project page with board, table, timeline and notes tabs; templates as an optional start; **repeating projects** and "starts after" links with Advanced planning |
 | **Templates** | AI Learning Project, Certification Study Plan, Software Development Project, Research Project, Business Initiative, Personal Goal: each creates scheduled tasks, milestones and dependencies |
 | **Tasks** | One page with a Table / Board switch. Title, description, status, priority (one field: Critical, High, Medium, Low), start/due dates, dependencies (comes after / comes before), notes, tags, estimated/actual hours, attachments, project, milestone, recurrence. Status and progress stay in step (Done is 100%, back to Todo is 0%) |

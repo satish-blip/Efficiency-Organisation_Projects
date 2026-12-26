@@ -12,7 +12,7 @@
 | `[` | Collapse / expand sidebar |
 | `F` | Focus mode (`Esc` exits, `Space` starts/pauses the Pomodoro) |
 | `Shift D` | Toggle dark mode |
-| `G` then `D` `Y` `I` `P` `T` `C` `L` `O` `N` `R` `S` `H` | Go to Home, Today, Briefing, Projects, Tasks, Calendar, Timeline, Goals, Notes, Review, Settings, Help! |
+| `G` then `D` `Y` `I` `P` `T` `C` `L` `O` `N` `R` `S` `H` `X` | Go to Home, Today, Briefing, Projects, Tasks, Calendar, Timeline, Goals, Notes, Review, Settings, Help!, Flowcharts |
 | `Ctrl/⌘ Enter` | Save in the task editor |
 | `Ctrl/⌘ B` / `I` / `U` | Bold / italic / underline in a note |
 
@@ -277,6 +277,20 @@ in Settings turns it off.
   out). Good for work that comes round again, like next quarter's report.
 - **Tasks**: **Duplicate** in the task editor, drag a task onto **Copy** in the dock, or select
   several in the table and press **Copy** (the copies are then selected, ready to move or edit).
+
+## Flowcharts
+
+Press **G X**, or **Flowcharts** in the menu. Start from an example or a blank canvas, or press **Import** for a file from Flow Studio, the standalone app with the same editor.
+
+- **Add a step:** double-click the canvas and type its name. Drag from the dot on a step to add the next one, already joined.
+- **Put people on it:** click the step and type a name under **People**. Your Team comes first; other names can be added. Select several steps, or a group, to do them together. **View > Legend and people** shows one person's steps.
+- **Group:** select steps and press **Ctrl/⌘ G**. Drag steps in and out. The small arrow folds the group into one card.
+- **Tidy up** lines everything out: left to right, top to bottom, or a lane per group.
+- **Variables** holds the numbers your steps share. **What if** tries other values without changing the flowchart.
+- **Versions** keeps a copy, shows what changed since, and goes back to it.
+- **Export > Flowchart file** makes a file that opens in Sundial and in Flow Studio. There are also Excel, pictures, Mermaid and notes for an AI coding agent.
+
+Flowcharts are saved as you go and are part of your backups.
 
 ## Handing work over
 

@@ -72,7 +72,7 @@ personal-project-manager/
 │   │   ├── filters.ts / priority.ts / csv.ts / teamos.ts / designThemes.ts / utils.ts
 │   ├── store/                   Observable stores: settings.ts, timer.ts, ui.ts, toast.ts
 │   ├── components/              UI primitives, AppShell, CommandPalette, TaskDialog, ProjectDialog, etc.
-│   └── features/                Pages: dashboard, projects, tasks, calendar, timeline, goals, notes, review, reports, analytics, focus, team, wellness, settings
+│   └── features/                Pages: dashboard, projects, tasks, calendar, timeline, goals, notes, review, reports, analytics, focus, team, wellness, settings, flowcharts (the page only; the editor is ../actuarial-flow-studio/src/studio, imported as @studio)
 └── tests/
     ├── flow-asks.test.mjs       Playwright browser tests (Team flowchart & @mentions)
     ├── team-wellness.test.mjs   Playwright browser tests (Team & Wellness)
@@ -114,8 +114,8 @@ personal-project-manager/
 ## 5. Non-Negotiable Invariants
 
 1. **Never change `identifier`** (`io.github.satishblip.orbit`) in `desktop/src-tauri/tauri.conf.json`. Changing it orphans existing users' IndexedDB and `Backups/` folders.
-2. **Additive Dexie schema only**: never rename or delete tables/fields in place. Current version is `SCHEMA_VERSION = 3` (added `blobs` table).
-3. **Backward-compatible backups**: `importBackup()` must always accept v1, v2, and v3 backups (including legacy inline `data:` URLs in notes/attachments).
+2. **Additive Dexie schema only**: never rename or delete tables/fields in place. Current version is `SCHEMA_VERSION = 5` (`flows` table).
+3. **Backward-compatible backups**: `importBackup()` must always accept v1 to v4 backups (including legacy inline `data:` URLs in notes/attachments).
 4. **Strict privacy & security defaults**:
    - Keep Tauri CSP enabled in `tauri.conf.json`.
    - Remote Google Fonts default to **off** (`remoteFonts: false`) in desktop/standalone builds.

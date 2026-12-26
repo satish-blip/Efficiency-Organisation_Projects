@@ -1,6 +1,5 @@
 import { defineConfig, type PluginOption } from 'vite';
 import react from '@vitejs/plugin-react';
-import tailwindcss from '@tailwindcss/vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 import { fileURLToPath, URL } from 'node:url';
 import { readFileSync } from 'node:fs';
@@ -11,7 +10,7 @@ const APP_VERSION = (
 
 export default defineConfig(({ mode }) => {
   const standalone = mode === 'standalone';
-  const plugins: PluginOption[] = [react(), tailwindcss()];
+  const plugins: PluginOption[] = [react()];
 
   if (standalone) {
     plugins.push(viteSingleFile({ removeViteModuleLoader: true }));

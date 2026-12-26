@@ -76,8 +76,12 @@ export default defineConfig(({ mode }) => {
     plugins,
     define: { __STANDALONE__: JSON.stringify(standalone), __APP_VERSION__: JSON.stringify(APP_VERSION) },
     resolve: {
+      // Files outside this folder use this app's React and icons.
+      dedupe: ['react', 'react-dom', 'lucide-react'],
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url)),
+        // The flowchart editor is shared with the standalone Flow Studio and lives in its folder.
+        '@studio': fileURLToPath(new URL('../actuarial-flow-studio/src/studio/index.ts', import.meta.url)),
         // The standalone file has no service worker: point the PWA registration at a no-op.
         ...(standalone ? { 'virtual:pwa-register': fileURLToPath(new URL('./src/lib/pwaStub.ts', import.meta.url)) } : {}),
       },

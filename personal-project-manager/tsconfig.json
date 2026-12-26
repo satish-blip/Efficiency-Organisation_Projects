@@ -15,7 +15,15 @@
     "allowImportingTsExtensions": false,
     "noEmit": true,
     "types": ["vite/client", "vite-plugin-pwa/client", "node"],
-    "paths": { "@/*": ["./src/*"] }
+    "paths": {
+      "@/*": ["./src/*"],
+      "@studio": ["../actuarial-flow-studio/src/studio/index.ts"],
+      "react": ["./node_modules/@types/react"],
+      "react/*": ["./node_modules/@types/react/*"],
+      "react-dom": ["./node_modules/@types/react-dom"],
+      "react-dom/*": ["./node_modules/@types/react-dom/*"],
+      "lucide-react": ["./node_modules/lucide-react"]
+    }
   },
   "include": ["src", "vite.config.ts"]
 }

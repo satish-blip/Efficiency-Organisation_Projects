@@ -5,7 +5,7 @@
  *   npm run build:pages && node tests/e2e-interactivity.test.mjs
  *
  * Welcome quote → goal with a task straight in it → Timeline, Calendar, Orbit, Mind map, Tasks → routine on Today →
- * Planner → notes editor → a goal's notes, and links, files and Print in the desktop app → feedback in Help! → the notes list, current line and guiding text → every layout, Minimal and full screen → speed with 20,000 tasks.
+ * Planner → notes editor → a goal's notes, and links, files and Print in the desktop app → feedback in Help! → flowcharts → the notes list, current line and guiding text → every layout, Minimal and full screen → speed with 20,000 tasks.
  *
  * Any console error, page error, sideways overflow or missing element fails the run. Set ORBIT_APP to test
  * another built folder, and ONLY="notes" to run one part.
@@ -112,6 +112,111 @@ const finish = (page, where) => {
 const ROUTINE = { routineId: 'high-desert-studio', wakeMinutes: 360, mode: 'full', weekNumber: 4, startDate: iso(), disabledBlockIds: [], showOnToday: true, showOnCalendar: true };
 
 const parts = {
+  /** Flowcharts: the shared editor with people from Team, files both ways, undo, backups and the desktop app. */
+  async flowcharts() {
+    const person = (id, name, job_title) => ({ id, name, job_title, manager_id: null, team_id: null, skills: [], responsibilities: '', notes: '' });
+    const people = [person('p1', 'Asha Rao', 'Pricing actuary'), person('p2', 'Ben Okafor', 'Reserving analyst')];
+    const page = await open({ data: { people, tasks: [task('Draft')] }, settings: { teamMode: true, ownerName: 'Priya' } });
+    const saved = () => page.waitForFunction(() => document.querySelector('.fs-saved')?.textContent === 'Saved');
+    const stored = async () => { await saved(); return (await rows(page, 'flows')).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0].flow; };
+    const spot = (id) => page.evaluate((id) => { const r = document.querySelector(`[data-hit="node"][data-id="${id}"]`).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, id);
+    const titled = (f, t) => Object.values(f.nodes).find((n) => n.title === t);
+
+    await page.keyboard.press('g');
+    await page.keyboard.press('x');
+    await page.waitForSelector('.fs-starters');
+    check((await page.evaluate(() => location.hash)).startsWith('#/flowcharts'), 'Flowcharts: G X opens the page');
+    await page.click('.fs-starters button:has-text("Task and approval")');
+    await page.waitForSelector('.fs-canvas');
+    let f = await stored();
+    const step = titled(f, 'Do the work');
+    await page.mouse.click(...(await spot(step.id)));
+    await page.click('[aria-label="Assign a person"]');
+    const offered = await page.locator('.fs-options button').allTextContents();
+    check(offered.some((t) => /Asha Rao/.test(t) && /Pricing actuary · Team/.test(t)) && offered.some((t) => /Priya/.test(t)), 'Flowcharts: Team and yourself are offered', offered.join(' | '));
+    await page.fill('[aria-label="Assign a person"]', 'ash');
+    await page.keyboard.press('Enter');
+    f = await stored();
+    check(f.nodes[step.id].assignees.join() === 'p1', 'Flowcharts: a step holds the person from Team', JSON.stringify(f.nodes[step.id].assignees));
+    check(await sideways(page) <= 0, 'Flowcharts: nothing sticks out');
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/sundial-editor.png` });
+
+    // Undo is the flowchart's own: Sundial's records stay as they are.
+    await page.locator('.fs-canvas').focus();
+    await page.keyboard.press('Control+z');
+    f = await stored();
+    check(!f.nodes[step.id].assignees.length && (await rows(page, 'tasks')).length === 1, 'Flowcharts: Ctrl+Z undoes the last change');
+    await page.keyboard.press('Control+y');
+    f = await stored();
+    check(f.nodes[step.id].assignees.length === 1, 'Flowcharts: Ctrl+Y brings it back');
+    await page.keyboard.press('Control+k');
+    check(await page.locator('.fs-palette').count() === 1 && await page.locator('[cmdk-root]').count() === 0, 'Flowcharts: Ctrl+K searches the open flowchart');
+    await page.keyboard.press('Escape');
+
+    // A file out, and in again beside the first; then one from the standalone app with people of its own.
+    await page.click('.fs-top button:has-text("Export")');
+    const [file] = await Promise.all([page.waitForEvent('download'), page.click('.fs-item:has-text("Flowchart file")')]);
+    await page.click('[aria-label="All flowcharts"]');
+    await page.waitForSelector('.fs-cards');
+    await page.setInputFiles('.fs-home input[type=file]', await file.path().then(async (p) => ({ name: file.suggestedFilename(), mimeType: 'application/json', buffer: await readFile(p) })));
+    await page.waitForSelector('.fs-canvas');
+    await saved();
+    check((await rows(page, 'flows')).length === 2, 'Flowcharts: the same file comes in as a second copy');
+    const other = JSON.parse(await readFile(await file.path(), 'utf8'));
+    other.meta = { ...other.meta, id: 'from-standalone', name: 'From Flow Studio' };
+    other.people = { u1: { id: 'u1', name: 'ben okafor', role: '' }, u2: { id: 'u2', name: 'Someone Else', role: '' } };
+    for (const n of Object.values(other.nodes)) n.assignees = ['u1', 'u2'];
+    await page.click('[aria-label="All flowcharts"]');
+    await page.waitForSelector('.fs-cards');
+    await page.setInputFiles('.fs-home input[type=file]', { name: 'x.flow.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(other)) });
+    await page.waitForSelector('.fs-canvas');
+    await saved();
+    const got = (await row(page, 'flows', 'from-standalone')).flow;
+    const who = Object.values(got.nodes)[0].assignees.map((id) => `${id}:${got.people[id].name}`);
+    check(who.includes('p2:Ben Okafor') && who.includes('u2:Someone Else'), 'Flowcharts: people in a file are matched to Team by name, others stay', who.join());
+
+    // Found by name, deleted with a warning, back with Ctrl+Z.
+    await page.click('[aria-label="All flowcharts"]');
+    await page.waitForSelector('.fs-cards');
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/sundial-list.png` });
+    await page.keyboard.press('Control+k');
+    await page.keyboard.type('From Flow');
+    check(await page.locator('[cmdk-item]:has-text("From Flow Studio")').count() === 1, 'Flowcharts: Sundial search finds one by name');
+    await page.keyboard.press('Escape');
+    await page.click('[aria-label="More for From Flow Studio"]');
+    await page.click('.fs-item:has-text("Delete")');
+    await page.click('[role="alertdialog"] button:has-text("Delete"), [role="dialog"] button:has-text("Delete")');
+    await page.waitForTimeout(400);
+    check((await rows(page, 'flows')).length === 2, 'Flowcharts: delete, after a warning');
+    await undo(page);
+    check((await rows(page, 'flows')).length === 3, 'Flowcharts: Ctrl+Z brings a deleted one back');
+    await page.waitForTimeout(3500);
+    const latest = await page.evaluate(() => JSON.parse(localStorage.getItem('orbit:backup:latest') ?? '{}'));
+    check(latest.flows?.length === 3 && latest.schemaVersion === 5, 'Flowcharts: they are in the backup', `${latest.flows?.length}`);
+    await finish(page, 'Flowcharts');
+
+    // The Mac and Windows apps save every export through the app itself, under stricter page rules.
+    const app = await open({ desktop: true });
+    await go(app, 'flowcharts');
+    await app.click('.fs-starters button:has-text("Pricing and reserving")');
+    for (const [item, ext, begins] of [['Picture (PNG)', 'png', 'iVBOR'], ['Drawing (SVG)', 'svg', '<'], ['Mermaid', 'mmd', 'flowchart'], ['Excel', 'xlsx', 'UEsD']]) {
+      await app.click('.fs-top button:has-text("Export")');
+      await app.click(`.fs-item:has-text("${item}")`);
+      const ok = await app.waitForFunction(([ext, begins]) => window.asked.some((a) => a.cmd === 'save_download' && a.args.filename.endsWith(`.${ext}`) && a.args.content.trimStart().startsWith(begins)), [ext, begins]).then(() => true, () => false);
+      check(ok, `Flowcharts in the desktop app: ${ext} is saved`);
+    }
+    await finish(app, 'Flowcharts in the desktop app');
+
+    const phone = await open({ width: 390, height: 844 });
+    await go(phone, 'flowcharts');
+    check(await sideways(phone) <= 0, 'Flowcharts on a phone: the list fits');
+    await phone.click('.fs-starters button:has-text("Task and approval")');
+    await phone.waitForTimeout(400);
+    check(await sideways(phone) <= 0, 'Flowcharts on a phone: the editor fits');
+    if (process.env.SHOTS) await phone.screenshot({ path: `${process.env.SHOTS}/sundial-phone.png` });
+    await finish(phone, 'Flowcharts on a phone');
+  },
+
   /** ⌘ / Ctrl shows the shortcuts on the buttons, and the keys shown work. */
   async hints() {
     const data = { goals: [goal('Learn')], projects: [project('Site')], tasks: [task('Draft')], notes: [note('Plan', { content: 'Some text' })] };

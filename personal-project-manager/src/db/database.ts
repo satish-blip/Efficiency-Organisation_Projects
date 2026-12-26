@@ -11,11 +11,12 @@ import type { Goal, Note, Project, SavedView, StoredBlob, Task, TimeEntry } from
 import type { Feedback, Meeting, Person, ReportingLine, TeamUnit } from '@/types/team';
 import type { Activity, Meal, MyFood } from '@/types/wellness';
 import type { ExternalCalendar, ExternalEvent } from '@/types/external';
+import type { StoredFlow } from '@/types/flows';
 
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
-/** Tables added after version 1 (Team mode, Wellness, imported calendars). Backups carry them when present. */
-export const EXTRA_TABLES = ['people', 'teamUnits', 'reportingLines', 'feedback', 'meetings', 'meals', 'activities', 'foods', 'externalCalendars', 'externalEvents'] as const;
+/** Tables added after version 1 (Team mode, Wellness, imported calendars, flowcharts). Backups carry them when present. */
+export const EXTRA_TABLES = ['people', 'teamUnits', 'reportingLines', 'feedback', 'meetings', 'meals', 'activities', 'foods', 'externalCalendars', 'externalEvents', 'flows'] as const;
 export type ExtraTable = (typeof EXTRA_TABLES)[number];
 
 export class OrbitDB extends Dexie {
@@ -37,6 +38,7 @@ export class OrbitDB extends Dexie {
   blobs!: Table<StoredBlob, string>;
   externalCalendars!: Table<ExternalCalendar, string>;
   externalEvents!: Table<ExternalEvent, string>;
+  flows!: Table<StoredFlow, string>;
 
   constructor(options?: ConstructorParameters<typeof Dexie>[1]) {
     super('orbit', options);
@@ -69,6 +71,10 @@ export class OrbitDB extends Dexie {
     this.version(4).stores({
       externalCalendars: 'id, name',
       externalEvents: 'id, calendarId',
+    });
+    // Version 5 adds flowcharts; existing tables and records are untouched.
+    this.version(5).stores({
+      flows: 'id, name, updatedAt',
     });
   }
 }

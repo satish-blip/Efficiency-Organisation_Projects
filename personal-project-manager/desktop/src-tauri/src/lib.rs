@@ -111,7 +111,7 @@ fn has_allowed_export_ext(name: &str) -> bool {
     if stem.is_empty() || stem.chars().all(|c| c == '.') {
         return false;
     }
-    matches!(ext.to_ascii_lowercase().as_str(), "json" | "csv" | "md" | "txt" | "ics" | "xlsx" | "docx" | "png")
+    matches!(ext.to_ascii_lowercase().as_str(), "json" | "csv" | "md" | "txt" | "ics" | "xlsx" | "docx" | "png" | "svg" | "mmd")
 }
 
 /// The bytes of an export. Excel, Word and picture files arrive as base64 and must start the way
@@ -917,6 +917,8 @@ mod tests {
         assert!(has_allowed_export_ext("tasks.CSV"));
         assert!(has_allowed_export_ext("report.md"));
         assert!(has_allowed_export_ext("notes.txt"));
+        assert!(has_allowed_export_ext("Claims process.svg"));
+        assert!(has_allowed_export_ext("Claims process.mmd"));
         assert!(has_allowed_export_ext("sundial-2026-12-23.ics"));
         assert!(has_allowed_export_ext("sundial-handover-website-2026-12-23.xlsx"));
         assert!(has_allowed_export_ext("prompt-designing-2026-12-24.docx"));

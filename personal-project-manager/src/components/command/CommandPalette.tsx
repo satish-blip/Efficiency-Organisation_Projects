@@ -17,7 +17,10 @@ import { CalendarPlus,
   Sparkles,
   Target,
   Upload,
+  Waypoints,
 } from 'lucide-react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '@/db/database';
 import { EXTRA_ITEMS, orderedNav, useNavItems } from '@/components/layout/nav';
 import { ProjectDot, TaskStatusBadge } from '@/components/common/badges';
 import { pickHandoverFile } from '@/components/forms/HandoverImportDialog';
@@ -41,6 +44,7 @@ export function CommandPalette() {
   const open = useUI((s) => s.paletteOpen);
   const NAV_ITEMS = orderedNav(useNavItems());
   const { projects, tasks, notes, goals, homeOf } = useWorkspace();
+  const flowcharts = useLiveQuery(() => db.flows.toArray(), []);
   const [query, setQuery] = useState('');
   const close = () => {
     uiStore.set({ paletteOpen: false });
@@ -54,14 +58,15 @@ export function CommandPalette() {
   const match = (s: string) => !q || s.toLowerCase().includes(q);
 
   const results = useMemo(() => {
-    if (!q) return { projects: projects.slice(0, 5), tasks: [], notes: [], goals: [] };
+    if (!q) return { projects: projects.slice(0, 5), tasks: [], notes: [], goals: [], flowcharts: [] };
     return {
       projects: projects.filter((p) => match(`${p.name} ${p.description} ${p.tags.join(' ')} ${p.category}`)).slice(0, 6),
       tasks: tasks.filter((t) => match(`${t.title} ${t.description} ${t.tags.join(' ')}`)).slice(0, 8),
       notes: notes.filter((n) => match(`${n.title} ${n.content}`)).slice(0, 5),
       goals: goals.filter((g) => match(`${g.title} ${g.description}`)).slice(0, 4),
+      flowcharts: (flowcharts ?? []).filter((f) => match(f.name)).slice(0, 4),
     };
-  }, [q, projects, tasks, notes, goals]);
+  }, [q, projects, tasks, notes, goals, flowcharts]);
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={(o) => (o ? uiStore.set({ paletteOpen: true }) : close())}>
@@ -108,6 +113,16 @@ export function CommandPalette() {
                     <Command.Item key={g.id} value={`goal-${g.id}`} onSelect={run(() => navigate('goals', g.id))} className={itemCls}>
                       <Target />
                       <span className="flex-1 truncate">{g.title}</span>
+                    </Command.Item>
+                  ))}
+                </Command.Group>
+              )}
+              {results.flowcharts.length > 0 && (
+                <Command.Group heading="Flowcharts" className={groupCls}>
+                  {results.flowcharts.map((f) => (
+                    <Command.Item key={f.id} value={`flowchart-${f.id}`} onSelect={run(() => navigate('flowcharts', f.id))} className={itemCls}>
+                      <Waypoints />
+                      <span className="flex-1 truncate">{f.name}</span>
                     </Command.Item>
                   ))}
                 </Command.Group>
