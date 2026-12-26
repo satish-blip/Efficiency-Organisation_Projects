@@ -416,6 +416,82 @@ await test('dark, design themes, Minimalistic Mode, deleting with Undo', async (
   await p.waitForSelector('.fs-cards article');
 });
 
+await test('find: words, options, next and back, folded groups, Present', async () => {
+  const p = await open();
+  await start(p, 'Pricing and reserving rater');
+  const count = () => p.textContent('.fs-find [role=status]');
+  await p.keyboard.press(`${mod}+f`);
+  await p.keyboard.type('trend');
+  assert.match(await count(), /^1 of \d+/);
+  await p.screenshot({ path: `${shots}/find.png` });
+  await p.keyboard.press('Enter');
+  assert.match(await count(), /^2 of/);
+  await p.keyboard.press('Shift+Enter');
+  assert.match(await count(), /^1 of/);
+  await p.click('.fs-find [aria-label^="Search options"], .fs-find button:has-text("Search options")');
+  await p.waitForTimeout(150);
+  await p.screenshot({ path: `${shots}/find-options.png` });
+  await p.keyboard.press('Escape');
+  await p.fill('.fs-find input', 'zzzz');
+  assert.equal(await count(), 'Nothing found');
+  await p.focus('.fs-find input');
+  await p.keyboard.press('Escape');
+  assert.equal(await p.locator('.fs-find').count(), 0);
+  await p.click('.fs-top button:has-text("Present")');
+  await p.keyboard.press(`${mod}+f`);
+  await p.keyboard.type('loss');
+  assert.match(await count(), /^1 of/);
+  await p.screenshot({ path: `${shots}/find-present.png` });
+});
+
+await test('How to use: from the list and over the editor, films, example, every width and look', async () => {
+  const p = await open();
+  await p.click('button:has-text("How to use")');
+  await p.waitForSelector('.fs-guide section');
+  assert.equal(await p.evaluate(() => location.hash), '#/guide');
+  const toc = p.locator('.fs-guide-body > nav button');
+  assert.equal(await toc.count(), await p.locator('.fs-guide section').count());
+  for (const t of ['Variables and formulas', 'Questions', 'Build one together']) {
+    await toc.filter({ hasText: t }).click();
+    await p.waitForTimeout(150);
+    assert.equal(await p.textContent('.fs-guide-body > nav [aria-current]'), t);
+  }
+  // It plays on its own while it is on the screen, and stops when a picture is chosen.
+  const film = p.locator('.fs-walk .fs-film');
+  await p.waitForFunction(() => document.querySelector('.fs-walk .fs-film figcaption > span').textContent.startsWith('2/'));
+  await film.locator('[aria-label="On one picture"]').click();
+  assert.match(await film.locator('figcaption > span').textContent(), /^3\//);
+  for (const b of await p.locator('.fs-walk > nav button').all()) {
+    await b.click();
+    assert.equal(await p.locator('.fs-walk [d*=NaN], .fs-walk [transform*=NaN]').count(), 0);
+  }
+  await p.click('.fs-walk button:has-text("Open the finished flowchart")');
+  await p.waitForSelector('.fs-canvas');
+  const f = await flow(p);
+  assert.equal(nodes(f).length, 8);
+  // Over the editor: the flowchart and its undo history stay.
+  await p.mouse.click(...(await at(p, 'node', byTitle(f, 'Quote screen').id)));
+  await p.keyboard.press('Delete');
+  await p.click('[aria-label="How to use"]');
+  await p.waitForSelector('.fs-over section');
+  await p.keyboard.press('Delete');
+  await p.keyboard.press('Escape');
+  assert.equal(await p.locator('.fs-guide').count(), 0);
+  await p.locator('.fs-canvas').focus();
+  await p.keyboard.press(`${mod}+z`);
+  assert.equal(nodes(await flow(p)).length, 8);
+
+  const phone = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2, reducedMotion: 'reduce', colorScheme: 'dark' });
+  await phone.goto(`${page0}#/guide`);
+  await phone.waitForSelector('.fs-guide section');
+  assert.ok(await phone.evaluate(() => [document.documentElement, document.querySelector('.fs-guide-text')].every((e) => e.scrollWidth <= e.clientWidth)), 'nothing sticks out sideways');
+  assert.equal(await phone.locator('.fs-film [aria-label="Pause"]').count(), 0, 'nothing plays by itself with reduced motion');
+  await phone.screenshot({ path: `${shots}/guide-phone.png` });
+  await phone.locator('.fs-guide-body > nav button', { hasText: 'Build one' }).click();
+  await phone.waitForTimeout(200);
+  await phone.screenshot({ path: `${shots}/guide-phone-walk.png` });
+});
+
 await test('phone: add, pinch, edit', async () => {
   const p = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
   await start(p, 'Task and approval');

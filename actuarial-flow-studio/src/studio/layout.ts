@@ -26,6 +26,8 @@ interface Link {
   to: string;
   id: ID;
   gap: number;
+  /** A reference: only a link to look at, so it does not say what comes first. */
+  aside: boolean;
 }
 interface Placed {
   /** Top-left along and across the flow. */
@@ -50,10 +52,10 @@ const ALONG = 84;
 
 function openLoops(ids: string[], links: Link[]): Link[] {
   const out = new Map<string, Link[]>();
-  for (const l of links) (out.get(l.from) ?? out.set(l.from, []).get(l.from)!).push(l);
+  for (const l of [...links].sort((a, b) => +a.aside - +b.aside)) (out.get(l.from) ?? out.set(l.from, []).get(l.from)!).push(l);
   const state = new Map<string, 1 | 2>();
   const flipped = new Set<Link>();
-  const entered = new Set(links.map((l) => l.to));
+  const entered = new Set(links.filter((l) => !l.aside).map((l) => l.to));
   // Start where nothing comes in, so the loop is opened at the arrow going back.
   for (const root of [...ids.filter((i) => !entered.has(i)), ...ids]) {
     if (state.has(root)) continue;
@@ -319,7 +321,7 @@ export function autoLayout(flow: Flow, kind: LayoutKind): Flow {
   const waysIn = new Map<ID, Pt[][]>();
   const back = new Set<ID>();
   const place = new Map<string, Pt>();
-  const links = values(f.edges).map((e) => ({ e, gap: Math.max(ALONG, (down ? 0 : textWidth(e.label, { size: 11 })) + 56) }));
+  const links = values(f.edges).map((e) => ({ e, gap: Math.max(ALONG, (down ? 0 : textWidth(e.label, { size: 11 })) + 56), aside: e.category === 'reference' }));
   /** Whoever stands for a step at a given level: itself, or the group around it there. */
   const standIn = (nodeId: ID, level: ID | null): string | null => {
     const n = f.nodes[nodeId];
@@ -328,9 +330,9 @@ export function autoLayout(flow: Flow, kind: LayoutKind): Flow {
     return null;
   };
   const lift = (level: ID | null): Link[] =>
-    links.flatMap(({ e, gap }) => {
+    links.flatMap(({ e, gap, aside }) => {
       const [a, b] = [standIn(e.from, level), standIn(e.to, level)];
-      return a && b && a !== b ? [{ from: a, to: b, id: e.id, gap }] : [];
+      return a && b && a !== b ? [{ from: a, to: b, id: e.id, gap, aside }] : [];
     });
   const inOrder = <T extends { x: number; y: number }>(l: T[]) => l.sort((a, b) => (down ? a.x - b.x || a.y - b.y : a.y - b.y || a.x - b.x));
   const dims = (id: string) => {
@@ -390,13 +392,20 @@ export function autoLayout(flow: Flow, kind: LayoutKind): Flow {
       }
       return null;
     };
-    const across = links.flatMap(({ e, gap }) => {
+    const across = links.flatMap(({ e, gap, aside }) => {
       const [a, b] = [unit(e.from), unit(e.to)];
-      return a && b && a !== b ? [{ from: a, to: b, id: e.id, gap }] : [];
+      return a && b && a !== b ? [{ from: a, to: b, id: e.id, gap, aside }] : [];
     });
     const all = lanes.flatMap((l) => l.items);
     const ids = all.map((i) => i.id);
     const col = layers(ids, openLoops(ids, across));
+    // Groups that are not above each other yet become lanes in the order in which they come into the flow.
+    const spans = inOrder(roots.map((g) => ({ ...g })));
+    if (spans.some((g, i) => i && g.y < spans[i - 1].y + spans[i - 1].h)) {
+      const first = (l: (typeof lanes)[number]) => (l.id ? Math.min(...l.items.map((i) => col.get(i.id)!)) : -Infinity);
+      const starts = new Map(lanes.map((l) => [l, first(l)]));
+      lanes.sort((a, b) => (starts.get(a) === starts.get(b) ? 0 : starts.get(a)! < starts.get(b)! ? -1 : 1));
+    }
     const min = Math.min(0, ...col.values());
     const width: number[] = [];
     for (const i of all) width[col.get(i.id)! - min] = Math.max(width[col.get(i.id)! - min] ?? 0, i.len);
@@ -406,6 +415,9 @@ export function autoLayout(flow: Flow, kind: LayoutKind): Flow {
       xs[i] = x;
       x += (width[i] ?? 0) + (width[i] ? gap : 0);
     }
+    const column = (id: string) => col.get(id)! - min;
+    /** Arrows that would run behind a step of their own lane go underneath it instead. */
+    const under = across.filter((l) => laneOf.get(l.from) === laneOf.get(l.to) && all.some((i) => laneOf.get(i.id) === laneOf.get(l.from) && column(i.id) > column(l.from) && column(i.id) < column(l.to)));
     const total = all.length ? Math.max(...all.map((i) => xs[col.get(i.id)! - min] + i.len)) : 180;
     let y = origin.y;
     for (const lane of lanes) {
@@ -426,11 +438,23 @@ export function autoLayout(flow: Flow, kind: LayoutKind): Flow {
         const free = tall - (stacks.get(c)! - ACROSS);
         if (free > 1) shift(i.id, Math.round(free / 2));
       }
+      for (const l of under.filter((u) => laneOf.get(u.from) === lane.id)) {
+        tall += 26;
+        const [c0, c1] = [column(l.from) + 1, column(l.to) - 1];
+        viaOf.set(l.id, [{ x: origin.x + PAD + xs[c0], y: top + tall }, { x: origin.x + PAD + xs[c1] + (width[c1] ?? 0), y: top + tall }]);
+      }
       if (lane.id) {
         place.set(lane.id, { x: origin.x, y });
         size.set(lane.id, { w: total + PAD * 2, h: tall + PAD * 2 + GROUP_HEAD });
         y += tall + PAD * 2 + GROUP_HEAD + 12;
       } else y += tall + ACROSS;
+    }
+    // An arrow back to another lane runs between the lanes.
+    for (const l of across) {
+      const [a, b] = [laneOf.get(l.from), laneOf.get(l.to)];
+      if (!a || !b || a === b || column(l.from) <= column(l.to)) continue;
+      const above = place.get(b)!.y < place.get(a)!.y;
+      viaOf.set(l.id, [{ x: origin.x, y: place.get(a)!.y + (above ? -6 : size.get(a)!.h + 6) }]);
     }
   } else {
     for (const g of roots) doGroup(g.id);

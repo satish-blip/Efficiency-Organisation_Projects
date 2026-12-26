@@ -3,8 +3,10 @@
  * it says where flowcharts are kept (`repo`) and who the people are (`host`).
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Copy, FileUp, MoreHorizontal, Plus, Trash2, Workflow } from 'lucide-react';
+import { BookOpen, Copy, FileUp, MoreHorizontal, Plus, Trash2, Workflow } from 'lucide-react';
 import { fileName, fileText, parseFlow } from './file';
+import { exampleFlow } from './guide/example';
+import { Guide } from './guide/Guide';
 import { NODE_META, PALETTES } from './looks';
 import { duplicateFlow, matchPeople } from './ops';
 import { groupBox, nodeBox } from './measure';
@@ -27,27 +29,52 @@ export interface FlowAppProps {
   flows: Flow[] | null;
   repo: FlowRepo;
   host: Host;
-  /** The open flowchart. The app keeps it, so it can be part of the address. */
+  /** The open flowchart, or GUIDE. The app keeps it, so it can be part of the address. */
   openId: ID | null;
   onOpen: (id: ID | null) => void;
   /** Shown beside the title of the list, and in the editor's bar. */
   extra?: ReactNode;
 }
 
+/** In place of a flowchart's id, this opens the How to use page. */
+export const GUIDE = 'guide';
+
 export function FlowApp({ flows, repo, host, openId, onOpen, extra }: FlowAppProps) {
   const open = openId ? flows?.find((f) => f.meta.id === openId) : null;
   // The address names a flowchart that is not here (deleted, or from another computer).
   useEffect(() => {
-    if (openId && flows && !open) onOpen(null);
+    if (openId && openId !== GUIDE && flows && !open) onOpen(null);
   }, [openId, flows, open, onOpen]);
   if (!flows) return <div className="fs fs-home" aria-busy="true" />;
-  if (open) return <Editor key={open.meta.id} stored={open} repo={repo} host={host} onBack={() => onOpen(null)} extra={extra} />;
+  const example = async () => {
+    const f = exampleFlow();
+    f.meta.author = host.me;
+    f.meta.name = freeName(flows, f.meta.name);
+    try {
+      await repo.save(f);
+      onOpen(f.meta.id);
+    } catch (e) {
+      host.notify((e as Error).message || 'Could not save the flowchart', 'error');
+    }
+  };
+  const guide = (onClose: () => void) => <Guide sundial={!!host.teamLabel} onClose={onClose} onOpenExample={() => void example()} />;
+  if (openId === GUIDE) return guide(() => onOpen(null));
+  if (open) return <Editor key={open.meta.id} stored={open} repo={repo} host={host} onBack={() => onOpen(null)} extra={extra} guide={guide} />;
   return <Home flows={flows} repo={repo} host={host} onOpen={onOpen} extra={extra} />;
+}
+
+function freeName(flows: Flow[], name: string): string {
+  const names = new Set(flows.map((f) => f.meta.name));
+  if (!names.has(name)) return name;
+  let i = 2;
+  while (names.has(`${name} ${i}`)) i++;
+  return `${name} ${i}`;
 }
 
 type Saved = 'saved' | 'saving' | 'failed';
 
-function Editor({ stored, repo, host, onBack, extra }: { stored: Flow; repo: FlowRepo; host: Host; onBack: () => void; extra?: ReactNode }) {
+function Editor({ stored, repo, host, onBack, extra, guide }: { stored: Flow; repo: FlowRepo; host: Host; onBack: () => void; extra?: ReactNode; guide: (onClose: () => void) => ReactNode }) {
+  const [reading, setReading] = useState(false);
   const [state, setState] = useState<Saved>('saved');
   const [studio, setStudio] = useState(() => new Studio(stored, host));
   const pending = useRef<Flow | null>(null);
@@ -100,7 +127,13 @@ function Editor({ stored, repo, host, onBack, extra }: { stored: Flow; repo: Flo
   }, [stored, host]);
 
   const text = state === 'saved' ? 'Saved' : state === 'saving' ? 'Saving…' : <button type="button" className="fs-link fs-error" onClick={() => void flush()}>Not saved. Try again</button>;
-  return <StudioView key={studioKey(studio)} studio={studio} onBack={() => void flush().then(onBack)} saved={<span role="status">{text}</span>} extra={extra} />;
+  // The guide lies over the editor, so the flowchart, its undo history and the view are as they were.
+  return (
+    <div className="fs-host">
+      <StudioView key={studioKey(studio)} studio={studio} onBack={() => void flush().then(onBack)} onGuide={() => setReading(true)} saved={<span role="status">{text}</span>} extra={extra} />
+      {reading && <div className="fs-over">{guide(() => setReading(false))}</div>}
+    </div>
+  );
 }
 
 const studioKeys = new WeakMap<Studio, number>();
@@ -121,13 +154,7 @@ function Home({ flows, repo, host, onOpen, extra }: { flows: Flow[]; repo: FlowR
     await repo.save(f);
     if (open) onOpen(f.meta.id);
   };
-  const names = new Set(flows.map((f) => f.meta.name));
-  const free = (name: string) => {
-    if (!names.has(name)) return name;
-    let i = 2;
-    while (names.has(`${name} ${i}`)) i++;
-    return `${name} ${i}`;
-  };
+  const free = (name: string) => freeName(flows, name);
   const start = (id: string) => {
     const f = TEMPLATES.find((t) => t.id === id)!.make();
     f.meta.author = host.me;
@@ -167,6 +194,7 @@ function Home({ flows, repo, host, onOpen, extra }: { flows: Flow[]; repo: FlowR
         <span className="fs-gap" />
         {flows.length > 6 && <input className="fs-input fs-search" type="search" aria-label="Find a flowchart" placeholder="Find" value={q} onChange={(e) => setQ(e.target.value)} />}
         <input ref={file} type="file" accept=".json,application/json" multiple hidden onChange={(e) => { const l = [...(e.target.files ?? [])]; e.target.value = ''; void take(l); }} />
+        <Btn kind="line" icon={BookOpen} text="How to use" onClick={() => onOpen(GUIDE)} />
         <Btn kind="line" icon={FileUp} text="Import" hint="Open a flowchart file made here, in Flow Studio, in Sundial or in Actuarial Flow Studio" onClick={() => file.current?.click()} />
         <Btn kind="fill" icon={Plus} text="New" onClick={() => start('blank')} />
         {extra}

@@ -21,6 +21,7 @@
   --fs-down: #2dd4bf;
   --fs-changed: #f59e0b;
 }
+.fs-host { position: relative; height: 100%; min-height: 0; }
 .fs *,
 .fs *::before {
   box-sizing: border-box;
@@ -149,7 +150,7 @@ textarea.fs-input { height: auto; min-height: 30px; resize: vertical; display: b
 .fs-ghost { opacity: 0.5; pointer-events: none; }
 .fs-port { fill: transparent; stroke: transparent; stroke-width: 2; cursor: crosshair; }
 .fs-port:hover { fill: color-mix(in srgb, var(--primary) 25%, transparent); stroke: var(--primary); }
-.fs-guide { stroke: #ec4899; }
+.fs-align { stroke: #ec4899; }
 .fs-marquee { fill: color-mix(in srgb, var(--primary) 9%, transparent); stroke: var(--primary); }
 .fs-pulse { stroke-dasharray: 3 21; opacity: 0.75; animation: fs-pulse 0.9s linear infinite; }
 @keyframes fs-pulse { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
@@ -177,6 +178,15 @@ textarea.fs-input { height: auto; min-height: 30px; resize: vertical; display: b
 .fs-card h3 { font-size: 13px; font-weight: 600; margin-top: 6px !important; }
 .fs-card pre { padding: 8px !important; border-radius: 6px; background: var(--muted); white-space: pre-wrap; font-family: var(--app-font-mono, ui-monospace, monospace); font-size: 12px; }
 .fs-card ul { padding-left: 16px !important; list-style: disc; }
+
+/* ---- find ---- */
+.fs-find { position: absolute; top: 10px; left: 50%; translate: -50% 0; z-index: 9; width: min(440px, calc(100% - 20px)); padding: 4px; border: 1px solid var(--border); border-radius: 10px; background: var(--popover); box-shadow: 0 6px 22px rgb(0 0 0 / 0.14); }
+.fs-find > div { display: flex; align-items: center; gap: 1px; }
+.fs-find > div > .fs-input { flex: 1; }
+.fs-find-count { padding: 0 6px; white-space: nowrap; font-size: 12px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.fs-find > p { padding: 5px 8px 3px !important; overflow-wrap: anywhere; }
+.fs-find > p small { margin-left: 8px; }
+.fs-find-options { display: grid; gap: 10px; padding: 7px; }
 
 /* ---- details: colours, people, lists ---- */
 .fs-swatches { display: flex; gap: 6px; flex-wrap: wrap; }

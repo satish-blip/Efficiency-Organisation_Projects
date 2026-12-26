@@ -119,20 +119,20 @@ export function route(a: RouteEnd, b: RouteEnd, routing: FlowEdge['routing'], la
   }
   if (routing === 'straight') return poly([start, ...via, end], 0);
   if (routing === 'orthogonal') return poly(elbow(start, oa, end, ob, lane, via, a.box, b.box), 8);
-  if (!via.length) {
-    const around = loop(start, oa, end, ob, lane, a.box, b.box);
+  if (via.length < 2) {
+    const around = loop(start, oa, end, ob, lane, a.box, b.box, via[0]);
     if (around) return around;
   }
   return curve(start, oa, end, ob, lane, via);
 }
 
-/** An arrow going back goes round the steps at its ends instead of behind them. */
-function loop(start: Pt, oa: Pt, end: Pt, ob: Pt, lane: number, abox: Box, bbox: Box): Shape | null {
+/** An arrow going back goes round the steps at its ends instead of behind them, level with `through` if it has one. */
+function loop(start: Pt, oa: Pt, end: Pt, ob: Pt, lane: number, abox: Box, bbox: Box, through?: Pt): Shape | null {
   const across = oa.x !== 0;
   if (oa.x !== -ob.x || oa.y !== -ob.y) return null;
   const dir = across ? oa.x : oa.y;
   if ((across ? end.x - start.x : end.y - start.y) * dir > -40) return null;
-  const m = (across ? between(abox.y, abox.h, bbox.y, bbox.h) : between(abox.x, abox.w, bbox.x, bbox.w)) + lane * 16;
+  const m = (through ? (across ? through.y : through.x) : across ? between(abox.y, abox.h, bbox.y, bbox.h) : between(abox.x, abox.w, bbox.x, bbox.w)) + lane * 16;
   const at = (along: number, over: number): Pt => (across ? { x: along, y: over } : { x: over, y: along });
   const [s, e] = across ? [start.x, end.x] : [start.y, end.y];
   const reach = (from: number) => dir * Math.max(26, Math.min(60, Math.abs(m - from) * 0.75));
@@ -177,7 +177,7 @@ function elbow(start: Pt, oa: Pt, end: Pt, ob: Pt, lane: number, via: Pt[], abox
   const e = { x: end.x + ob.x * STUB, y: end.y + ob.y * STUB };
   const shift = lane * 14;
   const out: Pt[] = [start];
-  if (via.length) {
+  if (via.length > 1) {
     // Keep to the tidy-up's own lines: along the flow, across it, and along again.
     let at = start;
     for (const v of [...via, end]) {
@@ -201,7 +201,7 @@ function elbow(start: Pt, oa: Pt, end: Pt, ob: Pt, lane: number, via: Pt[], abox
       const m = (oa.x > 0 ? Math.max(s.x, e.x) : Math.min(s.x, e.x)) + Math.abs(shift) * oa.x;
       out.push({ x: m, y: start.y }, { x: m, y: end.y });
     } else {
-      const m = between(abox.y, abox.h, bbox.y, bbox.h) + shift;
+      const m = (via[0]?.y ?? between(abox.y, abox.h, bbox.y, bbox.h)) + shift;
       out.push({ x: s.x, y: start.y }, { x: s.x, y: m }, { x: e.x, y: m }, { x: e.x, y: end.y });
     }
   } else if (oa.y && ob.y) {
@@ -213,7 +213,7 @@ function elbow(start: Pt, oa: Pt, end: Pt, ob: Pt, lane: number, via: Pt[], abox
       const m = (oa.y > 0 ? Math.max(s.y, e.y) : Math.min(s.y, e.y)) + Math.abs(shift) * oa.y;
       out.push({ x: start.x, y: m }, { x: end.x, y: m });
     } else {
-      const m = between(abox.x, abox.w, bbox.x, bbox.w) + shift;
+      const m = (via[0]?.x ?? between(abox.x, abox.w, bbox.x, bbox.w)) + shift;
       out.push({ x: start.x, y: s.y }, { x: m, y: s.y }, { x: m, y: e.y }, { x: end.x, y: e.y });
     }
   } else if (oa.x) {

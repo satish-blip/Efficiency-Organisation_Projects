@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
-import { ArrowDown, ArrowRight, Calendar, Check, CheckSquare, ChevronDown, Copy, Crosshair, FileText, FolderKanban, GanttChartSquare, GripVertical, Home, Keyboard, LifeBuoy, LineChart, MessageSquare, MousePointerClick, Newspaper, NotebookPen, PartyPopper, Settings, Sun, Target, Waypoints, Workflow, MoonStar, Repeat } from 'lucide-react';
+import { ArrowDown, ArrowRight, BookOpen, Calendar, Check, CheckSquare, ChevronDown, Copy, Crosshair, FileText, FolderKanban, GanttChartSquare, GripVertical, Home, Keyboard, LifeBuoy, LineChart, MessageSquare, MousePointerClick, Newspaper, NotebookPen, PartyPopper, Settings, Sun, Target, Waypoints, Workflow, MoonStar, Repeat } from 'lucide-react';
 import { navigate, type RouteName } from '@/hooks/useRoute';
 import { openGoal, openProject, openQuickAdd } from '@/store/ui';
 import { cn } from '@/lib/utils';
@@ -1222,11 +1222,16 @@ function FlowchartsGuide() {
         ))}
       </ol>
       <p className="mt-3 text-[0.8rem] text-muted-foreground">
-        Variables holds the numbers your steps share, and What if shows what moves when one changes. Versions keeps a copy to compare with or go back to. Export gives a file that opens in Flow Studio too, or a picture, Excel, Mermaid or notes for an AI coding agent.
+        Variables holds the numbers your steps share, and What if shows what moves when one changes. Versions keeps a copy to compare with or go back to. Export gives a file that opens in Flow Studio too, or a picture, Excel, Mermaid or notes for an AI coding agent. Ctrl/⌘ F finds anything in a long flowchart.
       </p>
-      <Button className="mt-3" variant="outline" onClick={() => navigate('flowcharts')}>
-        <Waypoints /> Open Flowcharts
-      </Button>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button variant="outline" onClick={() => navigate('flowcharts')}>
+          <Waypoints /> Open Flowcharts
+        </Button>
+        <Button variant="outline" onClick={() => navigate('flowcharts', 'guide')}>
+          <BookOpen /> How to use, with an example
+        </Button>
+      </div>
     </Section>
   );
 }

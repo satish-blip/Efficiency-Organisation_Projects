@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { load } from './load.mjs';
 
-const [ops, scn, measure, layout, vars, formula, lintM, diffM, file, text, xl, tpl, graph] = await load(
-  'ops.ts', 'scene.ts', 'measure.ts', 'layout.ts', 'variables.ts', 'formula.ts', 'lint.ts', 'diff.ts', 'file.ts', 'export/text.ts', 'export/excel.ts', 'templates.ts', 'graph.ts',
+const [ops, scn, measure, layout, vars, formula, lintM, diffM, file, text, xl, tpl, graph, finder, guide, example] = await load(
+  'ops.ts', 'scene.ts', 'measure.ts', 'layout.ts', 'variables.ts', 'formula.ts', 'lint.ts', 'diff.ts', 'file.ts', 'export/text.ts', 'export/excel.ts', 'templates.ts', 'graph.ts', 'find.ts', 'guide/content.ts', 'guide/example.ts',
 );
 const V = (o) => Object.values(o);
 const byTitle = (f, t) => V(f.nodes).find((n) => n.title === t);
@@ -300,4 +300,54 @@ test('Excel and Mermaid are well formed, whatever is typed', () => {
   assert.ok(m.startsWith('flowchart LR\n'));
   assert.ok(!m.includes('<b>'));
   assert.equal((m.match(/^ *subgraph /gm) ?? []).length, 3);
+});
+
+test('find: names, details, groups, arrows, options, and steps in a folded group', () => {
+  let { f, id } = row('Load claims', 'Résumé', 'Letter');
+  f = link(f, id['Load claims'], id.Letter, { label: 'Every Friday' });
+  f = ops.patchNodes(f, [id.Letter], { notes: 'Ask the broker', status: 'blocked' });
+  f = ops.assign(f, [id.Letter], { id: 'u1', name: 'Asha Rao', role: '' }, true);
+  const q = (o) => finder.findIn(f, { ...finder.NO_FIND, ...o });
+  assert.deepEqual(q({ text: 'CLAIMS' }).map((m) => m.id), [id['Load claims']]);
+  assert.deepEqual(q({ text: 'resume' }).map((m) => m.id), [id['Résumé']], 'accents do not matter');
+  assert.deepEqual(q({ text: 'broker' }).map((m) => m.id), [id.Letter]);
+  assert.equal(q({ text: 'broker', names: true }).length, 0);
+  assert.equal(q({ text: 'friday' })[0].id, V(f.edges)[0].id);
+  assert.deepEqual(q({ status: 'blocked' }).map((m) => m.id), [id.Letter], 'options work without words');
+  assert.deepEqual(q({ person: 'u1' }).map((m) => m.id), [id.Letter]);
+  assert.equal(q({}).length, 0);
+  const g = ops.group(f, [id.Letter, id['Résumé']]);
+  const box = g.flow.groups[g.id];
+  const folded = ops.patchGroup(g.flow, box.id, { collapsed: true });
+  assert.equal(finder.findIn(folded, { ...finder.NO_FIND, text: 'broker' })[0].within.id, box.id);
+});
+
+test('tidy up: a reference back to the start does not decide what comes first', () => {
+  let { f, id } = row('A', 'B', 'C');
+  f = link(f, id.A, id.B);
+  f = link(f, id.B, id.C);
+  f = link(f, id.C, id.A, { category: 'reference' });
+  // C is stored and drawn first.
+  f = { ...f, nodes: { [id.C]: { ...f.nodes[id.C], x: -500, y: -300 }, [id.B]: f.nodes[id.B], [id.A]: f.nodes[id.A] } };
+  for (const kind of ['right', 'lanes']) {
+    const t = layout.autoLayout(f, kind).nodes;
+    assert.ok(t[id.A].x < t[id.B].x && t[id.B].x < t[id.C].x, kind);
+  }
+});
+
+test('the guide: the example uses every kind of step, arrow and group, and has nothing to check', () => {
+  const { done, chapters } = example.lesson();
+  assert.equal(new Set(V(done.nodes).map((n) => n.type)).size, 8);
+  assert.equal(new Set(V(done.edges).map((e) => e.category)).size, 6);
+  assert.equal(new Set(V(done.groups).map((g) => g.kind)).size, 3);
+  assert.deepEqual(lintM.lint(done), []);
+  assert.deepEqual(overlapping(done), []);
+  assert.notEqual(example.exampleFlow().meta.id, example.exampleFlow().meta.id);
+  for (const c of chapters) assert.ok(c.film.frames.length && c.steps.length, c.title);
+  for (const sundial of [true, false]) {
+    const s = guide.guide({ sundial });
+    assert.equal(new Set(s.map((x) => x.id)).size, s.length);
+    const all = JSON.stringify(s.filter((x) => x.id !== 'together').map((x) => x.blocks.filter((b) => b.is !== 'film')));
+    for (const fn of ['abs', 'and', 'avg', 'exp', 'if', 'ln', 'log', 'max', 'min', 'not', 'or', 'pow', 'round', 'sqrt', 'sum']) assert.ok(all.includes(`\`${fn}`), fn);
+  }
 });

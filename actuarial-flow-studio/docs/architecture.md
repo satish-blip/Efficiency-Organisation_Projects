@@ -36,10 +36,13 @@ Records are kept by id. Positions are absolute, also inside groups. `variable.so
 | `formula.ts`, `variables.ts`, `lint.ts`, `diff.ts` | the formula reader (never `eval`), who uses what, checks, versions |
 | `Canvas.tsx`, `Art.tsx` | the canvas (plain SVG); `Art.tsx` also draws the exported pictures |
 | `Studio.tsx`, `Inspector.tsx`, `Drawer.tsx`, `FlowApp.tsx`, `ui.tsx` | bars, details, variables/checks/versions, the list |
+| `find.ts`, `FindBar.tsx` | finding words in a flowchart, with options |
+| `guide/` | How to use: `content.ts` (all its text), `example.ts` (the example, built with the editor's own operations, one picture per change), `Film.tsx` (plays them), `pictures.tsx`, `Guide.tsx` (the page) |
 | `export/` | Markdown, Mermaid, CSV, SVG, PNG, and Excel files written without a library |
 
 ## Rules
 
+- The guide's text is only in `guide/content.ts`. When a feature changes, change it there and run `npm run docs`, which writes the guides of both apps and their pictures. `openId` `GUIDE` opens the page.
 - Change a flow only through `studio.update` (or `hold`, `preview`, `drop` for a drag), so undo and saving work.
 - Raise `FLOW_VERSION` only for a change older files cannot be read with, and keep reading every older one.
 - An effect must not return what `scrollIntoView` answers: in newer browsers that is a promise, and React takes it for a clean-up function.
