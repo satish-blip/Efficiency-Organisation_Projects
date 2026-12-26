@@ -285,3 +285,11 @@ A full security, malware/supply-chain, data-leak, architecture, and scaling audi
 - **Built:** `KeyHints.tsx` draws each button's keys from `data-keys`. Holding or tapping `⌘` / `Ctrl` shows them; they stay 6 seconds after release, because page keys such as `G D` do not work with `⌘` held. `G` then waits as long as the letters are on screen.
 - **Setting:** `shortcutHints` (Settings → Appearance → Shortcuts on screen), on by default.
 - **Tests:** the `hints` part of `tests/e2e-interactivity.test.mjs`.
+
+## Next release: Share Feedback in Help!
+- **Ask:** people can share feedback from Help!, and it is logged on GitHub.
+- **Built:** the last section of Help! (`FeedbackForm.tsx`), also a button at the top of the page. It fills in GitHub's new issue page (`lib/feedback.ts`), titled "Sundial feedback: Idea|Problem|Comment: …"; the person presses Create there, signed in.
+- **Why not send it directly:** Sundial has no server, and a GitHub key inside a public app can be read by anyone. Sending without an account needs a small service that holds the key.
+- **Limits:** addresses stay within 2,000 characters (Windows opens no more than 2,083). A longer message is copied for the person to paste. No `labels` in the address: GitHub answers 404 to people who may not set them.
+- **Help! numbers** now come from `SECTIONS`, so the topic buttons and the headings agree.
+- **Tests:** the `feedback` part of `tests/e2e-interactivity.test.mjs`.
