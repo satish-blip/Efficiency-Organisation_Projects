@@ -303,7 +303,7 @@ A full security, malware/supply-chain, data-leak, architecture, and scaling audi
 - **Desktop apps:** `save_download` also takes `.svg` and `.mmd`.
 - **Tests:** the `flowcharts` part of `tests/e2e-interactivity.test.mjs`; the editor's own tests are in `actuarial-flow-studio/tests`.
 
-## 2026-12-26 — Next release: How to Use Flowcharts, and Find
+## 2026-12-26 — `Sundial-v2.12.0`: How to Use Flowcharts, and Find
 - **Ask:** full documentation for flowcharts in both apps; a How to use section inside the app with every kind of step, variables and capabilities, infographics, SVG animation and a small flowchart that uses them all; Ctrl+F with search options for long flowcharts.
 - **Built:** **How to use** on the Flowcharts page (`#/flowcharts/guide`), over an open flowchart (the book in its top bar) and from Help!. 13 short films build one example, which can be opened as a flowchart. Nothing plays by itself in Minimalistic Mode or with reduced motion.
 - **One text:** `actuarial-flow-studio/src/studio/guide/content.ts` is shown in both apps; `npm run docs` there writes `docs/flowcharts.md` here, and never edit that file by hand.
