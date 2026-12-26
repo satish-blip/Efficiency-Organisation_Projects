@@ -63,7 +63,7 @@ function focusOn(t: Task | undefined) {
 
 function UpNextList({ tasks, rowClass }: { tasks: Task[]; rowClass?: string }) {
   const { homeOf } = useWorkspace();
-  if (!tasks.length) return <p className="px-5 pb-5 text-sm text-muted-foreground">Nothing open. Add a task to get started.</p>;
+  if (!tasks.length) return <p className="px-4 pb-4 text-sm text-muted-foreground">Nothing open. Add a task to get started.</p>;
   return (
     <div className={cn('divide-y', rowClass)}>
       {tasks.map((t) => (
@@ -111,18 +111,19 @@ function GoalBars({ list }: { list: { goal: Goal; value: number }[] }) {
 
 function Tile({ children, className, label }: { children: ReactNode; className?: string; label?: string }) {
   return (
-    <section aria-label={label} className={cn('flex min-w-0 flex-col gap-3 rounded-3xl bg-card p-5 shadow-[var(--shadow-soft)] ring-1 ring-border/60', className)}>
+    <section aria-label={label} className={cn('flex min-w-0 flex-col gap-3 rounded-3xl bg-card p-4 shadow-[var(--shadow-soft)] ring-1 ring-border/60', className)}>
       {children}
     </section>
   );
 }
 
-function CountTile({ title, value, note, danger, onClick }: { title: string; value: number; note: string; danger?: boolean; onClick: () => void }) {
+function CountTile({ title, value, note, guide, danger, onClick }: { title: string; value: number; note?: string; guide?: string; danger?: boolean; onClick: () => void }) {
   return (
-    <button onClick={onClick} className="flex min-w-0 flex-col items-start gap-2 rounded-3xl bg-card p-5 text-left shadow-[var(--shadow-soft)] ring-1 ring-border/60 transition-colors hover:ring-primary/40 cursor-pointer">
+    <button onClick={onClick} className="flex min-w-0 flex-col items-start gap-2 rounded-3xl bg-card p-4 text-left shadow-[var(--shadow-soft)] ring-1 ring-border/60 transition-colors hover:ring-primary/40 cursor-pointer">
       <span className="text-sm font-semibold">{title}</span>
       <span className={cn('text-4xl sm:text-5xl font-bold leading-none tracking-tight tabular-nums', danger && value > 0 && 'text-destructive')}>{value}</span>
-      <span className="text-[0.78rem] text-muted-foreground">{note}</span>
+      {note && <span className="text-[0.78rem] text-muted-foreground">{note}</span>}
+      {guide && <span data-guide className="text-[0.78rem] text-muted-foreground">{guide}</span>}
     </button>
   );
 }
@@ -134,32 +135,32 @@ export function BentoHome() {
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   const today = new Date();
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <section aria-label="Today" className="col-span-2 flex min-h-[220px] flex-col gap-3 rounded-3xl bg-foreground p-6 text-background">
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <section aria-label="Today" className="col-span-2 flex min-h-[150px] flex-col gap-2 rounded-3xl bg-foreground p-4 text-background">
           <p className="text-xs opacity-70">{format(today, DATE_FMT)}</p>
-          <h1 className="text-3xl font-semibold leading-tight tracking-tight">
+          <h1 className="text-2xl font-semibold leading-tight tracking-tight">
             {greeting()}, {owner}.{next ? <> Start with {next.title.replace(/\.$/, '')}.</> : ' Nothing is waiting on you.'}
           </h1>
           <div className="mt-auto flex flex-wrap gap-2">
             {next && (
-              <button onClick={() => focusOn(next)} className="inline-flex h-10 items-center gap-2 rounded-full bg-background px-4 text-sm font-semibold text-foreground cursor-pointer">
+              <button onClick={() => focusOn(next)} className="inline-flex h-9 items-center gap-2 rounded-full bg-background px-4 text-sm font-semibold text-foreground cursor-pointer">
                 <Crosshair className="size-4" /> Start focus
               </button>
             )}
-            <button onClick={() => navigate('today')} className="inline-flex h-10 items-center gap-2 rounded-full border border-background/30 px-4 text-sm cursor-pointer">
+            <button onClick={() => navigate('today')} className="inline-flex h-9 items-center gap-2 rounded-full border border-background/30 px-4 text-sm cursor-pointer">
               <Sun className="size-4" /> Plan today
             </button>
-            <button onClick={() => navigate('briefing')} className="inline-flex h-10 items-center gap-2 rounded-full border border-background/30 px-4 text-sm cursor-pointer">
+            <button onClick={() => navigate('briefing')} className="inline-flex h-9 items-center gap-2 rounded-full border border-background/30 px-4 text-sm cursor-pointer">
               <Newspaper className="size-4" /> Briefing
             </button>
           </div>
         </section>
-        <CountTile title="Overdue" value={stats.overdue} danger note={stats.overdue ? 'Plan today moves them into your day.' : 'Nothing overdue.'} onClick={() => navigate('tasks', null, { view: 'smart:overdue' })} />
+        <CountTile title="Overdue" value={stats.overdue} danger guide={stats.overdue ? 'Plan today moves them into your day.' : undefined} note={stats.overdue ? undefined : 'Nothing overdue.'} onClick={() => navigate('tasks', null, { view: 'smart:overdue' })} />
         <CountTile title="Due this week" value={stats.tasksThisWeek} note={`${stats.completedThisWeek} done so far`} onClick={() => navigate('tasks', null, { view: 'smart:week' })} />
 
         <Tile label="Up next" className="col-span-2 px-0 pb-2 xl:row-span-2">
-          <div className="flex items-center justify-between px-5">
+          <div className="flex items-center justify-between px-4">
             <h2 className="text-sm font-semibold">Up next</h2>
             <Button variant="ghost" size="sm" onClick={() => navigate('tasks')}>
               All tasks
@@ -957,13 +958,12 @@ export function OrbitsHome() {
   const headline = close ? `${close} ${close === 1 ? 'thing is' : 'things are'} close to the sun, ${owner}.` : `Clear skies today, ${owner}.`;
   const goalRingSize = goalList.length <= 2 ? 48 : 38;
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-medium text-muted-foreground">{format(new Date(), DATE_FMT)}</p>
-          <h1 className="mt-1 text-3xl font-semibold tracking-tight">{headline}</h1>
-          <p className="mt-1 text-[0.82rem] text-muted-foreground">
-            {stats.overdue} overdue, {stats.tasksThisWeek} due this week, {stats.completedThisWeek} done so far
+          <h1 className="text-xl font-semibold tracking-tight">{headline}</h1>
+          <p className="text-[0.8rem] text-muted-foreground">
+            {format(new Date(), DATE_FMT)} · {stats.overdue} overdue, {stats.tasksThisWeek} due this week, {stats.completedThisWeek} done so far
           </p>
         </div>
         <div className="flex flex-wrap gap-2 no-print">
@@ -975,14 +975,14 @@ export function OrbitsHome() {
           </Button>
         </div>
       </div>
-      <div className="grid gap-5 xl:grid-cols-[1.45fr_1fr] xl:items-start">
+      <div className="grid gap-3 xl:grid-cols-[1.45fr_1fr] xl:items-start">
         <FullscreenWrap title="Your month in orbit" className="order-2 xl:order-none">
           {({ fullscreen, toggleButton }) => (
-            <section aria-label="Your month in orbit" className={cn('relative flex flex-col items-center gap-2 rounded-[1.75rem] bg-card p-5 shadow-[var(--shadow-soft)] ring-1 ring-border/60', fullscreen && 'flex-1 justify-center')}>
+            <section aria-label="Your month in orbit" className={cn('relative flex flex-col items-center gap-2 rounded-[1.75rem] bg-card p-4 shadow-[var(--shadow-soft)] ring-1 ring-border/60', fullscreen && 'flex-1 justify-center')}>
               <div className="flex w-full flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0 pr-2">
                   <h2 className="text-sm font-semibold">Your month in orbit</h2>
-                  <p className="text-[0.78rem] text-muted-foreground">Closer = due sooner · Bigger = time + criticality · Shape = priority.</p>
+                  <p data-guide className="text-[0.78rem] text-muted-foreground">Closer = due sooner · Bigger = time + criticality · Shape = priority.</p>
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center gap-1.5 no-print">
                   <Segmented
@@ -1011,13 +1011,13 @@ export function OrbitsHome() {
             </section>
           )}
         </FullscreenWrap>
-        <div className="order-1 min-w-0 space-y-4 xl:order-none">
+        <div className="order-1 min-w-0 space-y-3 xl:order-none">
           <QuickCaptureBar className="no-print rounded-full px-4 py-3" />
           <Card className="rounded-[1.25rem]">
             <CardHeader>
               <div>
                 <CardTitle>Up next</CardTitle>
-                <CardDescription>Overdue first, then by priority</CardDescription>
+                <CardDescription data-guide>Overdue first, then by priority</CardDescription>
               </div>
               <Button variant="ghost" size="sm" onClick={() => navigate('tasks')}>
                 All tasks
@@ -1060,16 +1060,15 @@ export function DockHome() {
   const { owner, upNext, goalList, stats, projects, progress } = useHome();
   const active = projects.filter(isActiveProject).slice(0, 8);
   return (
-    <div className="w-full space-y-5">
+    <div className="w-full space-y-3">
       <div className="text-center">
-        <p className="text-xs font-medium text-muted-foreground">{format(new Date(), DATE_FMT)}</p>
-        <h1 className="mt-1 text-4xl font-semibold tracking-tight">
+        <h1 className="text-2xl font-semibold tracking-tight">
           {greeting()}, {owner}
         </h1>
-        <p className="mt-1.5 text-[0.82rem] text-muted-foreground">
-          {stats.overdue} overdue, {stats.tasksThisWeek} due this week
+        <p className="text-[0.8rem] text-muted-foreground">
+          {format(new Date(), DATE_FMT)} · {stats.overdue} overdue, {stats.tasksThisWeek} due this week
         </p>
-        <div className="mt-3 inline-flex flex-wrap justify-center gap-2 no-print">
+        <div className="mt-2 inline-flex flex-wrap justify-center gap-2 no-print">
           <Button variant="outline" className="rounded-full" onClick={() => navigate('briefing')}>
             <Newspaper /> Briefing
           </Button>
@@ -1089,12 +1088,12 @@ export function DockHome() {
           ))}
         </div>
       )}
-      <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
+      <div className="grid gap-3 lg:grid-cols-2 lg:items-start">
         <Card className="rounded-[1.25rem]">
           <CardHeader>
             <div>
               <CardTitle>Up next</CardTitle>
-              <CardDescription>Overdue first, then by priority</CardDescription>
+              <CardDescription data-guide>Overdue first, then by priority</CardDescription>
             </div>
             <Button variant="ghost" size="sm" onClick={() => navigate('tasks')}>
               All tasks
@@ -1106,7 +1105,7 @@ export function DockHome() {
           <CardHeader>
             <div>
               <CardTitle>Goals</CardTitle>
-              <CardDescription>Long-term progress</CardDescription>
+              <CardDescription data-guide>Long-term progress</CardDescription>
             </div>
             <Button variant="ghost" size="sm" onClick={() => navigate('goals')}>
               View

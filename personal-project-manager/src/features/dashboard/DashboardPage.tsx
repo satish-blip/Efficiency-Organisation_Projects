@@ -56,15 +56,14 @@ function ClassicHome() {
     .slice(0, 6);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-medium text-muted-foreground">{format(new Date(), 'EEEE, d MMMM yyyy')}</p>
-          <h1 className="mt-0.5 text-2xl font-semibold tracking-tight">
+          <h1 className="text-xl font-semibold tracking-tight">
             {greeting()}, {owner}
           </h1>
-          <p className="mt-1 text-[0.82rem] text-muted-foreground">
-            {stats.overdue > 0 ? `${stats.overdue} overdue · ` : ''}
+          <p className="text-[0.8rem] text-muted-foreground">
+            {format(new Date(), 'EEEE, d MMMM')} · {stats.overdue > 0 ? `${stats.overdue} overdue · ` : ''}
             {stats.tasksThisWeek} due this week · {stats.completedThisWeek} done so far
           </p>
         </div>
@@ -97,25 +96,25 @@ function ClassicHome() {
         </div>
       )}
 
-      <div className={cn('grid gap-4', !minimal && 'xl:grid-cols-[1.4fr_1fr] xl:items-start')}>
+      <div className={cn('grid gap-3', !minimal && 'xl:grid-cols-[1.4fr_1fr] xl:items-start')}>
         <Card className="min-w-0">
           <CardHeader>
             <div>
               <CardTitle>{minimal ? 'Your next step' : 'Up next'}</CardTitle>
-              <CardDescription>{minimal ? 'The few things to do next.' : 'Overdue first, then by priority'}</CardDescription>
+              <CardDescription data-guide>{minimal ? 'The few things to do next.' : 'Overdue first, then by priority'}</CardDescription>
             </div>
             <Button variant="ghost" size="sm" onClick={() => navigate('tasks')}>
               All tasks
             </Button>
           </CardHeader>
-          {upNext.length === 0 && <p className="px-5 pb-5 text-sm text-muted-foreground">Nothing open. Add a task above to get started.</p>}
+          {upNext.length === 0 && <p className="px-4 pb-4 text-sm text-muted-foreground">Nothing open. Add a task above to get started.</p>}
           <div className="divide-y">
             {upNext.map((t) => (
               <UpNextRow key={t.id} task={t} projectName={homeOf(t)?.label} projectColor={homeOf(t)?.color} />
             ))}
           </div>
           {upNext[0] && (
-            <div className="border-t px-5 py-3">
+            <div className="border-t px-4 py-3">
               <Button
                 variant={minimal ? 'default' : 'outline'}
                 size="sm"
@@ -132,12 +131,12 @@ function ClassicHome() {
         </Card>
 
         {!minimal && (
-          <div className="min-w-0 space-y-4">
+          <div className="min-w-0 space-y-3">
             <Card>
               <CardHeader>
                 <div>
                   <CardTitle>Goals</CardTitle>
-                  <CardDescription>Long-term progress</CardDescription>
+                  <CardDescription data-guide>Long-term progress</CardDescription>
                 </div>
                 <Button variant="ghost" size="sm" onClick={() => navigate('goals')}>
                   View

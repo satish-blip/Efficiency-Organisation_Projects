@@ -33,6 +33,7 @@ import { occurrencesBetween } from '@/lib/externalCalendars';
 import { activeRoutineOf, updateSettings, useSettings } from '@/store/settings';
 import { getRoutineById, resolveRoutineDay, ROUTINE_CATEGORIES } from '@/lib/routines';
 import { PRIORITY_META, resolveTaskColor, TASK_STATUS_META } from '@/lib/constants';
+import { fillHeight, useFillHeight } from '@/lib/fillHeight';
 import { cn, parseDate, slotMinutes, toISODate } from '@/lib/utils';
 import { groupHistory } from '@/store/history';
 import { workScope } from '@/lib/filters';
@@ -55,6 +56,7 @@ export default function CalendarPage() {
   const [visibleRange, setVisibleRange] = useState<{ start: string; end: string; viewStart: string; viewEnd: string } | null>(null);
   const ref = useRef<FullCalendar>(null);
   const calWrapRef = useRef<HTMLDivElement>(null);
+  const fillCalendar = useFillHeight((el) => (calWrapRef.current = el));
   const trayRef = useRef<HTMLDivElement>(null);
   const [trayTab, setTrayTab] = usePersistentState<'none' | 'overdue'>('calendar-tray', 'none');
 
@@ -300,7 +302,7 @@ export default function CalendarPage() {
 
   return (
     <div {...fileDrop.props} className={cn('rounded-lg', fileDrop.over && 'ring-2 ring-primary/50 ring-offset-4 ring-offset-background')}>
-      <PageHeader icon={<CalendarIcon />} title="Calendar" description="Tasks, deadlines, milestones and Today's time slots · drag to move, drag an edge to change dates or length, click a day or time to add"
+      <PageHeader icon={<CalendarIcon />} title="Calendar" guide="Tasks, deadlines, milestones and Today's time slots · drag to move, drag an edge to change dates or length, click a day or time to add"
         actions={
           <Button variant="outline" size="sm" onClick={openCalendars} title="Import or export calendar files (.ics)">
             <CalendarPlus /> Import / export
@@ -367,7 +369,7 @@ export default function CalendarPage() {
       </div>
       <div className={cn('grid gap-3', showTray && !fullscreen && 'xl:grid-cols-[1fr_250px]')}>
       <Card className="min-w-0 p-3 sm:p-4">
-        <div ref={calWrapRef}>
+        <div ref={fillCalendar}>
         <FullCalendar
           ref={ref}
           plugins={[dayGridPlugin, timeGridPlugin, listPlugin, interactionPlugin]}
@@ -401,11 +403,11 @@ export default function CalendarPage() {
         </div>
       </Card>
       {showTray && !fullscreen && (
-      <Card className="flex flex-col p-3 xl:max-h-[calc(100vh-200px)]" data-calendar-tray>
+      <Card ref={fillHeight} className="flex flex-col p-3 xl:max-h-[max(420px,var(--fill))]" data-calendar-tray>
         <p className="mb-2 text-[0.8rem] font-semibold">To schedule</p>
         <Segmented size="sm" value={tab} onChange={setTrayTab} options={[{ value: 'none', label: `No date ${counts.none}` }, { value: 'overdue', label: `Overdue ${counts.overdue}` }]} />
-        <p className="my-2 text-[0.68rem] text-muted-foreground">Drag onto a day to set its due date, or onto a time (week and day views) to plan it then.</p>
-        <div ref={trayRef} className="flex-1 space-y-1.5 overflow-y-auto">
+        <p data-guide className="mt-2 text-[0.68rem] text-muted-foreground">Drag onto a day to set its due date, or onto a time (week and day views) to plan it then.</p>
+        <div ref={trayRef} className="mt-2 flex-1 space-y-1.5 overflow-y-auto">
           {tray.length === 0 && <p className="py-6 text-center text-xs text-muted-foreground">{tab === 'none' ? 'Every open task has a date.' : 'Nothing overdue.'}</p>}
           {tray.map((t) => {
             const home = homeOf(t);

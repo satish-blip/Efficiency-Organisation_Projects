@@ -43,7 +43,7 @@ function FeedbackEditor({ initial, team, onClose }: { initial: Feedback; team: T
       <DialogHeader>
         <DialogTitle>{isNew ? 'Add feedback' : 'Edit feedback'}</DialogTitle>
       </DialogHeader>
-      <div className="grid gap-3 px-5 pb-5 sm:grid-cols-2">
+      <div className="grid gap-3 px-4 pb-4 sm:grid-cols-2">
         <Field label="About">
           <NativeSelect autoFocus={!d.employee_id} value={d.employee_id} onChange={(v) => set({ employee_id: v })} placeholder="Pick a person" options={people} />
         </Field>

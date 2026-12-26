@@ -268,3 +268,12 @@ A full security, malware/supply-chain, data-leak, architecture, and scaling audi
 - **Copy handover as text** waited before using the clipboard, which WebKit refuses. It hands over the promise instead (`copyTextLater`).
 - **Goal quick edit** ran off the screen with several projects, hiding its last buttons. Every popover now fits the window and scrolls.
 - Tests: `links` part of `tests/e2e-interactivity.test.mjs`, two Rust tests.
+
+## 2026-12-26 — Unreleased: More Working Space, Guiding Text & Current Line
+- **Guiding text** (Settings, Appearance; off by default): explanations carry `data-guide` and `:root[data-no-guide]` hides them. `PageHeader` takes facts as `description` (always shown) and explanations as `guide`; `Field` takes `result` and `hint` the same way, and a setting `Row` takes `status` and `hint`. With it off, a setting's hint opens from a small "i". Warnings, errors and empty pages always keep their text.
+- **Panels reach the bottom of the window** by measuring (`lib/fillHeight.ts`: `ref={fillHeight}` with `h-[var(--fill)]`), not by `calc(100vh - …)`. Lines under a panel carry `data-below-fill`.
+- **Slim headings:** one row on every page, a 48px top bar, smaller page and card padding, Home greetings one size down. A note's title sits beside its buttons, with links, tags and dates in one line under it.
+- **Notes list** shows names only. Settings, Notes adds the date, first lines, project or goal, and checklist.
+- **Current line** (`CurrentLine.tsx`): a light band behind the line as shown, in five colours or off. Drawn beside the text, so never copied or saved.
+- **Minimalistic Mode:** less empty space above pages; 44px targets unchanged.
+- Tests: `space` part of `tests/e2e-interactivity.test.mjs`.

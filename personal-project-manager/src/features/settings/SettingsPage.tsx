@@ -1,7 +1,7 @@
 import { pomodoroLengthChanged } from '@/store/timer';
 import { useDropTarget } from '@/lib/drag';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Bell, Cloud, Database, FolderOpen, CalendarClock, HeartPulse, Network, RefreshCw, ShieldCheck, SlidersHorizontal, Download, HardDrive, History, Laptop, Monitor, Moon, Palette, RotateCcw, Settings, Smartphone, Sparkles, Sun, Timer, Trash2, Upload, User } from 'lucide-react';
+import { Bell, Check, Info, NotebookPen, Cloud, Database, FolderOpen, CalendarClock, HeartPulse, Network, RefreshCw, ShieldCheck, SlidersHorizontal, Download, HardDrive, History, Laptop, Monitor, Moon, Palette, RotateCcw, Settings, Smartphone, Sparkles, Sun, Timer, Trash2, Upload, User } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -10,7 +10,7 @@ import { DurationPicker } from '@/components/common/DurationPicker';
 import { Switch } from '@/components/ui/checkbox';
 import { Segmented } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { toggleFavorite, updateSettings, useSettings, type OrbitDialStyle, type OrbitLabelMode, type ThemePreference } from '@/store/settings';
+import { toggleFavorite, updateSettings, useSettings, type OrbitDialStyle, type LineHighlight, type NoteListDetail, type OrbitLabelMode, type ThemePreference } from '@/store/settings';
 import { OptionDropdown, Swatches } from '@/components/common/OptionDropdown';
 import { LAYOUTS, type LayoutId } from '@/lib/layouts';
 import { openStartFresh, openWelcomeQuote } from '@/store/ui';
@@ -51,14 +51,15 @@ declare const __APP_VERSION__: string;
 declare const __STANDALONE__: boolean;
 
 function Section({ icon, title, description, children }: { icon: ReactNode; title: string; description: string; children: ReactNode }) {
+  const guiding = useSettings((s) => s.guidingText);
   return (
-    <Card className="grid grid-cols-[minmax(0,1fr)] gap-4 p-5 md:grid-cols-[220px_minmax(0,1fr)] lg:grid-cols-[260px_minmax(0,1fr)]">
+    <Card className={cn('grid grid-cols-[minmax(0,1fr)] gap-3 p-4', guiding ? 'md:grid-cols-[220px_minmax(0,1fr)] lg:grid-cols-[260px_minmax(0,1fr)]' : 'md:grid-cols-[170px_minmax(0,1fr)]')}>
       <div className="min-w-0">
         <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:size-4 [&_svg]:text-primary">
           {icon}
           {title}
         </div>
-        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{description}</p>
+        <p data-guide className="mt-1 text-xs leading-relaxed text-muted-foreground">{description}</p>
       </div>
       <div className="min-w-0 space-y-3">{children}</div>
     </Card>
@@ -188,7 +189,7 @@ function MacBackupRow() {
   return (
     <Row
       label={`Backups on ${thisDevice}`}
-      hint={`Saved to a folder on ${thisDevice} after every change (one file a day, the last 30 kept), plus a copy before every update${savedAt ? ` · last saved ${Date.now() - Date.parse(savedAt) < 60_000 ? 'just now' : timeAgo(savedAt)}` : ''}. Updating or reinstalling Sundial never touches them.`}
+      status={`Saved to a folder on ${thisDevice} after every change (one file a day, the last 30 kept), plus a copy before every update${savedAt ? ` · last saved ${Date.now() - Date.parse(savedAt) < 60_000 ? 'just now' : timeAgo(savedAt)}` : ''}. Updating or reinstalling Sundial never touches them.`}
     >
       <Button variant="outline" size="sm" onClick={() => void writeNativeBackup(exportBackup).then((ok) => (ok ? (setSavedAt(nativeBackupSavedAt()), toast('Backed up', { tone: 'success' })) : toast('Could not save the backup', { tone: 'error' })))}>
         <Cloud /> Back up now
@@ -207,7 +208,7 @@ function FolderBackupRow() {
   if (isDesktop) return <MacBackupRow />;
   if (f.status === 'unsupported') {
     return (
-      <Row label="Backup folder" hint="This browser can't save to a folder (Chrome and Edge on a computer can). Download a JSON backup now and then: Sundial reminds you once a week.">
+      <Row label="Backup folder" status="This browser can't save to a folder (Chrome and Edge on a computer can). Download a JSON backup now and then: Sundial reminds you once a week.">
         <Button variant="outline" size="sm" onClick={() => void downloadJSONBackup()}>
           <Download /> Download backup
         </Button>
@@ -223,7 +224,7 @@ function FolderBackupRow() {
           ? `Couldn't save to “${f.folder}”: ${f.message}`
           : `Saving to “${f.folder}” after every change${f.savedAt ? ` · last saved ${Date.now() - Date.parse(f.savedAt) < 60_000 ? 'just now' : timeAgo(f.savedAt)}` : ''}.`;
   return (
-    <Row label="Backup folder" hint={hint}>
+    <Row label="Backup folder" {...(f.status === 'off' ? { hint } : { status: hint })}>
       {f.status === 'off' && (
         <Button size="sm" onClick={() => void chooseBackupFolder(backup).then((ok) => ok && toast('Backup folder set', { description: 'A copy is saved there after every change.', tone: 'success' }))}>
           <FolderOpen /> Choose folder
@@ -266,7 +267,7 @@ function SyncRow() {
       .finally(() => setBusy(false));
   };
   if (!syncSupported || usingMemoryFallback) {
-    return <Row label="Sync between devices" hint="Works in Chrome and Edge on a computer, and in the Mac and Windows apps. This browser can't save to a folder.">{null}</Row>;
+    return <Row label="Sync between devices" status="Works in Chrome and Edge on a computer, and in the Mac and Windows apps. This browser can't save to a folder.">{null}</Row>;
   }
   const ready = folder.status === 'on' || folder.status === 'error';
   if (!s.on) {
@@ -290,7 +291,7 @@ function SyncRow() {
           : `Through “${where ?? 'your folder'}”${s.savedAt ? ` · saved ${syncedLabel(s.savedAt)}` : ''}. Checks for changes when Sundial opens and when you come back to it.`;
   return (
     <div className="space-y-3 rounded-lg border p-3">
-      <Row label="Sync between devices" hint={hint}>
+      <Row label="Sync between devices" status={hint}>
         {s.locked && (
           <Button size="sm" onClick={() => openSync('passphrase')}>
             Enter passphrase
@@ -319,7 +320,7 @@ function SyncRow() {
       </Row>
       <Row
         label="Encrypt with a passphrase"
-        hint={
+        status={
           !cryptoAvailable()
             ? 'This browser cannot encrypt files here.'
             : s.encrypted
@@ -333,18 +334,47 @@ function SyncRow() {
   );
 }
 
-function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+/**
+ * One setting. `hint` explains it: with Guiding text off it waits behind the small "i", so no setting
+ * is left without its explanation. `status` says how things stand (last saved, blocked) and always shows.
+ */
+function Row({ label, hint, status, children }: { label: string; hint?: string; status?: string; children: ReactNode }) {
+  const guiding = useSettings((s) => s.guidingText);
+  const [open, setOpen] = useState(false);
   return (
     <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
       <div className="min-w-0 flex-1 basis-52">
-        <p className="text-[0.82rem] font-medium">{label}</p>
-        {hint && <p className="text-[0.72rem] text-muted-foreground">{hint}</p>}
+        <div className="flex items-center gap-1">
+          <p className="text-[0.82rem] font-medium">{label}</p>
+          {hint && !guiding && (
+            <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={`About ${label}`} title={hint} className="rounded-full p-0.5 text-muted-foreground/70 hover:text-foreground cursor-pointer">
+              <Info className="size-3.5" />
+            </button>
+          )}
+        </div>
+        {status && <p className="text-[0.72rem] text-muted-foreground">{status}</p>}
+        {hint && (guiding || open) && <p className="text-[0.72rem] text-muted-foreground">{hint}</p>}
       </div>
       {/* ml-auto keeps every control on the right, also when it wraps under a long hint. */}
       <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">{children}</div>
     </div>
   );
 }
+
+const NOTE_DETAILS: { id: NoteListDetail; label: string }[] = [
+  { id: 'date', label: 'Last edited' },
+  { id: 'preview', label: 'First lines' },
+  { id: 'links', label: 'Project or goal' },
+  { id: 'progress', label: 'Checklist and input needed' },
+];
+const LINE_COLORS: { value: LineHighlight; label: string }[] = [
+  { value: 'grey', label: 'Light grey' },
+  { value: 'blue', label: 'Light blue' },
+  { value: 'green', label: 'Light green' },
+  { value: 'yellow', label: 'Light yellow' },
+  { value: 'pink', label: 'Light pink' },
+  { value: 'off', label: 'Off' },
+];
 
 export function SettingsPage() {
   const s = useSettings((x) => x);
@@ -405,8 +435,8 @@ export function SettingsPage() {
   const mb = (b: number) => `${(b / 1024 / 1024).toFixed(1)} MB`;
 
   return (
-    <div className="space-y-4">
-      <PageHeader icon={<Settings />} title="Settings" description="Preferences, data, backups and app installation" />
+    <div className="space-y-3">
+      <PageHeader icon={<Settings />} title="Settings" guide="Preferences, data, backups and app installation" />
 
       <Section icon={<User />} title="Profile" description="Used in the greeting on Home and the morning briefing.">
         <Row label="Your name">
@@ -417,12 +447,12 @@ export function SettingsPage() {
       <Section icon={<Palette />} title="Appearance" description="Layout, design theme and light or dark. Saved in this browser.">
         <div>
           <p className="text-[0.82rem] font-medium">Layout</p>
-          <p className="mb-2 text-[0.72rem] text-muted-foreground">How pages are arranged: where the menu sits and how Home looks. Star your favourites to keep them at the top.</p>
+          <p data-guide className="mb-2 text-[0.72rem] text-muted-foreground">How pages are arranged: where the menu sits and how Home looks. Star your favourites to keep them at the top.</p>
           <LayoutPicker />
         </div>
         <div>
           <p className="text-[0.82rem] font-medium">Design theme</p>
-          <p className="mb-2 text-[0.72rem] text-muted-foreground">Colours and type. Classic is Sundial's original look. Your choice is shared with the other tools on this site in this browser.</p>
+          <p data-guide className="mb-2 text-[0.72rem] text-muted-foreground">Colours and type. Classic is Sundial's original look. Your choice is shared with the other tools on this site in this browser.</p>
           <DesignPicker value={s.design} onChange={(design) => updateSettings({ design })} all={s.advanced} />
         </div>
         <Row label="Load theme web fonts" hint="Non-Classic themes can fetch fonts from Google Fonts. Off by default in the desktop and standalone apps so nothing leaves your device.">
@@ -438,6 +468,9 @@ export function SettingsPage() {
               { value: 'system', label: 'System', icon: <Monitor /> },
             ]}
           />
+        </Row>
+        <Row label="Guiding text" hint="The short explanations under headings, fields and settings. Off gives that space to the page. Help! keeps every explanation.">
+          <Switch checked={s.guidingText} onCheckedChange={(guidingText) => updateSettings({ guidingText })} aria-label="Guiding text" />
         </Row>
         <Row label="Black lines and boxes" hint="Draws the lines, boxes and tables on every page in black instead of light grey. In dark mode they turn white.">
           <Switch checked={s.blackLines} onCheckedChange={(blackLines) => updateSettings({ blackLines })} aria-label="Black lines and boxes" />
@@ -516,7 +549,7 @@ export function SettingsPage() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="text-[0.82rem] font-medium">Orbit dot sizing (time + criticality)</p>
-              <p className="text-[0.72rem] text-muted-foreground">
+              <p data-guide className="text-[0.72rem] text-muted-foreground">
                 Controls how strongly task duration (f1) vs criticality (f2) scales dot sizes in the Orbits layout.
               </p>
             </div>
@@ -583,6 +616,22 @@ export function SettingsPage() {
             );
           })()}
         </div>
+      </Section>
+
+      <Section icon={<NotebookPen />} title="Notes" description="What the notes list shows, and the light band behind the line you are writing.">
+        <Row label="Also show in the notes list" hint="With none chosen, the list shows only the name of each note.">
+          {NOTE_DETAILS.map(({ id, label }) => {
+            const on = s.notesList.includes(id);
+            return (
+              <Button key={id} size="sm" variant={on ? 'secondary' : 'outline'} aria-pressed={on} onClick={() => updateSettings({ notesList: on ? s.notesList.filter((x) => x !== id) : [...s.notesList, id] })}>
+                {on && <Check />} {label}
+              </Button>
+            );
+          })}
+        </Row>
+        <Row label="Highlight the current line" hint="Marks the line your cursor is on, across the page.">
+          <NativeSelect className="w-36" aria-label="Highlight the current line" value={s.lineHighlight} onChange={(lineHighlight: LineHighlight) => updateSettings({ lineHighlight })} options={LINE_COLORS} />
+        </Row>
       </Section>
 
       <Section icon={<Timer />} title="Focus & time" description="Pomodoro lengths and the weekly focus target used by the productivity score.">
@@ -653,7 +702,7 @@ export function SettingsPage() {
         }>
         <Row
           label="Enable notifications"
-          hint={
+          status={
             isDesktop
               ? desktopOS === 'mac' ? 'Mac notifications. If none appear, allow Sundial in System Settings › Notifications.' : 'If none appear, check Settings › System › Notifications on this PC.'
               : notificationsSupported()
@@ -730,7 +779,7 @@ export function SettingsPage() {
           </Button>
         </Row>
         </div>
-        <Row label="Restore points" hint={`Saved in this browser after every change (one an hour, 5 kept) and before big changes, and copied to the backup folder when there is one${lastBackupTime() ? ` · last ${timeAgo(lastBackupTime()!)}` : ''}`}>
+        <Row label="Restore points" status={lastBackupTime() ? `Last saved ${timeAgo(lastBackupTime()!)}` : undefined} hint="Saved in this browser after every change (one an hour, 5 kept) and before big changes, and copied to the backup folder when there is one.">
           <Switch checked={s.autoBackup || usingMemoryFallback} disabled={usingMemoryFallback} onCheckedChange={(autoBackup) => updateSettings({ autoBackup })} aria-label="Automatic backup" />
           <Button
             variant="outline"
@@ -746,7 +795,7 @@ export function SettingsPage() {
         </Row>
         <RestorePoints snapshots={snapshots} onRestore={setPending} />
         {storage && (
-          <Row label="Browser storage" hint={`${mb(storage.usage)} used of ${mb(storage.quota)} available${storage.persisted ? ' · persistent' : ''}`}>
+          <Row label="Browser storage" status={`${mb(storage.usage)} used of ${mb(storage.quota)} available${storage.persisted ? ' · persistent' : ''}`}>
             {!storage.persisted && navigator.storage?.persist && (
               <Button
                 variant="outline"
@@ -762,7 +811,7 @@ export function SettingsPage() {
             )}
           </Row>
         )}
-        <Row label="Start fresh" hint="Clear everything, including the sample data, and set up your own goal and projects. A restore point is kept.">
+        <Row label="Start fresh" status="Clear everything, including the sample data, and set up your own goal and projects. A restore point is kept.">
           <Button size="sm" onClick={openStartFresh}>
             <Sparkles /> Start fresh
           </Button>
@@ -772,7 +821,7 @@ export function SettingsPage() {
             <Sparkles /> Load sample data
           </Button>
         </Row>
-        <Row label="Delete all data" hint="Removes every project, task, goal, note and time entry from this browser.">
+        <Row label="Delete all data" status="Removes every project, task, goal, note and time entry from this browser.">
           <Button variant="destructive" size="sm" onClick={() => setConfirmClear(true)}>
             <Trash2 /> Delete everything
           </Button>
@@ -788,7 +837,7 @@ export function SettingsPage() {
           ) : install.installed ? (
             <p className="text-xs text-emerald-600 dark:text-emerald-400">Sundial is running as an installed app.</p>
           ) : (
-            <Row label="Install Sundial" hint={install.available ? 'Your browser supports one-click install.' : 'Use your browser menu: Install app (Chrome/Edge) or Share → Add to Home Screen (Safari).'}>
+            <Row label="Install Sundial" status={install.available ? 'Your browser supports one-click install.' : 'Use your browser menu: Install app (Chrome/Edge) or Share → Add to Home Screen (Safari).'}>
               <Button size="sm" disabled={!install.available} onClick={() => void install.install()}>
                 <Laptop /> Install
               </Button>
@@ -808,7 +857,7 @@ export function SettingsPage() {
               {pending && `${pending.projects.length} projects, ${pending.tasks.length} tasks, ${pending.notes?.length ?? 0} notes · exported ${formatDate(pending.exportedAt, 'd MMM yyyy, HH:mm')}`}
             </DialogDescription>
           </DialogHeader>
-          <p className="px-5 pb-4 text-xs text-muted-foreground">Merge keeps your current data and adds or updates records from the file. Replace deletes current data first.</p>
+          <p className="px-4 pb-4 text-xs text-muted-foreground">Merge keeps your current data and adds or updates records from the file. Replace deletes current data first.</p>
           <DialogFooter>
             <Button variant="outline" onClick={() => setPending(null)}>
               Cancel
@@ -830,7 +879,7 @@ export function SettingsPage() {
             <DialogDescription>A snapshot is saved first, so you can restore it from Data & backups.</DialogDescription>
           </DialogHeader>
           {isDesktop && (
-            <label className="flex items-start gap-2.5 px-5 pb-3 text-xs text-muted-foreground cursor-pointer">
+            <label className="flex items-start gap-2.5 px-4 pb-3 text-xs text-muted-foreground cursor-pointer">
               <input
                 type="checkbox"
                 checked={alsoClearDiskBackups}
@@ -904,7 +953,7 @@ function UpdatesSection() {
       title="Updates"
       description="Update Sundial without losing any data. A safety backup is always saved before updating."
     >
-      <Row label={`Sundial v${__APP_VERSION__}`} hint={statusText}>
+      <Row label={`Sundial v${__APP_VERSION__}`} status={statusText}>
         <Button
           variant="outline"
           size="sm"

@@ -176,7 +176,8 @@ export function ProjectsPage() {
       <PageHeader
         icon={<FolderKanban />}
         title="Projects"
-        description={`${pluralize(projects.length, 'project')} · ${projects.filter(isActiveProject).length} active · drag one onto another to merge`}
+        description={`${pluralize(projects.length, 'project')} · ${projects.filter(isActiveProject).length} active`}
+        guide="Drag one project onto another to merge them"
         actions={
           <>
             <Segmented
@@ -199,7 +200,7 @@ export function ProjectsPage() {
           </>
         }
       />
-      <div className="mb-4 flex flex-wrap items-center gap-1.5">
+      <div className="mb-3 flex flex-wrap items-center gap-1.5">
         <div className="relative">
           <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input value={effective.search} onChange={(e) => set({ search: e.target.value })} placeholder="Filter projects…" className="h-7 w-48 pl-7 text-xs" />

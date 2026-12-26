@@ -5,7 +5,7 @@
  *   npm run build:pages && node tests/e2e-interactivity.test.mjs
  *
  * Welcome quote → goal with a task straight in it → Timeline, Calendar, Orbit, Mind map, Tasks → routine on Today →
- * Planner → notes editor → a goal's notes, and links, files and Print in the desktop app → every layout, Minimal and full screen → speed with 20,000 tasks.
+ * Planner → notes editor → a goal's notes, and links, files and Print in the desktop app → the notes list, current line and guiding text → every layout, Minimal and full screen → speed with 20,000 tasks.
  *
  * Any console error, page error, sideways overflow or missing element fails the run. Set ORBIT_APP to test
  * another built folder, and ONLY="notes" to run one part.
@@ -480,7 +480,7 @@ const parts = {
     const mine = ['n0', 'n1', 'n2', 'n3', 'n4'];
     const data = { goals, notes: [...mine.map((id) => about(id, 'g')), note('mention', { content: 'See [[Goal: Learning]]' }), about('elsewhere', 'h'), note('loose')] };
     const page = await open({ data, ls: { 'orbit:ui:notes-list-collapsed': true } });
-    const listed = () => page.locator('main [data-drag-kind="note"]').evaluateAll((l) => l.map((e) => e.querySelector('.font-medium').textContent).sort().join());
+    const listed = () => page.locator('main [data-drag-kind="note"]').evaluateAll((l) => l.map((e) => e.querySelector('span[title]').textContent).sort().join());
     const card = page.locator('#goal-g');
     const all = [...mine, 'mention'].sort().join();
     const from = async (what, button) => {
@@ -508,10 +508,10 @@ const parts = {
     check((await listed()).includes('elsewhere') && (await page.locator('[data-notes-goal]').count()) === 0, 'Notes: the filter comes off');
 
     await page.getByLabel('Filter notes by type').selectOption('goal');
-    await page.getByPlaceholder('Search notes…').fill('n1');
+    await page.getByLabel('Search notes').fill('n1');
     await page.locator('main [data-drag-kind="note"]').first().click();
     await page.waitForTimeout(300);
-    check((await listed()) === 'n1' && (await page.getByPlaceholder('Search notes…').inputValue()) === 'n1', 'Notes: opening a note keeps the search and the type', await listed());
+    check((await listed()) === 'n1' && (await page.getByLabel('Search notes').inputValue()) === 'n1', 'Notes: opening a note keeps the search and the type', await listed());
 
     await go(page, 'goals');
     await page.getByRole('button', { name: 'All notes for No notes' }).click();
@@ -552,6 +552,91 @@ const parts = {
     const allowed = JSON.parse(await readFile(join(dirname(fileURLToPath(import.meta.url)), '../desktop/src-tauri/capabilities/default.json'), 'utf8')).permissions;
     check((await asked('plugin:webview|print')).length === 1 && allowed.includes('core:webview:allow-print'), 'Desktop app: Print is asked for and allowed');
     await finish(app, 'Desktop app');
+  },
+
+  /** Names-only notes list, the current line, guiding text, and panels that take up the space it leaves. */
+  async space() {
+    const long = 'A line long enough to wrap on the page, however wide the window is. '.repeat(6).trim();
+    const data = {
+      goals: [goal('g', { title: 'Read Books', projectIds: ['p'] })], projects: [project('p', { name: 'Launch' })],
+      tasks: Array.from({ length: 30 }, (_, i) => task(`t${i}`, { title: `Task ${i}`, projectId: 'p', startDate: iso(i - 5), dueDate: iso(i) })),
+      notes: [note('n', { title: 'First note', content: `Short line\n\n${long}\n\n- [ ] one`, projectId: 'p', type: 'project' }), ...Array.from({ length: 8 }, (_, i) => note(`m${i}`, { title: `Other ${i}`, content: 'Body text' }))],
+    };
+    const page = await open({ data });
+    await go(page, 'notes/n');
+    const listed = () => page.locator('[data-note-row]').filter({ hasText: 'First note' }).innerText();
+    check((await listed()).trim() === 'First note', 'Space: the notes list shows only names', await listed());
+    const rowHeight = (await page.locator('[data-note-row]').first().boundingBox()).height;
+    check(rowHeight <= 36, 'Space: a note takes one slim row', String(rowHeight));
+
+    const band = () => page.evaluate(() => { const e = document.querySelector('.note-current-line'); const b = e?.getBoundingClientRect(); return !e || e.hidden ? null : { top: b.top, bottom: b.bottom, tint: e.dataset.tint }; });
+    const editor = page.locator('.note-page');
+    const settle = () => page.waitForTimeout(80);
+    check((await band()) === null, 'Space: no line is marked before the note is clicked');
+    await editor.getByText('Short line').click();
+    await settle();
+    const first = await band();
+    const p1 = await middle(editor.getByText('Short line'));
+    check(first?.tint === 'grey' && first.top < p1.cy && first.bottom > p1.cy, 'Space: the line with the cursor is marked in light grey', JSON.stringify(first));
+    const wrapped = await editor.locator('p').nth(1).boundingBox();
+    // To the right of the first of several wrapped lines: the cursor shows at the end of that line.
+    await page.mouse.click(wrapped.x + wrapped.width - 1, wrapped.y + 8);
+    await settle();
+    const one = await band();
+    check(one.top < wrapped.y + 8 && one.bottom > wrapped.y + 8 && one.bottom - one.top < 30, 'Space: in a long paragraph only the line shown is marked', JSON.stringify([one, wrapped]));
+    await page.keyboard.press('ArrowDown');
+    await settle();
+    check((await band()).top > one.top + 10, 'Space: the mark follows the arrow keys');
+    await page.keyboard.press('Shift+ArrowRight');
+    await settle();
+    check((await band()) === null, 'Space: it steps aside while text is selected');
+    check(!(await row(page, 'notes', 'n')).content.includes('current-line'), 'Space: it is never part of the note');
+
+    // Every page: no guiding text by default, and tall panels end at the bottom of the window.
+    const bottomGap = (sel) => page.evaluate((s) => { const m = document.querySelector('main').getBoundingClientRect(); return Math.round(m.bottom - document.querySelector(s).getBoundingClientRect().bottom); }, sel);
+    const guides = () => page.evaluate(() => [...document.querySelectorAll('main [data-guide]')].filter((e) => e.offsetParent).length);
+    const shown = [];
+    const tall = [];
+    for (const route of ['notes/n', 'planner', 'today', 'timeline', 'calendar', 'goals', 'projects', 'tasks', 'settings']) {
+      await go(page, route);
+      if (await guides()) shown.push(route);
+      const head = await page.locator('[data-page-header]').boundingBox();
+      if (head.height > 40) tall.push(`${route} ${head.height}`);
+    }
+    check(shown.length === 0, 'Space: guiding text is off on every page', shown.join(', '));
+    check(tall.length === 0, 'Space: every page heading is one slim row', tall.join(', '));
+    await go(page, 'today');
+    const slim = await page.locator('[data-tray=true]').first().boundingBox();
+    const gap = await bottomGap('[data-tray=true]');
+    check(gap >= 0 && gap <= 16, 'Space: Today reaches the bottom of the window', String(gap));
+
+    await go(page, 'settings');
+    check((await page.getByText('Marks the line your cursor is on').count()) === 0, 'Space: a setting keeps its explanation folded away');
+    await page.getByRole('button', { name: 'About Highlight the current line' }).click();
+    check(await page.getByText('Marks the line your cursor is on').isVisible(), 'Space: the small i opens it');
+    await page.getByLabel('Highlight the current line', { exact: true }).selectOption('blue');
+    await page.getByRole('button', { name: 'Last edited' }).click();
+    await page.getByRole('button', { name: 'First lines' }).click();
+    await page.getByRole('button', { name: 'Project or goal' }).click();
+    await page.getByRole('switch', { name: 'Guiding text' }).click();
+    check((await guides()) > 0 && await page.getByText('The short explanations under headings').isVisible(), 'Space: Guiding text comes back with its switch');
+    await go(page, 'today');
+    const guided = await page.locator('[data-tray=true]').first().boundingBox();
+    const gapOn = await bottomGap('main [data-below-fill]');
+    check(guided.height < slim.height && gapOn >= 0 && gapOn <= 16, 'Space: panels give room to the guiding text, and still fit', `${slim.height} → ${guided.height}, gap ${gapOn}`);
+    await page.reload();
+    await go(page, 'notes/n');
+    check(/ago/.test(await listed()) && /Short line/.test(await listed()) && /Launch/.test(await listed()), 'Space: the notes list shows the details chosen, after a restart too', await listed());
+    await editor.getByText('Short line').click();
+    await settle();
+    check((await band())?.tint === 'blue', 'Space: the line takes the colour chosen');
+    await finish(page, 'Space');
+
+    const min = await open({ data, ls: { 'eo-minimal': '1' } });
+    await go(min, 'notes/n');
+    const over = await min.evaluate(() => { const r = [...document.querySelectorAll('[data-note-row]')]; return r.slice(1).filter((x, i) => r[i].querySelector('.orbit-btn').getBoundingClientRect().bottom > x.getBoundingClientRect().top + 1).length; });
+    check(over === 0, 'Space: in Minimal no bin reaches over the next note', String(over));
+    await finish(min, 'Space Minimal');
   },
 
   /** Every page in every layout, light and dark, wide and phone-sized, Minimal and full screen. */

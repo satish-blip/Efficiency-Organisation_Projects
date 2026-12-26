@@ -12,6 +12,11 @@ export type ThemePreference = 'light' | 'dark' | 'system';
 export type OrbitDialStyle = 'thermal' | 'quadrant' | 'risograph' | 'cockpit';
 export type OrbitLabelMode = 'auto' | 'full' | 'sparse';
 
+/** What a row in the notes list shows besides the note's name. */
+export type NoteListDetail = 'date' | 'preview' | 'links' | 'progress';
+/** Colour behind the line being written in a note. */
+export type LineHighlight = 'off' | 'grey' | 'blue' | 'green' | 'yellow' | 'pink';
+
 export interface Settings {
   theme: ThemePreference;
   /** Design theme id ('classic' = SS's own look). Shared with the other tools via DESIGN_STORAGE_KEY. */
@@ -20,6 +25,11 @@ export interface Settings {
   layout: LayoutId;
   /** Draw every line and box in black (white in dark mode) instead of light grey. */
   blackLines: boolean;
+  /** The short explanations under headings and settings. Off gives their space to the page. */
+  guidingText: boolean;
+  /** Extra details in the notes list (none = names only). */
+  notesList: NoteListDetail[];
+  lineHighlight: LineHighlight;
   /** Design themes and layouts marked with a star: listed first in Settings. */
   favoriteDesigns: string[];
   favoriteLayouts: LayoutId[];
@@ -107,6 +117,9 @@ export const DEFAULT_SETTINGS: Settings = {
   design: 'classic',
   layout: 'bento',
   blackLines: false,
+  guidingText: false,
+  notesList: [],
+  lineHighlight: 'grey',
   favoriteDesigns: [],
   favoriteLayouts: [],
   sidebarCollapsed: false,
@@ -163,6 +176,7 @@ export function readDesign(): string {
 }
 
 const ORBIT_STYLES = new Set<OrbitDialStyle>(['thermal', 'quadrant', 'risograph', 'cockpit']);
+const LINE_HIGHLIGHTS = new Set<LineHighlight>(['off', 'grey', 'blue', 'green', 'yellow', 'pink']);
 const ORBIT_LABEL_MODES = new Set<OrbitLabelMode>(['auto', 'full', 'sparse']);
 
 function load(): Settings {
@@ -173,6 +187,8 @@ function load(): Settings {
       layout: isLayout(saved.layout) ? saved.layout : DEFAULT_SETTINGS.layout,
       orbitDialStyle: ORBIT_STYLES.has(saved.orbitDialStyle) ? saved.orbitDialStyle : DEFAULT_SETTINGS.orbitDialStyle,
       orbitLabelMode: ORBIT_LABEL_MODES.has(saved.orbitLabelMode) ? saved.orbitLabelMode : DEFAULT_SETTINGS.orbitLabelMode,
+      notesList: Array.isArray(saved.notesList) ? saved.notesList : [],
+      lineHighlight: LINE_HIGHLIGHTS.has(saved.lineHighlight) ? saved.lineHighlight : DEFAULT_SETTINGS.lineHighlight,
       customRoutines: Array.isArray(saved.customRoutines) ? saved.customRoutines : [],
       wisdomFavorites: Array.isArray(saved.wisdomFavorites) ? saved.wisdomFavorites : [],
     };
@@ -227,6 +243,11 @@ export function applyTheme(pref: ThemePreference): void {
 /** Black lines and boxes, over whatever theme is on (see index.css). */
 export function applyLines(black: boolean): void {
   document.documentElement.toggleAttribute('data-black-lines', black);
+}
+
+/** Guiding text on or off: everything marked data-guide shows or goes (see index.css). */
+export function applyGuidingText(on: boolean): void {
+  document.documentElement.toggleAttribute('data-no-guide', !on);
 }
 
 /** Apply a design theme: sets <html data-design> and optionally loads the theme's web fonts. */

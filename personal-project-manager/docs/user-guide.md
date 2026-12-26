@@ -365,6 +365,10 @@ A note is a page, as in Word or OneNote: click and type.
   Right-click one to copy or save it: only the picture is copied, ready to paste in another app.
 - **Export** (the down arrow at the top right): a Word document that keeps pictures, lists, tables and
   colours, or a plain text file. A picture in the text file is named, not shown.
+- **The line you are on** has a light band behind it. Settings → Notes changes its colour or switches it off.
+- **The notes list** shows only names. Settings → Notes adds the last edit, first lines, project or goal, and checklist.
+- **Guiding text** (Settings → Appearance) shows short explanations under headings, fields and settings. It is off at
+  first, which leaves more room to work.
 - **Line numbers** down the left count the lines as they show on the page, as in Word, so they change
   with the width of the window. A table row counts as one line. The `#` button hides or shows them.
 - **Full screen** (the arrows at the top right of a note) fills the whole window. `Esc` goes back.

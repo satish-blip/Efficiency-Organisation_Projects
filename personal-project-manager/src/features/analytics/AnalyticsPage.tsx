@@ -69,11 +69,11 @@ export function Trends() {
   return (
     <FullscreenWrap title="Trends & Analytics">
       {({ fullscreen, toggleButton }) => (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold tracking-tight">Trends</h2>
-          <p className="text-[0.8rem] text-muted-foreground">Delivery, throughput and time over the last {weeksBack} weeks</p>
+          <p data-guide className="text-[0.8rem] text-muted-foreground">Delivery, throughput and time over the last {weeksBack} weeks</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 no-print">
             <NativeSelect aria-label="Project scope" className="w-60" value={projectId} onChange={setProjectId} placeholder="All projects" options={projects.map((p) => ({ value: p.id, label: p.name }))} />
@@ -92,13 +92,13 @@ export function Trends() {
 
       <Card>
         <div className="grid divide-y md:grid-cols-[1.1fr_repeat(4,1fr)] md:divide-x md:divide-y-0">
-          <div className="flex items-center gap-4 p-5">
+          <div className="flex items-center gap-3 p-4">
             <Ring value={stats.productivityScore} size={68} stroke={6} color={scoreColor}>
               <span className="text-base">{stats.productivityScore}</span>
             </Ring>
             <div>
               <p className="text-sm font-semibold">This week's score</p>
-              <p className="text-[0.72rem] leading-snug text-muted-foreground">On-time delivery, weekly progress and tracked focus vs. your {focusTarget}h target.</p>
+              <p data-guide className="text-[0.72rem] leading-snug text-muted-foreground">On-time delivery, weekly progress and tracked focus vs. your {focusTarget}h target.</p>
             </div>
           </div>
           {[
@@ -107,7 +107,7 @@ export function Trends() {
             { label: 'Focus hours', value: formatHours(stats.focusHours), bar: (stats.focusHours / Math.max(1, focusTarget)) * 100, hint: 'Pomodoro + deep work' },
             { label: 'Time tracked', value: formatHours(stats.trackedHours), bar: (stats.trackedHours / Math.max(1, focusTarget)) * 100, hint: 'This week' },
           ].map((m) => (
-            <div key={m.label} className="space-y-2 p-5">
+            <div key={m.label} className="space-y-2 p-4">
               <p className="text-[0.72rem] font-medium text-muted-foreground">{m.label}</p>
               <p className="text-xl font-semibold tabular-nums tracking-tight">{m.value}</p>
               <Progress value={m.bar} size="sm" />
@@ -117,7 +117,7 @@ export function Trends() {
         </div>
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-3 lg:grid-cols-2">
         <Card>
           <CardHeader>
             <div>
@@ -143,7 +143,7 @@ export function Trends() {
           <CardHeader>
             <div>
               <CardTitle>Velocity</CardTitle>
-              <CardDescription>Estimated hours and tasks delivered per week</CardDescription>
+              <CardDescription data-guide>Estimated hours and tasks delivered per week</CardDescription>
             </div>
             <span className="text-xs text-muted-foreground">
               Avg <b className="text-foreground">{formatHours(avgVelocity)}</b>/wk <span className="hidden sm:inline">over {finished.length} finished weeks</span>
@@ -170,7 +170,7 @@ export function Trends() {
           <CardHeader>
             <div>
               <CardTitle>Task completion rate</CardTitle>
-              <CardDescription>Due-that-week completion and on-time delivery, %</CardDescription>
+              <CardDescription data-guide>Due-that-week completion and on-time delivery, %</CardDescription>
             </div>
             <ChartLegend items={[{ label: 'Completed by week end', color: SERIES[1] }, { label: 'On time', color: SERIES[3] }]} />
           </CardHeader>
@@ -191,7 +191,7 @@ export function Trends() {
           <CardHeader>
             <div>
               <CardTitle>Priority distribution</CardTitle>
-              <CardDescription>Open tasks by priority</CardDescription>
+              <CardDescription data-guide>Open tasks by priority</CardDescription>
             </div>
           </CardHeader>
           <CardContent className="flex h-64 items-center gap-6">
@@ -221,7 +221,7 @@ export function Trends() {
           <CardHeader>
             <div>
               <CardTitle>Time distribution · all time</CardTitle>
-              <CardDescription>Every hour ever tracked, by category. Period review shows a date range.</CardDescription>
+              <CardDescription data-guide>Every hour ever tracked, by category. Period review shows a date range.</CardDescription>
             </div>
           </CardHeader>
           <CardContent className="flex h-64 items-center gap-6">
@@ -248,7 +248,7 @@ export function Trends() {
           <CardHeader>
             <div>
               <CardTitle>Project progress</CardTitle>
-              <CardDescription>Completion across projects</CardDescription>
+              <CardDescription data-guide>Completion across projects</CardDescription>
             </div>
           </CardHeader>
           <CardContent className="h-64">

@@ -19,10 +19,11 @@ import { looksLikeMarkdown, parseNote, serializeNote, type BlockSource, type Doc
 import { formatWikiLink, type NoteEntity, type NoteEntityKind } from '@/lib/noteLinks';
 import { saveBlob } from '@/db/blobs';
 import { toast } from '@/store/toast';
-import { getSettings } from '@/store/settings';
+import { getSettings, useSettings } from '@/store/settings';
 import { cn, readFileAsDataURL } from '@/lib/utils';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { emptyContext, noteExtensions } from './noteExtensions';
+import { CurrentLine } from './CurrentLine';
 import { LineNumbers } from './LineNumbers';
 
 /**
@@ -111,6 +112,7 @@ export function NoteTextEditor({ value, onChange, minHeight = 260, fillHeight = 
   const [active, setActive] = useState(0);
   const [numbersOn, setNumbersOn] = usePersistentState('note-line-numbers', true);
   const numbered = lineNumbers && numbersOn;
+  const lineHighlight = useSettings((s) => s.lineHighlight);
   const box = useRef<HTMLDivElement>(null);
   const [ctx] = useState(emptyContext);
   Object.assign(ctx, { people: people ?? [], entities: entities ?? [], placeholder, openLink: onOpenLink, openImage: setLightboxSrc });
@@ -384,6 +386,7 @@ export function NoteTextEditor({ value, onChange, minHeight = 260, fillHeight = 
         }}
       >
         <div className={cn('note-page-wrap', numbered && 'note-numbered')}>
+          {lineHighlight !== 'off' && <CurrentLine editor={editor} color={lineHighlight} />}
           {numbered && <LineNumbers editor={editor} />}
           <EditorContent editor={editor} className="note-page-wrap" />
         </div>
@@ -400,7 +403,7 @@ export function NoteTextEditor({ value, onChange, minHeight = 260, fillHeight = 
         </div>
       )}
       {lightboxSrc && (
-        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/80 p-6 backdrop-blur-xs" onClick={() => setLightboxSrc(null)} role="dialog" aria-label="Image preview">
+        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs" onClick={() => setLightboxSrc(null)} role="dialog" aria-label="Image preview">
           <button type="button" autoFocus onClick={() => setLightboxSrc(null)} className="absolute right-4 top-4 rounded-full bg-white/15 p-2 text-white hover:bg-white/25 cursor-pointer" aria-label="Close image preview">
             <X className="size-5" />
           </button>

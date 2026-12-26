@@ -148,7 +148,7 @@ export function ProjectRaci({ project }: { project: Project }) {
           </tbody>
         </table>
       </div>
-      <p className="text-[0.7rem] text-muted-foreground">A small "a" means accountable through the project. Click any cell to change a role.</p>
+      <p data-guide className="text-[0.7rem] text-muted-foreground">A small "a" means accountable through the project. Click any cell to change a role.</p>
     </Card>
   );
 }

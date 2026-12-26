@@ -81,7 +81,8 @@ export function TasksPage() {
       <PageHeader
         icon={<CheckSquare />}
         title="Tasks"
-        description={view === 'completed' ? 'Everything ticked off, newest first' : `${pluralize(visible.length, 'task')} · ${open.length} open · ${formatHours(sum(open.map((t) => t.estimatedHours)))} remaining estimate`}
+        guide={view === 'completed' ? 'Everything ticked off, newest first' : undefined}
+        description={view === 'completed' ? undefined : `${pluralize(visible.length, 'task')} · ${open.length} open · ${formatHours(sum(open.map((t) => t.estimatedHours)))} remaining estimate`}
         actions={
           <>
             <Segmented
@@ -126,7 +127,7 @@ export function TasksPage() {
       {view !== 'completed' && (
         <>
           <QuickCaptureBar className="mb-3" />
-          <div className="mb-4">
+          <div className="mb-3">
             <TaskFilterBar filter={filter} onFilter={setFilter} sort={sort} onSort={setSort} hideSort={view !== 'table'} />
           </div>
         </>

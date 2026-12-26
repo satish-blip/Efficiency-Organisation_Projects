@@ -95,7 +95,7 @@ export function TimelinePage() {
 
   return (
     <div>
-      <PageHeader icon={<GanttChartSquare />} title="Timeline" description="Gantt view of your goals, projects, tasks, milestones and dependencies" />
+      <PageHeader icon={<GanttChartSquare />} title="Timeline" guide="Gantt view of your goals, projects, tasks, milestones and dependencies" />
       <div className="mb-3 flex flex-wrap items-center gap-1.5">
         <Segmented
           value={show}

@@ -45,6 +45,7 @@ import { usePersistentState } from '@/hooks/usePersistentState';
 import { bulkUpdateTasks, undoChange, updateTask } from '@/db/repository';
 import { isOverdue } from '@/lib/metrics';
 import { PRIORITY_RANK } from '@/lib/priority';
+import { fillHeight, useFillHeight } from '@/lib/fillHeight';
 import { cn, formatHours, parseDate, pluralize, toISODate } from '@/lib/utils';
 import { importCalendars } from '@/components/common/CalendarsDialog';
 import { PinnedWisdom } from '@/components/common/PinnedWisdom';
@@ -52,7 +53,7 @@ import { useExternalDay } from '@/hooks/useExternalCalendars';
 import { busyRanges, type ExternalDayEvent } from '@/lib/externalCalendars';
 import { draggableProps, droppedItem, endDrag, getDragging, TASK_MIME, useDropTarget } from '@/lib/drag';
 import { atOf, clampStart, clock, END_HOUR, findFreeSlot, lengthOf, MIN_MINUTES, slotOf, snap, SNAP, START_HOUR } from '@/lib/dayPlan';
-import { openQuickAdd, openTask, useUI } from '@/store/ui';
+import { openQuickAdd, openTask } from '@/store/ui';
 import { pomodoroStore, startPomodoro } from '@/store/timer';
 import { toast } from '@/store/toast';
 import { useMinimalisticMode } from '@/lib/minimalMode';
@@ -123,7 +124,6 @@ export function MyDayPage() {
   const activeRoutine = useSettings(activeRoutineOf);
   const routineCheckins = useSettings((s) => s.routineCheckins);
   const team = useTeam();
-  const immersive = useUI((s) => s.fullscreenMode);
   const [minimal] = useMinimalisticMode();
   const [day, setDay] = useState(() => toISODate(new Date()));
   const [trayTab, setTrayTab] = usePersistentState<'day' | 'all'>('myday-tray', 'day');
@@ -139,6 +139,7 @@ export function MyDayPage() {
   const [now, setNow] = useState(() => new Date());
   const gridRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const fillDay = useFillHeight((el) => (scrollRef.current = el));
   const date = parseDate(day)!;
   const today = isToday(date);
 
@@ -495,9 +496,9 @@ export function MyDayPage() {
           ]}
         />
       </div>
-      <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
+      <div className="grid gap-3 lg:grid-cols-[320px_1fr]">
         {/* Tray: beside the day on wide screens; on phones it is the "To place" tab. */}
-        <Card data-tray="true" className={cn('flex max-h-[75vh] flex-col overflow-hidden lg:order-1 lg:flex lg:max-h-none', immersive ? 'lg:h-[calc(100vh-92px)]' : 'lg:h-[calc(100vh-155px)]', phonePanel !== 'tray' && 'hidden', drag?.overTray && 'ring-2 ring-primary/50')}>
+        <Card ref={fillHeight} data-tray="true" className={cn('flex max-h-[75vh] flex-col overflow-hidden lg:order-1 lg:flex lg:h-[var(--fill)] lg:min-h-[320px] lg:max-h-none', phonePanel !== 'tray' && 'hidden', drag?.overTray && 'ring-2 ring-primary/50')}>
           <div className="space-y-2 border-b p-3" data-tray="true">
             <div className="flex items-center justify-between gap-2">
               <p className="text-xs font-semibold">Not scheduled yet</p>
@@ -528,7 +529,7 @@ export function MyDayPage() {
                 <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a task…" className="h-7 pl-7 text-xs" />
               </div>
             )}
-            <p className="text-[0.68rem] text-muted-foreground">{drag?.overTray ? 'Let go to take it off the day' : 'Drag onto the day, or press + for the next free slot.'}</p>
+            <p data-guide={drag?.overTray ? undefined : true} className="text-[0.68rem] text-muted-foreground">{drag?.overTray ? 'Let go to take it off the day' : 'Drag onto the day, or press + for the next free slot.'}</p>
           </div>
           <div className="flex-1 space-y-1.5 overflow-y-auto p-2" data-tray="true">
             {tray.length === 0 && <p className="p-4 text-center text-xs text-muted-foreground">{trayTab === 'day' ? 'Nothing waiting. Switch to All open to pull in more.' : 'No matching tasks.'}</p>}
@@ -616,14 +617,14 @@ export function MyDayPage() {
         {/* The day */}
         <Card className={cn('overflow-hidden lg:order-2 lg:block', phonePanel !== 'schedule' && 'hidden')}>
           {scheduled.length === 0 && (
-            <div className="flex items-center gap-3 border-b bg-muted/30 px-4 py-2.5">
+            <div data-guide className="flex items-center gap-3 border-b bg-muted/30 px-4 py-2.5">
               <Coffee className="size-4 shrink-0 text-muted-foreground" />
               <p className="text-xs text-muted-foreground">
                 <span className="font-medium text-foreground">Nothing planned yet.</span> Drag tasks onto a time, press + on one, or double-click a time to add something new.
               </p>
             </div>
           )}
-          <div ref={scrollRef} tabIndex={0} role="region" aria-label="Day schedule" className={cn('relative overflow-y-auto max-h-[65vh] lg:max-h-none focus-visible:outline-2 focus-visible:outline-ring', immersive ? 'lg:h-[calc(100vh-92px)]' : 'lg:h-[calc(100vh-155px)]')}>
+          <div ref={fillDay} tabIndex={0} role="region" aria-label="Day schedule" className="relative overflow-y-auto max-h-[65vh] lg:h-[calc(var(--fill)-2px)] lg:min-h-[320px] lg:max-h-none focus-visible:outline-2 focus-visible:outline-ring">
             <div className="relative flex" style={{ height }}>
               {/* Hour gutter with morning / afternoon / evening bands */}
               <div className="relative w-16 shrink-0 border-r">
@@ -878,7 +879,7 @@ export function MyDayPage() {
           </div>
         </Card>
       </div>
-      <p className="mt-2 text-[0.7rem] text-muted-foreground">
+      <p data-guide data-below-fill className="mt-2 text-[0.7rem] text-muted-foreground">
         Drag a card to another time, drag its bottom edge to change how long it takes, or drag it back to the list to take it off the day.
       </p>
     </div>

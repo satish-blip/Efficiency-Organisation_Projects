@@ -14,7 +14,7 @@ export function greeting(): string {
 /** One open task. Two lines on phones (title, then project and due date) so nothing runs off the edge. */
 export function UpNextRow({ task: t, projectName, projectColor }: { task: Task; projectName?: string; projectColor?: string }) {
   return (
-    <div {...draggableProps({ kind: 'task', id: t.id, label: t.title })} className="group flex w-full cursor-grab items-start gap-3 px-5 py-2.5 transition-colors hover:bg-accent/50 active:cursor-grabbing">
+    <div {...draggableProps({ kind: 'task', id: t.id, label: t.title })} className="group flex w-full cursor-grab items-start gap-3 px-4 py-2.5 transition-colors hover:bg-accent/50 active:cursor-grabbing">
       <button
         onClick={async () => {
           const entry = await updateTask(t.id, { status: 'done' });

@@ -17,6 +17,7 @@ import { goalProgressMap } from '@/lib/metrics';
 import { groupHistory } from '@/store/history';
 import { useSettings } from '@/store/settings';
 import { resolveTaskColor, TASK_STATUS_META } from '@/lib/constants';
+import { useFillHeight } from '@/lib/fillHeight';
 import { cn, parseDate, pluralize, toISODate } from '@/lib/utils';
 import { addProjectDependency, addTaskDependency } from '@/lib/dropActions';
 import { homeKey, taskHome } from '@/lib/taskHome';
@@ -102,6 +103,7 @@ export function GanttChart({
     else await addTaskDependency(target, l.id);
   };
   const scrollRef = useRef<HTMLDivElement>(null);
+  const fillChart = useFillHeight((el) => (scrollRef.current = el));
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportH, setViewportH] = useState(600);
   const [viewportW, setViewportW] = useState(0);
@@ -391,7 +393,7 @@ export function GanttChart({
       </div>
 
       <div className={cn('overflow-hidden rounded-xl border bg-card shadow-[var(--shadow-soft)]', fullscreen && 'flex min-h-0 flex-1 flex-col')}>
-        <div ref={scrollRef} onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)} className={cn('relative overflow-auto', fullscreen ? 'min-h-0 flex-1' : 'max-h-[calc(100vh-260px)] min-h-[300px]')} onPointerMove={onPointerMove} onPointerUp={() => void onPointerUp()} onPointerCancel={() => { setDrag(null); setLink(null); }}>
+        <div ref={fillChart} onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)} className={cn('relative overflow-auto', fullscreen ? 'min-h-0 flex-1' : 'max-h-[calc(var(--fill)-2px)] min-h-[300px]')} onPointerMove={onPointerMove} onPointerUp={() => void onPointerUp()} onPointerCancel={() => { setDrag(null); setLink(null); }}>
           <div className="relative" style={{ width: LEFT + width, height: HEADER + rows.length * ROW + BOTTOM_PAD }}>
             {/* Header */}
             <div className="sticky top-0 z-20 flex" style={{ height: HEADER }}>
@@ -577,52 +579,55 @@ export function GanttChart({
           <circle cx={link.x1} cy={link.y1} r={4} fill="var(--primary)" />
         </svg>
       )}
-      {/* Legend */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-lg border bg-card/70 px-3 py-2 text-[0.7rem] text-muted-foreground">
-        <span className="font-semibold text-foreground">Legend:</span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="relative inline-block h-2.5 w-6 overflow-hidden rounded-full bg-primary/30"><span className="absolute inset-y-0 left-0 w-3.5 bg-primary" /></span>
-          Goal or project (progress)
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block h-2.5 w-6 rounded-full" style={{ background: 'linear-gradient(to right, #5b5bd6aa 0%, #5b5bd688 78%, transparent 100%)' }} />
-          Ongoing goal
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block h-3 w-5 rounded bg-primary/30 border border-primary/40" />
-          Task
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block size-2.5 rotate-45 rounded-[2px] border border-amber-500 bg-amber-400" />
-          Milestone
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block h-3.5 w-0.5 bg-red-500" />
-          Today
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="font-mono text-[0.72rem]">→</span>
-          Dependency
-        </span>
-        {showCritical && (
+      <div data-below-fill className="space-y-2">
+        {/* Legend */}
+        <div data-guide className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-lg border bg-card/70 px-3 py-2 text-[0.7rem] text-muted-foreground">
+          <span className="font-semibold text-foreground">Legend:</span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="rounded bg-red-500/10 px-1 text-[0.62rem] font-semibold text-red-600 dark:text-red-400">CP</span>
-            Critical path
+            <span className="relative inline-block h-2.5 w-6 overflow-hidden rounded-full bg-primary/30"><span className="absolute inset-y-0 left-0 w-3.5 bg-primary" /></span>
+            Goal or project (progress)
           </span>
-        )}
-        <span className="ml-auto hidden sm:inline-flex items-center gap-2.5">
-          {(['todo', 'in_progress', 'review', 'done'] as const).map((s) => (
-            <span key={s} className="inline-flex items-center gap-1">
-              <span className="size-1.5 rounded-full" style={{ background: TASK_STATUS_META[s].color }} />
-              {TASK_STATUS_META[s].label}
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block h-2.5 w-6 rounded-full" style={{ background: 'linear-gradient(to right, #5b5bd6aa 0%, #5b5bd688 78%, transparent 100%)' }} />
+            Ongoing goal
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block h-3 w-5 rounded bg-primary/30 border border-primary/40" />
+            Task
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block size-2.5 rotate-45 rounded-[2px] border border-amber-500 bg-amber-400" />
+            Milestone
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block h-3.5 w-0.5 bg-red-500" />
+            Today
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="font-mono text-[0.72rem]">→</span>
+            Dependency
+          </span>
+          {showCritical && (
+            <span className="inline-flex items-center gap-1.5">
+              <span className="rounded bg-red-500/10 px-1 text-[0.62rem] font-semibold text-red-600 dark:text-red-400">CP</span>
+              Critical path
             </span>
-          ))}
-        </span>
+          )}
+          <span className="ml-auto hidden sm:inline-flex items-center gap-2.5">
+            {(['todo', 'in_progress', 'review', 'done'] as const).map((s) => (
+              <span key={s} className="inline-flex items-center gap-1">
+                <span className="size-1.5 rounded-full" style={{ background: TASK_STATUS_META[s].color }} />
+                {TASK_STATUS_META[s].label}
+              </span>
+            ))}
+          </span>
+        </div>
+  
+        <p data-guide={hidden > 0 ? undefined : true} className="text-[0.7rem] text-muted-foreground">
+          <span data-guide>Drag a bar to move it (what comes after moves too), drag either edge to change its start or end, drag the dot after a bar onto another bar to make that one come after it, click to open. </span>
+          {hidden > 0 && `${pluralize(hidden, 'finished task')} without dates ${hidden === 1 ? 'is' : 'are'} not shown.`}
+        </p>
       </div>
-
-      <p className="text-[0.7rem] text-muted-foreground">
-        Drag a bar to move it (what comes after moves too), drag either edge to change its start or end, drag the dot after a bar onto another bar to make that one come after it, click to open. {hidden > 0 && `${pluralize(hidden, 'finished task')} without dates ${hidden === 1 ? 'is' : 'are'} not shown.`}
-      </p>
     </div>
       )}
     </FullscreenWrap>

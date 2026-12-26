@@ -42,7 +42,7 @@ export default function ReviewPage() {
       <PageHeader
         icon={<LineChart />}
         title="Review"
-        description="Look back on what you finished, portfolio health, trends and team workload"
+        guide="Look back on what you finished, portfolio health, trends and team workload"
         actions={
           <>
             <Segmented<Tab> value={tab} onChange={choose} options={options} />

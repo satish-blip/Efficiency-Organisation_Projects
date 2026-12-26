@@ -74,7 +74,7 @@ export const LABELLABLE = new Set<unknown>(['input', 'select', 'textarea']);
  * A label above a control. The label is tied to the first form control inside (by id), so screen
  * readers announce "Due, date" rather than an unnamed field; anything else is named as a group.
  */
-export function Field({ label, children, className, hint, error }: { label: string; children: React.ReactNode; className?: string; hint?: string; error?: string | null }) {
+export function Field({ label, children, className, hint, result, error }: { label: string; children: React.ReactNode; className?: string; /** Explains the field: guiding text. */ hint?: string; /** What the choice made does: always shown. */ result?: string; error?: string | null }) {
   const id = React.useId();
   let target: string | undefined;
   const kids = React.Children.map(children, (child) => {
@@ -89,7 +89,12 @@ export function Field({ label, children, className, hint, error }: { label: stri
         {label}
       </Label>
       {kids}
-      {error ? <p role="alert" className="text-[0.7rem] font-medium text-destructive">{error}</p> : hint && <p className="text-[0.7rem] text-muted-foreground">{hint}</p>}
+      {error ? <p role="alert" className="text-[0.7rem] font-medium text-destructive">{error}</p> : (
+        <>
+          {result && <p className="text-[0.7rem] text-muted-foreground">{result}</p>}
+          {hint && <p data-guide className="text-[0.7rem] text-muted-foreground">{hint}</p>}
+        </>
+      )}
     </div>
   );
 }

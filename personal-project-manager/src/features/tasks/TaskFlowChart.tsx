@@ -10,6 +10,7 @@ import { openTask } from '@/store/ui';
 import { resolveTaskColor, TASK_STATUS_META } from '@/lib/constants';
 import { goalProgressMap } from '@/lib/metrics';
 import { projectsInGoals } from '@/lib/filters';
+import { useFillHeight } from '@/lib/fillHeight';
 import { cn, formatHours, shortDate } from '@/lib/utils';
 import type { Goal, Project, Task } from '@/types/models';
 
@@ -278,6 +279,7 @@ export function TaskFlowChart({ tasks }: { tasks: Task[] }) {
 
   // Only the part on the screen is drawn, so a chart of 20,000 tasks opens as fast as a small one.
   const [boxEl, setBoxEl] = useState<HTMLDivElement | null>(null);
+  const fillBox = useFillHeight((el) => setBoxEl(el));
   const [seen, setSeen] = useState({ top: 0, height: 0 });
   useEffect(() => {
     if (!boxEl) return;
@@ -353,10 +355,10 @@ export function TaskFlowChart({ tasks }: { tasks: Task[] }) {
           </div>
 
           <div
-            ref={setBoxEl}
+            ref={fillBox}
             className={cn(
               'relative overflow-auto rounded-xl border bg-card shadow-[var(--shadow-soft)] select-none cursor-grab active:cursor-grabbing',
-              fullscreen ? 'min-h-0 flex-1' : 'h-[calc(100vh-260px)] min-h-[420px]',
+              fullscreen ? 'min-h-0 flex-1' : 'h-[var(--fill)] min-h-[420px]',
             )}
             style={{
               backgroundImage: 'radial-gradient(color-mix(in srgb, var(--foreground) 12%, transparent) 1px, transparent 1px)',

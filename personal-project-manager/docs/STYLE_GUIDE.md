@@ -278,3 +278,11 @@ Any layout works with any design theme. Minimalistic Mode always forces `classic
 - **Orbit dial, quadrant style:** goal names use `placeSectorNames`; a name with no free spot is left out.
 - **Phone menu:** Escape, the shade and opening any page all close it.
 - **Shortcuts in text:** use `shortcutText('Z')`, which reads ⌘Z on a Mac and Ctrl+Z elsewhere.
+
+### 5.18 Working Space Comes First
+The person's rule: tighten every page so there is more room to work.
+- **Page heading:** one `PageHeader` row. `description` is for facts (counts, the date). `guide` is for explanations.
+- **Guiding text** is off by default. Mark any new explanation with `data-guide`, or use `hint` on a `Field` or a setting `Row`. Never mark warnings, errors, results of a choice, or empty pages.
+- **Tall panels** use `ref={fillHeight}` and `h-[var(--fill)]` with a minimum height, never `calc(100vh - …)`. A line under the panel carries `data-below-fill`.
+- **Lists** show names first. Anything more is a setting.
+- **Page gaps** are `gap-3` and `space-y-3`; cards use `px-4`.

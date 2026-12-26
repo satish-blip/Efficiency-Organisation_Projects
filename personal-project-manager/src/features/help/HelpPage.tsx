@@ -1141,6 +1141,7 @@ function NotesStudioGuide() {
             <li><strong className="text-foreground">Headings, lists and tables:</strong> pick Heading in the style box, or press a list, checklist or table button. Tick a checklist box right on the page. Press Tab to move a line in.</li>
             <li><strong className="text-foreground">Full screen:</strong> press the arrows at the top right of a note and it fills the whole window. Press Esc to go back. You can also just fold away the list on the left.</li>
             <li><strong className="text-foreground">Line numbers:</strong> each line on the page has a number, handy when you talk about a note with someone. The # button hides or shows them.</li>
+            <li><strong className="text-foreground">Your line, and a short list:</strong> the line you are on has a light band behind it, and the list on the left shows only names. Settings → Notes changes the colour, or adds the date, first lines and project to the list.</li>
             <li><strong className="text-foreground">Text colours &amp; highlights:</strong> pick from 9 text colours and 7 soft highlights right in the toolbar (light &amp; dark mode aware).</li>
             <li><strong className="text-foreground">Pictures:</strong> paste or drop a screenshot onto the page. Double-click it to see it full size. Right-click it to copy or save it.</li>
             <li><strong className="text-foreground">Export:</strong> the down arrow at the top right saves the note as a Word document, pictures included, or as plain text.</li>

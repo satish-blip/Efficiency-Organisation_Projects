@@ -32,6 +32,7 @@ import { getSettings, updateSettings, useSettings } from '@/store/settings';
 import { openQuickAdd } from '@/store/ui';
 import { toast } from '@/store/toast';
 import { atOf } from '@/lib/dayPlan';
+import { fillHeight } from '@/lib/fillHeight';
 import { cn, nowISO, putBack, toISODate, uid } from '@/lib/utils';
 import { askDelete } from '@/lib/deleteActions';
 import { recordHistory } from '@/store/history';
@@ -261,11 +262,11 @@ export default function RoutinesPage() {
   const wakeOptions = [...new Set([...WAKE_OPTIONS, selected.defaultWakeMinutes, effectiveConfig.wakeMinutes])].sort((a, b) => a - b);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <PageHeader
         icon={<CalendarClock />}
         title="Routines"
-        description="Ten ready-made 24-hour routines, plus your own. Copy one and change it, or start from scratch."
+        guide="Ten ready-made 24-hour routines, plus your own. Copy one and change it, or start from scratch."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {activeRoutine && (
@@ -280,7 +281,7 @@ export default function RoutinesPage() {
         }
       />
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
         {/* Left: Gallery: your own first, then the ten built-in ones */}
         <Card className="flex flex-col overflow-hidden">
           <div className="flex items-center justify-between gap-2 border-b p-3">
@@ -293,7 +294,7 @@ export default function RoutinesPage() {
               options={GENRES.map((g) => ({ value: g, label: g === 'All' ? 'All types' : g === 'Custom' ? 'Yours' : g }))}
             />
           </div>
-          <div className="max-h-[70vh] space-y-1.5 overflow-y-auto p-2 lg:max-h-[calc(100vh-195px)]">
+          <div ref={fillHeight} className="max-h-[70vh] space-y-1.5 overflow-y-auto p-2 lg:max-h-[max(320px,calc(var(--fill)-2px))]">
             {filtered.length === 0 && (
               <div className="space-y-2 px-2 py-6 text-center text-xs text-muted-foreground">
                 <p>You have no routines of your own yet.</p>
@@ -352,8 +353,8 @@ export default function RoutinesPage() {
         </Card>
 
         {/* Right: Routine Workbench */}
-        <div className="min-w-0 space-y-4">
-          <Card className="p-4 space-y-4">
+        <div className="min-w-0 space-y-3">
+          <Card className="p-4 space-y-3">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -413,7 +414,7 @@ export default function RoutinesPage() {
                     label: `${fmtMin(m)}${m === selected.defaultWakeMinutes ? ' (template default)' : ''}`,
                   }))}
                 />
-                <p className="text-[0.66rem] text-muted-foreground">
+                <p data-guide className="text-[0.66rem] text-muted-foreground">
                   Shifts the whole 24h clock. Tip: adjust by ~15 min/day.
                 </p>
               </label>
@@ -445,7 +446,7 @@ export default function RoutinesPage() {
                     />
                   )}
                 </div>
-                <p className="text-[0.66rem] text-muted-foreground">
+                <p data-guide className="text-[0.66rem] text-muted-foreground">
                   {effectiveConfig.mode === 'anchors'
                     ? 'Starts with 2–4 anchor blocks; the rest of the day stays yours.'
                     : 'Shows the complete 24-hour waking schedule.'}
@@ -513,7 +514,7 @@ export default function RoutinesPage() {
           </Card>
 
           {/* Day / Week / Month views */}
-          <Card className="p-4 space-y-4">
+          <Card className="p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Segmented<'day' | 'week' | 'month'>
                 value={tab}
@@ -642,7 +643,7 @@ export default function RoutinesPage() {
             )}
 
             {tab === 'month' && (
-              <div className="space-y-4">
+              <div className="space-y-3">
                 {/* 4-group summary */}
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                   {(['Rest', 'Focus', 'Body', 'Life'] as const).map((grp) => (

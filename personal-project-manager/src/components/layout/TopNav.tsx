@@ -114,7 +114,7 @@ export function TopNav({ dock = false }: { dock?: boolean }) {
   const { list, cut } = useCutOff(items.map((i) => i.name).join());
   const rest = items.filter((i) => cut.includes(i.name));
   return (
-    <header className="glass sticky top-0 z-30 flex h-14 items-center gap-2 border-b px-3 sm:px-5">
+    <header className="glass sticky top-0 z-30 flex h-12 items-center gap-2 border-b px-3 sm:px-4">
       <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => uiStore.set({ mobileNavOpen: true })} aria-label="Open navigation">
         <Menu />
       </Button>
