@@ -5,7 +5,7 @@
  *   npm run build:pages && node tests/e2e-interactivity.test.mjs
  *
  * Welcome quote → goal with a task straight in it → Timeline, Calendar, Orbit, Mind map, Tasks → routine on Today →
- * Planner → notes editor → a goal's notes, and links, files and Print in the desktop app → the notes list, current line and guiding text → every layout, Minimal and full screen → speed with 20,000 tasks.
+ * Planner → notes editor → a goal's notes, and links, files and Print in the desktop app → feedback in Help! → the notes list, current line and guiding text → every layout, Minimal and full screen → speed with 20,000 tasks.
  *
  * Any console error, page error, sideways overflow or missing element fails the run. Set ORBIT_APP to test
  * another built folder, and ONLY="notes" to run one part.
@@ -858,6 +858,47 @@ const parts = {
       found.push(...(await page.evaluate(cut)).map((x) => `search: ${x}`));
       check(!found.length, `Edges: no outline is trimmed (${name})`, JSON.stringify(found.slice(0, 5)));
       await finish(page, `edges in ${name}`);
+      await page.context().close();
+    }
+  },
+  /** Feedback in Help!: fills in GitHub's new issue page, keeps the draft, and says it is not sent yet. */
+  async feedback() {
+    for (const desktop of [false, true]) {
+      const app = desktop ? 'Desktop app' : 'Web';
+      const page = await open({ desktop });
+      let clip = '';
+      await page.context().route('https://github.com/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: 'GitHub' }));
+      await page.exposeFunction('keepCopy', (t) => { clip = t; });
+      await page.evaluate(() => { navigator.clipboard.writeText = (t) => window.keepCopy(t); });
+      const send = async () => {
+        const popup = desktop ? null : page.waitForEvent('popup');
+        await page.getByRole('button', { name: 'Continue on GitHub' }).click();
+        if (popup) { const p = await popup; await p.waitForURL('https://github.com/**'); const u = p.url(); await p.close(); return new URL(u); }
+        await page.waitForTimeout(200);
+        return new URL(await page.evaluate(() => window.asked.filter((a) => a.cmd === 'open_web_link').at(-1).args.url));
+      };
+      await go(page, 'help');
+      await page.getByRole('button', { name: 'Share feedback', exact: true }).first().click();
+      const box = page.getByLabel('Your message');
+      await page.waitForTimeout(900);
+      check(await box.isVisible() && await page.getByRole('button', { name: 'Continue on GitHub' }).isDisabled(), `${app}: feedback opens from the top of Help!, and an empty message cannot be sent`);
+      await page.getByRole('tab', { name: 'Problem' }).click();
+      const text = 'Dates & times: 50% wrong #1\nनमस्ते 🎉';
+      await box.fill(text);
+      let url = await send();
+      check(url.pathname === '/satish-blip/Efficiency-Organisation_Projects/issues/new' && url.searchParams.get('title') === 'Sundial feedback: Problem: Dates & times: 50% wrong #1' && url.searchParams.get('body').startsWith(`${text}\n\n---\nSundial `), `${app}: the message arrives on GitHub whole`, url.href);
+      check(await page.getByText('Not sent yet.').isVisible() && (await box.inputValue()) === text, `${app}: it says the message is not sent yet, and keeps it`);
+      const long = 'A long story. '.repeat(400).trim();
+      await box.fill(long);
+      url = await send();
+      check(url.href.length <= 2000 && clip.startsWith(long) && await page.getByText('it was copied').isVisible(), `${app}: a long message is copied to paste`, String(url.href.length));
+      await go(page, 'tasks');
+      await go(page, 'help');
+      check((await box.inputValue()) === long, `${app}: an unsent message is still there after leaving Help!`);
+      await send();
+      await page.getByRole('button', { name: 'I sent it, clear this' }).click();
+      check((await box.inputValue()) === '', `${app}: it clears once sent`);
+      await finish(page, `feedback, ${app}`);
       await page.context().close();
     }
   },

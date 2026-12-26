@@ -1,11 +1,13 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
-import { ArrowDown, ArrowRight, Calendar, Check, CheckSquare, ChevronDown, Copy, Crosshair, FileText, FolderKanban, GanttChartSquare, GripVertical, Home, Keyboard, LifeBuoy, LineChart, MousePointerClick, Newspaper, NotebookPen, PartyPopper, Settings, Sun, Target, Workflow, MoonStar, Repeat } from 'lucide-react';
+import { ArrowDown, ArrowRight, Calendar, Check, CheckSquare, ChevronDown, Copy, Crosshair, FileText, FolderKanban, GanttChartSquare, GripVertical, Home, Keyboard, LifeBuoy, LineChart, MessageSquare, MousePointerClick, Newspaper, NotebookPen, PartyPopper, Settings, Sun, Target, Workflow, MoonStar, Repeat } from 'lucide-react';
 import { navigate, type RouteName } from '@/hooks/useRoute';
 import { openGoal, openProject, openQuickAdd } from '@/store/ui';
 import { cn } from '@/lib/utils';
 import { updateSettings, useSettings } from '@/store/settings';
 import { usePersistentState } from '@/hooks/usePersistentState';
+import { Button } from '@/components/ui/button';
 import { Segmented } from '@/components/ui/tabs';
+import { FeedbackForm } from './FeedbackForm';
 
 /**
  * Help!: a plain-language guide to Sundial, drawn with the app's own colours so it fits every
@@ -80,6 +82,7 @@ const SECTIONS = [
   { id: 'team', label: 'Team mode' },
   { id: 'wellness', label: 'Wellness' },
   { id: 'faq', label: 'Questions' },
+  { id: 'feedback', label: 'Share feedback' },
 ] as const;
 
 const scrollTo = (id: string) => document.getElementById(`help-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -119,6 +122,9 @@ export default function HelpPage() {
         <TeamModeGuide />
         <WellnessGuide />
         <Faq />
+        <Section id="feedback" title="Share feedback" intro="Tell us what would make Sundial better, or what went wrong. Write it here, then send it on GitHub. You need a free GitHub account.">
+          <FeedbackForm />
+        </Section>
       </div>
     </div>
     </ExamplesContext.Provider>
@@ -127,11 +133,11 @@ export default function HelpPage() {
 
 /* ───────────────────────── building blocks ───────────────────────── */
 
-function Section({ id, n, title, intro, children }: { id: string; n: number; title: string; intro: string; children: ReactNode }) {
+function Section({ id, title, intro, children }: { id: (typeof SECTIONS)[number]['id']; title: string; intro: string; children: ReactNode }) {
   return (
     <section id={`help-${id}`} className="scroll-mt-16">
       <div className="mb-4 flex items-start gap-3">
-        <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-[0.8rem] font-semibold text-primary-foreground tabular-nums">{n}</span>
+        <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-[0.8rem] font-semibold text-primary-foreground tabular-nums">{SECTIONS.findIndex((s) => s.id === id) + 1}</span>
         <div>
           <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
           <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">{intro}</p>
@@ -249,6 +255,9 @@ function Hero({ flavour, onFlavour }: { flavour: Flavour; onFlavour: (f: Flavour
                 { value: 'work', label: 'Professional' },
               ]}
             />
+            <Button variant="outline" size="sm" onClick={() => scrollTo('feedback')}>
+              <MessageSquare /> Share feedback
+            </Button>
           </div>
         </div>
         <OrbitMark />
@@ -276,7 +285,7 @@ function OrbitMark() {
 function BigPicture() {
   const ex = useEx();
   return (
-    <Section id="big-picture" n={1} title="The big picture" intro="A goal holds projects. A project holds tasks. Notes can stick to any project or task. Here is one example.">
+    <Section id="big-picture" title="The big picture" intro="A goal holds projects. A project holds tasks. Notes can stick to any project or task. Here is one example.">
       <div className="grid gap-4 lg:grid-cols-[1fr_15rem]">
         <Panel>
           {/* Goal */}
@@ -373,7 +382,7 @@ function BigPicture() {
 function ProgressFlow() {
   const ex = useEx();
   return (
-    <Section id="progress" n={2} title="How progress adds up" intro="You only ever tick off tasks. Sundial works out the rest for you, all the way up to the goal.">
+    <Section id="progress" title="How progress adds up" intro="You only ever tick off tasks. Sundial works out the rest for you, all the way up to the goal.">
       <Panel>
         <div className="grid items-center gap-4 md:grid-cols-[1fr_auto_1fr_auto_1fr]">
           <div className="space-y-1.5">
@@ -505,7 +514,7 @@ function FiveSteps() {
     },
   ];
   return (
-    <Section id="start" n={3} title="Start in 5 steps" intro="New to Sundial? Do these once, in order. After that, steps 3 to 5 are your everyday loop.">
+    <Section id="start" title="Start in 5 steps" intro="New to Sundial? Do these once, in order. After that, steps 3 to 5 are your everyday loop.">
       <ol className="relative grid gap-3 md:grid-cols-5">
         <div aria-hidden className="absolute left-[1.2rem] top-4 bottom-4 w-px bg-border md:left-6 md:right-6 md:top-[1.2rem] md:bottom-auto md:h-px md:w-auto" />
         {steps.map((s, i) => (
@@ -534,7 +543,7 @@ function TaskLife() {
     { label: 'Done', pct: 100, tone: 'bg-emerald-500', text: 'Finished. Confetti!' },
   ];
   return (
-    <Section id="task-life" n={4} title="Life of a task" intro="Every task moves through four stages. The status and the % always agree, so changing one updates the other.">
+    <Section id="task-life" title="Life of a task" intro="Every task moves through four stages. The status and the % always agree, so changing one updates the other.">
       <Panel>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {stages.map((s, i) => (
@@ -576,7 +585,7 @@ const TOKENS: { cls: string; label: string; meaning: string }[] = [
 function QuickAddGuide() {
   const ex = useEx();
   return (
-    <Section id="quick-add" n={5} title="Quick add: one line does it all" intro="Type a task the way you would say it. Little extras at the end fill in the details for you. All of them are optional.">
+    <Section id="quick-add" title="Quick add: one line does it all" intro="Type a task the way you would say it. Little extras at the end fill in the details for you. All of them are optional.">
       <Panel>
         <div className="flex flex-wrap items-center gap-1.5 rounded-xl border-2 border-primary/30 bg-background p-3 font-mono text-[0.82rem]">
           <span className="text-muted-foreground">+</span>
@@ -620,7 +629,7 @@ function GoodDay() {
     { time: 'Weekly', icon: <LineChart className="size-4" />, title: 'Review', text: 'See what you finished and what slipped.', go: 'review', tone: 'text-violet-500 bg-violet-500/10' },
   ];
   return (
-    <Section id="day" n={6} title="A good day in Sundial" intro="A simple rhythm that works well. Use as much or as little of it as you like.">
+    <Section id="day" title="A good day in Sundial" intro="A simple rhythm that works well. Use as much or as little of it as you like.">
       <Panel>
         <ol className="relative grid gap-4 md:grid-cols-5">
           <div aria-hidden className="absolute left-5 top-5 bottom-5 w-0.5 rounded bg-gradient-to-b from-amber-500/40 via-primary/40 to-violet-500/40 md:left-8 md:right-8 md:top-5 md:bottom-auto md:h-0.5 md:w-auto md:bg-gradient-to-r" />
@@ -657,7 +666,7 @@ function DragGuide() {
     { icon: <Copy className="size-3.5" />, label: 'Copy', tone: 'text-sky-600 dark:text-sky-400' },
   ];
   return (
-    <Section id="drag" n={7} title="Drag and drop" intro="Grab any task or project card and a small menu appears right beside it. Drop the card on what you want to happen.">
+    <Section id="drag" title="Drag and drop" intro="Grab any task or project card and a small menu appears right beside it. Drop the card on what you want to happen.">
       <Panel>
         <div className="grid items-center gap-6 md:grid-cols-[1fr_1fr]">
           <div className="relative mx-auto w-full max-w-sm py-2">
@@ -740,7 +749,7 @@ const PAGES: { name: RouteName; label: string; icon: ReactNode; q: string; key: 
 function PageMap() {
   const routinesOn = useSettings((s) => s.routines);
   return (
-    <Section id="pages" n={8} title="Where things are" intro="Each page answers one question. Click a card to go there. The keys show the shortcut: press G, then the letter.">
+    <Section id="pages" title="Where things are" intro="Each page answers one question. Click a card to go there. The keys show the shortcut: press G, then the letter.">
       <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
         {PAGES.filter((p) => p.name !== 'routines' || routinesOn).map((p) => (
           <button
@@ -866,7 +875,7 @@ function Faq() {
   const FAQ = faqFor(useEx());
   const [open, setOpen] = useState<number | null>(0);
   return (
-    <Section id="faq" n={11} title="Questions people ask" intro="Short answers to the things that come up most.">
+    <Section id="faq" title="Questions people ask" intro="Short answers to the things that come up most.">
       <div className="divide-y rounded-2xl border bg-card shadow-[var(--shadow-soft)]">
         {FAQ.map((f, i) => {
           const isOpen = open === i;
@@ -927,7 +936,7 @@ function TeamModeGuide() {
     { title: 'Read the reports', text: 'Team → Reports for load, on-time % and feedback, per person or per team.' },
   ];
   return (
-    <Section id="team" n={9} title="Team mode (for managers)" intro="One place for your team: the org chart from Team OS, who does what, who signs it off, feedback and people reports. Only you use it; your team does not log in.">
+    <Section id="team" title="Team mode (for managers)" intro="One place for your team: the org chart from Team OS, who does what, who signs it off, feedback and people reports. Only you use it; your team does not log in.">
       <div className="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
         <Panel>
           <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">The org chart, with work on it</p>
@@ -1004,7 +1013,7 @@ function WellnessGuide() {
     { food: 'Green salad', amt: '1 bowl · 150 g', kcal: 33, p: 1.5 },
   ];
   return (
-    <Section id="wellness" n={10} title="Wellness: meals and moving" intro="Type what you ate the way you would say it. Sundial works out approximate calories and macros offline, from a built-in table that leads with North Indian food.">
+    <Section id="wellness" title="Wellness: meals and moving" intro="Type what you ate the way you would say it. Sundial works out approximate calories and macros offline, from a built-in table that leads with North Indian food.">
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel>
           <div className="mb-3 rounded-lg border bg-background px-3 py-2 font-mono text-[0.8rem]">2 rotis, dal, 1 cup rice, salad</div>
@@ -1050,7 +1059,6 @@ function PlannerCanvasGuide() {
   return (
     <Section
       id="planner-canvas"
-      n={2}
       title="Planner Canvas: design your hierarchy on whitespace"
       intro="Press Planner in the top bar (G B) for an infinite dot-grid whiteboard where you map Goals → Projects → Sub-projects → Tasks visually, drag to arrange or reparent, and edit every characteristic in a live side inspector."
     >
@@ -1130,7 +1138,6 @@ function NotesStudioGuide() {
   return (
     <Section
       id="notes-studio"
-      n={3}
       title="Notes: write as you would in Word"
       intro="Click and type. The buttons above the page make headings, lists, checklists, tables and colours, and what you see is what you get. Notes link to your goals, projects, tasks and people, and the Mind Map shows how it all connects."
     >
@@ -1205,7 +1212,6 @@ function ImmersionAndShortcutsGuide() {
   return (
     <Section
       id="immersion"
-      n={4}
       title="Full-Screen Immersion, Auto-Expanding Inputs & Shortcuts"
       intro="Click the Full Screen icon in the top bar (or press Alt+F) on any page — Planning, Notes, or Team — to hide every distraction and immerse completely in that workspace."
     >
