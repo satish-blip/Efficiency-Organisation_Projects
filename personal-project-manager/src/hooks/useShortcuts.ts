@@ -8,6 +8,7 @@
  *  Ctrl/⌘ Z        undo                     Ctrl/⌘ Y   redo (also ⇧⌘Z)
  *  Ctrl/⌘ C        copy task / project      Ctrl/⌘ V   paste copy
  *  Ctrl/⌘ S        snapshot now             G + key    go to a page
+ *  Ctrl/⌘ alone    show every button's shortcut (components/command/KeyHints.tsx)
  */
 import { useEffect } from 'react';
 import { navigate, type RouteName } from './useRoute';
@@ -44,7 +45,7 @@ export const GOTO_KEYS: Record<string, RouteName> = {
   w: 'wellness',
 };
 
-function isTyping(target: EventTarget | null): boolean {
+export function isTyping(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
   if (!el) return false;
   return el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName);
@@ -219,7 +220,8 @@ export function useGlobalShortcuts(): void {
       const st = uiStore.get();
       if (st.paletteOpen || st.taskDialog || st.projectDialog || st.goalDialog || st.quickAddOpen) return;
       if (document.querySelector('[role="dialog"]')) return;
-      if (Date.now() - pendingG < 1200 && GOTO_KEYS[lower]) {
+      // With the page letters on screen, G waits as long as they do.
+      if ((Date.now() - pendingG < 1200 || st.keyHints === 'pages') && GOTO_KEYS[lower]) {
         e.preventDefault();
         pendingG = 0;
         const dest = GOTO_KEYS[lower];

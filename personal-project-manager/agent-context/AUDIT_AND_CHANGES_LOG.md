@@ -277,3 +277,9 @@ A full security, malware/supply-chain, data-leak, architecture, and scaling audi
 - **Current line** (`CurrentLine.tsx`): a light band behind the line as shown, in five colours or off. Drawn beside the text, so never copied or saved.
 - **Minimalistic Mode:** less empty space above pages; 44px targets unchanged.
 - Tests: `space` part of `tests/e2e-interactivity.test.mjs`.
+
+## 2026-12-26 — `Sundial-v2.10.0`: Shortcuts on Screen
+- **Ask:** pressing Command or Ctrl should show the shortcuts, ready to use.
+- **Built:** `KeyHints.tsx` draws each button's keys from `data-keys`. Holding or tapping `⌘` / `Ctrl` shows them; they stay 6 seconds after release, because page keys such as `G D` do not work with `⌘` held. `G` then waits as long as the letters are on screen.
+- **Setting:** `shortcutHints` (Settings → Appearance → Shortcuts on screen), on by default.
+- **Tests:** the `hints` part of `tests/e2e-interactivity.test.mjs`.

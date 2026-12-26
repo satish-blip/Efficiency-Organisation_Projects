@@ -2,7 +2,11 @@
 import type { ID, Task } from '@/types/models';
 import { createStore, useStore } from './createStore';
 
+/** Shortcuts shown on the buttons: all of them, or the page letters once G is pressed. */
+export type KeyHintsMode = 'all' | 'pages' | null;
+
 export interface UIState {
+  keyHints: KeyHintsMode;
   paletteOpen: boolean;
   shortcutsOpen: boolean;
   startFreshOpen: boolean;
@@ -23,6 +27,7 @@ export interface UIState {
 }
 
 export const uiStore = createStore<UIState>({
+  keyHints: null,
   paletteOpen: false,
   shortcutsOpen: false,
   startFreshOpen: false,

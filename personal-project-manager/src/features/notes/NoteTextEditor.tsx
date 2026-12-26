@@ -457,6 +457,8 @@ function Tool({ icon, label, keys, on, disabled, onClick }: { icon: ReactNode; l
         type="button"
         disabled={disabled}
         aria-label={label}
+        data-keys={keys?.replace('Ctrl/⌘', 'mod')}
+        data-keys-when="note"
         aria-pressed={on}
         onMouseDown={(e) => e.preventDefault()}
         onClick={onClick}

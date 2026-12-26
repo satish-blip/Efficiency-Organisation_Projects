@@ -14,9 +14,11 @@ const GENERAL: [string, string[]][] = [
   ['Search', ['/']],
   ['Quick add task', ['N']],
   ['Keyboard shortcuts', ['?']],
+  ['Show shortcuts on the buttons', [modKey]],
   ['Toggle sidebar', ['[']],
   ['Toggle dark mode', ['Shift', 'D']],
   ['Minimalistic Mode', ['Alt', 'M']],
+  ['Full screen', ['Alt', 'F']],
   ['Save in a dialog', [modKey, 'Enter']],
 ];
 

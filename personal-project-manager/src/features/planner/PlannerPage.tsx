@@ -581,7 +581,7 @@ export function PlannerPage() {
           <Button size="icon-sm" variant="ghost" onClick={fitView} aria-label="Reset view" title="Reset view">
             <RotateCcw className="size-3.5" />
           </Button>
-          <Button size="icon-sm" variant="ghost" onClick={toggleFullscreenMode} aria-label={immersive ? 'Exit full screen' : 'Full screen'} title="Full screen (Alt+F)">
+          <Button size="icon-sm" variant="ghost" onClick={toggleFullscreenMode} aria-label={immersive ? 'Exit full screen' : 'Full screen'} title="Full screen (Alt+F)" data-keys="alt F">
             {immersive ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
           </Button>
         </div>

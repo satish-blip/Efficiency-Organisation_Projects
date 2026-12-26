@@ -9,6 +9,7 @@ import { PictureMenu } from '@/components/common/PictureMenu';
 import { Toaster } from './Toaster';
 import { CommandPalette } from '@/components/command/CommandPalette';
 import { QuickAddDialog } from '@/components/command/QuickAddDialog';
+import { KeyHints } from '@/components/command/KeyHints';
 import { ShortcutsDialog } from '@/components/command/ShortcutsDialog';
 import { TaskDialog } from '@/components/forms/TaskDialog';
 import { ProjectDialog } from '@/components/forms/ProjectDialog';
@@ -105,6 +106,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <button
                 type="button"
                 onClick={() => navigate('planner')}
+                data-keys="G B"
                 className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium transition-colors cursor-pointer', route.name === 'planner' || route.name === 'today' ? 'bg-primary/15 text-primary' : 'text-muted-foreground hover:bg-accent hover:text-foreground')}
                 title="Planning"
               >
@@ -113,6 +115,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <button
                 type="button"
                 onClick={() => navigate('notes')}
+                data-keys="G N"
                 className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium transition-colors cursor-pointer', route.name === 'notes' ? 'bg-primary/15 text-primary' : 'text-muted-foreground hover:bg-accent hover:text-foreground')}
                 title="Notes"
               >
@@ -122,6 +125,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <button
                   type="button"
                   onClick={() => navigate('team')}
+                  data-keys="G M"
                   className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium transition-colors cursor-pointer', route.name === 'team' ? 'bg-primary/15 text-primary' : 'text-muted-foreground hover:bg-accent hover:text-foreground')}
                   title="Team"
                 >
@@ -132,6 +136,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <button
                 type="button"
                 onClick={() => setFullscreenMode(false)}
+                data-keys="alt F"
                 className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
                 title="Exit full screen (Alt+F or Esc)"
                 aria-label="Exit full screen"
@@ -159,6 +164,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <CommandPalette />
       <QuickAddDialog />
       <ShortcutsDialog />
+      <KeyHints />
       <TaskDialog />
       <ProjectDialog />
       <GoalDialog />

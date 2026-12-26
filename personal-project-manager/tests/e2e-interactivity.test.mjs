@@ -112,6 +112,84 @@ const finish = (page, where) => {
 const ROUTINE = { routineId: 'high-desert-studio', wakeMinutes: 360, mode: 'full', weekNumber: 4, startDate: iso(), disabledBlockIds: [], showOnToday: true, showOnCalendar: true };
 
 const parts = {
+  /** ⌘ / Ctrl shows the shortcuts on the buttons, and the keys shown work. */
+  async hints() {
+    const data = { goals: [goal('Learn')], projects: [project('Site')], tasks: [task('Draft')], notes: [note('Plan', { content: 'Some text' })] };
+    const badges = (page) => page.locator('[data-key-badge]').evaluateAll((els) => els.map((e) => e.dataset.keyBadge));
+    const shown = (page) => page.locator('[data-key-hints]').count();
+    const outside = (page) => page.locator('[data-key-badge]').evaluateAll((els) => els.filter((e) => { const r = e.getBoundingClientRect(); return r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight; }).map((e) => e.dataset.keyBadge));
+    const touching = (page) => page.locator('[data-key-badge]').evaluateAll((els) => {
+      const at = els.map((e) => [e.dataset.keyBadge, e.getBoundingClientRect()]);
+      return at.flatMap(([a, r], i) => at.slice(i + 1).filter(([, q]) => r.left < q.right && q.left < r.right && r.top < q.bottom && q.top < r.bottom).map(([b]) => `${a} on ${b}`));
+    });
+
+    const page = await open({ data, settings: { layout: 'classic' } });
+    await page.keyboard.press('Control');
+    await page.waitForTimeout(100);
+    const all = await badges(page);
+    check(['G D', 'G T', 'G N', 'N', 'Ctrl K', 'Alt M', '⇧D'].every((k) => all.includes(k)), 'Hints: a tap on Ctrl shows the keys', all.join(', '));
+    await page.keyboard.press('g');
+    await page.waitForTimeout(1600);
+    const pages = await badges(page);
+    check(pages.length > 5 && pages.every((k) => k.startsWith('G ')), 'Hints: G leaves only the pages, and waits', pages.join(', '));
+    await page.keyboard.press('t');
+    await page.waitForTimeout(300);
+    check(page.url().endsWith('#/tasks') && !(await shown(page)), 'Hints: the letter opens its page and the hints go', page.url());
+
+    await page.keyboard.down('Control');
+    await page.waitForTimeout(100);
+    check(!(await shown(page)), 'Hints: not at once, so Ctrl+C does not flash them');
+    await page.waitForTimeout(350);
+    check((await shown(page)) === 1, 'Hints: holding Ctrl shows them');
+    await page.keyboard.press('k');
+    await page.waitForTimeout(200);
+    check(!(await shown(page)) && (await page.getByRole('dialog').count()) === 1, 'Hints: Ctrl+K still opens search and puts them away');
+    await page.keyboard.up('Control');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+
+    await page.keyboard.press('Control');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(100);
+    check(!(await shown(page)), 'Hints: Escape puts them away');
+    await page.keyboard.press('Control');
+    await page.locator('main').click({ position: { x: 4, y: 4 } });
+    check(!(await shown(page)), 'Hints: a click puts them away');
+
+    await go(page, 'notes/Plan');
+    await page.locator('.note-page').click();
+    await page.keyboard.press('Control');
+    await page.waitForTimeout(100);
+    const writing = await badges(page);
+    check(['B', 'I', 'U', 'Ctrl K'].every((k) => writing.includes(k)) && !writing.some((k) => k.startsWith('G ') || k === 'N'), 'Hints: while writing, only keys that work there', writing.join(', '));
+    await page.keyboard.press('x');
+    await page.waitForTimeout(100);
+    check(!(await shown(page)), 'Hints: typing puts them away');
+    await finish(page, 'Hints');
+
+    const off = await open({ data, settings: { shortcutHints: false } });
+    await off.keyboard.press('Control');
+    await off.waitForTimeout(400);
+    check(!(await shown(off)), 'Hints: can be switched off');
+    await finish(off, 'Hints off');
+
+    for (const look of [{ layout: 'classic' }, { layout: 'classic', sidebarCollapsed: true }, { layout: 'bento' }, { layout: 'orbits' }, { layout: 'dock' }, { layout: 'classic', minimal: true }]) {
+      const { minimal, ...settings } = look;
+      const p = await open({ data, settings: { ...settings, teamMode: true, wellness: true, blackLines: true }, ls: minimal ? { 'eo-minimal': '1' } : {} });
+      const name = `${look.layout}${look.sidebarCollapsed ? ' folded' : ''}${minimal ? ' Minimal' : ''}`;
+      await p.keyboard.press('Control');
+      await p.waitForTimeout(100);
+      const covered = await p.evaluate(() => {
+        const s = document.querySelector('[data-key-strip] > div').getBoundingClientRect();
+        return [...document.querySelectorAll('[data-key-badge]')].filter((e) => { const r = e.getBoundingClientRect(); return r.left < s.right && s.left < r.right && r.top < s.bottom && s.top < r.bottom; }).map((e) => `strip over ${e.dataset.keyBadge}`);
+      });
+      const bad = [...(await outside(p)), ...(await touching(p)), ...covered];
+      check((await badges(p)).length > 8 && !bad.length, `Hints ${name}: every badge in view, none on another`, bad.join(', '));
+      if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/${name.replace(/ /g, '-')}.png` });
+      await finish(p, `Hints ${name}`);
+    }
+  },
+
   /** First launch, then a goal with a task straight in it, made by hand and looked up in every view. */
   async goals() {
     const page = await open({ seedSettings: false, ls: {} });
