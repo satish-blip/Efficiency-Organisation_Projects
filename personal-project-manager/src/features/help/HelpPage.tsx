@@ -1192,6 +1192,7 @@ function NotesStudioGuide() {
 
 function ImmersionAndShortcutsGuide() {
   const shortcuts: [string, string][] = [
+    ['⌘ / Ctrl', 'Press or hold it alone to see the shortcut on every button'],
     ['Alt + F', 'Toggle Full-Screen Immersion on any screen (Esc to exit)'],
     ['Alt + M', 'Toggle Minimalistic Mode'],
     ['⌘ / Ctrl + K', 'Command palette & instant search'],

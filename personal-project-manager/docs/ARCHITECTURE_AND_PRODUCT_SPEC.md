@@ -150,7 +150,8 @@ Optional, off by default, no account and no network request: Sundial only reads 
 | `[` | Collapse / expand sidebar | Outside inputs |
 | `F` | Open Focus Mode | Outside inputs |
 | `Shift + D` | Toggle Light / Dark mode | Outside inputs |
-| `G` then `D/Y/U/E/B/I/P/T/C/L/O/N/R/F/S/H/M/W` | Navigate to Dashboard / Today / Routines / Shutdown / Planner / Briefing / Projects / Tasks / Calendar / Timeline / Goals / Notes / Review / Focus / Settings / Help / Team / Wellness | 1200ms chord window |
+| `G` then `D/Y/U/E/B/I/P/T/C/L/O/N/R/F/S/H/M/W` | Navigate to Dashboard / Today / Routines / Shutdown / Planner / Briefing / Projects / Tasks / Calendar / Timeline / Goals / Notes / Review / Focus / Settings / Help / Team / Wellness | 1200ms chord window, or as long as the page letters are on screen |
+| `Ctrl` / `⌘` alone | Show each button's shortcut (`KeyHints.tsx`, `shortcutHints` setting) | After 280ms held, or on a tap. Stays 6s after release; any key, click, `Esc` or `Ctrl/⌘` again hides it |
 
 ---
 

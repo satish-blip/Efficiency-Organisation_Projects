@@ -368,10 +368,10 @@ export function MyDayPage() {
             >
               <Crosshair /> Focus mode
             </Button>
-            <Button variant="outline" size="sm" onClick={() => navigate('briefing')} title="Morning briefing (G I)">
+            <Button variant="outline" size="sm" data-keys="G I" onClick={() => navigate('briefing')} title="Morning briefing (G I)">
               <Newspaper /> Briefing
             </Button>
-            <Button variant="outline" size="sm" onClick={() => navigate('shutdown')} title="Evening shutdown (G E)">
+            <Button variant="outline" size="sm" data-keys="G E" onClick={() => navigate('shutdown')} title="Evening shutdown (G E)">
               <MoonStar /> Shutdown
             </Button>
             {routineTemplate && activeRoutine ? (

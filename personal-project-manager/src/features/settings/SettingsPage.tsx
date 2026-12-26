@@ -34,7 +34,7 @@ import {
 import { seedSampleData } from '@/db/seed';
 import { notificationPermission, notificationsSupported, requestNotificationPermission, testNotification } from '@/lib/notifications';
 import { useInstallPrompt } from '@/hooks/useInstallPrompt';
-import { formatDate, readFileAsText, timeAgo } from '@/lib/utils';
+import { formatDate, modKey, readFileAsText, timeAgo } from '@/lib/utils';
 import { toast } from '@/store/toast';
 import { openHandoverFile } from '@/components/forms/HandoverImportDialog';
 import { useWorkspace } from '@/hooks/useData';
@@ -487,6 +487,9 @@ export function SettingsPage() {
         </Row>
         <Row label="Shortcut notifications" hint="Show a brief confirmation in the bottom right whenever you use a keyboard shortcut.">
           <Switch checked={s.shortcutToasts} onCheckedChange={(shortcutToasts) => updateSettings({ shortcutToasts })} aria-label="Shortcut notifications" />
+        </Row>
+        <Row label="Shortcuts on screen" hint={`Press or hold ${modKey} and each button shows its shortcut.`}>
+          <Switch checked={s.shortcutHints} onCheckedChange={(shortcutHints) => updateSettings({ shortcutHints })} aria-label="Shortcuts on screen" />
         </Row>
         <Row label="Week starts on">
           <NativeSelect

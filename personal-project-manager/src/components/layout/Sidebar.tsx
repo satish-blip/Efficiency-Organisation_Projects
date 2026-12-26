@@ -36,6 +36,8 @@ function NavButton({ item, active, collapsed, onClick, sub = false, hint = true 
       onClick={onClick}
       {...(onDrop ? drop.props : {})}
       aria-current={active ? 'page' : undefined}
+      data-keys={item.shortcut}
+      data-keys-inset={hint ? undefined : 30}
       className={cn(
         'group relative flex w-full items-center gap-2.5 rounded-md px-2.5 font-medium transition-colors cursor-pointer',
         sub ? 'h-7 text-[0.78rem]' : 'h-8 text-[0.82rem]',
@@ -129,7 +131,7 @@ export function Sidebar({ mobile = false }: { mobile?: boolean }) {
           )}
         </button>
         {!mobile && !collapsed && (
-          <button onClick={() => updateSettings({ sidebarCollapsed: true })} className="rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer" aria-label="Collapse sidebar">
+          <button onClick={() => updateSettings({ sidebarCollapsed: true })} className="rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer" aria-label="Collapse sidebar" data-keys="[">
             <ChevronsLeft className="size-4" />
           </button>
         )}
@@ -202,7 +204,7 @@ export function Sidebar({ mobile = false }: { mobile?: boolean }) {
         <NavButton item={NAV_ITEMS.find((i) => i.name === 'help')!} active={route.name === 'help'} collapsed={collapsed} onClick={() => go('help')} />
         <NavButton item={NAV_ITEMS.find((i) => i.name === 'settings')!} active={route.name === 'settings'} collapsed={collapsed} onClick={() => go('settings')} />
         {!mobile && collapsed && (
-          <button onClick={() => updateSettings({ sidebarCollapsed: false })} className="mt-1 flex h-8 w-full items-center justify-center rounded-md text-muted-foreground hover:bg-accent cursor-pointer" aria-label="Expand sidebar">
+          <button onClick={() => updateSettings({ sidebarCollapsed: false })} className="mt-1 flex h-8 w-full items-center justify-center rounded-md text-muted-foreground hover:bg-accent cursor-pointer" aria-label="Expand sidebar" data-keys="[">
             <ChevronsRight className="size-4" />
           </button>
         )}

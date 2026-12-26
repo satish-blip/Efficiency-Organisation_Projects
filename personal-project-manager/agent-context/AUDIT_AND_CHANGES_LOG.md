@@ -279,3 +279,9 @@ A full security, malware/supply-chain, data-leak, architecture, and scaling audi
 - **Trimmed outlines:** the selected page in the sidebar and top bar, options in lists, and the search box's focus outline were drawn outside boxes that trim, so an edge went missing. They are `ring-inset` now, or have a negative offset.
 - **Tasks table:** "100%" no longer wraps, and the columns button no longer covers "Progress" in Minimalistic Mode. Paler rings follow Black lines and boxes.
 - Tests: `space` and `edges` parts of `tests/e2e-interactivity.test.mjs`.
+
+## 2026-12-26 — `Sundial-v2.10.0`: Shortcuts on Screen
+- **Ask:** pressing Command or Ctrl should show the shortcuts, ready to use.
+- **Built:** `KeyHints.tsx` draws each button's keys from `data-keys`. Holding or tapping `⌘` / `Ctrl` shows them; they stay 6 seconds after release, because page keys such as `G D` do not work with `⌘` held. `G` then waits as long as the letters are on screen.
+- **Setting:** `shortcutHints` (Settings → Appearance → Shortcuts on screen), on by default.
+- **Tests:** the `hints` part of `tests/e2e-interactivity.test.mjs`.

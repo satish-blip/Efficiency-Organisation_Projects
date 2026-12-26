@@ -182,7 +182,7 @@ export function BriefingPage() {
     <div className="space-y-3">
       <PageHeader icon={<Newspaper />} title="Briefing" description={format(now, 'EEEE d MMMM')} guide="What is going on, what is waiting, and what to do first"
         actions={
-          <Button variant="outline" size="sm" onClick={() => navigate('shutdown')} title="Evening shutdown (G E)">
+          <Button variant="outline" size="sm" data-keys="G E" onClick={() => navigate('shutdown')} title="Evening shutdown (G E)">
             <MoonStar /> Evening shutdown
           </Button>
         }

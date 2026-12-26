@@ -148,10 +148,10 @@ export function BentoHome() {
                 <Crosshair className="size-4" /> Start focus
               </button>
             )}
-            <button onClick={() => navigate('today')} className="inline-flex h-9 items-center gap-2 rounded-full border border-background/30 px-4 text-sm cursor-pointer">
+            <button data-keys="G Y" onClick={() => navigate('today')} className="inline-flex h-9 items-center gap-2 rounded-full border border-background/30 px-4 text-sm cursor-pointer">
               <Sun className="size-4" /> Plan today
             </button>
-            <button onClick={() => navigate('briefing')} className="inline-flex h-9 items-center gap-2 rounded-full border border-background/30 px-4 text-sm cursor-pointer">
+            <button data-keys="G I" onClick={() => navigate('briefing')} className="inline-flex h-9 items-center gap-2 rounded-full border border-background/30 px-4 text-sm cursor-pointer">
               <Newspaper className="size-4" /> Briefing
             </button>
           </div>
@@ -967,10 +967,10 @@ export function OrbitsHome() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2 no-print">
-          <Button variant="outline" className="rounded-full" onClick={() => navigate('briefing')}>
+          <Button variant="outline" className="rounded-full" data-keys="G I" onClick={() => navigate('briefing')}>
             <Newspaper /> Briefing
           </Button>
-          <Button className="rounded-full" onClick={() => navigate('today')}>
+          <Button className="rounded-full" data-keys="G Y" onClick={() => navigate('today')}>
             <Sun /> Plan today
           </Button>
         </div>
@@ -1069,10 +1069,10 @@ export function DockHome() {
           {format(new Date(), DATE_FMT)} · {stats.overdue} overdue, {stats.tasksThisWeek} due this week
         </p>
         <div className="mt-2 inline-flex flex-wrap justify-center gap-2 no-print">
-          <Button variant="outline" className="rounded-full" onClick={() => navigate('briefing')}>
+          <Button variant="outline" className="rounded-full" data-keys="G I" onClick={() => navigate('briefing')}>
             <Newspaper /> Briefing
           </Button>
-          <Button className="rounded-full" onClick={() => navigate('today')}>
+          <Button className="rounded-full" data-keys="G Y" onClick={() => navigate('today')}>
             <Sun /> Plan today
           </Button>
         </div>
