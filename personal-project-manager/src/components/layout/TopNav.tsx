@@ -27,7 +27,7 @@ import { useMinimalisticMode } from '@/lib/minimalMode';
 const pill = (on: boolean) =>
   cn(
     'h-8 shrink-0 rounded-full text-[0.82rem] font-medium transition-colors cursor-pointer',
-    on ? 'bg-card text-foreground shadow-[var(--shadow-soft)] ring-1 ring-border' : 'text-muted-foreground hover:text-foreground',
+    on ? 'bg-card text-foreground shadow-[var(--shadow-soft)] ring-1 ring-inset ring-border' : 'text-muted-foreground hover:text-foreground',
   );
 
 /** Today and Projects open a small menu with their sub-pages, like the sidebar's fold-outs. */
@@ -39,14 +39,14 @@ function PagePill({ item }: { item: NavItem }) {
   const on = route.name === item.name || subActive;
   if (!hasSubs)
     return (
-      <button onClick={() => navigate(item.name)} aria-current={on ? 'page' : undefined} title={`${item.label} (${item.shortcut})`} className={cn(pill(on), 'px-2.5 min-[1820px]:px-3')}>
+      <button data-keys={item.shortcut} onClick={() => navigate(item.name)} aria-current={on ? 'page' : undefined} title={`${item.label} (${item.shortcut})`} className={cn(pill(on), 'px-2.5 min-[1820px]:px-3')}>
         {item.label}
       </button>
     );
   const active = projects.filter(isActiveProject).slice(0, 8);
   return (
     <span className={cn(pill(on), 'flex items-center')}>
-      <button onClick={() => navigate(item.name)} aria-current={route.name === item.name ? 'page' : undefined} title={`${item.label} (${item.shortcut})`} className="h-full rounded-l-full pl-2.5 pr-1 cursor-pointer min-[1820px]:pl-3">
+      <button data-keys={item.shortcut} onClick={() => navigate(item.name)} aria-current={route.name === item.name ? 'page' : undefined} title={`${item.label} (${item.shortcut})`} className="h-full rounded-l-full pl-2.5 pr-1 cursor-pointer min-[1820px]:pl-3">
         {item.label}
       </button>
       <DropdownMenu>
@@ -161,7 +161,7 @@ export function TopNav({ dock = false }: { dock?: boolean }) {
       <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
         <PlannerButton />
         <Tooltip content="Search (Ctrl K)">
-          <Button variant="ghost" size="icon" onClick={() => uiStore.set({ paletteOpen: true })} aria-label="Search">
+          <Button variant="ghost" size="icon" onClick={() => uiStore.set({ paletteOpen: true })} aria-label="Search" data-keys="mod K">
             <Search />
           </Button>
         </Tooltip>
@@ -171,6 +171,7 @@ export function TopNav({ dock = false }: { dock?: boolean }) {
             type="button"
             className="eo-mm-toggle !min-h-8 !text-xs"
             data-eo-minimal-toggle
+            data-keys="alt M"
             aria-pressed={minimal}
             aria-label="Minimalistic Mode"
             onClick={() => setMinimal(!minimal)}
@@ -180,12 +181,12 @@ export function TopNav({ dock = false }: { dock?: boolean }) {
           </button>
         </Tooltip>
         <Tooltip content="Full screen immersion (Alt+F)">
-          <Button variant="ghost" size="icon" className="max-sm:hidden" onClick={toggleFullscreenMode} aria-label="Enter full screen">
+          <Button variant="ghost" size="icon" className="max-sm:hidden" onClick={toggleFullscreenMode} aria-label="Enter full screen" data-keys="alt F">
             <Maximize2 className="size-4" />
           </Button>
         </Tooltip>
         <Tooltip content="Light / dark (Shift D)">
-          <Button variant="ghost" size="icon" onClick={toggleTheme} aria-label="Toggle theme">
+          <Button variant="ghost" size="icon" onClick={toggleTheme} aria-label="Toggle theme" data-keys="shift D">
             <Sun className="hidden dark:block" />
             <Moon className="dark:hidden" />
           </Button>
@@ -193,18 +194,18 @@ export function TopNav({ dock = false }: { dock?: boolean }) {
         {!dock && (
           <>
             <Tooltip content="Help!">
-              <Button variant="ghost" size="icon" className={cn('max-sm:hidden lg:max-xl:hidden', route.name === 'help' && 'bg-accent text-foreground')} onClick={() => navigate('help')} aria-label="Help" aria-current={route.name === 'help' ? 'page' : undefined}>
+              <Button variant="ghost" size="icon" className={cn('max-sm:hidden lg:max-xl:hidden', route.name === 'help' && 'bg-accent text-foreground')} onClick={() => navigate('help')} aria-label="Help" data-keys="G H" aria-current={route.name === 'help' ? 'page' : undefined}>
                 <LifeBuoy />
               </Button>
             </Tooltip>
             <Tooltip content="Settings">
-              <Button variant="ghost" size="icon" className={cn('max-sm:hidden', route.name === 'settings' && 'bg-accent text-foreground')} onClick={() => navigate('settings')} aria-label="Settings" aria-current={route.name === 'settings' ? 'page' : undefined}>
+              <Button variant="ghost" size="icon" className={cn('max-sm:hidden', route.name === 'settings' && 'bg-accent text-foreground')} onClick={() => navigate('settings')} aria-label="Settings" data-keys="G S" aria-current={route.name === 'settings' ? 'page' : undefined}>
                 <Settings />
               </Button>
             </Tooltip>
           </>
         )}
-        <Button onClick={() => openQuickAdd()} className="gap-1 rounded-full max-sm:size-8 max-sm:px-0 lg:max-xl:size-9 lg:max-xl:px-0" aria-label="New task">
+        <Button onClick={() => openQuickAdd()} className="gap-1 rounded-full max-sm:size-8 max-sm:px-0 lg:max-xl:size-9 lg:max-xl:px-0" aria-label="New task" data-keys="N">
           <Plus /> <span className="hidden sm:inline lg:max-xl:hidden">New task</span>
         </Button>
       </div>

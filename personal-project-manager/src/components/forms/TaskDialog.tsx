@@ -704,7 +704,7 @@ function TaskEditor({ id, defaults, onClose }: { id: string | null; defaults?: P
               Create & add another
             </Button>
           )}
-          <Button onClick={() => void save()}>{isNew ? 'Create task' : 'Save changes'}</Button>
+          <Button data-keys="mod Enter" onClick={() => void save()}>{isNew ? 'Create task' : 'Save changes'}</Button>
         </div>
       </DialogFooter>
     </DialogContent>

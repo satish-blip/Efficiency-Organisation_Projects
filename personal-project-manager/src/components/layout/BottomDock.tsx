@@ -37,6 +37,7 @@ export function BottomDock() {
                   <button
                     onClick={() => navigate(i.name)}
                     aria-label={i.label}
+                    data-keys={i.shortcut}
                     aria-current={on ? 'page' : undefined}
                     className={cn('flex size-11 shrink-0 items-center justify-center rounded-2xl transition-colors cursor-pointer', on ? 'bg-primary/12 text-primary' : 'text-muted-foreground hover:bg-accent hover:text-foreground')}
                   >
@@ -50,7 +51,7 @@ export function BottomDock() {
       </div>
       <span aria-hidden className="mx-1 hidden h-7 w-px shrink-0 bg-border sm:block" />
       <QuickCaptureBar placeholder="Add a task…" className="hidden min-w-0 flex-1 rounded-2xl border-0 bg-muted py-2.5 shadow-none sm:block" />
-      <button onClick={() => openQuickAdd()} aria-label="New task" className="ml-auto flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground cursor-pointer sm:hidden">
+      <button onClick={() => openQuickAdd()} aria-label="New task" data-keys="N" className="ml-auto flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground cursor-pointer sm:hidden">
         <Plus className="size-5" />
       </button>
     </nav>

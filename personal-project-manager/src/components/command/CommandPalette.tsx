@@ -72,7 +72,7 @@ export function CommandPalette() {
           <Command shouldFilter={false} loop className="flex flex-col">
             <div className="flex items-center gap-2 border-b px-3.5">
               <Search className="size-4 text-muted-foreground" />
-              <Command.Input autoFocus value={query} onValueChange={setQuery} placeholder="Search or type a command…" className="h-12 flex-1 bg-transparent text-[0.9rem] outline-none placeholder:text-muted-foreground/70" />
+              <Command.Input autoFocus value={query} onValueChange={setQuery} placeholder="Search or type a command…" className="h-12 flex-1 bg-transparent px-1.5 text-[0.9rem] outline-none placeholder:text-muted-foreground/70" />
               <kbd className="rounded border bg-muted px-1.5 text-[0.65rem] text-muted-foreground">ESC</kbd>
             </div>
             <Command.List className="max-h-[60vh] overflow-y-auto p-1.5">

@@ -286,3 +286,10 @@ The person's rule: tighten every page so there is more room to work.
 - **Tall panels** use `ref={fillHeight}` and `h-[var(--fill)]` with a minimum height, never `calc(100vh - …)`. A line under the panel carries `data-below-fill`.
 - **Lists** show names first. Anything more is a setting.
 - **Page gaps** are `gap-3` and `space-y-3`; cards use `px-4`.
+- **Outlines stay inside** a scrolling list or `overflow-hidden` box, which trims anything drawn past its edge: use `ring-inset`, or a negative `outline-offset`. The `edges` part of the browser test checks this.
+
+### 5.19 Shortcuts on Screen (`KeyHints.tsx`)
+- A button with a shortcut carries `data-keys` (`"G D"`, `"mod K"`, `"alt M"`, `"shift D"`). The badge is drawn above the page, so no panel or bar can cut it off.
+- Show only keys that work at that moment: none of the letter keys while typing or in a dialog.
+- Badges sit at the right end of long rows and on the lower edge of small buttons, clear of the label. `data-keys-inset` keeps room for another control in the row.
+- A shortcut with no button goes in the strip at the bottom.

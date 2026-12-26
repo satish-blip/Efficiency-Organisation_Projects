@@ -313,7 +313,7 @@ export default function RoutinesPage() {
                   onClick={() => selectRoutine(r)}
                   className={cn(
                     'w-full rounded-lg border p-2.5 text-left transition-colors cursor-pointer',
-                    isSel ? 'border-primary bg-primary/5 ring-1 ring-primary/30' : 'bg-card hover:bg-accent/50',
+                    isSel ? 'border-primary bg-primary/5 ring-1 ring-inset ring-primary/30' : 'bg-card hover:bg-accent/50',
                   )}
                 >
                   <div className="flex items-center justify-between gap-2">

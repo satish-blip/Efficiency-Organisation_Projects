@@ -80,6 +80,8 @@ export interface Settings {
   autoCheckUpdates: boolean;
   /** Show a brief bottom-right toast whenever a keyboard shortcut is applied. */
   shortcutToasts: boolean;
+  /** Pressing or holding ⌘ / Ctrl shows each button's shortcut. */
+  shortcutHints: boolean;
   /** Minimum future horizon (in years) displayed on the Timeline Gantt view. */
   timelineHorizonYears: number;
   /** Relative weight (f1, 0–100) of estimated time on Orbit dot size. */
@@ -150,6 +152,7 @@ export const DEFAULT_SETTINGS: Settings = {
   remoteFonts: !(isDesktop || (typeof __STANDALONE__ !== 'undefined' && __STANDALONE__)),
   autoCheckUpdates: true,
   shortcutToasts: true,
+  shortcutHints: true,
   timelineHorizonYears: 2,
   orbitTimeWeight: 50,
   orbitCriticalityWeight: 50,

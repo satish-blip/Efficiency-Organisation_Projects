@@ -4,6 +4,7 @@
 
 | Keys | Action |
 |---|---|
+| `Ctrl` / `⌘` alone | Press or hold it to see the shortcut on every button. The keys stay for a few seconds, so you can press them next. Switch off in **Settings → Appearance → Shortcuts on screen** |
 | `Ctrl/⌘ K` | Command palette and global search |
 | `/` | Search |
 | `N` or `Q` | Quick add task |

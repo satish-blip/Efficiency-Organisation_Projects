@@ -68,7 +68,7 @@ export function OptionDropdown({
               const on = o.id === value;
               const starred = fav.has(o.id);
               return (
-                <div key={o.id} className={cn('flex items-start gap-1 rounded-lg', on ? 'bg-primary/[0.07] ring-1 ring-primary/30' : 'hover:bg-accent/50')}>
+                <div key={o.id} className={cn('flex items-start gap-1 rounded-lg', on ? 'bg-primary/[0.07] ring-1 ring-inset ring-primary/30' : 'hover:bg-accent/50')}>
                   <button
                     type="button"
                     role="radio"

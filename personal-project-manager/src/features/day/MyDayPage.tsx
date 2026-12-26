@@ -368,10 +368,10 @@ export function MyDayPage() {
             >
               <Crosshair /> Focus mode
             </Button>
-            <Button variant="outline" size="sm" onClick={() => navigate('briefing')} title="Morning briefing (G I)">
+            <Button variant="outline" size="sm" data-keys="G I" onClick={() => navigate('briefing')} title="Morning briefing (G I)">
               <Newspaper /> Briefing
             </Button>
-            <Button variant="outline" size="sm" onClick={() => navigate('shutdown')} title="Evening shutdown (G E)">
+            <Button variant="outline" size="sm" data-keys="G E" onClick={() => navigate('shutdown')} title="Evening shutdown (G E)">
               <MoonStar /> Shutdown
             </Button>
             {routineTemplate && activeRoutine ? (
@@ -565,7 +565,7 @@ export function MyDayPage() {
                   }}
                   className={cn(
                     'group flex cursor-grab items-center gap-1.5 rounded-lg border bg-card p-2 shadow-[var(--shadow-soft)] transition-all hover:-translate-y-px hover:shadow-[var(--shadow-float)] active:cursor-grabbing',
-                    trayOverId === t.id && 'ring-2 ring-primary/50',
+                    trayOverId === t.id && 'ring-2 ring-inset ring-primary/50',
                   )}
                 >
                   <GripVertical className="size-3.5 shrink-0 text-muted-foreground/50" />

@@ -21,3 +21,5 @@
 :root[data-minimalistic-mode=true] aside .eo-adv{margin-top:.75rem}
 :root[data-minimalistic-mode=true] aside .eo-adv-body{padding:8px}
 :root[data-minimalistic-mode=true] [data-state=open].backdrop-blur-\[2px\]{-webkit-backdrop-filter:none;backdrop-filter:none}
+/* The top bar is 48px high: 40px buttons leave a clear edge above and below. */
+:root[data-minimalistic-mode=true] header .orbit-btn,:root[data-minimalistic-mode=true] header .eo-mm-toggle{min-height:2.5rem}

@@ -68,10 +68,10 @@ function ClassicHome() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2 no-print">
-          <Button onClick={() => navigate('today')}>
+          <Button data-keys="G Y" onClick={() => navigate('today')}>
             <Sun /> Plan today
           </Button>
-          <Button variant="outline" onClick={() => navigate('briefing')}>
+          <Button variant="outline" data-keys="G I" onClick={() => navigate('briefing')}>
             <Newspaper /> Briefing
           </Button>
         </div>

@@ -12,6 +12,7 @@ export function PlannerButton({ className }: { className?: string }) {
         type="button"
         onClick={() => navigate('planner')}
         aria-label="Planner"
+        data-keys="G B"
         aria-current={on ? 'page' : undefined}
         className={cn(
           'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2 sm:px-2.5 text-[0.82rem] font-semibold ring-1 transition-colors cursor-pointer',

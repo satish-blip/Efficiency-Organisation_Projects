@@ -147,7 +147,7 @@ export function ProgressCell({ task }: { task: Task }) {
           title={frac ? `${task.progress}% (${frac})` : `${task.progress}%`}
         >
           <Progress value={task.progress} size="sm" className="flex-1" label={`${task.title} progress`} />
-          <span className="w-8 text-right text-[0.72rem] tabular-nums text-muted-foreground">{task.progress}%</span>
+          <span className="w-9 shrink-0 whitespace-nowrap text-right text-[0.72rem] tabular-nums text-muted-foreground">{task.progress}%</span>
         </button>
       </PopoverTrigger>
       <PopoverContent className="w-64">
