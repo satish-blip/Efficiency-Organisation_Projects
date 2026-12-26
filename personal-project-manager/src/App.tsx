@@ -28,6 +28,8 @@ const HelpPage = lazy(() => import('@/features/help/HelpPage'));
 const TeamPage = lazy(() => import('@/features/team/TeamPage').then((m) => ({ default: m.TeamPage })));
 const WellnessPage = lazy(() => import('@/features/wellness/WellnessPage').then((m) => ({ default: m.WellnessPage })));
 
+const FlowchartsPage = lazy(() => import('@/features/flowcharts/FlowchartsPage'));
+
 function PageSkeleton() {
   return (
     <div className="space-y-4 animate-pulse">
@@ -95,6 +97,8 @@ export default function App() {
         return <TeamPage />;
       case 'wellness':
         return <WellnessPage />;
+      case 'flowcharts':
+        return <FlowchartsPage openId={route.param} />;
       default:
         return <DashboardPage />;
     }

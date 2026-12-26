@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
-import { ArrowDown, ArrowRight, Calendar, Check, CheckSquare, ChevronDown, Copy, Crosshair, FileText, FolderKanban, GanttChartSquare, GripVertical, Home, Keyboard, LifeBuoy, LineChart, MessageSquare, MousePointerClick, Newspaper, NotebookPen, PartyPopper, Settings, Sun, Target, Workflow, MoonStar, Repeat } from 'lucide-react';
+import { ArrowDown, ArrowRight, Calendar, Check, CheckSquare, ChevronDown, Copy, Crosshair, FileText, FolderKanban, GanttChartSquare, GripVertical, Home, Keyboard, LifeBuoy, LineChart, MessageSquare, MousePointerClick, Newspaper, NotebookPen, PartyPopper, Settings, Sun, Target, Waypoints, Workflow, MoonStar, Repeat } from 'lucide-react';
 import { navigate, type RouteName } from '@/hooks/useRoute';
 import { openGoal, openProject, openQuickAdd } from '@/store/ui';
 import { cn } from '@/lib/utils';
@@ -70,6 +70,7 @@ const useEx = () => useContext(ExamplesContext);
 const SECTIONS = [
   { id: 'big-picture', label: 'The big picture' },
   { id: 'planner-canvas', label: 'Planner Canvas' },
+  { id: 'flowcharts', label: 'Flowcharts' },
   { id: 'notes-studio', label: 'Notes & Mind Map' },
   { id: 'immersion', label: 'Full screen & Shortcuts' },
   { id: 'progress', label: 'How progress adds up' },
@@ -110,6 +111,7 @@ export default function HelpPage() {
       <div className="space-y-14">
         <BigPicture />
         <PlannerCanvasGuide />
+        <FlowchartsGuide />
         <NotesStudioGuide />
         <ImmersionAndShortcutsGuide />
         <ProgressFlow />
@@ -741,6 +743,7 @@ const PAGES: { name: RouteName; label: string; icon: ReactNode; q: string; key: 
   { name: 'routines', label: 'Routines', icon: <Repeat />, q: 'What shape should my day have?', key: 'G U' },
   { name: 'shutdown', label: 'Shutdown', icon: <MoonStar />, q: 'How do I close the day calmly?', key: 'G E' },
   { name: 'planner', label: 'Planner', icon: <Workflow />, q: 'How does it all fit together?', key: 'G B' },
+  { name: 'flowcharts', label: 'Flowcharts', icon: <Waypoints />, q: 'How does this process work, and who does each step?', key: 'G X' },
   { name: 'timeline', label: 'Timeline', icon: <GanttChartSquare />, q: 'How do my projects line up over weeks?', key: 'G L' },
   { name: 'review', label: 'Review', icon: <LineChart />, q: 'What did I get done, and what slipped?', key: 'G R' },
   { name: 'settings', label: 'Settings', icon: <Settings />, q: 'Theme, backups, reminders and more.', key: 'G S' },
@@ -1193,6 +1196,37 @@ function NotesStudioGuide() {
           </svg>
         </div>
       </div>
+    </Section>
+  );
+}
+
+const FLOW_STEPS: [title: string, text: string][] = [
+  ['Start one', 'Open Flowcharts (G X). Pick an example or a blank canvas, or press Import for a file from Flow Studio.'],
+  ['Add steps', 'Double-click the canvas and type a name. Drag from the dot on a step to add the next one, already joined.'],
+  ['Put people on it', 'Click a step and type a name under People. Your Team comes first. Select several steps to do them together.'],
+  ['Tidy up', 'Tidy up lines everything out for you: left to right, top to bottom, or one lane per group.'],
+];
+
+function FlowchartsGuide() {
+  return (
+    <Section id="flowcharts" title="Flowcharts: how the work flows, and who does it" intro="Draw a process, a rater or an app as steps and arrows. Everything saves as you go.">
+      <ol className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+        {FLOW_STEPS.map(([title, text], i) => (
+          <li key={title} className="rounded-xl border bg-card p-3.5 shadow-[var(--shadow-soft)]">
+            <p className="flex items-center gap-2 text-sm font-semibold">
+              <span className="flex size-6 items-center justify-center rounded-full bg-primary/10 text-xs text-primary tabular-nums">{i + 1}</span>
+              {title}
+            </p>
+            <p className="mt-1.5 text-[0.8rem] text-muted-foreground">{text}</p>
+          </li>
+        ))}
+      </ol>
+      <p className="mt-3 text-[0.8rem] text-muted-foreground">
+        Variables holds the numbers your steps share, and What if shows what moves when one changes. Versions keeps a copy to compare with or go back to. Export gives a file that opens in Flow Studio too, or a picture, Excel, Mermaid or notes for an AI coding agent.
+      </p>
+      <Button className="mt-3" variant="outline" onClick={() => navigate('flowcharts')}>
+        <Waypoints /> Open Flowcharts
+      </Button>
     </Section>
   );
 }

@@ -1,14 +1,15 @@
 {
   "name": "actuarial-flow-studio",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
-  "description": "Offline-first P&C Actuarial Flowchart & Data-Process Studio with native editable Excel (.xlsx) DrawingML & Logic Table export.",
+  "description": "Flow Studio: a visual workflow, process and dependency designer. One editor, also used inside Sundial.",
   "license": "MIT",
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "node --test tests/*.test.mjs",
+    "test:browser": "node tests/browser.mjs",
     "build": "tsc --noEmit && vite build",
     "build:pages": "tsc --noEmit && vite build --mode pages",
     "build:standalone": "tsc --noEmit && vite build --mode standalone && node -e \"import('node:fs').then(fs => fs.renameSync('download/index.html','download/actuarial-flow-studio-standalone.html'))\"",
@@ -16,27 +17,17 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@xyflow/react": "^12.6.0",
-    "dexie": "^4.0.11",
-    "elkjs": "^0.10.0",
-    "exceljs": "^4.4.0",
-    "jszip": "^3.10.1",
-    "lucide-react": "^0.511.0",
-    "react": "^19.1.0",
-    "react-dom": "^19.1.0",
-    "zundo": "^2.3.0",
-    "zustand": "^5.0.4"
+    "lucide-react": "^1.91.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "^4.1.7",
-    "@types/node": "^22.15.0",
-    "@types/react": "^19.1.4",
-    "@types/react-dom": "^19.1.4",
-    "@vitejs/plugin-react": "^4.5.0",
-    "tailwindcss": "^4.1.7",
-    "typescript": "^5.8.3",
-    "vite": "^6.3.5",
-    "vite-plugin-singlefile": "^2.2.0",
-    "vitest": "^3.1.4"
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vite-plugin-singlefile": "^2.3.4"
   }
 }

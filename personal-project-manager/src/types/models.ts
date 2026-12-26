@@ -4,6 +4,7 @@
  */
 
 import type { ExternalCalendar, ExternalEvent } from './external';
+import type { StoredFlow } from './flows';
 import type { ActiveRoutineConfig, CustomRoutine } from '@/lib/routines';
 import type { Feedback, Meeting, Person, ProjectTeam, ReportingLine, TaskRaci, TeamUnit } from './team';
 import type { Activity, Meal, MyFood } from './wellness';
@@ -314,6 +315,8 @@ export interface BackupFile {
   /** Imported .ics calendars (added in schemaVersion 4; absent in older backups). */
   externalCalendars?: ExternalCalendar[];
   externalEvents?: ExternalEvent[];
+  /** Flowcharts (added in schemaVersion 5; absent in older backups). */
+  flows?: StoredFlow[];
   /** Personal content kept with the settings rather than in a table (absent before 2.4.0). */
   preferences?: BackupPreferences;
 }

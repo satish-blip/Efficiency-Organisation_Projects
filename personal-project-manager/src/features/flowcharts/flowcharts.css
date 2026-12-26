@@ -1,0 +1,14 @@
+/* The shared editor inside Sundial: the list sits on the page, the open flowchart in a panel of its own. */
+.flowcharts[data-open] {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl, 12px);
+}
+.flowcharts .fs-home {
+  padding: 0 2px 12px;
+  background: transparent;
+}
+.flowcharts .fs-home-top h1 {
+  font-size: 1.125rem;
+  line-height: 1.75rem;
+}
