@@ -258,7 +258,7 @@ A full security, malware/supply-chain, data-leak, architecture, and scaling audi
 - **Black lines and boxes** (Settings, Appearance): off by default, every theme and layout, white in dark mode.
 - **Also fixed:** accents split words in handover file names (`re-serving`).
 
-## 2026-12-25 — Unreleased: Goal Notes Filter & Dead Links in the Desktop App
+## 2026-12-25 — `Sundial-v2.10.0`: Goal Notes Filter & Dead Links in the Desktop App
 - **Goal cards:** the notes count, each note, "+N more" and Add note open `#/notes/<id>?goal=<id>`: Notes with only that goal's notes (`isGoalNote` in `noteLinks.ts`), and a × to show all.
 - **Notes list:** opening a note reset the search and the type filter, because `AppShell` rebuilt the page for every note. Notes now keeps one page key.
 - **Desktop app only, all silent before:**
@@ -269,7 +269,7 @@ A full security, malware/supply-chain, data-leak, architecture, and scaling audi
 - **Goal quick edit** ran off the screen with several projects, hiding its last buttons. Every popover now fits the window and scrolls.
 - Tests: `links` part of `tests/e2e-interactivity.test.mjs`, two Rust tests.
 
-## 2026-12-26 — Unreleased: More Working Space, Guiding Text & Current Line
+## 2026-12-26 — `Sundial-v2.10.0`: More Working Space, Guiding Text & Current Line
 - **Guiding text** (Settings, Appearance; off by default): explanations carry `data-guide` and `:root[data-no-guide]` hides them. `PageHeader` takes facts as `description` (always shown) and explanations as `guide`; `Field` takes `result` and `hint` the same way, and a setting `Row` takes `status` and `hint`. With it off, a setting's hint opens from a small "i". Warnings, errors and empty pages always keep their text.
 - **Panels reach the bottom of the window** by measuring (`lib/fillHeight.ts`: `ref={fillHeight}` with `h-[var(--fill)]`), not by `calc(100vh - …)`. Lines under a panel carry `data-below-fill`.
 - **Slim headings:** one row on every page, a 48px top bar, smaller page and card padding, Home greetings one size down. A note's title sits beside its buttons, with links, tags and dates in one line under it.

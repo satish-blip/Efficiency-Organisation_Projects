@@ -571,7 +571,8 @@ const parts = {
 
     const band = () => page.evaluate(() => { const e = document.querySelector('.note-current-line'); const b = e?.getBoundingClientRect(); return !e || e.hidden ? null : { top: b.top, bottom: b.bottom, tint: e.dataset.tint }; });
     const editor = page.locator('.note-page');
-    const settle = () => page.waitForTimeout(80);
+    // Two drawn frames after the browser has caught up, however busy the computer is.
+    const settle = async () => { await page.waitForTimeout(150); await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); };
     check((await band()) === null, 'Space: no line is marked before the note is clicked');
     await editor.getByText('Short line').click();
     await settle();
@@ -599,6 +600,7 @@ const parts = {
     const tall = [];
     for (const route of ['notes/n', 'planner', 'today', 'timeline', 'calendar', 'goals', 'projects', 'tasks', 'settings']) {
       await go(page, route);
+      await page.locator('[data-page-header]').waitFor();
       if (await guides()) shown.push(route);
       const head = await page.locator('[data-page-header]').boundingBox();
       if (head.height > 40) tall.push(`${route} ${head.height}`);
