@@ -80,21 +80,21 @@ export function ProjectDetailPage({ id }: { id: string }) {
   const nextOn = r ? nextCreationDate(r) : null;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       <div>
-        <button onClick={() => navigate('projects')} className="mb-3 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground cursor-pointer">
+        <button onClick={() => navigate('projects')} className="mb-1 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground cursor-pointer">
           <ArrowLeft className="size-3.5" /> Projects
         </button>
-        <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-3">
-            <span className="mt-1 h-9 w-1.5 shrink-0 rounded-full" style={{ background: project.color }} />
+            <span className="mt-0.5 h-9 w-1.5 shrink-0 rounded-full" style={{ background: project.color }} />
             <div className="min-w-0">
               <p className="text-[0.7rem] font-medium uppercase tracking-wider text-muted-foreground">{project.category}</p>
               {renaming ? (
                 <RenameInput
                   value={project.name}
                   label="Rename project"
-                  className="w-full max-w-lg px-1.5 text-2xl font-semibold tracking-tight"
+                  className="w-full max-w-lg px-1.5 text-xl font-semibold tracking-tight"
                   onDone={(name) => {
                     setRenaming(false);
                     if (name) void updateProject(project.id, { name });
@@ -104,7 +104,7 @@ export function ProjectDetailPage({ id }: { id: string }) {
                 <h1
                   onDoubleClick={() => setRenaming(true)}
                   title="Double-click to rename project"
-                  className="group/h1 inline-flex items-center gap-2 text-2xl font-semibold tracking-tight cursor-text"
+                  className="group/h1 inline-flex items-center gap-2 text-xl font-semibold tracking-tight cursor-text"
                 >
                   {project.name}
                   <button
@@ -118,7 +118,7 @@ export function ProjectDetailPage({ id }: { id: string }) {
                   </button>
                 </h1>
               )}
-              <div className="mt-2 flex flex-wrap items-center gap-2">
+              <div className="mt-1 flex flex-wrap items-center gap-2">
                 <ProjectStatusBadge status={project.status} />
                 <PriorityBadge priority={project.priority} />
                 <RepeatBadge project={project} />
@@ -152,7 +152,7 @@ export function ProjectDetailPage({ id }: { id: string }) {
       </div>
 
       {/* Summary cards across the top, details underneath: no tall side card leaving a gap beside them. */}
-      <div className="space-y-4">
+      <div className="space-y-3">
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Card className="flex items-center gap-3 p-4">
             <Ring value={v} size={52} stroke={5} color={project.color} />

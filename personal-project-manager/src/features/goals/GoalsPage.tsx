@@ -127,7 +127,7 @@ function InlineGoalTitle({ goal }: { goal: Goal }) {
 function UnlinkedStrip({ projects }: { projects: Project[] }) {
   const drop = useDropTarget({ accept: ['project'], canDrop: (item) => !!item.from, onDrop: (item) => void unlinkProjectFromGoal(item.id, item.from!) });
   return (
-    <Card {...drop.props} className={cn('mb-4 p-3 transition-colors', drop.over && 'bg-primary/5 outline-2 outline-dashed outline-primary')}>
+    <Card {...drop.props} className={cn('mb-3 p-3 transition-colors', drop.over && 'bg-primary/5 outline-2 outline-dashed outline-primary')}>
       <p className="mb-2 text-[0.72rem] text-muted-foreground">
         {projects.length ? 'Drag a project onto a goal to link it. Drag one out of a goal and drop it here to unlink it.' : 'Every active project is part of a goal. Drag one out of a goal and drop it here to unlink it.'}
       </p>
@@ -183,7 +183,8 @@ export function GoalsPage({ highlight }: { highlight: string | null }) {
       <PageHeader
         icon={<Target />}
         title="Goals"
-        description={`${pluralize(goals.length, 'long-term goal')} · overall ${overall}% complete · drag a goal onto another to move or merge it`}
+        description={`${pluralize(goals.length, 'long-term goal')} · overall ${overall}% complete`}
+        guide="Drag a goal onto another to move or merge it"
         actions={
           <>
             <Button variant="outline" onClick={() => navigate('planner')} title="See goals, projects and tasks on one canvas (G B)">
@@ -224,7 +225,7 @@ export function GoalsPage({ highlight }: { highlight: string | null }) {
           )}
         </div>
         <UnlinkedStrip projects={projects.filter((p) => !['completed', 'cancelled'].includes(p.status) && !inSomeGoal.has(p.id))} />
-        <div className="grid gap-4 xl:grid-cols-2">
+        <div className="grid gap-3 xl:grid-cols-2">
           {visibleGoals.map((g, i) => {
             const globalIdx = allGoalIds.indexOf(g.id);
             const v = goalProgress(g, projects, progress, tasks);
@@ -240,7 +241,7 @@ export function GoalsPage({ highlight }: { highlight: string | null }) {
               <motion.div key={g.id} id={`goal-${g.id}`} className="min-w-0" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i * 0.03, 0.2) }}>
                 <GoalDrop goal={g} allGoalIds={allGoalIds}>
                 <Card className={cn('@container overflow-hidden transition-shadow', highlight === g.id && 'ring-2 ring-primary/50')}>
-                  <div className="flex items-start gap-4 p-5 @max-2xl:flex-wrap" style={{ background: `linear-gradient(135deg, ${g.color}14, transparent 60%)` }}>
+                  <div className="flex items-start gap-3 p-4 @max-2xl:flex-wrap" style={{ background: `linear-gradient(135deg, ${g.color}14, transparent 60%)` }}>
                     <Ring value={v} size={76} stroke={7} color={g.color}>
                       <span className="text-base">{v}%</span>
                     </Ring>
@@ -295,9 +296,9 @@ export function GoalsPage({ highlight }: { highlight: string | null }) {
                     </div>
                   </div>
                   <div className="divide-y border-t">
-                    {linked.length === 0 && direct.length === 0 && <p className="px-5 py-4 text-xs text-muted-foreground">Add tasks below, or drag projects here, to track its progress.</p>}
+                    {linked.length === 0 && direct.length === 0 && <p className="px-4 py-4 text-xs text-muted-foreground">Add tasks below, or drag projects here, to track its progress.</p>}
                     {linked.map((p) => (
-                      <button key={p.id} {...draggableProps({ kind: 'project', id: p.id, label: p.name, from: g.id })} onClick={() => navigate('projects', p.id)} className="grid w-full grid-cols-[1fr_auto_140px] items-center gap-3 px-5 py-2.5 text-left hover:bg-accent/40 cursor-pointer">
+                      <button key={p.id} {...draggableProps({ kind: 'project', id: p.id, label: p.name, from: g.id })} onClick={() => navigate('projects', p.id)} className="grid w-full grid-cols-[1fr_auto_140px] items-center gap-3 px-4 py-2.5 text-left hover:bg-accent/40 cursor-pointer">
                         <span className="flex min-w-0 items-center gap-2">
                           <span className="h-4 w-1 shrink-0 rounded-full" style={{ background: p.color }} />
                           <span className="truncate text-[0.82rem] font-medium">{p.name}</span>
@@ -314,7 +315,7 @@ export function GoalsPage({ highlight }: { highlight: string | null }) {
                       // Every button here opens Notes showing only this goal's notes.
                       const gNotes = notes.filter((n) => isGoalNote(n, g));
                       return (
-                        <div className="flex flex-wrap items-center gap-1.5 px-5 py-2.5 text-xs">
+                        <div className="flex flex-wrap items-center gap-1.5 px-4 py-2.5 text-xs">
                           <button
                             type="button"
                             onClick={() => navigate('notes', null, { goal: g.id })}
@@ -375,7 +376,7 @@ function GoalTasks({ goal, tasks }: { goal: Goal; tasks: Task[] }) {
   const done = tasks.length - open.length;
   const shown = all ? open : open.slice(0, 5);
   return (
-    <div className="space-y-1 px-5 py-3">
+    <div className="space-y-1 px-4 py-3">
       {tasks.length > 0 && (
         <p className="text-[0.7rem] font-medium text-muted-foreground">
           Tasks · {done} of {tasks.length} done

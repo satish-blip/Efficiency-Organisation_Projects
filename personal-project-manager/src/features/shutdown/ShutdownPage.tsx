@@ -51,7 +51,7 @@ export function ShutdownPage() {
 
   return (
     <div className="w-full min-w-0 pb-28 lg:pb-6">
-      <PageHeader icon={<MoonStar />} title="Evening shutdown" description={`${format(parseDate(day)!, 'EEEE d MMMM')} · about five minutes to close the day`} />
+      <PageHeader icon={<MoonStar />} title="Evening shutdown" description={format(parseDate(day)!, 'EEEE d MMMM')} guide="About five minutes to close the day" />
       <Card className="overflow-hidden">
         <ol className="flex border-b" aria-label="Steps">
           {STEPS.map((label, i) => (
@@ -73,7 +73,7 @@ export function ShutdownPage() {
             </li>
           ))}
         </ol>
-        <div className="min-h-72 p-4 sm:p-6">
+        <div className="min-h-72 p-4">
           {step === 0 && <DoneStep day={day} headingRef={heading} />}
           {step === 1 && <UnfinishedStep day={day} headingRef={heading} />}
           {step === 2 && <ReflectStep day={day} headingRef={heading} />}
@@ -94,7 +94,7 @@ type StepProps = { day: string; headingRef: React.Ref<HTMLHeadingElement> };
 
 function StepHead({ title, text, headingRef, action }: { title: string; text: string; headingRef: StepProps['headingRef']; action?: ReactNode }) {
   return (
-    <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+    <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
         <h2 ref={headingRef} tabIndex={-1} className="text-base font-semibold tracking-tight outline-none">
           {title}
@@ -130,7 +130,7 @@ function DoneStep({ day, headingRef }: StepProps) {
         title={done.length ? `You finished ${pluralize(done.length, 'task')}` : 'What got done today'}
         text={blocks.length ? `${count} of ${pluralize(blocks.length, 'routine block')} ticked off.` : 'A look back before you put the day down.'}
       />
-      <div className={cn('grid gap-4 [&>*]:min-w-0', blocks.length > 0 && 'lg:grid-cols-2')}>
+      <div className={cn('grid gap-3 [&>*]:min-w-0', blocks.length > 0 && 'lg:grid-cols-2')}>
         {done.length ? (
           <ul className="max-h-96 divide-y overflow-y-auto rounded-lg border">
             {done.map((t) => (
@@ -296,7 +296,7 @@ function ReflectStep({ day, headingRef }: StepProps) {
   return (
     <>
       <StepHead headingRef={headingRef} title="Two lines about today" text="Saved to Notes as you type, tagged #daily-review." />
-      <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
+      <div className="grid gap-3 lg:grid-cols-2 [&>*]:min-w-0">
         <Field label="What went well">
           <AutoTextarea minRows={2} value={text.well} placeholder="One thing you are glad about" onChange={(e) => change({ well: e.target.value })} />
         </Field>
@@ -332,7 +332,7 @@ function TomorrowStep({ day, headingRef }: StepProps) {
   return (
     <>
       <StepHead headingRef={headingRef} title={`${format(date, 'EEEE')} is ready`} text="A look at how it starts, so you can let go of it tonight." />
-      <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
+      <div className="grid gap-3 lg:grid-cols-2 [&>*]:min-w-0">
         <div className="space-y-2">
           <h3 className="text-xs font-semibold text-muted-foreground">Top priorities</h3>
           {top.length ? (

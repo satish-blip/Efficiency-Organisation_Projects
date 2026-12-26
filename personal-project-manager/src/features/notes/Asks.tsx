@@ -134,7 +134,7 @@ export function AskButton({ onAsk, size = 'sm' }: { onAsk: (name: string, questi
       <PopoverContent align="end" className="w-[min(92vw,340px)] p-2">
         {!person ? (
           <>
-            <p className="mb-1.5 px-1 text-[0.72rem] text-muted-foreground">Who do you need input from?</p>
+            <p data-guide className="mb-1.5 px-1 text-[0.72rem] text-muted-foreground">Who do you need input from?</p>
             <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a person" aria-label="Find a person" className="mb-1 h-8 w-full rounded-md border bg-background px-2 text-xs outline-none focus:ring-2 focus:ring-primary/20" />
             <div className="max-h-64 overflow-y-auto" role="listbox" aria-label="People">
               {list.map((p) => (

@@ -72,7 +72,7 @@ export function CopyProjectDialog() {
             <Field label="Name">
               <Input value={name} onChange={(e) => setName(e.target.value)} autoFocus aria-label="Name of the copy" />
             </Field>
-            <Field label="Starts on" hint={project.startDate ? (shiftDays ? `Every date moves ${Math.abs(shiftDays)} days ${shiftDays > 0 ? 'later' : 'earlier'}.` : `Same dates as the original (starts ${formatDate(project.startDate)}).`) : 'The original has no start date, so task dates stay the same.'}>
+            <Field label="Starts on" result={project.startDate ? (shiftDays ? `Every date moves ${Math.abs(shiftDays)} days ${shiftDays > 0 ? 'later' : 'earlier'}.` : `Same dates as the original (starts ${formatDate(project.startDate)}).`) : 'The original has no start date, so task dates stay the same.'}>
               <Input type="date" value={start} onChange={(e) => setStart(e.target.value)} disabled={!project.startDate} aria-label="Start date of the copy" />
             </Field>
             <label className="flex items-center gap-2 text-sm">

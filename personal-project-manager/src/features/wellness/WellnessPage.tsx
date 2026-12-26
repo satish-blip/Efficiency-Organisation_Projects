@@ -101,8 +101,8 @@ function DayView({ day }: { day: string }) {
   const burned = activities.reduce((n, a) => n + (caloriesBurned(a, s.weightKg) ?? 0), 0);
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
-      <div className="space-y-4">
+    <div className="grid gap-3 lg:grid-cols-[1fr_340px]">
+      <div className="space-y-3">
         <MealLogger day={day} />
         {MEAL_SLOTS.map((slot) => {
           const list = meals.filter((m) => m.slot === slot);
@@ -141,9 +141,9 @@ function DayView({ day }: { day: string }) {
         <ActivityLogger day={day} activities={activities} />
       </div>
 
-      <div className="space-y-4">
+      <div className="space-y-3">
         <Card className="space-y-3 p-4">
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
             <Ring value={s.kcalTarget ? Math.min(100, (100 * totals.kcal) / s.kcalTarget) : 0} size={72} stroke={7}>
               <span className="text-[0.7rem] font-semibold tabular-nums">{k(totals.kcal)}</span>
             </Ring>
@@ -401,7 +401,7 @@ function WeekView({ day }: { day: string }) {
   const avg = (f: (m: Macros) => number) => (logged.length ? logged.reduce((n, m) => n + f(m), 0) / logged.length : 0);
   const labels = days.map((d) => format(parseISO(d), 'EEE'));
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid gap-3 lg:grid-cols-2">
       <Card className="p-4">
         <h2 className="mb-1 text-sm font-semibold">Calories by day</h2>
         <p className="mb-2 text-[0.75rem] text-muted-foreground">
@@ -466,11 +466,11 @@ function FoodsView() {
   };
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <div className="space-y-4">
+    <div className="grid gap-3 lg:grid-cols-2">
+      <div className="space-y-3">
         <Card className="space-y-2 p-4">
           <h2 className="text-sm font-semibold">Save a usual meal</h2>
-          <p className="text-[0.72rem] text-muted-foreground">Type its name when logging (or tap it) to log the whole meal.</p>
+          <p data-guide className="text-[0.72rem] text-muted-foreground">Type its name when logging (or tap it) to log the whole meal.</p>
           <Input value={meal.name} onChange={(e) => setMeal({ ...meal, name: e.target.value })} placeholder="Name, e.g. Usual breakfast" aria-label="Meal name" />
           <Input value={meal.text} onChange={(e) => setMeal({ ...meal, text: e.target.value })} placeholder="e.g. 2 eggs, 1 brown bread slice, chai no sugar" aria-label="Meal foods" />
           <Button
@@ -487,7 +487,7 @@ function FoodsView() {
         </Card>
         <Card className="space-y-2 p-4">
           <h2 className="text-sm font-semibold">Add your own food</h2>
-          <p className="text-[0.72rem] text-muted-foreground">From a label or a recipe. Values are for one serving.</p>
+          <p data-guide className="text-[0.72rem] text-muted-foreground">From a label or a recipe. Values are for one serving.</p>
           <div className="grid grid-cols-3 gap-2">
             <Field label="Name" className="col-span-3">
               <Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="e.g. Mom's besan ladoo" />

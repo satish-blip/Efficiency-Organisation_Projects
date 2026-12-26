@@ -42,6 +42,7 @@ import {
   type MindMapLayoutMode,
   type MindMapNode,
 } from '@/lib/mindMapLayout';
+import { useFillHeight } from '@/lib/fillHeight';
 import { cn } from '@/lib/utils';
 import type { Priority } from '@/types/models';
 
@@ -114,6 +115,7 @@ export function MindMapView({ focusKey, onOpenNote }: { focusKey?: string | null
 
   /** The map's box. Kept in state, since it only exists while there is something to show. */
   const [viewportEl, setViewportEl] = useState<HTMLDivElement | null>(null);
+  const fillMap = useFillHeight((el) => setViewportEl(el));
   const panRef = useRef<{ ox: number; oy: number; px: number; py: number } | null>(null);
   const dragNodeRef = useRef<{ key: string; ox: number; oy: number; sx: number; sy: number; moved: boolean } | null>(null);
   const dragIslandRef = useRef<{ id: string; ox: number; oy: number; sx: number; sy: number } | null>(null);
@@ -556,10 +558,10 @@ export function MindMapView({ focusKey, onOpenNote }: { focusKey?: string | null
             </div>
           ) : (
             <div
-              ref={setViewportEl}
+              ref={fillMap}
               className={cn(
                 'relative overflow-hidden rounded-xl border bg-card shadow-[var(--shadow-soft)] select-none cursor-grab active:cursor-grabbing',
-                fullscreen ? 'min-h-0 flex-1' : 'h-[calc(100vh-230px)] min-h-[480px]',
+                fullscreen ? 'min-h-0 flex-1' : 'h-[var(--fill)] min-h-[420px]',
               )}
               style={{
                 backgroundImage: 'radial-gradient(color-mix(in srgb, var(--foreground) 12%, transparent) 1px, transparent 1px)',

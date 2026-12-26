@@ -51,7 +51,7 @@ try {
   await page.goto(`${BASE}team-management-system/web/`);
   await page.waitForFunction(() => !!localStorage.getItem('teamos-lite-v1'));
   await page.goto(`${ORBIT}#/settings`);
-  await page.getByLabel('Use Team mode').click();
+  await page.getByLabel('Use Team mode', { exact: true }).click();
   await page.goto(`${ORBIT}#/team`);
   await page.getByRole('button', { name: 'Pull from Team OS' }).first().click();
   await page.getByText('Check before importing').waitFor();

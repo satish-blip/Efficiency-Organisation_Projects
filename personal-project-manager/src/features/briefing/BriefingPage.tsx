@@ -179,8 +179,8 @@ export function BriefingPage() {
   ].filter(Boolean);
 
   return (
-    <div className="space-y-4">
-      <PageHeader icon={<Newspaper />} title="Briefing" description={`${format(now, 'EEEE d MMMM')} · what is going on, what is waiting, and what to do first`}
+    <div className="space-y-3">
+      <PageHeader icon={<Newspaper />} title="Briefing" description={format(now, 'EEEE d MMMM')} guide="What is going on, what is waiting, and what to do first"
         actions={
           <Button variant="outline" size="sm" onClick={() => navigate('shutdown')} title="Evening shutdown (G E)">
             <MoonStar /> Evening shutdown
@@ -189,7 +189,7 @@ export function BriefingPage() {
       />
 
       <Card className="overflow-hidden">
-        <div className="flex flex-wrap items-center gap-4 p-5" style={{ background: 'linear-gradient(135deg, color-mix(in oklab, var(--primary) 9%, transparent), transparent 65%)' }}>
+        <div className="flex flex-wrap items-center gap-3 p-4" style={{ background: 'linear-gradient(135deg, color-mix(in oklab, var(--primary) 9%, transparent), transparent 65%)' }}>
           <div className="min-w-0 flex-1">
             <p className="text-lg font-semibold tracking-tight">
               {greeting(now)}, {s.ownerName}.
@@ -216,12 +216,12 @@ export function BriefingPage() {
       </Card>
 
       {/* minmax(0,1fr) + min-w-0: long titles wrap or truncate instead of widening the page on phones. */}
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] xl:items-start [&>*]:min-w-0">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] xl:items-start [&>*]:min-w-0">
         <Card>
           <CardHeader className="flex-wrap">
             <div>
               <CardTitle>Suggested plan for today</CardTitle>
-              <CardDescription>
+              <CardDescription data-guide>
                 Not on Today until you press Plan on Today. Ranked by what is overdue, due soon, already started, important, or holding up other work. Fits {formatHours(s.dailyHours)} (change it in Settings).
               </CardDescription>
             </div>
@@ -271,7 +271,7 @@ export function BriefingPage() {
           )}
         </Card>
 
-        <div className="space-y-4">
+        <div className="space-y-3">
           {b.reminders.length > 0 && (
             <Card>
               <CardHeader>
@@ -338,7 +338,7 @@ export function BriefingPage() {
               <CardTitle className="flex items-center gap-2">
                 <TrendingDown className="size-4 text-muted-foreground" /> Projects at risk
               </CardTitle>
-              <CardDescription>Overdue Critical or High tasks, or behind where their dates say they should be</CardDescription>
+              <CardDescription data-guide>Overdue Critical or High tasks, or behind where their dates say they should be</CardDescription>
               </div>
             </CardHeader>
             <CardContent className="space-y-3">

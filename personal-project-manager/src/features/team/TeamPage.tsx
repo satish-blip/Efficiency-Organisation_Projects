@@ -114,7 +114,8 @@ export function TeamPage() {
       <PageHeader
         icon={<Network />}
         title="Team"
-        description={team.people.length ? `${pluralize(team.people.length, 'person', 'people')} · ${pluralize(team.units.length, 'team')}` : 'Bring in your org chart or start a new team'}
+        description={team.people.length ? `${pluralize(team.people.length, 'person', 'people')} · ${pluralize(team.units.length, 'team')}` : undefined}
+        guide={team.people.length ? undefined : 'Bring in your org chart or start a new team'}
         actions={
           team.people.length > 0 && (
             // One filled button: the main thing to add on this tab.
@@ -145,7 +146,7 @@ export function TeamPage() {
         <GetStarted onAdd={() => setEditing(newPerson())} />
       ) : (
         <>
-          <div className="mb-4 no-print">
+          <div className="mb-3 no-print">
             <Segmented value={tab} onChange={setTab} options={TABS} className="max-sm:hidden" />
             <NativeSelect aria-label="Team section" className="w-full sm:hidden" value={tab} onChange={setTab} options={TABS} />
           </div>

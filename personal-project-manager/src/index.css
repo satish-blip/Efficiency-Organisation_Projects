@@ -193,6 +193,15 @@ main { scrollbar-gutter: stable; }
 .note-page .is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; pointer-events: none; color: var(--muted-foreground); opacity: 0.8; }
 .note-page .note-raw { cursor: default; }
 .note-page-wrap { position: relative; min-height: 100%; }
+/* The line the cursor is on (CurrentLine.tsx): behind the text, across the page. */
+.note-current-line { position: absolute; inset-inline: 0; pointer-events: none; background: var(--tint); }
+.note-current-line[data-tint='grey'] { --tint: rgba(100, 116, 139, 0.13); }
+.note-current-line[data-tint='blue'] { --tint: rgba(59, 130, 246, 0.13); }
+.note-current-line[data-tint='green'] { --tint: rgba(34, 197, 94, 0.14); }
+.note-current-line[data-tint='yellow'] { --tint: rgba(250, 204, 21, 0.2); }
+.note-current-line[data-tint='pink'] { --tint: rgba(236, 72, 153, 0.11); }
+.dark .note-current-line { background: color-mix(in srgb, var(--tint), rgba(255, 255, 255, 0.1)); }
+@media print { .note-current-line { display: none; } }
 /* Line numbers (LineNumbers.tsx): one per line on the page, drawn in the left margin. */
 .note-numbered .note-page { padding-left: 3.25rem; }
 .note-lines { position: absolute; inset: 0 auto 0 0; width: 2.5rem; border-right: 1px solid var(--border); pointer-events: none; user-select: none; -webkit-user-select: none; }
@@ -281,6 +290,9 @@ main { scrollbar-gutter: stable; }
   html[data-print-sheet] .print-sheet { display: block; page: sheet; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
 
+/* Settings > Appearance > Guiding text: explanations marked data-guide go away and leave their space to the page. */
+:root[data-no-guide] [data-guide] { display: none !important; }
+
 /* Settings > Appearance > Black lines and boxes: over every theme and mode. */
 :root[data-black-lines] { --border: #000 !important; }
 :root[data-black-lines].dark { --border: #fff !important; }
@@ -318,6 +330,10 @@ main { scrollbar-gutter: stable; }
 .fc .fc-button:focus { box-shadow: none !important; }
 .fc .fc-button-primary:disabled { @apply opacity-50 bg-card text-foreground border-border; }
 .fc { --fc-today-bg-color: color-mix(in srgb, var(--primary) 11%, transparent); }
+/* The month is at least as tall as the window has room for (--fill, see lib/fillHeight.ts). */
+@media (min-width: 1024px) {
+  .fc .fc-dayGridMonth-view .fc-daygrid-day-frame { min-height: calc((var(--fill, 0px) - 7rem) / 6); }
+}
 /* Today stands out: the date sits in a filled circle. */
 .fc .fc-day-today .fc-daygrid-day-number { @apply m-0.5 flex size-6 items-center justify-center rounded-full p-0 font-semibold; background: var(--primary); color: var(--primary-foreground); }
 .fc .fc-day-today .fc-col-header-cell-cushion { color: var(--primary); font-weight: 700; }

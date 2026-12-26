@@ -149,7 +149,7 @@ export function PeriodReview() {
   ];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold tracking-tight">{TITLES[period]}</h2>
@@ -198,12 +198,12 @@ export function PeriodReview() {
         ))}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
+      <div className="grid gap-3 lg:grid-cols-[1.5fr_1fr]">
         <Card>
           <CardHeader>
             <div>
               <CardTitle>Trend</CardTitle>
-              <CardDescription>Tasks completed and hours tracked per {period === 'week' ? 'day' : 'week'}</CardDescription>
+              <CardDescription data-guide>Tasks completed and hours tracked per {period === 'week' ? 'day' : 'week'}</CardDescription>
             </div>
             <ChartLegend items={[{ label: 'Tasks completed', color: SERIES[0] }, { label: 'Hours tracked', color: SERIES[1] }]} />
           </CardHeader>
@@ -249,7 +249,7 @@ export function PeriodReview() {
         </Card>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-3 lg:grid-cols-2">
         <Card>
           <CardHeader>
             <div>
@@ -264,15 +264,15 @@ export function PeriodReview() {
           </CardHeader>
           <div className="max-h-80 divide-y overflow-y-auto border-t">
             {r.now.projectsDone.map((p) => (
-              <div key={p.id} className="flex items-center gap-2 bg-emerald-500/5 px-5 py-2 text-[0.8rem] font-medium">
+              <div key={p.id} className="flex items-center gap-2 bg-emerald-500/5 px-4 py-2 text-[0.8rem] font-medium">
                 <ProjectDot color={p.color} /> Project completed: {p.name}
               </div>
             ))}
-            {r.now.completed.length === 0 && <p className="px-5 py-6 text-center text-xs text-muted-foreground">Nothing completed in this period.</p>}
+            {r.now.completed.length === 0 && <p className="px-4 py-6 text-center text-xs text-muted-foreground">Nothing completed in this period.</p>}
             {[...r.now.completed]
               .sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''))
               .map((t) => (
-                <button key={t.id} onClick={() => openTask(t.id)} className="flex w-full items-center gap-2 px-5 py-2 text-left text-[0.8rem] hover:bg-accent/40 cursor-pointer">
+                <button key={t.id} onClick={() => openTask(t.id)} className="flex w-full items-center gap-2 px-4 py-2 text-left text-[0.8rem] hover:bg-accent/40 cursor-pointer">
                   <ProjectDot color={homeOf(t)?.color} />
                   <span className="flex-1 truncate">{t.title}</span>
                   <span className="text-xs text-muted-foreground">{formatDate(t.completedAt, 'EEE d MMM')}</span>
@@ -284,15 +284,15 @@ export function PeriodReview() {
           <CardHeader>
             <div>
               <CardTitle>Delayed items</CardTitle>
-              <CardDescription>Finished late, or overdue and still open</CardDescription>
+              <CardDescription data-guide>Finished late, or overdue and still open</CardDescription>
             </div>
           </CardHeader>
           <div className="max-h-80 divide-y overflow-y-auto border-t">
-            {delayed.length === 0 && <p className="px-5 py-6 text-center text-xs text-muted-foreground">Nothing finished late or overdue.</p>}
+            {delayed.length === 0 && <p className="px-4 py-6 text-center text-xs text-muted-foreground">Nothing finished late or overdue.</p>}
             {delayed.map((t) => {
               const lateBy = t.status === 'done' ? differenceInCalendarDays(parseDate(t.completedAt)!, parseDate(t.dueDate)!) : null;
               return (
-                <button key={t.id} onClick={() => openTask(t.id)} className="flex w-full items-center gap-2 px-5 py-2 text-left text-[0.8rem] hover:bg-accent/40 cursor-pointer">
+                <button key={t.id} onClick={() => openTask(t.id)} className="flex w-full items-center gap-2 px-4 py-2 text-left text-[0.8rem] hover:bg-accent/40 cursor-pointer">
                   <ProjectDot color={homeOf(t)?.color} />
                   <span className="flex-1 truncate">{t.title}</span>
                   {lateBy !== null ? <span className="text-xs text-amber-600 dark:text-amber-400">{lateBy}d late</span> : <DueLabel task={t} className="text-xs" />}
@@ -308,24 +308,24 @@ export function PeriodReview() {
           <CardHeader>
             <div>
               <CardTitle>Portfolio health (RAG)</CardTitle>
-              <CardDescription>Active projects scored by overdue tasks, slipped dates and schedule variance</CardDescription>
+              <CardDescription data-guide>Active projects scored by overdue tasks, slipped dates and schedule variance</CardDescription>
             </div>
           </CardHeader>
           <div className="overflow-x-auto border-t">
             <table className="w-full min-w-[600px] text-[0.8rem]">
               <thead className="bg-muted/40 text-left text-[0.7rem] text-muted-foreground">
                 <tr>
-                  <th className="px-5 py-2 font-medium">Project</th>
+                  <th className="px-4 py-2 font-medium">Project</th>
                   <th className="px-3 py-2 font-medium">Health</th>
                   <th className="px-3 py-2 text-right font-medium">Progress</th>
                   <th className="px-3 py-2 text-right font-medium">Overdue</th>
-                  <th className="px-5 py-2 font-medium">Signal</th>
+                  <th className="px-4 py-2 font-medium">Signal</th>
                 </tr>
               </thead>
               <tbody className="divide-y">
                 {portfolioHealth.map((h) => (
                   <tr key={h.project.id} className="hover:bg-accent/40 cursor-pointer" onClick={() => navigate('projects', h.project.id)}>
-                    <td className="px-5 py-2">
+                    <td className="px-4 py-2">
                       <span className="flex items-center gap-2 font-medium">
                         <ProjectDot color={h.project.color} /> {h.project.name}
                       </span>
@@ -338,7 +338,7 @@ export function PeriodReview() {
                     </td>
                     <td className="px-3 py-2 text-right tabular-nums">{h.progress}%</td>
                     <td className={cn('px-3 py-2 text-right tabular-nums', h.overdueTasks > 0 && 'font-semibold text-red-600 dark:text-red-400')}>{h.overdueTasks}</td>
-                    <td className="px-5 py-2 text-[0.74rem] text-muted-foreground">{h.reasons.join(' · ') || 'On schedule'}</td>
+                    <td className="px-4 py-2 text-[0.74rem] text-muted-foreground">{h.reasons.join(' · ') || 'On schedule'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -351,24 +351,24 @@ export function PeriodReview() {
         <CardHeader>
           <div>
             <CardTitle>Planned vs actual hours</CardTitle>
-            <CardDescription>Variance by project (all time)</CardDescription>
+            <CardDescription data-guide>Variance by project (all time)</CardDescription>
           </div>
         </CardHeader>
         <div className="overflow-x-auto border-t">
           <table className="w-full min-w-[560px] text-[0.8rem]">
             <thead className="bg-muted/40 text-left text-[0.7rem] text-muted-foreground">
               <tr>
-                <th className="px-5 py-2 font-medium">Project</th>
+                <th className="px-4 py-2 font-medium">Project</th>
                 <th className="px-3 py-2 text-right font-medium">Planned</th>
                 <th className="px-3 py-2 text-right font-medium">Actual</th>
                 <th className="px-3 py-2 text-right font-medium">Variance</th>
-                <th className="w-48 px-5 py-2 font-medium">Burn</th>
+                <th className="w-48 px-4 py-2 font-medium">Burn</th>
               </tr>
             </thead>
             <tbody className="divide-y">
               {variance.map((v) => (
                 <tr key={v.project.id}>
-                  <td className="px-5 py-2">
+                  <td className="px-4 py-2">
                     <span className="flex items-center gap-2">
                       <ProjectDot color={v.project.color} /> {v.project.name}
                     </span>
@@ -379,7 +379,7 @@ export function PeriodReview() {
                     {v.variance > 0 ? '+' : v.variance < 0 ? '−' : ''}
                     {formatHours(Math.abs(v.variance))}
                   </td>
-                  <td className="px-5">
+                  <td className="px-4">
                     <div className="h-1.5 rounded-full bg-muted">
                       <div className={cn('h-full rounded-full', v.actual > v.planned ? 'bg-red-500' : 'bg-primary')} style={{ width: `${Math.min(100, (v.actual / Math.max(0.01, v.planned)) * 100)}%` }} />
                     </div>

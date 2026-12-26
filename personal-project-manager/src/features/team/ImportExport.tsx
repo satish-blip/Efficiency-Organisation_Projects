@@ -25,7 +25,7 @@ export function useImport() {
             <DialogTitle>Check before importing</DialogTitle>
             <DialogDescription>From {plan.source}. Records are matched by name, so nothing is duplicated.</DialogDescription>
           </DialogHeader>
-          <div className="space-y-3 px-5 pb-5">
+          <div className="space-y-3 px-4 pb-4">
             <table className="w-full text-[0.8rem]">
               <thead className="text-left text-[0.7rem] text-muted-foreground">
                 <tr>
@@ -129,7 +129,7 @@ export function ImportExport({ hasPeople }: { hasPeople: boolean }) {
   const [paste, setPaste] = useState('');
   const local = readTeamOSLocal();
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid gap-3 lg:grid-cols-2">
       {dialog}
       <Card className="space-y-3 p-4">
         <h2 className="flex items-center gap-2 text-sm font-semibold">
@@ -139,11 +139,11 @@ export function ImportExport({ hasPeople }: { hasPeople: boolean }) {
           <Button disabled={!local} onClick={() => local && void run('Team OS on this device', () => planTeamImport(local))}>
             <RefreshCw /> {local ? `Pull from Team OS (${local.people.length} people)` : 'No Team OS data on this device'}
           </Button>
-          <p className="text-[0.72rem] text-muted-foreground">Reads the team saved in Team OS in this browser: people, org chart, projects, tasks, feedback and meetings. Pull again any time to update.</p>
+          <p data-guide className="text-[0.72rem] text-muted-foreground">Reads the team saved in Team OS in this browser: people, org chart, projects, tasks, feedback and meetings. Pull again any time to update.</p>
         </div>
         <div className="space-y-2">
           <ImportFromFileButton run={run}>Import a Team OS backup or Employees CSV</ImportFromFileButton>
-          <p className="text-[0.72rem] text-muted-foreground">Same column names as Team OS: Name, Job Title, Manager (or Reports To), Team, Skills, Areas of Responsibility, Notes.</p>
+          <p data-guide className="text-[0.72rem] text-muted-foreground">Same column names as Team OS: Name, Job Title, Manager (or Reports To), Team, Skills, Areas of Responsibility, Notes.</p>
         </div>
         <div className="space-y-2">
           <AutoTextarea minRows={4} maxHeight={280} value={paste} onChange={(e) => setPaste(e.target.value)} aria-label="Paste people" placeholder={'Paste rows from Excel (with a header row), or one person per line:\nAsha Rao, Senior Analyst, reports to Ben Lee\nBen Lee, Actuarial Manager'} />
@@ -157,7 +157,7 @@ export function ImportExport({ hasPeople }: { hasPeople: boolean }) {
         <h2 className="flex items-center gap-2 text-sm font-semibold">
           <Send className="size-4" /> Send the team out
         </h2>
-        <p className="text-[0.72rem] text-muted-foreground">Exports people, the org chart, team projects and their tasks, feedback and meetings. Personal projects and Wellness never leave Sundial.</p>
+        <p data-guide className="text-[0.72rem] text-muted-foreground">Exports people, the org chart, team projects and their tasks, feedback and meetings. Personal projects and Wellness never leave Sundial.</p>
         <div className="flex flex-wrap gap-2">
           <Button disabled={!hasPeople} onClick={async () => downloadFile(exportFileName(), JSON.stringify(await buildTeamOSExport(), null, 1))}>
             <Download /> Team OS backup (.json)

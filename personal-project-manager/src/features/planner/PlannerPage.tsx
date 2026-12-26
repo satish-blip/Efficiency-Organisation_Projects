@@ -60,6 +60,7 @@ import {
 } from '@/types/models';
 import { PRIORITY_META, resolveTaskColor, PROJECT_COLORS, PROJECT_STATUS_META, TASK_STATUS_META, categoryColor } from '@/lib/constants';
 import { goalProgressMap } from '@/lib/metrics';
+import { fillHeight, useFillHeight } from '@/lib/fillHeight';
 import { cn, shortDate, uid } from '@/lib/utils';
 import { toast } from '@/store/toast';
 import { askDeleteGoal, askDeleteProject, askDeleteTasks } from '@/lib/deleteActions';
@@ -153,6 +154,7 @@ export function PlannerPage() {
   const [dropTarget, setDropTarget] = useState<{ key: string; kind: NodeKind; id: ID; hint: string } | null>(null);
   const [quickMenu, setQuickMenu] = useState<{ x: number; y: number } | null>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
+  const fillCanvas = useFillHeight((el) => (canvasRef.current = el));
   const [view, setView] = useState({ w: 1200, h: 800 });
   /** A card just made: brought into view once it has a place. */
   const [reveal, setReveal] = useState<string | null>(null);
@@ -514,7 +516,7 @@ export function PlannerPage() {
         <PageHeader
           icon={<Workflow />}
           title="Planner Canvas"
-          description="Design goals, projects, sub-projects and tasks on an open whitespace canvas — drag to arrange or reparent, click any card to edit characteristics"
+          guide="Design goals, projects, sub-projects and tasks on an open whitespace canvas — drag to arrange or reparent, click any card to edit characteristics"
           actions={
             <div className="flex flex-wrap items-center gap-1.5">
               <Button size="sm" variant="outline" onClick={() => void createGoalOnCanvas()}>
@@ -588,7 +590,7 @@ export function PlannerPage() {
       {/* Main Whitespace Canvas + Characteristics Inspector */}
       <div className={cn('grid gap-3', open ? 'grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_340px]' : 'grid-cols-[minmax(0,1fr)]')}>
         <div
-          ref={canvasRef}
+          ref={fillCanvas}
           onPointerDown={(e) => {
             if (e.button !== 0) return;
             if ((e.target as HTMLElement).closest('[data-planner-node="true"]')) return;
@@ -613,7 +615,7 @@ export function PlannerPage() {
           }}
           className={cn(
             'relative touch-none overflow-hidden rounded-2xl border bg-background select-none',
-            immersive ? 'h-[calc(100vh-88px)]' : 'h-[calc(100vh-220px)] min-h-[520px]',
+            'h-[var(--fill)]', immersive ? 'min-h-[320px]' : 'min-h-[420px]',
             panning ? 'cursor-grabbing' : 'cursor-grab',
           )}
           style={{
@@ -828,7 +830,7 @@ export function PlannerPage() {
             )}
           </div>
 
-          <div className="pointer-events-none absolute bottom-2.5 left-3 rounded-lg bg-card/85 px-2.5 py-1 text-[0.68rem] text-muted-foreground backdrop-blur">
+          <div data-guide className="pointer-events-none absolute bottom-2.5 left-3 rounded-lg bg-card/85 px-2.5 py-1 text-[0.68rem] text-muted-foreground backdrop-blur">
             Drag empty space or scroll to move around · Drop onto another card to nest/reparent · Double-click empty space to add
           </div>
         </div>
@@ -839,7 +841,6 @@ export function PlannerPage() {
             // A fresh panel for each card, so what was typed for one is never saved to another.
             key={`${open.kind}:${open.id}`}
             selected={open}
-            immersive={immersive}
             goals={goals}
             projects={projects}
             tasks={tasks}
@@ -858,7 +859,6 @@ export function PlannerPage() {
 
 function PlannerInspector({
   selected,
-  immersive,
   goals,
   projects,
   tasks,
@@ -870,7 +870,6 @@ function PlannerInspector({
   onAddTask,
 }: {
   selected: SelectedNode;
-  immersive: boolean;
   goals: Goal[];
   projects: Project[];
   tasks: Task[];
@@ -892,7 +891,7 @@ function PlannerInspector({
   }
 
   return (
-    <div className={cn('flex flex-col overflow-hidden rounded-2xl border bg-card shadow-[var(--shadow-soft)]', immersive ? 'lg:max-h-[calc(100vh-88px)]' : 'lg:max-h-[calc(100vh-220px)]')}>
+    <div ref={fillHeight} className="flex flex-col overflow-hidden rounded-2xl border bg-card shadow-[var(--shadow-soft)] lg:max-h-[max(420px,var(--fill))]">
       <div className="flex items-center justify-between border-b px-4 py-2.5">
         <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           {selected.kind === 'subproject' ? 'Sub-project' : selected.kind} characteristics

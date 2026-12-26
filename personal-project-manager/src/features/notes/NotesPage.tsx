@@ -16,6 +16,7 @@ import { MindMapView } from './MindMapView';
 import { buildNoteEntities, getNoteLinks, isGoalNote, noteLinkPatch, parseNoteLinks, type NoteEntityKind, type NoteLinks } from '@/lib/noteLinks';
 import { newTask, saveTask } from '@/db/repository';
 import { openTask, setNoteFullscreen, uiStore, useUI } from '@/store/ui';
+import { useSettings } from '@/store/settings';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { useWorkspace } from '@/hooks/useData';
 import { navigate, useRoute } from '@/hooks/useRoute';
@@ -30,6 +31,7 @@ import type { Note, NoteType } from '@/types/models';
 import { LinkPicker } from './LinkPicker';
 import { NoteExportMenu } from './NoteExportMenu';
 import { groupHistory } from '@/store/history';
+import { fillHeight } from '@/lib/fillHeight';
 import { cn, formatDate, timeAgo } from '@/lib/utils';
 import { toast } from '@/store/toast';
 import { setActiveSelection } from '@/store/clipboard';
@@ -48,6 +50,8 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
     return m;
   }, [asks]);
   const taskTitle = useMemo(() => new Map(tasks.map((t) => [t.id, t.title])), [tasks]);
+  /** What each row shows besides the name (Settings > Notes). */
+  const show = useSettings((s) => s.notesList);
   const [query, setQuery] = useState('');
   const [view, setView] = useState<'notes' | 'mindmap'>('notes');
   const [mapFocus, setMapFocus] = useState<string | null>(null);
@@ -58,7 +62,6 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
   /** Open a note (or, with null, the list) and keep the goal filter. */
   const open = (id: string | null, replace = false) => navigate('notes', id, onlyGoal ? { goal: onlyGoal.id } : undefined, replace);
   const [listCollapsed, setListCollapsed] = usePersistentState('notes-list-collapsed', false);
-  const immersive = useUI((s) => s.fullscreenMode);
   // Following a link to another note keeps full screen; leaving Notes ends it.
   useEffect(() => () => {
     if (!/^#\/notes\//.test(window.location.hash)) setNoteFullscreen(false);
@@ -181,7 +184,7 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
       <PageHeader
         icon={<NotebookPen />}
         title="Notes"
-        description="Write as you would in Word: headings, checklists, tables, pictures, and links to your goals and tasks"
+        guide="Write as you would in Word: headings, checklists, tables, pictures, and links to your goals and tasks"
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {view === 'notes' && listCollapsed && (
@@ -221,15 +224,29 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
       {view === 'mindmap' ? (
         <MindMapView focusKey={mapFocus} onOpenNote={() => setView('notes')} />
       ) : (
-      <div className={cn('grid gap-4', listCollapsed ? 'grid-cols-1' : 'lg:grid-cols-[300px_1fr]')}>
+      <div className={cn('grid gap-3', listCollapsed ? 'grid-cols-1' : show.length ? 'lg:grid-cols-[300px_1fr]' : 'lg:grid-cols-[250px_1fr]')}>
         {!listCollapsed && (
-        <Card className={cn('flex flex-col overflow-hidden', immersive ? 'lg:h-[calc(100vh-108px)]' : 'lg:h-[calc(100vh-145px)]', current && 'hidden lg:flex')}>
-          <div className="space-y-2 border-b p-3">
-            <div className="flex items-center gap-1.5">
+        <Card ref={fillHeight} className={cn('flex flex-col overflow-hidden lg:h-[var(--fill)] lg:min-h-[360px]', current && 'hidden lg:flex')}>
+          <div className="space-y-1.5 border-b p-2">
+            <div className="flex items-center gap-1">
               <div className="relative flex-1">
                 <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-                <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search notes…" className="pl-7" />
+                <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search…" aria-label="Search notes" className="pl-7" />
               </div>
+              <NativeSelect
+                aria-label="Filter notes by type"
+                className="w-24 shrink-0 text-xs"
+                value={type}
+                onChange={(v) => setType(v as NoteType | 'all')}
+                options={[
+                  { value: 'all', label: 'All notes' },
+                  { value: 'project', label: 'Project notes' },
+                  { value: 'goal', label: 'Goal notes' },
+                  { value: 'task', label: 'Task notes' },
+                  ...(teamOn ? [{ value: 'person' as const, label: 'People & team notes' }] : []),
+                  { value: 'personal', label: 'Personal notes' },
+                ]}
+              />
               <Button
                 variant="ghost"
                 size="icon-sm"
@@ -240,20 +257,6 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
                 <PanelLeftClose className="size-4" />
               </Button>
             </div>
-            <NativeSelect
-              aria-label="Filter notes by type"
-              className="w-full text-xs"
-              value={type}
-              onChange={(v) => setType(v as NoteType | 'all')}
-              options={[
-                { value: 'all', label: 'All notes' },
-                { value: 'project', label: 'Project notes' },
-                { value: 'goal', label: 'Goal notes' },
-                { value: 'task', label: 'Task notes' },
-                ...(teamOn ? [{ value: 'person' as const, label: 'People & team notes' }] : []),
-                { value: 'personal', label: 'Personal notes' },
-              ]}
-            />
             {onlyGoal && (
               <div data-notes-goal className="flex items-center gap-1.5 rounded-md bg-primary/10 py-1 pl-2 pr-1 text-xs font-medium text-primary">
                 <Target className="size-3.5 shrink-0" />
@@ -266,8 +269,8 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
               </div>
             )}
           </div>
-          <div className="flex-1 overflow-y-auto p-1.5">
-            <AddRow label="New note" onClick={() => void create()} className="mb-0.5 rounded-lg px-3" />
+          <div className="flex-1 overflow-y-auto p-1">
+            <AddRow label="New note" onClick={() => void create()} className="h-8 rounded-md px-2.5" />
             {list.length === 0 && <p className="p-4 text-center text-xs text-muted-foreground">{onlyGoal && !query && type === 'all' ? 'No notes for this goal yet.' : 'No notes found.'}</p>}
             {shownNotes.map((n) => {
               const c = checklistStats(n.content);
@@ -276,45 +279,51 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
               const who = teamOn && n.personId ? team.personById.get(n.personId) : undefined;
               const waits = teamOn ? waitingOn.get(n.id) ?? [] : [];
               return (
-                <div key={n.id} className="group/note relative">
-                <button {...draggableProps({ kind: 'note', id: n.id, label: n.title || 'Untitled' })} onClick={() => open(n.id)} className={cn('mb-0.5 block w-full rounded-lg px-3 py-2.5 text-left transition-colors cursor-pointer', n.id === noteId ? 'bg-accent' : 'hover:bg-accent/50')}>
-                  <div className="flex items-center gap-1.5">
+                <div key={n.id} data-note-row className="relative">
+                <button {...draggableProps({ kind: 'note', id: n.id, label: n.title || 'Untitled' })} onClick={() => open(n.id)} className={cn('block w-full rounded-md px-2.5 py-1.5 text-left transition-colors pointer-coarse:py-2.5 cursor-pointer', show.length > 0 && 'mb-0.5', n.id === noteId ? 'bg-accent' : 'hover:bg-accent/50')}>
+                  <div className="flex items-center gap-1.5 pr-7">
                     {n.pinned && <Pin className="size-3 shrink-0 text-primary" />}
-                    <span className="flex-1 truncate text-[0.82rem] font-medium">{n.title || 'Untitled'}</span>
-                    <span className="shrink-0 text-[0.65rem] text-muted-foreground">{timeAgo(n.updatedAt)}</span>
+                    <span title={n.title || 'Untitled'} className={cn('flex-1 truncate text-[0.82rem]', (show.length > 0 || n.id === noteId) && 'font-medium')}>{n.title || 'Untitled'}</span>
+                    {show.includes('date') && <span className="shrink-0 text-[0.65rem] text-muted-foreground">{timeAgo(n.updatedAt)}</span>}
                   </div>
-                  <p className="mt-0.5 line-clamp-2 text-[0.72rem] text-muted-foreground">{excerpt(n.content, 120) || 'Empty note'}</p>
-                  <div className="mt-1.5 flex items-center gap-2 pr-6 text-[0.65rem] text-muted-foreground">
-                    <span className="inline-flex items-center gap-1">
-                      <FileText className="size-3" /> {NOTE_TYPE_LABEL[n.type].replace(" note", "")}
-                    </span>
-                    {p && (
-                      <span className="inline-flex min-w-0 items-center gap-1">
-                        <ProjectDot color={p.color} /> <span className="truncate">{p.name}</span>
-                      </span>
-                    )}
-                    {goal && (
-                      <span className="inline-flex min-w-0 items-center gap-1">
-                        <ProjectDot color={goal.color} /> <span className="truncate">{goal.title}</span>
-                      </span>
-                    )}
-                    {who && (
-                      <span className="inline-flex min-w-0 items-center gap-1">
-                        <Avatar name={who.name} size="sm" className="size-3.5 text-[0.4rem]" /> <span className="truncate">{who.name}</span>
-                      </span>
-                    )}
-                    {n.taskId && taskTitle.has(n.taskId) && (
-                      <span className="inline-flex min-w-0 items-center gap-1">
-                        <ListTodo className="size-3 shrink-0" /> <span className="truncate">{taskTitle.get(n.taskId)}</span>
-                      </span>
-                    )}
-                    {c.total > 0 && (
-                      <span className="inline-flex items-center gap-1">
-                        <CheckSquare className="size-3" /> {c.done}/{c.total}
-                      </span>
-                    )}
-                  </div>
-                  {waits.length > 0 && (
+                  {show.includes('preview') && <p className="mt-0.5 line-clamp-2 text-[0.72rem] text-muted-foreground">{excerpt(n.content, 120) || 'Empty note'}</p>}
+                  {(show.includes('links') || (show.includes('progress') && c.total > 0)) && (
+                    <div className="mt-1 flex items-center gap-2 text-[0.65rem] text-muted-foreground">
+                      {show.includes('links') && (
+                        <>
+                          <span className="inline-flex items-center gap-1">
+                            <FileText className="size-3" /> {NOTE_TYPE_LABEL[n.type].replace(' note', '')}
+                          </span>
+                          {p && (
+                            <span className="inline-flex min-w-0 items-center gap-1">
+                              <ProjectDot color={p.color} /> <span className="truncate">{p.name}</span>
+                            </span>
+                          )}
+                          {goal && (
+                            <span className="inline-flex min-w-0 items-center gap-1">
+                              <ProjectDot color={goal.color} /> <span className="truncate">{goal.title}</span>
+                            </span>
+                          )}
+                          {who && (
+                            <span className="inline-flex min-w-0 items-center gap-1">
+                              <Avatar name={who.name} size="sm" className="size-3.5 text-[0.4rem]" /> <span className="truncate">{who.name}</span>
+                            </span>
+                          )}
+                          {n.taskId && taskTitle.has(n.taskId) && (
+                            <span className="inline-flex min-w-0 items-center gap-1">
+                              <ListTodo className="size-3 shrink-0" /> <span className="truncate">{taskTitle.get(n.taskId)}</span>
+                            </span>
+                          )}
+                        </>
+                      )}
+                      {show.includes('progress') && c.total > 0 && (
+                        <span className="inline-flex items-center gap-1">
+                          <CheckSquare className="size-3" /> {c.done}/{c.total}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  {show.includes('progress') && waits.length > 0 && (
                     <div className="mt-1 truncate text-[0.65rem] text-amber-700 dark:text-amber-400" title="Still waiting on their input">
                       Needs input from {waits.map((id) => team.nameOf(id).split(' ')[0]).join(', ')}
                     </div>
@@ -322,7 +331,7 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
                 </button>
                 <DeleteButton
                   label={`Delete the note ${n.title || 'Untitled'}`}
-                  className="absolute bottom-1.5 right-1.5"
+                  className="absolute right-1 top-0.5 pointer-coarse:top-1.5 [&_svg]:size-3.5"
                   onClick={() => void askDeleteNote(n.id, { after: () => n.id === noteId && open(nextTo(n.id)) })}
                 />
                 </div>
@@ -346,7 +355,6 @@ export function NotesPage({ noteId }: { noteId: string | null }) {
             nextId={nextTo(current.id)}
             onOpen={open}
             listCollapsed={listCollapsed}
-            immersive={immersive}
             onToggleList={() => setListCollapsed((c) => !c)}
             onShowInMindMap={() => {
               setMapFocus(`note:${current.id}`);
@@ -382,7 +390,6 @@ function NoteEditor({
   nextId,
   onOpen,
   listCollapsed,
-  immersive,
   onToggleList,
   onShowInMindMap,
 }: {
@@ -392,7 +399,6 @@ function NoteEditor({
   /** Open a note, or the list, keeping the filter it was opened with. */
   onOpen: (id: string | null) => void;
   listCollapsed: boolean;
-  immersive: boolean;
   onToggleList: () => void;
   onShowInMindMap: () => void;
 }) {
@@ -533,120 +539,125 @@ function NoteEditor({
 
   return (
     <Card
+      ref={fillHeight}
       data-note-fullscreen={fullscreen || undefined}
       className={cn(
         'flex min-w-0 flex-col overflow-hidden',
         // Under dialogs, menus and messages, over everything else.
-        fullscreen ? 'fixed inset-0 z-45 rounded-none border-0 print:static' : cn('min-h-[520px]', immersive ? 'h-[calc(100vh-108px)]' : 'lg:h-[calc(100vh-145px)]'),
+        fullscreen ? 'fixed inset-0 z-45 rounded-none border-0 print:static' : 'min-h-[520px] lg:h-[var(--fill)] lg:min-h-[360px]',
       )}
     >
-      <div {...drop.props} data-drop-note-link className={cn('flex shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2 transition-colors', drop.active && 'bg-primary/[0.04]', drop.over && 'bg-primary/10 outline-2 -outline-offset-2 outline-dashed outline-primary')}>
-        {!fullscreen && (
-          <>
-            <button onClick={() => onOpen(null)} className="text-xs text-muted-foreground hover:text-foreground lg:hidden cursor-pointer">
-              ← Notes
-            </button>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={onToggleList}
-              title={listCollapsed ? 'Show notes search & list' : 'Minimize notes search & list'}
-              aria-label={listCollapsed ? 'Show notes search & list' : 'Minimize notes search & list'}
-            >
-              {listCollapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
-            </Button>
-          </>
-        )}
-        <span className="text-[0.7rem] text-muted-foreground">About</span>
-        <LinkPicker
-          value={{
-            projectId: draft.projectId,
-            goalId: draft.goalId ?? null,
-            taskId: draft.taskId,
-            personId: draft.personId ?? null,
-            projectIds: draft.projectIds,
-            goalIds: draft.goalIds,
-            taskIds: draft.taskIds,
-            personIds: draft.personIds,
-            teamUnitIds: draft.teamUnitIds,
-          }}
-          onChange={setLinks}
-        />
-        <span className="ml-auto text-[0.68rem] text-muted-foreground">{saved ? 'Saved' : 'Saving…'}</span>
-        {toPromote.length > 0 && (
-          <Button variant="outline" size="sm" className="h-7 px-2 text-xs" onClick={() => void promoteChecklist()} title="Create tasks from the unticked checklist lines in this note">
-            <ListTodo className="size-3.5" /> Promote tasks
-          </Button>
-        )}
-        {teamOn && <AskButton onAsk={(name, q) => set({ content: appendLine(latest.current.content, askLine(name, q)) })} />}
-        <NoteExportMenu read={() => latest.current} />
-        <Button variant="ghost" size="icon-sm" onClick={() => set({ pinned: !draft.pinned })} aria-label={draft.pinned ? 'Unpin' : 'Pin'}>
-          {draft.pinned ? <PinOff /> : <Pin />}
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-          aria-label="Delete note"
-          title="Delete note"
-          onClick={async () => {
-            // Save what was just typed first, so Undo brings back all of it.
-            clearTimeout(timer.current);
-            if (dirty.current) {
-              dirty.current = false;
-              await saveNote(latest.current);
-              setSaved(true);
-            }
-            await askDeleteNote(note.id, { after: () => onOpen(nextId), onUndo: () => onOpen(note.id) });
-          }}
-        >
-          <Trash2 />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          // The cursor stays in the text.
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => setNoteFullscreen(!uiStore.get().noteFullscreen)}
-          aria-label={fullscreen ? 'Exit full screen' : 'Full screen note'}
-          title={fullscreen ? 'Exit full screen (Esc)' : 'Full screen'}
-        >
-          {fullscreen ? <Minimize2 /> : <Maximize2 />}
-        </Button>
-      </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden p-4 sm:p-5">
-        <div className="shrink-0 space-y-2">
+      <div {...drop.props} data-drop-note-link className={cn('shrink-0 space-y-1 border-b px-2.5 py-1.5 transition-colors', drop.active && 'bg-primary/[0.04]', drop.over && 'bg-primary/10 outline-2 -outline-offset-2 outline-dashed outline-primary')}>
+        <div className="flex flex-wrap items-center gap-1">
+          {!fullscreen && (
+            <>
+              <button onClick={() => onOpen(null)} className="text-xs text-muted-foreground hover:text-foreground lg:hidden cursor-pointer">
+                ← Notes
+              </button>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={onToggleList}
+                title={listCollapsed ? 'Show notes search & list' : 'Minimize notes search & list'}
+                aria-label={listCollapsed ? 'Show notes search & list' : 'Minimize notes search & list'}
+              >
+                {listCollapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
+              </Button>
+            </>
+          )}
           <AutoTextarea
             value={draft.title}
             onChange={(e) => set({ title: e.target.value })}
             placeholder="Untitled"
             minRows={1}
-            maxHeight={120}
-            className="border-0 bg-transparent px-0 py-0 text-2xl font-semibold tracking-tight shadow-none focus-visible:ring-0 placeholder:text-muted-foreground/40"
+            maxHeight={84}
+            className="min-w-0 flex-1 border-0 bg-transparent px-1 py-0 text-lg font-semibold leading-7 tracking-tight shadow-none focus-visible:ring-0 placeholder:text-muted-foreground/40 max-sm:order-last max-sm:basis-full"
             aria-label="Note title"
           />
-          <div className="flex flex-wrap items-center gap-3">
-            <p className="text-[0.7rem] text-muted-foreground">
-              {NOTE_TYPE_LABEL[draft.type]} · created {formatDate(note.createdAt)} · edited {timeAgo(draft.updatedAt)}
-            </p>
-            <TagInput value={draft.tags} onChange={(t) => set({ tags: t })} suggestions={tags} className="max-w-md flex-1" />
-          </div>
-          {about && <PersonAsks personId={about.id} name={about.name} asks={asks.filter((a) => a.personId === about.id && a.noteId !== note.id)} />}
+          <span className="ml-auto px-1 text-[0.68rem] text-muted-foreground">{saved ? 'Saved' : 'Saving…'}</span>
+          {toPromote.length > 0 && (
+            <Button variant="outline" size="sm" className="h-7 px-2 text-xs" onClick={() => void promoteChecklist()} title="Create tasks from the unticked checklist lines in this note">
+              <ListTodo className="size-3.5" /> Promote tasks
+            </Button>
+          )}
+          {teamOn && <AskButton onAsk={(name, q) => set({ content: appendLine(latest.current.content, askLine(name, q)) })} />}
+          <NoteExportMenu read={() => latest.current} />
+          <Button variant="ghost" size="icon-sm" onClick={() => set({ pinned: !draft.pinned })} aria-label={draft.pinned ? 'Unpin' : 'Pin'}>
+            {draft.pinned ? <PinOff /> : <Pin />}
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+            aria-label="Delete note"
+            title="Delete note"
+            onClick={async () => {
+              // Save what was just typed first, so Undo brings back all of it.
+              clearTimeout(timer.current);
+              if (dirty.current) {
+                dirty.current = false;
+                await saveNote(latest.current);
+                setSaved(true);
+              }
+              await askDeleteNote(note.id, { after: () => onOpen(nextId), onUndo: () => onOpen(note.id) });
+            }}
+          >
+            <Trash2 />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            // The cursor stays in the text.
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => setNoteFullscreen(!uiStore.get().noteFullscreen)}
+            aria-label={fullscreen ? 'Exit full screen' : 'Full screen note'}
+            title={fullscreen ? 'Exit full screen (Esc)' : 'Full screen'}
+          >
+            {fullscreen ? <Minimize2 /> : <Maximize2 />}
+          </Button>
         </div>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1">
+          <span data-guide className="text-[0.7rem] text-muted-foreground">About</span>
+          <LinkPicker
+            value={{
+              projectId: draft.projectId,
+              goalId: draft.goalId ?? null,
+              taskId: draft.taskId,
+              personId: draft.personId ?? null,
+              projectIds: draft.projectIds,
+              goalIds: draft.goalIds,
+              taskIds: draft.taskIds,
+              personIds: draft.personIds,
+              teamUnitIds: draft.teamUnitIds,
+            }}
+            onChange={setLinks}
+          />
+          <TagInput value={draft.tags} onChange={(t) => set({ tags: t })} suggestions={tags} className="min-h-6 min-w-32 max-w-md flex-1 border-transparent bg-transparent py-0 hover:border-input focus-within:border-input" />
+          <p className="ml-auto text-[0.68rem] text-muted-foreground max-sm:hidden">
+            {NOTE_TYPE_LABEL[draft.type]} · created {formatDate(note.createdAt)} · edited {timeAgo(draft.updatedAt)}
+          </p>
+        </div>
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        {about && (
+          <div className="shrink-0 border-b p-2">
+            <PersonAsks personId={about.id} name={about.name} asks={asks.filter((a) => a.personId === about.id && a.noteId !== note.id)} />
+          </div>
+        )}
         <NoteTextEditor
           value={draft.content}
           onChange={(content) => set({ content })}
           fillHeight
           lineNumbers
           onEscape={fullscreen ? () => setNoteFullscreen(false) : undefined}
-          className="flex-1 min-h-0"
+          className="min-h-0 flex-1 rounded-none border-0"
           title={draft.title}
           people={people}
           entities={entities}
           onOpenLink={openEntityLink}
         />
         {(outgoingLinks.length > 0 || backlinks.length > 0) && (
-          <div className="space-y-2 rounded-lg border bg-muted/25 p-3 text-xs">
+          <div className="max-h-40 shrink-0 space-y-1.5 overflow-y-auto border-t bg-muted/25 px-3 py-2 text-xs">
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 font-semibold">
                 <Network className="size-3.5 text-primary" /> Connections ({outgoingLinks.length + backlinks.length})

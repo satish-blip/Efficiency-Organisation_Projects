@@ -113,7 +113,7 @@ export function Sidebar({ mobile = false }: { mobile?: boolean }) {
         collapsed ? 'w-[60px]' : 'w-[236px]',
       )}
     >
-      <div className={cn('flex h-14 items-center gap-2 px-3', collapsed && 'justify-center px-0')}>
+      <div className={cn('flex h-12 items-center gap-2 px-3', collapsed && 'justify-center px-0')}>
         <button
           type="button"
           onClick={() => go('dashboard')}

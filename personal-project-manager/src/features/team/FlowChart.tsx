@@ -15,6 +15,7 @@ import type { TeamData } from '@/hooks/useTeam';
 import { navigate } from '@/hooks/useRoute';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { reportsByManager, responsibleId, subtreeIds } from '@/lib/team';
+import { useFillHeight } from '@/lib/fillHeight';
 import { cn, todayISO } from '@/lib/utils';
 import { draggableProps, useDragging, useDropTarget } from '@/lib/drag';
 import { RELATIONSHIPS, type Person, type Relationship } from '@/types/team';
@@ -198,6 +199,7 @@ export function FlowChart({ team, onAdd }: { team: TeamData; onAdd: (managerId: 
 
   // Pan and zoom.
   const view = useRef<HTMLDivElement>(null);
+  const fillView = useFillHeight((el) => (view.current = el));
   const [t, setT] = useState({ x: 24, y: 24, k: 1 });
   const fit = useCallback(() => {
     const el = view.current;
@@ -358,7 +360,7 @@ export function FlowChart({ team, onAdd }: { team: TeamData; onAdd: (managerId: 
       </div>
 
       <div
-        ref={view}
+        ref={fillView}
         tabIndex={0}
         role="application"
         aria-label="Team flowchart. Drag the background or use the arrow keys to move, plus and minus to zoom."
@@ -369,7 +371,7 @@ export function FlowChart({ team, onAdd }: { team: TeamData; onAdd: (managerId: 
         onKeyDown={onKeyDown}
         className={cn(
           'relative touch-none overflow-hidden rounded-xl border bg-[radial-gradient(circle,color-mix(in_srgb,var(--foreground)_9%,transparent)_1px,transparent_1px)] [background-size:18px_18px] cursor-grab active:cursor-grabbing outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
-          full ? 'flex-1' : 'h-[max(440px,calc(100vh-250px))]',
+          full ? 'flex-1' : 'h-[max(420px,var(--fill))]',
         )}
       >
         <div className="absolute left-0 top-0 origin-top-left" style={{ transform: `translate(${t.x}px, ${t.y}px) scale(${t.k})`, width: w, height: h }}>
@@ -414,7 +416,7 @@ export function FlowChart({ team, onAdd }: { team: TeamData; onAdd: (managerId: 
         {boxes.length === 0 && <p className="absolute inset-0 grid place-items-center text-sm text-muted-foreground">Nobody to show.</p>}
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.68rem] text-muted-foreground">
+      <div data-below-fill className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.68rem] text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
           <svg width="22" height="6" aria-hidden><path d="M0,3H22" stroke="currentColor" strokeWidth="1.5" /></svg> Reports to
         </span>
@@ -428,7 +430,7 @@ export function FlowChart({ team, onAdd }: { team: TeamData; onAdd: (managerId: 
             <span className="h-2.5 w-1 rounded-full" style={{ background: `hsl(${teamHue(u!.name)} 65% 50%)` }} /> {u!.name}
           </span>
         ))}
-        <span className="ml-auto hidden sm:inline">Drag the background to move · Ctrl + scroll or pinch to zoom · drag a box onto someone to change their manager</span>
+        <span data-guide className="ml-auto hidden sm:inline">Drag the background to move · Ctrl + scroll or pinch to zoom · drag a box onto someone to change their manager</span>
       </div>
     </div>
   );

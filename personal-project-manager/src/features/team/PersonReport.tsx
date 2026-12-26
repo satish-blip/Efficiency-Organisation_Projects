@@ -95,7 +95,7 @@ export function PersonReport({ person, team, onEdit, onFeedback }: { person: Per
   );
 
   return (
-    <div className="space-y-4 print:space-y-3">
+    <div className="space-y-3 print:space-y-3">
       <div className="flex flex-wrap items-center gap-3">
         <Button variant="ghost" size="sm" onClick={() => navigate('team')} className="print:hidden">
           <ArrowLeft /> Team
@@ -149,7 +149,7 @@ export function PersonReport({ person, team, onEdit, onFeedback }: { person: Per
         {stat('Avg rating', fb.avgRating ? `${fb.avgRating} / 5` : '—')}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-3 lg:grid-cols-2">
         <Card className="p-4">
           <h2 className="mb-2 text-sm font-semibold">Load over 8 weeks</h2>
           <MiniBars values={stats.loadByWeek.map((w) => w.open)} labels={stats.loadByWeek.map((w) => w.week)} />
@@ -206,7 +206,7 @@ export function PersonReport({ person, team, onEdit, onFeedback }: { person: Per
         )}
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-3 lg:grid-cols-2">
         <Card className="p-4">
           <h2 className="mb-2 text-sm font-semibold">
             Feedback · {period.label.toLowerCase()} <span className="font-normal text-muted-foreground">({allFb.openFollowUps} open follow-ups in total)</span>
@@ -307,7 +307,7 @@ function PersonNotes({ person }: { person: Person }) {
     navigate('notes', n.id);
   };
   return (
-    <div className="grid gap-4 lg:grid-cols-2 print:hidden">
+    <div className="grid gap-3 lg:grid-cols-2 print:hidden">
       <Card className="p-4" data-to-ask>
         <h2 className="mb-2 text-sm font-semibold">
           To ask {first} <span className="font-normal text-muted-foreground">({open.length})</span>

@@ -52,15 +52,15 @@ try {
   const teamosPeople = await page.evaluate(() => JSON.parse(localStorage.getItem('teamos-lite-v1')).people.length);
 
   await page.goto(`${ORBIT}#/settings`);
-  await page.getByLabel('Use Team mode').waitFor();
+  await page.getByLabel('Use Team mode', { exact: true }).waitFor();
   check((await page.locator('nav[aria-label="Pages"]').getByText('Team', { exact: true }).count()) === 0, 'personal mode: no Team page in the menu');
   check((await page.locator('nav[aria-label="Pages"]').getByText('Wellness', { exact: true }).count()) === 0, 'personal mode: no Wellness page in the menu');
   await page.goto(`${ORBIT}#/tasks`);
   check((await page.getByText('Assignee', { exact: true }).count()) === 0, 'personal mode: no Assignee column');
 
   await page.goto(`${ORBIT}#/settings`);
-  await page.getByLabel('Use Team mode').click();
-  await page.getByLabel('Show Wellness').click();
+  await page.getByLabel('Use Team mode', { exact: true }).click();
+  await page.getByLabel('Show Wellness', { exact: true }).click();
   check((await page.locator('nav[aria-label="Pages"]').getByText('Team', { exact: true }).count()) === 1, 'Team mode adds Team to the menu');
 
   await page.goto(`${ORBIT}#/team`);
@@ -208,7 +208,7 @@ try {
 
   // Switching Team mode off hides it again and keeps the data.
   await page.goto(`${ORBIT}#/settings`);
-  await page.getByLabel('Use Team mode').click();
+  await page.getByLabel('Use Team mode', { exact: true }).click();
   check((await page.locator('nav[aria-label="Pages"]').getByText('Team', { exact: true }).count()) === 0, 'Team mode off: Team leaves the menu');
   check((await idb(page, 'people')).length === teamosPeople, 'Team mode off: team data is kept');
 
