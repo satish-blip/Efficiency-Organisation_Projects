@@ -20,7 +20,9 @@ It replaces Actuarial Flow Studio at the same address. Diagrams made there are b
 - **Present:** a clean view with comments on each step.
 - **Export:** flowchart file (JSON), notes for an AI coding agent (Markdown), Excel with shapes you can edit, PNG, SVG, Mermaid, and the variables as CSV.
 
-Press `Ctrl/⌘ K` in a flowchart to find a step, group or variable, or to run any command.
+- **Find:** `Ctrl/⌘ F` looks through every step, arrow and group, with options for names only, type, status and person. `Ctrl/⌘ K` runs any command.
+
+**How to use it:** press **How to use** in the app, or read [the guide](docs/user-guide.md). Both show every kind of step, variables, arrows and exports, with moving pictures that build one small flowchart.
 
 ## Development
 
@@ -32,6 +34,8 @@ npm test               # the engine: files, layout, routes, formulas, exports
 npm run build:all      # app/ (GitHub Pages) and download/ (one offline file); both are committed
 NODE_PATH=$(npm root -g) npm run test:browser   # the built file in Chromium (needs Playwright)
 ```
+
+After a change to the guide (`src/studio/guide/`), run `npm run docs`: it writes `docs/user-guide.md`, Sundial's `docs/flowcharts.md` and their pictures.
 
 After a change in `src/studio/`, build Sundial too (`npm run build:all` in `personal-project-manager/`): it uses the same source.
 

@@ -1,12 +1,13 @@
 /** The editor for one flowchart: tools on top, canvas in the middle, details at the right. */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  AlignVerticalJustifyStart, ArrowLeft, BoxSelect, Braces, Command, Download, Expand, FileCode2, FileImage, FileJson, FileSpreadsheet, FileText, Grid2x2, Hand, History, LayoutDashboard, ListTree,
-  Map as MapIcon, Maximize, Minus, PanelRight, Play, Plus, Redo2, Rows3, Table2, TriangleAlert, Undo2, UserRound, Workflow, X,
+  AlignVerticalJustifyStart, ArrowLeft, BookOpen, BoxSelect, Braces, Command, Download, Expand, FileCode2, FileImage, FileJson, FileSpreadsheet, FileText, Grid2x2, Hand, History, LayoutDashboard, ListTree,
+  Map as MapIcon, Maximize, Minus, PanelRight, Play, Plus, Redo2, Rows3, Search, Table2, TriangleAlert, Undo2, UserRound, Workflow, X,
 } from 'lucide-react';
 import { personColor } from './Art';
 import { Canvas, DRAG_TYPE, Minimap } from './Canvas';
 import { Drawer, wire } from './Drawer';
+import { closeFind, FindBar, openFind } from './FindBar';
 import { png, svg } from './export/picture';
 import { excel } from './export/excel';
 import { markdown, mermaid, registryCsv } from './export/text';
@@ -46,7 +47,7 @@ export function tidy(studio: Store, kind: LayoutKind): void {
   studio.fit();
 }
 
-function commands(studio: Store): Action[] {
+function commands(studio: Store, onGuide: () => void): Action[] {
   const s = studio.get();
   const name = s.flow.meta.name;
   const save = (ext: string, content: string | Blob, mime: string) => studio.host.save(fileName(name, ext), content, mime);
@@ -64,10 +65,12 @@ function commands(studio: Store): Action[] {
     { id: 'tidy:lanes', name: 'Tidy up, a lane per group', run: () => tidy(studio, 'lanes') },
     { id: 'wire', name: 'Auto-wire steps from shared variables', run: () => wire(studio) },
     { id: 'fit', name: 'Fit to screen', key: 'Shift+1', run: () => studio.fit() },
+    { id: 'find', name: 'Find in this flowchart', key: 'Mod+F', run: () => openFind(studio) },
     { id: 'variables', name: 'Open variables', run: () => studio.set({ panel: 'variables' }) },
     { id: 'checks', name: 'Open checks', run: () => studio.set({ panel: 'checks' }) },
     { id: 'versions', name: 'Open versions', run: () => studio.set({ panel: 'versions' }) },
     { id: 'present', name: 'Present', run: () => present(studio) },
+    { id: 'guide', name: 'How to use', about: 'Every part of the editor, with an example', run: onGuide },
     { id: 'x:json', name: 'Export flowchart file (JSON)', about: 'Opens in Flow Studio and in Sundial', run: () => save('flow.json', fileText(studio.get().flow), 'application/json') },
     { id: 'x:md', name: 'Export for an AI coding agent (Markdown)', about: 'Steps, variables, formulas and instructions', run: () => save('md', markdown(studio.get().flow), 'text/markdown') },
     { id: 'x:xlsx', name: 'Export to Excel', about: 'Shapes you can edit, and the lists', run: () => save('xlsx', new Blob([excel(studio.get().flow) as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet') },
@@ -106,9 +109,13 @@ function useKeys(studio: Store, root: React.RefObject<HTMLDivElement | null>) {
         run();
       };
       if (mod && !e.altKey && !e.shiftKey && k === 'k') return take(() => studio.set({ palette: !s.palette }));
+      if (mod && !e.altKey && !e.shiftKey && k === 'f' && !s.palette) return take(() => openFind(studio));
       if (s.palette || typing) return;
       if (k === 'escape') {
+        // An open menu closes first, on its own.
+        if (root.current?.querySelector('.fs-pop')) return;
         if (studio.dragging) return take(studio.cancel);
+        if (s.finding) return take(() => closeFind(studio));
         if (s.present) return take(() => (s.selection.size ? studio.select([]) : endPresent(studio)));
         if (s.selection.size || s.trace || s.person) return take(() => studio.set({ selection: new Set(), trace: null, person: null }));
         return;
@@ -166,6 +173,8 @@ function useKeys(studio: Store, root: React.RefObject<HTMLDivElement | null>) {
 export interface StudioProps {
   studio: Store;
   onBack: () => void;
+  /** Show How to use, over the editor. */
+  onGuide: () => void;
   /** Whether the last change is safely stored. */
   saved: ReactNode;
   /** The app's own buttons, at the end of the bar. */
@@ -176,7 +185,7 @@ export function StudioView({ studio, ...rest }: StudioProps) {
   return <StudioContext.Provider value={studio}><Shell {...rest} /></StudioContext.Provider>;
 }
 
-function Shell({ onBack, saved, extra }: Omit<StudioProps, 'studio'>) {
+function Shell({ onBack, onGuide, saved, extra }: Omit<StudioProps, 'studio'>) {
   const studio = useStudio();
   const root = useRef<HTMLDivElement>(null);
   const isPresent = useFlowState((s) => s.present);
@@ -184,6 +193,7 @@ function Shell({ onBack, saved, extra }: Omit<StudioProps, 'studio'>) {
   const palette = useFlowState((s) => s.palette);
   const minimap = useFlowState((s) => s.minimap);
   const legend = useFlowState((s) => s.legend);
+  const finding = useFlowState((s) => s.finding);
   const selected = useFlowState((s) => s.selection.size > 0);
   const name = useFlowState((s) => s.flow.meta.name);
   useKeys(studio, root);
@@ -193,14 +203,16 @@ function Shell({ onBack, saved, extra }: Omit<StudioProps, 'studio'>) {
         <header className="fs-top fs-top-present">
           <h1>{name}</h1>
           <span className="fs-gap" />
+          <Btn icon={Search} label="Find in this flowchart" keyHint="Mod+F" onClick={() => openFind(studio)} />
           <Btn kind="line" icon={X} text="Stop presenting" keyHint="Esc" onClick={() => endPresent(studio)} />
         </header>
-      ) : <TopBar onBack={onBack} saved={saved} extra={extra} />}
+      ) : <TopBar onBack={onBack} onGuide={onGuide} saved={saved} extra={extra} />}
       <div className="fs-mid">
         {!isPresent && <Rail />}
         <div className="fs-stage">
           <Canvas />
           <Hints />
+          {finding && <FindBar />}
           {legend && <Legend />}
           <Hud minimap={minimap} />
           {isPresent && <Card />}
@@ -208,12 +220,12 @@ function Shell({ onBack, saved, extra }: Omit<StudioProps, 'studio'>) {
         {!isPresent && inspector && <aside className="fs-side" aria-label="Details"><Inspector /></aside>}
       </div>
       {!isPresent && <Drawer />}
-      {palette && <Palette />}
+      {palette && <Palette onGuide={onGuide} />}
     </div>
   );
 }
 
-function TopBar({ onBack, saved, extra }: Omit<StudioProps, 'studio'>) {
+function TopBar({ onBack, onGuide, saved, extra }: Omit<StudioProps, 'studio'>) {
   const studio = useStudio();
   const flow = useFlowState((s) => s.flow);
   const undoOf = useFlowState((s) => s.past[s.past.length - 1]?.label);
@@ -227,7 +239,7 @@ function TopBar({ onBack, saved, extra }: Omit<StudioProps, 'studio'>) {
   const inspector = useFlowState((s) => s.inspector);
   const panel = useFlowState((s) => s.panel);
   const issues = useMemo(() => lint(flow).filter((i) => i.level !== 'info').length, [flow]);
-  const run = (id: string) => commands(studio).find((c) => c.id === id)!.run();
+  const run = (id: string) => commands(studio, onGuide).find((c) => c.id === id)!.run();
   const toggle = (p: typeof panel) => studio.set({ panel: panel === p ? 'none' : p, ...(p === 'versions' || panel === 'versions' ? { compare: null } : {}) });
   const exports: [string, typeof FileJson, string, string][] = [
     ['x:json', FileJson, 'Flowchart file (JSON)', 'Opens in Flow Studio and in Sundial'], ['x:md', FileText, 'For an AI coding agent (Markdown)', 'Steps, variables, formulas, instructions'],
@@ -272,7 +284,9 @@ function TopBar({ onBack, saved, extra }: Omit<StudioProps, 'studio'>) {
       <Btn icon={TriangleAlert} text={issues ? `Checks ${issues}` : 'Checks'} className={issues ? 'fs-warn' : ''} on={panel === 'checks'} onClick={() => toggle('checks')} />
       <Btn icon={History} text="Versions" on={panel === 'versions'} onClick={() => toggle('versions')} />
       <i className="fs-sep" />
-      <Btn icon={Command} className="fs-wide" label="Find and run anything" keyHint="Mod+K" onClick={() => studio.set({ palette: true })} />
+      <Btn icon={Search} text="Find" hint="Find in this flowchart" keyHint="Mod+F" onClick={() => openFind(studio)} />
+      <Btn icon={Command} className="fs-wide" label="Commands: run anything" keyHint="Mod+K" onClick={() => studio.set({ palette: true })} />
+      <Btn icon={BookOpen} label="How to use" onClick={onGuide} />
       <Btn icon={Play} text="Present" onClick={() => present(studio)} />
       <Menu align="right" wide trigger={(p) => <Btn kind="fill" icon={Download} text="Export" {...p} />}>
         {(close) => exports.map(([id, icon, label, hint]) => <Item key={id} icon={icon} hint={hint} onClick={() => { close(); run(id); }}>{label}</Item>)}
@@ -400,7 +414,7 @@ function Card() {
 
 /* ------------------------------------------------------------------ command palette */
 
-function Palette() {
+function Palette({ onGuide }: { onGuide: () => void }) {
   const studio = useStudio();
   const [q, setQ] = useState('');
   const [at, setAt] = useState(0);
@@ -416,11 +430,11 @@ function Palette() {
       ...values(flow.nodes).map((n) => ({ id: n.id, name: n.title || 'Untitled', about: NODE_META[n.type].label, icon: NODE_META[n.type].icon, run: go(n.id) })),
       ...values(flow.groups).map((g) => ({ id: g.id, name: g.title, about: 'Group', icon: Expand, run: go(g.id) })),
       ...values(flow.variables).map((v) => ({ id: v.id, name: v.key, about: v.label ? `Variable · ${v.label}` : 'Variable', icon: Braces, run: () => studio.set({ panel: 'variables', trace: { kind: 'variable', id: v.id } }) })),
-      ...commands(studio).map((c) => ({ ...c, icon: ListTree })),
+      ...commands(studio, onGuide).map((c) => ({ ...c, icon: ListTree })),
     ];
-  }, [flow, studio]);
+  }, [flow, studio, onGuide]);
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-  const found = (words.length ? all.filter((x) => words.every((w) => `${x.name} ${x.about ?? ''}`.toLowerCase().includes(w))) : [...all.filter((x) => /^(add|tidy|x|wire|fit|variables|checks|versions|present)/.test(x.id)), ...all]).filter((x, i, a) => a.findIndex((y) => y.id === x.id) === i).slice(0, 60);
+  const found = (words.length ? all.filter((x) => words.every((w) => `${x.name} ${x.about ?? ''}`.toLowerCase().includes(w))) : [...all.filter((x) => /^(add|tidy|x|wire|fit|find|variables|checks|versions|present|guide)/.test(x.id)), ...all]).filter((x, i, a) => a.findIndex((y) => y.id === x.id) === i).slice(0, 60);
   const pick = (i: number) => {
     const x = found[i];
     if (!x) return;

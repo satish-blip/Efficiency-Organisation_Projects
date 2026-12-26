@@ -2,6 +2,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { CardArt, EdgeArt, EdgeLabel, edgeColor, FrameArt, NodeArt, outline, PortDots } from './Art';
 import { CHANGE_META, diff, type Diff } from './diff';
+import { findIn, isFinding, type Find } from './find';
 import { nodesInside, portsOf } from './graph';
 import { RADIUS_PX } from './looks';
 import { boxOf, CARD, GROUP_HEAD, groupBox, MIN_W, nodeBox, nodeLayout, overlaps, portPoint, union } from './measure';
@@ -34,7 +35,7 @@ interface Overlay {
 }
 const CLEAR: Overlay = { marquee: null, guides: [], target: null, link: null };
 
-/** What stands out and what steps back: tracing, one person's steps, what-if changes, comparing versions. */
+/** What stands out and what steps back: tracing, finding, one person's steps, what-if changes, comparing versions. */
 interface Emphasis {
   dim: ReadonlySet<ID> | null;
   lit: ReadonlyMap<ID, string>;
@@ -55,10 +56,13 @@ export function useDiff(): { d: Diff; before: FlowContent } | null {
   }, [flow, id]);
 }
 
-function emphasis(flow: Flow, s: Pick<State, 'trace' | 'person'>, sandbox: Sandbox | null, changes: Diff | null, sc: Scene): Emphasis {
+function emphasis(flow: Flow, s: Pick<State, 'trace' | 'person'> & { find: Find | null }, sandbox: Sandbox | null, changes: Diff | null, sc: Scene): Emphasis {
   const lit = new Map<ID, string>();
   let keep: Set<ID> | null = null;
-  if (s.trace) {
+  if (s.find && isFinding(s.find)) {
+    keep = new Set(findIn(flow, s.find).map((m) => m.id));
+    for (const id of keep) lit.set(id, 'var(--fs-changed)');
+  } else if (s.trace) {
     const l = lineage(flow, s.trace);
     keep = new Set([...l.nodes, ...l.edges]);
     for (const id of l.up) lit.set(id, 'var(--fs-up)');
@@ -79,7 +83,7 @@ function emphasis(flow: Flow, s: Pick<State, 'trace' | 'person'>, sandbox: Sandb
   if (!keep) return { dim: null, lit };
   const dim = new Set<ID>();
   for (const x of [...sc.nodes, ...sc.cards]) if (!keep.has(x.id)) dim.add(x.id);
-  for (const e of sc.edges) if (s.person ? !(keep.has(e.from) && keep.has(e.to)) : !keep.has(e.edge.id)) dim.add(e.edge.id);
+  for (const e of sc.edges) if (s.person && !s.find ? !(keep.has(e.from) && keep.has(e.to)) : !keep.has(e.edge.id)) dim.add(e.edge.id);
   return { dim, lit };
 }
 
@@ -91,12 +95,13 @@ const SceneLayer = memo(function SceneLayer({ target, fonts }: { target: ID | nu
   const selection = useFlowState((s) => s.selection);
   const trace = useFlowState((s) => s.trace);
   const person = useFlowState((s) => s.person);
+  const find = useFlowState((s) => (s.finding ? s.find : null));
   const present = useFlowState((s) => s.present);
   const editing = useFlowState((s) => s.editing);
   const sandbox = useSandbox();
   const compare = useDiff();
   const sc = useMemo(() => scene(flow, hidden), [flow, hidden, fonts]);
-  const look = useMemo(() => emphasis(flow, { trace, person }, sandbox, compare?.d ?? null, sc), [flow, trace, person, sandbox, compare, sc]);
+  const look = useMemo(() => emphasis(flow, { trace, person, find }, sandbox, compare?.d ?? null, sc), [flow, trace, person, find, sandbox, compare, sc]);
   // Steps that are gone are drawn where they were; arrows that are gone join whatever is there now.
   const ghosts = useMemo(() => {
     if (!compare) return null;
@@ -640,7 +645,7 @@ export function Canvas() {
         <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>
           <SceneLayer target={over.target ?? null} fonts={fonts} />
           {over.link && <LinkLine {...over.link} />}
-          {over.guides.map((g, i) => <line key={i} {...g} className="fs-guide" strokeWidth={1 / view.k} />)}
+          {over.guides.map((g, i) => <line key={i} {...g} className="fs-align" strokeWidth={1 / view.k} />)}
           {over.marquee && <rect x={over.marquee.x} y={over.marquee.y} width={over.marquee.w} height={over.marquee.h} className="fs-marquee" strokeWidth={1 / view.k} />}
         </g>
       </svg>

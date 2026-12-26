@@ -290,7 +290,11 @@ Press **G X**, or **Flowcharts** in the menu. Start from an example or a blank c
 - **Versions** keeps a copy, shows what changed since, and goes back to it.
 - **Export > Flowchart file** makes a file that opens in Sundial and in Flow Studio. There are also Excel, pictures, Mermaid and notes for an AI coding agent.
 
+- **Find:** **Ctrl/⌘ F** looks through the open flowchart. **Search options** keep it to names, one type, one status or one person.
+
 Flowcharts are saved as you go and are part of your backups.
+
+For everything else, press **How to use** on the Flowcharts page, or read [the full guide](flowcharts.md): every kind of step, variables, arrows, exports, and an example to build along.
 
 ## Handing work over
 

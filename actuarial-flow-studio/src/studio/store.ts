@@ -4,6 +4,7 @@
  */
 import { createContext, useContext, useSyncExternalStore } from 'react';
 import type { Category, Flow, ID, Pt } from './types';
+import { NO_FIND, type Find } from './find';
 import { makeRoom, matchPeople } from './ops';
 import type { Trace } from './variables';
 
@@ -60,6 +61,9 @@ export interface State {
   /** Being renamed on the canvas. */
   editing: ID | null;
   palette: boolean;
+  /** The find bar is open. What was looked for stays when it closes. */
+  finding: boolean;
+  find: Find;
 }
 
 const HISTORY = 200;
@@ -99,7 +103,7 @@ export class Studio {
   ) {
     this.state = {
       flow: matchPeople(flow, host.team).flow, past: [], future: [], selection: NOTHING, view: { x: 0, y: 0, k: 1 }, tool: 'move', ...readPrefs(), panel: 'none', present: false,
-      trace: null, sandbox: null, hidden: new Set(), person: null, compare: null, editing: null, palette: false,
+      trace: null, sandbox: null, hidden: new Set(), person: null, compare: null, editing: null, palette: false, finding: false, find: NO_FIND,
     };
   }
 

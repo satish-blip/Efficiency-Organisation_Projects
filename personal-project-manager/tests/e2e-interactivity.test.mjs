@@ -153,6 +153,19 @@ const parts = {
     check(await page.locator('.fs-palette').count() === 1 && await page.locator('[cmdk-root]').count() === 0, 'Flowcharts: Ctrl+K searches the open flowchart');
     await page.keyboard.press('Escape');
 
+    await page.locator('.fs-canvas').focus();
+    await page.keyboard.press('Control+f');
+    await page.keyboard.type('do the work');
+    check(/^1 of/.test(await page.textContent('.fs-find [role=status]')), 'Flowcharts: Ctrl+F finds a step');
+    await page.keyboard.press('Escape');
+    await page.click('[aria-label="How to use"]');
+    await page.waitForSelector('.fs-over section');
+    check(/Your Team comes first/.test(await page.textContent('.fs-guide')), 'Flowcharts: the guide speaks of Sundial');
+    check(await sideways(page) <= 0, 'Flowcharts: the guide fits');
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/sundial-guide.png` });
+    await page.keyboard.press('Escape');
+    check(await page.locator('.fs-guide').count() === 0 && await page.locator('.fs-canvas').count() === 1, 'Flowcharts: Esc closes the guide, back to the flowchart');
+
     // A file out, and in again beside the first; then one from the standalone app with people of its own.
     await page.click('.fs-top button:has-text("Export")');
     const [file] = await Promise.all([page.waitForEvent('download'), page.click('.fs-item:has-text("Flowchart file")')]);
@@ -214,6 +227,10 @@ const parts = {
     await phone.waitForTimeout(400);
     check(await sideways(phone) <= 0, 'Flowcharts on a phone: the editor fits');
     if (process.env.SHOTS) await phone.screenshot({ path: `${process.env.SHOTS}/sundial-phone.png` });
+    await go(phone, 'flowcharts/guide');
+    await phone.waitForSelector('.fs-guide section');
+    check(await sideways(phone) <= 0, 'Flowcharts on a phone: the guide fits');
+    if (process.env.SHOTS) await phone.screenshot({ path: `${process.env.SHOTS}/sundial-guide-phone.png` });
     await finish(phone, 'Flowcharts on a phone');
   },
 

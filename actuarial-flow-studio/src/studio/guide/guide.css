@@ -1,0 +1,77 @@
+/* How to use: the guide inside the editor. */
+.fs-guide { outline: none; font-size: 14px; line-height: 1.6; }
+.fs-over { position: absolute; inset: 0; z-index: 70; }
+.fs-guide h1 { font-size: 14px; font-weight: 600; padding-left: 4px; }
+.fs-guide-body { flex: 1; display: flex; min-height: 0; }
+.fs-guide-body > nav { display: flex; flex-direction: column; gap: 1px; width: 214px; flex: none; padding: 14px 8px; overflow-y: auto; border-right: 1px solid var(--border); background: var(--card); }
+.fs-guide-body > nav button { padding: 6px 10px; border: 0; border-radius: var(--fs-r); background: none; text-align: left; font-size: 13px; line-height: 1.35; flex: none; }
+.fs-guide-body > nav button:hover { background: var(--accent); }
+.fs-guide-body > nav button[aria-current] { background: color-mix(in srgb, var(--primary) 12%, transparent); color: var(--primary); font-weight: 600; }
+.fs-guide-text { flex: 1; min-width: 0; overflow-y: auto; padding: 6px clamp(16px, 4cqw, 48px) 80px; outline: none; }
+.fs-guide-text > section { max-width: 940px; padding: 28px 0 36px; scroll-margin-top: 0; display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.fs-guide-text > section + section { border-top: 1px solid var(--border); }
+.fs-guide h2 { font-size: 24px; font-weight: 600; line-height: 1.25; letter-spacing: -0.015em; }
+.fs-guide h3 { font-size: 15.5px; font-weight: 600; line-height: 1.35; margin-top: 6px; }
+.fs-guide .fs-lead { max-width: 66ch; font-size: 15.5px; color: var(--muted-foreground); margin-top: -8px; }
+.fs-guide-text p { max-width: 72ch; }
+.fs-guide :is(ul, ol) { display: grid; gap: 8px; max-width: 74ch; margin: 0; padding: 0; list-style: none; }
+.fs-guide li { display: flex; gap: 10px; }
+.fs-guide ul > li::before { content: ''; flex: none; width: 5px; height: 5px; margin-top: 9px; border-radius: 50%; background: var(--primary); }
+.fs-guide ol { counter-reset: step; }
+.fs-guide ol > li { counter-increment: step; }
+.fs-guide ol > li::before { content: counter(step); flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: color-mix(in srgb, var(--primary) 12%, transparent); color: var(--primary); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.fs-guide code { padding: 1px 5px; border-radius: 5px; background: var(--muted); font-size: 12.5px !important; overflow-wrap: anywhere; }
+.fs-guide-wide { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; background: var(--card); }
+.fs-guide table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.fs-guide :is(th, td) { padding: 8px 12px; text-align: left; vertical-align: top; }
+.fs-guide th { font-size: 12px; font-weight: 600; color: var(--muted-foreground); white-space: nowrap; }
+.fs-guide td { border-top: 1px solid var(--border); }
+.fs-guide td:first-child { min-width: 120px; }
+.fs-picture { overflow-x: auto; }
+.fs-picture svg { display: block; width: 100%; height: auto; min-width: 620px; }
+
+/* films */
+.fs-film { margin: 0; border: 1px solid var(--border); border-radius: 12px; background: var(--background); overflow: hidden; }
+.fs-film > svg { display: block; width: 100%; height: auto; }
+.fs-film figcaption { display: flex; align-items: center; gap: 4px; padding: 6px 8px; border-top: 1px solid var(--border); background: var(--card); }
+.fs-film figcaption p { flex: 1; min-height: 2.9em; display: flex; align-items: center; margin: 0 6px !important; font-weight: 500; line-height: 1.45; }
+.fs-film figcaption > span { font-size: 12px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.fs-glide { transition: transform 0.7s cubic-bezier(0.4, 0, 0.2, 1); }
+.fs-appear { animation: fs-appear 0.45s 0.15s both; }
+.fs-draw { stroke-dasharray: 1; animation: fs-draw 0.7s cubic-bezier(0.4, 0, 0.2, 1) both; }
+@keyframes fs-appear { from { opacity: 0; } }
+@keyframes fs-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .fs-glide { transition: none; }
+  .fs-appear, .fs-draw { animation: none; }
+}
+
+/* the eight kinds, and the example */
+.fs-types { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 22px 18px; }
+.fs-types article { display: grid; align-content: start; gap: 5px; }
+.fs-types article > div { display: grid; place-items: center; height: 150px; border-radius: 10px; background: color-mix(in srgb, var(--muted) 60%, transparent); }
+.fs-types svg { max-width: 92%; max-height: 136px; height: auto; }
+.fs-types small { font-size: 13px; }
+.fs-walk { display: grid; grid-template-columns: 206px minmax(0, 1fr); gap: 18px; }
+.fs-walk > div { display: grid; gap: 14px; align-content: start; grid-template-columns: minmax(0, 1fr); }
+.fs-walk > nav { display: grid; align-content: start; gap: 1px; }
+.fs-walk > nav button { display: flex; align-items: center; gap: 9px; padding: 5px 8px; border: 0; border-radius: var(--fs-r); background: none; text-align: left; font-size: 13px; line-height: 1.3; }
+.fs-walk > nav button:hover { background: var(--accent); }
+.fs-walk > nav b { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border: 1px solid var(--border); border-radius: 50%; font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.fs-walk > nav button[data-done] b { background: color-mix(in srgb, var(--primary) 12%, transparent); border-color: transparent; color: var(--primary); }
+.fs-walk > nav button[aria-current] { font-weight: 600; }
+.fs-walk > nav button[aria-current] b { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
+.fs-walk-foot { display: flex; flex-wrap: wrap; gap: 8px; }
+
+@container fs (max-width: 1000px) {
+  .fs-walk { grid-template-columns: minmax(0, 1fr); }
+  .fs-walk > nav { display: flex; overflow-x: auto; }
+  .fs-walk > nav button { flex: none; }
+  .fs-walk > nav button:not([aria-current]) span { display: none; }
+}
+@container fs (max-width: 760px) {
+  .fs-guide-body { flex-direction: column; }
+  .fs-guide-body > nav { flex-direction: row; width: auto; padding: 6px 8px; border-right: 0; border-bottom: 1px solid var(--border); overflow: auto hidden; }
+  .fs-guide-body > nav button { white-space: nowrap; }
+  .fs-guide .fs-top h1 { flex: 1; }
+}
