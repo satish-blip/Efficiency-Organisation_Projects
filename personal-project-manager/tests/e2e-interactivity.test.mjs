@@ -277,8 +277,28 @@ const parts = {
     await page.locator('[data-recovery]').waitFor();
     const recovery = await page.locator('[data-recovery] code').innerText();
     check(/^([0-9A-Z]{4}-){6}[0-9A-Z]{4}$/.test(recovery) && (await page.getByRole('button', { name: 'Continue' }).isDisabled()), 'Passwords: the recovery key is shown, and has to be saved first');
+    // It waits: after a visit to Notes, a lock and a reload.
+    const waiting = async (after) => {
+      await page.locator('[data-recovery]').waitFor({ timeout: 10_000 }).catch(() => {});
+      const code = page.locator('[data-recovery] code');
+      check((await code.count()) === 1 && (await code.innerText()) === recovery && (await page.getByRole('button', { name: 'New login' }).count()) === 0, `Passwords: the recovery key is still there after ${after}`);
+    };
+    await go(page, 'notes');
+    await go(page, 'passwords');
+    await waiting('a visit to Notes');
+    await page.reload();
+    await page.getByText('Your recovery key is waiting to be saved.').waitFor();
+    check((await page.locator('[data-recovery]').count()) === 0, 'Passwords: a locked vault does not show the recovery key');
+    await gate(page).locator('input').fill(MASTER);
+    await page.getByRole('button', { name: 'Unlock' }).click();
+    await waiting('a reload and a lock');
     await page.locator('[data-recovery] [role=checkbox]').click();
     await page.getByRole('button', { name: 'Continue' }).click();
+    await page.getByRole('button', { name: 'New login' }).waitFor();
+    await go(page, 'notes');
+    await go(page, 'passwords');
+    await page.getByRole('button', { name: 'New login' }).waitFor();
+    check((await page.locator('[data-recovery]').count()) === 0, 'Passwords: once saved, the recovery key is gone');
 
     await page.getByRole('button', { name: 'New login' }).click();
     const form = page.locator('[role=dialog]');
@@ -1133,9 +1153,23 @@ const parts = {
     await gate.locator('input').nth(0).fill(PASSWORD);
     await gate.locator('input').nth(1).fill(PASSWORD);
     await page.getByRole('button', { name: 'Create vault' }).click();
-    await page.getByText('I have saved my recovery key').click({ timeout: 20_000 });
-    await page.getByRole('button', { name: 'Continue' }).click();
-    await page.locator('[data-finances]').waitFor();
+    const saveKey = async (what) => {
+      const code = await page.locator('[data-recovery] code').innerText({ timeout: 20_000 });
+      await go(page, 'notes');
+      await go(page, 'finances');
+      await page.locator('[data-recovery]').waitFor({ timeout: 10_000 }).catch(() => {});
+      check((await page.locator('[data-recovery] code').innerText({ timeout: 1000 }).catch(() => '')) === code, `Finances: ${what} is still there after a visit to Notes`);
+      await page.getByText('I have saved my recovery key').click();
+      await page.getByRole('button', { name: 'Continue' }).click();
+      await page.locator('[data-finances]').waitFor();
+      return code;
+    };
+    const firstKey = await saveKey('the recovery key');
+    await page.getByRole('button', { name: 'Finance choices' }).click();
+    await page.getByRole('button', { name: 'New recovery key' }).click();
+    await page.locator('[role=dialog] input').fill(PASSWORD);
+    await page.getByRole('button', { name: 'Make a new key' }).click();
+    check((await saveKey('a new recovery key')) !== firstKey, 'Finances: a new recovery key replaces the first');
     check(true, 'Finances: the lock is set up in the desktop app too');
 
     // A bank's layout with lines above the table, opening of a day-first month, and two payees nobody knows.

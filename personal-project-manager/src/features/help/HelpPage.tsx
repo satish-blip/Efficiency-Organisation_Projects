@@ -1084,7 +1084,7 @@ function FinancesGuide() {
         </Panel>
         <Panel>
           <ul className="space-y-2.5 text-[0.8rem] text-muted-foreground">
-            <li><b className="text-foreground">A lock of its own.</b> You choose a master password for Finances and get a recovery key once. Lose both and nobody can open it, not even Sundial.</li>
+            <li><b className="text-foreground">A lock of its own.</b> You choose a master password for Finances and get a recovery key, which stays on screen until you say you have saved it. Lose both and nobody can open it, not even Sundial.</li>
             <li><b className="text-foreground">Locks itself</b> after some minutes without a key or a click, and with the lock button. Amounts can also be covered with the eye button.</li>
             <li><b className="text-foreground">Backups and the Sync Folder</b> hold only the encrypted records. After a restore, the same master password opens them.</li>
             <li><b className="text-foreground">Excel export is not encrypted.</b> Keep that file somewhere safe.</li>
@@ -1279,7 +1279,7 @@ function FlowchartsGuide() {
 
 const PASSWORD_STEPS: [string, string][] = [
   ['Choose one master password', 'It is the only one you need to remember. Suggest gives you five easy words. Sundial never stores it.'],
-  ['Keep the recovery key safe', 'You see it once. Print it and put it away from your computer: it is the only way back in if you forget the master password.'],
+  ['Keep the recovery key safe', 'It stays on screen until you say you have saved it. Print it and put it away from your computer, not in Notes: it is the only way back in if you forget the master password.'],
   ['Add your logins', 'Type them, or bring them all from your browser or another password manager as a CSV file. Delete that file afterwards.'],
   ['Copy and go', 'One click copies a password, and it leaves the clipboard after 30 seconds. Fix the ones marked Weak or Used twice.'],
 ];

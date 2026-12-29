@@ -55,7 +55,7 @@ export { useStep };
 
 export const Spinner = () => <Loader2 className="animate-spin" />;
 
-function SetUp({ vault, intro, onRecoveryKey }: { vault: Vault; intro: ReactNode; onRecoveryKey: (code: string) => void }) {
+function SetUp({ vault, intro }: { vault: Vault; intro: ReactNode }) {
   const [master, setMaster] = useState(EMPTY_MASTER);
   const { ready } = useMaster(master);
   const { busy, error, run } = useStep();
@@ -65,7 +65,7 @@ function SetUp({ vault, intro, onRecoveryKey }: { vault: Vault; intro: ReactNode
       title={`Set up ${vault.name}`}
       onSubmit={(e) => {
         e.preventDefault();
-        if (ready) void run(async () => onRecoveryKey(await vault.create(master.first)));
+        if (ready) void run(() => vault.create(master.first));
       }}
     >
       <div className="text-[0.82rem] leading-relaxed text-muted-foreground">{intro}</div>
@@ -82,7 +82,7 @@ function SetUp({ vault, intro, onRecoveryKey }: { vault: Vault; intro: ReactNode
   );
 }
 
-function Unlock({ vault, onForgot }: { vault: Vault; onForgot: () => void }) {
+function Unlock({ vault, unsaved, onForgot }: { vault: Vault; unsaved: boolean; onForgot: () => void }) {
   const [password, setPassword] = useState('');
   const { busy, error, setError, run } = useStep();
   const why = vault.use((s) => s.why);
@@ -97,6 +97,7 @@ function Unlock({ vault, onForgot }: { vault: Vault; onForgot: () => void }) {
       }}
     >
       {why === 'idle' && <p className="text-[0.82rem] text-muted-foreground">It locked itself because you were away.</p>}
+      {unsaved && <p className="text-[0.82rem] text-muted-foreground">Your recovery key is waiting to be saved. Unlock to see it again.</p>}
       <Field label="Master password" error={error}>
         <PasswordInput autoFocus value={password} onChange={(e) => { setPassword(e.target.value); if (e.target.value) setError(null); }} what="master password" />
       </Field>
@@ -143,9 +144,10 @@ function Recover({ vault, onBack }: { vault: Vault; onBack: () => void }) {
 /** `intro` says, at set-up, what the section keeps and how. */
 export function LockGate({ vault, intro, children }: { vault: Vault; intro: ReactNode; children: ReactNode }) {
   const keyrings = useLiveQuery(() => vault.keyrings(), [vault]);
-  const open = vault.use((s) => s.current !== null);
+  const current = vault.use((s) => s.current);
+  // From the database, not from this component: the key is still here after another page, a lock or a reload.
+  const toSave = useLiveQuery(() => vault.keyToSave(), [vault, current]);
   const [recovering, setRecovering] = useState(false);
-  const [newKey, setNewKey] = useState<string | null>(null);
 
   if (!vaultUsable())
     return (
@@ -155,16 +157,18 @@ export function LockGate({ vault, intro, children }: { vault: Vault; intro: Reac
         description={inFrame() ? 'Sundial is showing inside another page. Open it in a window of its own.' : 'This browser cannot encrypt on this page. Use the desktop app, or open Sundial over https.'}
       />
     );
-  // The recovery key stays on screen until it is saved, even if the vault locks itself meanwhile.
-  if (newKey)
+  if (current) {
+    if (toSave?.vault !== current) return null;
+    if (!toSave.code) return <>{children}</>;
     return (
       <Panel icon={<KeyRound />} title="Save your recovery key">
-        <RecoveryKey name={vault.name} code={newKey} onDone={() => setNewKey(null)} />
+        {/* If it locked at that moment, the lock screen is up and the key is shown again after it. */}
+        <RecoveryKey key={toSave.code} name={vault.name} code={toSave.code} onDone={() => void vault.keySaved().catch(() => undefined)} />
       </Panel>
     );
-  if (open) return <>{children}</>;
+  }
   if (!keyrings) return null;
-  if (!keyrings.length) return <SetUp vault={vault} intro={intro} onRecoveryKey={setNewKey} />;
+  if (!keyrings.length) return <SetUp vault={vault} intro={intro} />;
   if (recovering) return <Recover vault={vault} onBack={() => setRecovering(false)} />;
-  return <Unlock vault={vault} onForgot={() => setRecovering(true)} />;
+  return <Unlock vault={vault} unsaved={keyrings.some((r) => r.unsaved)} onForgot={() => setRecovering(true)} />;
 }

@@ -165,6 +165,7 @@ export function createVault({ scope, name, tables }: VaultOptions) {
     if (!row) throw new VaultClosed();
     return row;
   };
+  const sealUnsaved = (id: string, key: CryptoKey, code: string) => box.sealJson(key, box.placeOf(id, 'keyring', id, 'unsaved'), code);
   /** Write a changed keyring, unless another tab or a merge changed it while the slow part ran. */
   const replace = (before: KeyringRow, after: KeyringRow) =>
     db.transaction('rw', db.keyring, async () => {
@@ -187,13 +188,14 @@ export function createVault({ scope, name, tables }: VaultOptions) {
     },
     canOpen: (row: { vault: string }) => keys.has(row.vault),
 
-    /** Make the vault and open it. Returns the recovery key: show it once. */
+    /** Make the vault and open it. Returns the recovery key, which LockGate shows until keySaved(). */
     async create(password: string): Promise<string> {
       const started = era;
       const { row, key, recoveryKey } = await box.createKeyring(scope, password, nowISO());
+      const unsaved = await sealUnsaved(row.id, key, recoveryKey);
       await db.transaction('rw', db.keyring, async () => {
         if ((await keyrings()).length) throw new Error('A vault was set up in another window. Unlock that one.');
-        await db.keyring.add(row);
+        await db.keyring.add({ ...row, unsaved });
       });
       await opened(row.id, key, [row], started);
       return recoveryKey;
@@ -238,11 +240,34 @@ export function createVault({ scope, name, tables }: VaultOptions) {
       const row = await currentRow();
       await replace(row, await box.changePassword(row, current, next, nowISO()));
     },
+    /** LockGate then shows the new key in place of the section, until keySaved(). */
     async changeRecoveryKey(password: string): Promise<string> {
       const row = await currentRow();
+      const key = keys.get(row.id);
+      if (!key) throw new VaultClosed();
       const done = await box.changeRecoveryKey(row, password, nowISO());
-      await replace(row, done.row);
+      await replace(row, { ...done.row, unsaved: await sealUnsaved(row.id, key, done.recoveryKey) });
       return done.recoveryKey;
+    },
+    /** The open vault's recovery key while nobody has said it is saved; `code` is null when it is, or cannot be read. */
+    async keyToSave(): Promise<{ vault: string; code: string | null } | null> {
+      const { current } = store.get();
+      const key = current && keys.get(current);
+      if (!key) return null;
+      const row = await db.keyring.get(current);
+      if (!row?.unsaved) return { vault: current, code: null };
+      const code = await box.openJson<string>(key, box.placeOf(current, 'keyring', current, 'unsaved'), row.unsaved).catch(() => null);
+      return { vault: current, code };
+    },
+    /** The person has saved the recovery key: forget it. */
+    async keySaved(): Promise<void> {
+      const { id } = await currentRow();
+      await db.transaction('rw', db.keyring, async () => {
+        const row = await db.keyring.get(id);
+        if (!row?.unsaved) return;
+        const { unsaved: _, ...rest } = row;
+        await db.keyring.put({ ...rest, updatedAt: nowISO() });
+      });
     },
     /** Throws WrongSecret unless this is the open vault's master password. */
     async confirm(password: string): Promise<void> {
