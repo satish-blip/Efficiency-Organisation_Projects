@@ -39,6 +39,19 @@ import { setQuickGoals } from '@/lib/quickParse';
 import { useSettings } from '@/store/settings';
 import { usesTopNav } from '@/lib/layouts';
 
+/** Tells the page how big the floating bar of full screen is, so nothing ends up under it (see index.css). */
+function cornerBar(el: HTMLDivElement) {
+  const root = document.documentElement.style;
+  const measure = () => {
+    root.setProperty('--corner-w', `${Math.ceil(el.offsetWidth)}px`);
+    root.setProperty('--corner-h', `${Math.ceil(el.offsetHeight)}px`);
+  };
+  measure();
+  const size = new ResizeObserver(measure);
+  size.observe(el, { box: 'border-box' });
+  return () => size.disconnect();
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   const route = useRoute();
   const mobileOpen = useUI((s) => s.mobileNavOpen);
@@ -102,7 +115,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="flex h-full min-w-0 flex-1 flex-col">
           {!focus && !immersive && (topNav ? <TopNav dock={dock} /> : <Topbar />)}
           {!focus && immersive && (
-            <div className="fixed right-3 top-3 z-40 flex items-center gap-1 rounded-full border bg-card/90 px-2 py-1 text-xs shadow-md backdrop-blur no-print">
+            <div ref={cornerBar} data-corner-bar className="fixed right-3 top-3 z-40 flex items-center gap-1 rounded-full border bg-card/90 px-2 py-1 text-xs shadow-md backdrop-blur no-print">
               <button
                 type="button"
                 onClick={() => navigate('planner')}

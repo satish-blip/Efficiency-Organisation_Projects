@@ -315,3 +315,8 @@ A full security, malware/supply-chain, data-leak, architecture, and scaling audi
 - **Built:** `src/lib/keyTargets.ts` finds every control in sight and gives those without `data-keys` one or two letters. `KeyHints.tsx` takes the letters and presses the control. New sections take part without extra work.
 - **Flow Studio:** `Canvas.tsx` captures the pointer only for a real press, so a step can be chosen by its letters.
 - **Tests:** the `hints` part now counts controls and badges on 22 pages.
+
+## 2026-12-29 — Next release: Nothing Under the Full Screen Bar
+- **Reported:** in full screen, the floating Plan / Notes / Team / Exit bar covered **How to use** in Flowcharts. With Team on it covered buttons on nearly every page.
+- **Fixed:** `AppShell` measures the bar, and rules at the end of `index.css` start every page below it. A `PageHeader` on a wide window ends beside it, so no space is lost. New pages need nothing of their own.
+- **Tests:** the `layouts` part of `tests/e2e-interactivity.test.mjs` opens every page in full screen at three widths and fails if the bar covers a button, link, field or heading.
