@@ -1,15 +1,17 @@
 import type { ComponentChildren, RefObject } from 'preact';
-import { useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { D, counts, getState, size, useStore, type Kind } from './store.ts';
+import { brief } from './words.ts';
 import { FMT_NAMES, type Fmt } from '../core/data.ts';
 
 export type Kids = { children?: ComponentChildren };
 export function useWidth<T extends HTMLElement>(): [RefObject<T | null>, number] {
   const ref = useRef<T>(null), [w, setW] = useState(0);
   useLayoutEffect(() => {
-    const e = ref.current!; setW(e.clientWidth);
-    const o = new ResizeObserver(() => setW(e.clientWidth)); o.observe(e);
-    return () => o.disconnect();
+    const e = ref.current!; let id = 0; setW(e.clientWidth);
+    // Redraw on the next frame: resizing a chart inside the observer's own callback is what makes browsers report a loop.
+    const o = new ResizeObserver(() => { cancelAnimationFrame(id); id = requestAnimationFrame(() => setW(e.clientWidth)); }); o.observe(e);
+    return () => { cancelAnimationFrame(id); o.disconnect(); };
   }, []);
   return [ref, w];
 }
@@ -65,35 +67,51 @@ function search(q: string, kind: Kind, fmt: Fmt) {
   return index.filter((p) => w.every((x) => p.key.includes(x))).map((p) => ({ ...p, c: counts(p.id, kind) }))
     .sort((a, b) => Number(b.c[fmt] > 0) - Number(a.c[fmt] > 0) || Number(b.key.split(' ').some((t) => t.startsWith(w[0] ?? ''))) - Number(a.key.split(' ').some((t) => t.startsWith(w[0] ?? ''))) || b.n - a.n).slice(0, 8);
 }
-/** Type to search 8,150 players. Works with arrows, Enter and Escape. */
+/** The name is a button. It opens a search over every player: a panel under the cards on a wide screen, a sheet on a phone. */
 export function Picker({ side, id, onPick }: { side: 'a' | 'b'; id: number; onPick: (id: number) => void }) {
-  const { kind, cfg } = getState(), p = D.players[id];
-  const [q, setQ] = useState<string | null>(null), [at, setAt] = useState(0), list = useId(), input = useRef<HTMLInputElement>(null);
+  const { kind, cfg } = getState(), p = D.players[id], which = side === 'a' ? 'first' : 'second';
+  const [q, setQ] = useState<string | null>(null), [at, setAt] = useState(0), list = useId(), box = useRef<HTMLDialogElement>(null), open = q !== null;
   const hits = q === null ? [] : search(q, kind, cfg.fmt);
-  const pick = (i: number) => { onPick(i); setQ(null); input.current?.blur(); };
+  const pick = (i: number) => { onPick(i); box.current?.close(); };
+  useLayoutEffect(() => {
+    const d = box.current; if (!open || !d || d.open) return;
+    if (innerWidth > 640) {
+      const face = d.closest('.face')!.getBoundingClientRect(), half = d.closest('.half')!.getBoundingClientRect(), top = Math.max(12, Math.min(face.bottom + 10, innerHeight - 380));
+      d.style.cssText = `left:${half.left}px;top:${top}px;width:${half.width}px;max-height:${innerHeight - top - 12}px`;
+    } else d.style.cssText = '';
+    d.showModal(); d.querySelector('input')!.focus();
+  }, [open]);
+  useEffect(() => { document.getElementById(`${list}-${at}`)?.scrollIntoView({ block: 'nearest' }); }, [at]);
   return (
     <div class={`picker ${side}`}>
-      <input ref={input} type="text" role="combobox" aria-expanded={q !== null} aria-controls={list} aria-autocomplete="list" aria-activedescendant={hits.length ? `${list}-${at}` : undefined}
-        aria-label={side === 'a' ? 'First player' : 'Second player'} spellcheck={false} autocomplete="off" value={q ?? p.name} placeholder="Type a name"
-        onFocus={(e) => { setQ(''); setAt(0); (e.target as HTMLInputElement).select(); }} onBlur={() => setTimeout(() => setQ(null), 160)}
-        onInput={(e) => { setQ((e.target as HTMLInputElement).value); setAt(0); }}
-        onKeyDown={(e) => {
-          if (e.key === 'ArrowDown') { setAt((at + 1) % (hits.length || 1)); e.preventDefault(); }
-          else if (e.key === 'ArrowUp') { setAt((at + hits.length - 1) % (hits.length || 1)); e.preventDefault(); }
-          else if (e.key === 'Enter' && hits[at]) pick(hits[at].id);
-          else if (e.key === 'Escape') { setQ(null); input.current?.blur(); }
-        }} />
-      <span class="pen" aria-hidden="true">change</span>
-      {q !== null && (
-        <ul class="hits" id={list} role="listbox">
-          {hits.map((h, i) => (
-            <li id={`${list}-${i}`} role="option" aria-selected={i === at} onPointerDown={(e) => { e.preventDefault(); pick(h.id); }}>
-              <b>{D.players[h.id].name}</b><span>{D.teams[D.players[h.id].team]}{D.players[h.id].born ? `, b. ${D.players[h.id].born}` : ''}</span>
-              <em>{h.c.map((n, f) => (n ? `${FMT_NAMES[f]} ${n}` : '')).filter(Boolean).join(' · ') || `no ${kind === 'bat' ? 'batting' : 'bowling'}`}</em>
-            </li>
-          ))}
-          {!hits.length && <li class="none">No player matches that spelling.</li>}
-        </ul>
+      <button type="button" class="who" aria-haspopup="dialog" aria-label={`Change the ${which} player, now ${p.name}`} onClick={() => { setAt(0); setQ(''); }}>
+        <span class="nm"><span class="lg">{p.name}</span><span class="sm">{brief(id, 16)}</span></span><span class="chg" aria-hidden="true"><span class="lg">Change </span><svg width="10" height="7" viewBox="0 0 10 7"><path d="M1 1l4 4 4-4" /></svg></span>
+      </button>
+      {open && (
+        <dialog class="sheet" ref={box} aria-label={`Choose the ${which} player`} onClose={() => setQ(null)} onClick={(e) => { if (e.target === box.current) box.current!.close(); }}>
+          <div class="sh-in">
+            <div class="sh-top">
+              <input type="text" role="combobox" aria-expanded="true" aria-controls={list} aria-autocomplete="list" aria-activedescendant={hits.length ? `${list}-${at}` : undefined}
+                aria-label={`Search for the ${which} player`} placeholder="Type a name" spellcheck={false} autocomplete="off" enterkeyhint="go" value={q}
+                onInput={(e) => { setQ((e.target as HTMLInputElement).value); setAt(0); }}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowDown') { setAt((at + 1) % (hits.length || 1)); e.preventDefault(); }
+                  else if (e.key === 'ArrowUp') { setAt((at + hits.length - 1) % (hits.length || 1)); e.preventDefault(); }
+                  else if (e.key === 'Enter' && hits[at]) { e.preventDefault(); pick(hits[at].id); }
+                }} />
+              <button type="button" class="ghost" onClick={() => box.current!.close()}>Close</button>
+            </div>
+            <ul class="hits" id={list} role="listbox" aria-label="Players">
+              {hits.map((h, i) => (
+                <li id={`${list}-${i}`} role="option" aria-selected={i === at} onClick={() => pick(h.id)}>
+                  <b>{D.players[h.id].name}</b><span>{D.teams[D.players[h.id].team]}{D.players[h.id].born ? `, b. ${D.players[h.id].born}` : ''}</span>
+                  <em>{h.c.map((n, f) => (n ? `${FMT_NAMES[f]} ${n}` : '')).filter(Boolean).join(' · ') || `no ${kind === 'bat' ? 'batting' : 'bowling'}`}</em>
+                </li>
+              ))}
+            </ul>
+            {!hits.length && <p class="none" role="status">No player matches that spelling.</p>}
+          </div>
+        </dialog>
       )}
     </div>
   );

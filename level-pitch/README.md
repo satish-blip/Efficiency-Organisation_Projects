@@ -14,7 +14,7 @@ Use it online at https://satish-blip.github.io/Efficiency-Organisation_Projects/
 | All-time | The rankings before and after levelling |
 | Method | Every rule, how the vote went, what reviewers broke, and the limits |
 
-The address bar holds the full comparison, so a copied link reproduces it. Alt+M turns on Minimalistic Mode ("Calm").
+All-round compares any two players with bat and ball on one page, and Method follows one real innings through every sum. The address bar holds the full comparison, so a copied link reproduces it. The site opens in Day and in full on every device, and remembers a different choice. The Summary button (Alt+M) hides the deep-dive panels and all motion.
 
 ## The method in four lines
 

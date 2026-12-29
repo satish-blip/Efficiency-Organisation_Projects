@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { DEFAULTS, type Config } from '../core/config.ts';
 import type { Fmt } from '../core/data.ts';
-import { find, getState, pair, set, still, useStore, verdicts, type Kind } from './store.ts';
+import { find, openBoth, pair, set, still, useStore, verdicts, type Kind } from './store.ts';
 import { Art } from './charts.tsx';
 import { INFO, headline, num, shortNames, stat, digits } from './words.ts';
 import { FMT_NAMES } from '../core/data.ts';
@@ -64,7 +64,8 @@ export function Stage() {
         <button type="button" class="arrow" aria-label="Next match-up" onClick={() => { setHold(true); go(i + 1); }}>→</button>
         {!minimal && <button type="button" class="arrow" aria-pressed={hold} aria-label={hold ? 'Resume auto-move' : 'Pause auto-move'} onClick={() => setHold(!hold)}>{hold ? '▶' : 'Ⅱ'}</button>}
       </nav>
-      <p class="limit">{INFO.limit} <button type="button" class="link" onClick={() => set({ view: 'compare', cfg: { ...getState().cfg } }, 'push')}>Choose your own two players</button></p>
+      <p class="own"><button type="button" class="solid" onClick={openBoth}>Choose your own two players</button><span>Any two, with bat and ball</span></p>
+      <p class="limit"><span class="lg">{INFO.limit}</span><span class="sm">This shows how far players stood above their contemporaries, not who would win.</span> </p>
     </main>
   );
 }

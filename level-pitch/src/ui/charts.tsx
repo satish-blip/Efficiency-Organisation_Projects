@@ -27,7 +27,7 @@ export function Shift({ p, kind, m, names, v }: { p: Pair; kind: Kind; m: Metric
   const fin = [...cs.flatMap((c) => [stat(c, m, 'raw'), stat(c, m, 'lev')]), v.a.lo, v.a.hi, v.b.lo, v.b.hi, target].filter(Number.isFinite);
   const pad = (Math.max(...fin) - Math.min(...fin)) * 0.07 || 1, lo = Math.min(...fin) - pad, hi = Math.max(...fin) + pad;
   const x = (q: number) => { const u = (q - lo) / (hi - lo); return 8 + (low ? 1 - u : u) * (W - 16); };
-  const H = 132, lead = v.call === 'lean' || v.call === 'clear' ? names[v.ahead === 'a' ? 0 : 1] : '';
+  const H = 118, lead = v.call === 'lean' || v.call === 'clear' ? names[v.ahead === 'a' ? 0 : 1] : '';
   return (
     <article class="shift">
       <div class="sh-head">
@@ -41,7 +41,7 @@ export function Shift({ p, kind, m, names, v }: { p: Pair; kind: Kind; m: Metric
             <line class="par" x1={x(target)} x2={x(target)} y1={6} y2={H - 20} style={{ opacity: 0.25 + 0.75 * t }} />
             <text class="tick" x={x(target)} y={H - 4} text-anchor={x(target) < 60 ? 'start' : x(target) > W - 60 ? 'end' : 'middle'}>{`par ${num(target, dg)}`}</text>
             {cs.map((c, i) => {
-              const y = 34 + i * 54, r = stat(c, m, 'raw'), l = stat(c, m, 'lev'), now = mix(r, l, t), b = i ? v.b : v.a, k = i ? 'b' : 'a';
+              const y = 31 + i * 47, r = stat(c, m, 'raw'), l = stat(c, m, 'lev'), now = mix(r, l, t), b = i ? v.b : v.a, k = i ? 'b' : 'a';
               if (!Number.isFinite(r)) return null;
               const px = x(now), left = px < 40, right = px > W - 40;
               return (
@@ -58,7 +58,7 @@ export function Shift({ p, kind, m, names, v }: { p: Pair; kind: Kind; m: Metric
           </svg>
         )}
       </div>
-      {!hidden && <dl class="sh-vals">{cs.map((c, i) => <div class={i ? 'b' : 'a'}><dt>{names[i]}</dt><dd><s>{num(stat(c, m, 'raw'), dg)}</s><b>{num(stat(c, m, 'lev'), dg)}</b></dd></div>)}</dl>}
+      {!hidden && <dl class="sh-vals">{cs.map((c, i) => <div class={i ? 'b' : 'a'}><dt>{names[i]}</dt><dd><s>{num(stat(c, m, 'raw'), dg)}</s><i aria-hidden="true">→</i><b>{num(stat(c, m, 'lev'), dg)}</b></dd></div>)}</dl>}
     </article>
   );
 }
@@ -75,7 +75,7 @@ export function River({ p, kind, m, names }: { p: Pair; kind: Kind; m: Metric; n
   }).filter((q) => Number.isFinite(q.raw) && q.n >= 3)), [p, m]);
   const y0 = Math.min(Y, p.a.years[0].year, p.b.years[0].year), y1 = Math.max(Y, p.a.years.at(-1)!.year, p.b.years.at(-1)!.year);
   const river = useMemo(() => { const o: [number, number][] = []; for (let y = y0; y <= y1; y++) { const q = L.matches[y - 1877] ? parOf(L, kind, m, y) : NaN; o.push([y, q]); } return o; }, [p, m, y0, y1]);
-  const target = parOf(L, kind, m, Y), H = W < 600 ? 300 : 400, pl = 40, pr = 14, pt = 34, pb = 30;
+  const target = parOf(L, kind, m, Y), H = W < 600 ? 260 : 350, pl = 40, pr = 14, pt = 34, pb = 30;
   const all = series.flat().flatMap((q) => [q.raw, q.lev]).sort((a, b) => a - b), top = Math.max(1.15 * Math.max(...river.map((q) => q[1] || 0)), all[Math.floor(all.length * 0.96)] ?? 1) * 1.06;
   const floor = kind === 'bat' && m === 'avg' ? 0 : Math.min(...all, ...river.map((q) => q[1]).filter(Number.isFinite)) * 0.9;
   const x = (y: number) => pl + ((y - y0) / Math.max(1, y1 - y0)) * (W - pl - pr), low = kind === 'bowl';
@@ -102,7 +102,7 @@ export function River({ p, kind, m, names }: { p: Pair; kind: Kind; m: Metric; n
         </svg>
       )}
       <p class="read" aria-live="polite">
-        {say && (say[0] || say[1]) ? <><b>{hot}</b>{say.map((q, i) => q && <span class={i ? 'b' : 'a'}>{names[i]} {num(q.raw, dg)} against a par of {num(q.from, dg)}; {num(q.lev, dg)} on level</span>)}</> : <><span class="a">{names[0]}</span><span class="b">{names[1]}</span><span class="w">par</span><i>Bigger dots mean more cricket that year. Point at a year for its numbers.</i></>}
+        {say && (say[0] || say[1]) ? <><b>{hot}</b>{say.map((q, i) => q && <span class={i ? 'b' : 'a'}>{names[i]} {num(q.raw, dg)} against a par of {num(q.from, dg)}; {num(q.lev, dg)} on level</span>)}</> : <><span class="a">{names[0]}</span><span class="b">{names[1]}</span><span class="w">par</span><i>Bigger dots mean more cricket that year. Point at or tap a year for its numbers.</i></>}
       </p>
     </div>
   );
@@ -127,10 +127,10 @@ export function Burst({ c, side, name }: { c: Career; side: 'a' | 'b'; name: str
       <svg viewBox={`0 0 ${S} ${S}`} role="img" aria-label={`${name}: ${n} innings drawn as spokes, in order from ${c.years[0].year} to ${c.years.at(-1)!.year}`}>
         <circle class="halo" cx="170" cy="170" r={r0} /><circle class="mark" cx="170" cy="170" r={ring} />
         <path class="dim" d={dim} stroke-width={w} /><path class="lit" d={lit} stroke-width={Math.max(1.4, w)} />
-        <text class="big" x="170" y="168" text-anchor="middle">{n}</text><text class="tick" x="170" y="195" text-anchor="middle">innings</text>
+        <text class="big" x="170" y="168" text-anchor="middle">{n}</text><text class="tick in" x="170" y="195" text-anchor="middle">innings</text>
       </svg>
       <figcaption>
-        <b>{name}</b>
+        <b>{name}</b><span class="sm">{int(n)} innings. </span>
         {c.kind === 'bat' ? (T20 ? <span>{c.raw.hundreds} hundreds and {c.raw.fifties} fifties made. T20I hundreds are too rare to level.</span>
           : <span>{c.raw.hundreds} hundreds made, as rare as about <strong>{c.lev.hundreds}</strong> in {getState().cfg.level}{rg && rg[0] !== rg[1] ? ` (${rg[0]} to ${rg[1]})` : ''} <Info title="Hundreds by rarity">{INFO.rarity}</Info></span>)
           : <span>{c.raw.fives} five-wicket hauls, best {c.raw.best}. <strong>{num(c.raw.wpm, 2)}</strong> wickets a match as played, <strong>{num(c.lev.wpm, 2)}</strong> on level.</span>}

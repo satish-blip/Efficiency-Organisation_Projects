@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact';
-import { D, set } from './store.ts';
+import { WorkedExample } from './example.tsx';
+import { D, set, still } from './store.ts';
 import { EVIDENCE, type Metric } from '../core/compare.ts';
 import { EVID, INFO, METRIC, int } from './words.ts';
 import { metricsOf, type Kind } from './store.ts';
@@ -23,22 +24,27 @@ const FOUND: [string, string][] = [
   ['For wickets, nobody could show that a bowler’s own strike rate moves with par.', 'Every statistic now carries a label for how strong its evidence is, and bowlers have a “wickets as bowled” switch.'],
   ['The error bars resampled matches, but matches in one series share conditions.', 'They now resample whole series. The bars grew.'],
 ];
-const H = ({ k, t, children }: { k: string; t: string; children: ComponentChildren }) => <section class="mh"><div><p class="k">{k}</p><h2>{t}</h2></div><div>{children}</div></section>;
+const slug = (k: string) => k.toLowerCase().replaceAll(' ', '-');
+const TOC = ['The example', 'The limit', 'The evidence', 'The debate', 'The review', 'The data', 'The words'];
+const jump = (k: string) => { const e = document.getElementById(slug(k))!; e.scrollIntoView({ behavior: still() ? 'auto' : 'smooth' }); e.focus({ preventScroll: true }); };
+const H = ({ k, t, children }: { k: string; t: string; children: ComponentChildren }) => <section class="mh" id={slug(k)} tabIndex={-1}><div><p class="k">{k}</p><h2>{t}</h2></div><div>{children}</div></section>;
 export function Method() {
   const cell = (k: Kind, m: Metric, f: number) => { const e = EVIDENCE[k][m][f]; return <td><span class={`evid ${e}`}>{EVID[e][0]}</span></td>; };
   return (
     <main class="page method" id="main">
       <div class="lead"><p class="k">Method</p><h1>On-levelling, <em>borrowed from pricing</em></h1><p>An actuary cannot price next year with last decade’s premiums until both sit on today’s rates. Cricket has the same problem. A strike rate of 85 in 1995 and in 2026 are different things with the same name.</p></div>
+      <nav class="toc" aria-label="On this page">{TOC.map((k) => <button type="button" class="ghost" onClick={() => jump(k)}>{k.slice(4, 5).toUpperCase() + k.slice(5)}</button>)}</nav>
       <ol class="flow">
         <li><b>1</b><h3>Set a par</h3><p>For every year and format, pool the runs, dismissals, balls and wickets of matches between the strongest teams.</p></li>
         <li><b>2</b><h3>Find the factor</h3><p>Par in the level year over par in the year played.</p><code>factor = par(level) ÷ par(year)</code></li>
         <li><b>3</b><h3>Move every innings</h3><p>Runs and wickets are multiplied by their own year’s factor. Dismissals and balls stay as they were.</p><code>average = Σ runs × factor ÷ Σ outs</code></li>
         <li><b>4</b><h3>Ask how sure</h3><p>Redraw each career 1,000 times, add the error in par, and only then name a leader.</p></li>
       </ol>
+      <H k="The example" t="One innings, followed all the way"><WorkedExample /></H>
       <H k="The limit" t="What this cannot tell you"><p class="lede">{INFO.limit}</p><p>The panel tried to measure whether the average player has improved, by following the same players from year to year. It gave a rise of 52% a decade. A simulated world with no improvement at all gave 45% to 57%, so the method was measuring form and selection, not progress. We left the question open, because the data cannot close it.</p></H>
       <H k="The evidence" t="Which numbers have earned their factor">
         <p>For each statistic the reviewers asked whether a player’s own figures move with par during one career. If they do, levelling is describing something real. If not, the levelled figure is only a fair way to express standing within an era.</p>
-        <div class="scroll" tabIndex={0} role="region" aria-label="Evidence by statistic"><table class="evt"><thead><tr><th scope="col">Statistic</th><th scope="col">Test</th><th scope="col">ODI</th><th scope="col">T20I</th></tr></thead><tbody>{(['bat', 'bowl'] as const).flatMap((k) => metricsOf(k).map((m) => <tr><th scope="row">{k === 'bat' ? 'Batting' : 'Bowling'} {METRIC[k][m].toLowerCase()}</th>{[0, 1, 2].map((f) => cell(k, m, f))}</tr>))}</tbody></table></div>
+        <div class="rows"><table class="evt"><thead><tr><th scope="col">Statistic</th><th scope="col">Test</th><th scope="col">ODI</th><th scope="col">T20I</th></tr></thead><tbody>{(['bat', 'bowl'] as const).flatMap((k) => metricsOf(k).map((m) => <tr><th scope="row">{k === 'bat' ? 'Batting' : 'Bowling'} {METRIC[k][m].toLowerCase()}</th>{[0, 1, 2].map((f) => cell(k, m, f))}</tr>))}</tbody></table></div>
       </H>
       <H k="The debate" t="Nine rules, ten votes each"><p>Five analysts worked on batting and five on bowling, each with one assumption to test. They then read one another’s work and voted. The analysts and reviewers were AI agents, working from the same scorecards you see here.</p>
         <ul class="votes">{VOTES.map(([t, n, other, why]) => <li><div class="pips" role="img" aria-label={`${n} of 10 in favour`}>{Array.from({ length: 10 }, (_, i) => <i class={i < n ? 'y' : ''} />)}</div><h3>{t}</h3><p><b>{n === 10 ? 'Unanimous' : `${n} of 10`}</b>{n < 10 && `; ${other}`}. {why}</p></li>)}</ul></H>

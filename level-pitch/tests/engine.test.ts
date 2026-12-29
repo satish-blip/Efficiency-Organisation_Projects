@@ -7,6 +7,7 @@ import { buildLevels, parAverage, parBalls, parBowlAvg, parBowlSR, parEconomy, p
 import { batCareer, bowlCareer, type Career } from '../src/core/career.ts';
 import { enough, verdict } from '../src/core/compare.ts';
 import { board } from '../src/core/board.ts';
+import { workedExample } from '../src/core/example.ts';
 import { comparisonBook } from '../src/core/excel.ts';
 
 const z = gunzipSync(readFileSync(new URL('../src/data/scorecards.bin.gz', import.meta.url)));
@@ -125,5 +126,20 @@ describe('Excel workbook', () => {
     const x = pairOf(cfg({ fmt, ...extra } as Partial<Config>), k, p, q), { val } = recalc(comparisonBook(x.a, x.b, ['One', 'Two'], x.L.cfg, [], false));
     const want = k === 'bat' ? ['raw.avg', 'lev.avg', 'raw.sr', 'lev.sr'] : ['raw.avg', 'lev.avg', 'raw.econ', 'lev.econ', 'raw.sr', 'lev.sr'];
     want.forEach((w, i) => { const [s, m] = w.split('.') as ['raw', 'avg']; expect(val(0, `B${5 + i}`)).toBeCloseTo(x.a[s][m], 5); expect(val(0, `C${5 + i}`)).toBeCloseTo(x.b[s][m], 5); });
+  });
+});
+
+describe('the worked example on the Method page', () => {
+  const e = workedExample(d, { bat: S, rival: K, bowl: M, other: B }), Y = e.c.years.find((y) => y.year === e.year)!;
+  it('rebuilds the same par and factor as the engine', () => {
+    expect(e.window.par).toBeCloseTo(Y.par, 9); expect(e.level.par).toBeCloseTo(Y.parL, 9); expect(e.inns.runs * e.factor).toBeCloseTo(e.inns.lRuns, 9);
+  });
+  it('adds up to the career figures', () => {
+    expect(e.c.years.reduce((t, y) => t + y.lRuns, 0) / e.c.raw.outs).toBeCloseTo(e.c.lev.avg, 9);
+    const q = e.bowlYear; expect((q.runs / q.wkts) * (q.parEL / q.parE) * (q.parSL / q.parS)).toBeCloseTo(q.lRuns / q.lWkts, 9);
+  });
+  it('still says what its sentences say', () => {
+    expect([e.v.call, e.v.ahead]).toEqual(['lean', 'b']); expect(e.level.rows.length).toBe(4); expect(e.factor).toBeGreaterThan(1);
+    const q = e.bowlYear; expect(q.parEL).toBeGreaterThan(q.parE); expect(q.parSL).toBeLessThan(q.parS); const f = (q.parEL * q.parSL) / (q.parE * q.parS); expect(f).toBeLessThan(1); expect(f).toBeGreaterThan(0.88);
   });
 });

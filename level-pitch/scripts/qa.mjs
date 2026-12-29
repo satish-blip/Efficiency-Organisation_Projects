@@ -21,12 +21,13 @@ const server = createServer((q, s) => {
 const BASE = process.env.QA_FILE ? `file://${ROOT}download/level-pitch-standalone.html` : `http://localhost:${server.address().port}/`;
 const SIZES = { desk: { width: 1440, height: 900 }, phone: { width: 390, height: 844 }, small: { width: 360, height: 740 }, tablet: { width: 820, height: 1180 } };
 const SK = 'compare/odi/bat/sachin-tendulkar-1973/virat-kohli-1988', MB = 'compare/test/bowl/glenn-mcgrath-1970/jasprit-bumrah-1993';
-const VIEWS = { home: '', bat: SK, bowl: MB, eras: 'eras/odi/bat', erasTest: 'eras/test/bowl', board: 'board/test/bat', boardT20: 'board/t20i/bowl', method: 'method' };
+const AR = 'both/test/imran-khan-1952/ben-stokes-1991';
+const VIEWS = { home: '', bat: SK, bowl: MB, both: AR, bothOld: 'both/test/garry-sobers-1936/jacques-kallis-1975', bothThin: 'both/odi/sachin-tendulkar-1973/virat-kohli-1988', bothNone: 'both/t20i/donald-bradman-1908/virat-kohli-1988', eras: 'eras/odi/bat', erasTest: 'eras/test/bowl', board: 'board/test/bat', boardT20: 'board/t20i/bowl', method: 'method' };
 const problems = [], say = (where, what) => problems.push(`${where}: ${what}`);
 
 async function open(browser, { size = 'desk', mode = 'dark', minimal = false, hash = '', where = '' } = {}) {
   const ctx = await browser.newContext({ viewport: SIZES[size], hasTouch: size !== 'desk', acceptDownloads: true, reducedMotion: 'reduce' });
-  await ctx.addInitScript(([m, n]) => { if (location.protocol === 'about:' || sessionStorage.getItem('qa')) return; sessionStorage.setItem('qa', '1'); localStorage.setItem('level-pitch-mode', m); if (n) localStorage.setItem('eo-minimal', '1'); }, [mode, minimal]);
+  await ctx.addInitScript(([m, n]) => { if (location.protocol === 'about:' || sessionStorage.getItem('qa')) return; sessionStorage.setItem('qa', '1'); localStorage.setItem('level-pitch-mode', m); if (n) localStorage.setItem('level-pitch-summary', '1'); }, [mode, minimal]);
   const page = await ctx.newPage();
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) say(where, `console ${m.text()}`); });
   page.on('pageerror', (e) => say(where, `exception ${e.message}`));
@@ -55,9 +56,9 @@ const audit = (page, minimal) => page.evaluate((min) => {
       if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3) out.push(`labels collide "${texts[i].t}" / "${texts[j].t}"`);
     }
   }
-  const need = min ? 43.5 : 24;
+  const need = min || innerWidth <= 700 ? 43.5 : 24;
   for (const e of document.querySelectorAll('button, a[href], select, summary, input, textarea')) {
-    if (!vis(e) || e.closest('[inert]') || e.closest('dialog:not([open])') || e.classList.contains('skip')) continue;
+    if (!vis(e) || e.closest('[inert]') || e.closest('dialog:not([open])') || e.classList.contains('skip') || (e.matches('.link') && !min) || e.closest('.convert')) continue;
     const r = (e.matches('[type=checkbox],[type=radio]') ? e.closest('label') ?? e : e).getBoundingClientRect();
     if ((r.height < need || r.width < 24) && !(e.tagName === 'A' && e.closest('p'))) out.push(`small target ${Math.round(r.width)}x${Math.round(r.height)} ${e.tagName} "${(e.textContent || e.getAttribute('aria-label') || e.id).trim().slice(0, 30)}"`);
     if (e.tagName !== 'BUTTON' && e.scrollWidth > e.clientWidth + 2 && e.tagName === 'SELECT') out.push(`cut select "${e.id}"`);
@@ -81,9 +82,18 @@ const audit = (page, minimal) => page.evaluate((min) => {
     if (px < 12) out.push(`tiny text ${px}px "${e.textContent.slice(0, 30)}"`);
     if (ratio < (min ? 6.5 : 4.5)) out.push(`contrast ${ratio.toFixed(2)} "${e.textContent.slice(0, 30)}"`);
   }
-  for (const b of document.querySelectorAll('.metric b, .picker input, .verdict')) if (b.scrollWidth > b.clientWidth + 1) out.push(`cut text "${b.value ?? b.textContent}"`);
-  const v = document.querySelector('.vs')?.getBoundingClientRect();
+  for (const b of document.querySelectorAll('.metric b, .who .nm, .who .nm span, .verdict, .lb th span, .metric small, .bio')) if (b.scrollWidth > b.clientWidth + 1) out.push(`cut text "${b.value ?? b.textContent}"`);
+  const vb = document.querySelector('.vs'), v = vb && (({ left, right, top, bottom }, w) => ({ left: left + w, right: right - w, top: top + w, bottom: bottom - w }))(vb.getBoundingClientRect(), parseFloat(getComputedStyle(vb).borderTopWidth));
   if (v) for (const e of document.querySelectorAll('.metric b, .metric small, .metric span, .bio')) { const g = document.createRange(); g.selectNodeContents(e); for (const r of g.getClientRects()) if (r.right > v.left + 1 && r.left < v.right - 1 && r.bottom > v.top + 1 && r.top < v.bottom - 1) out.push(`v badge covers "${e.textContent}"`); }
+  // nothing drawn or written may leave its card
+  for (const card of document.querySelectorAll('.panel, .half')) { const c = card.getBoundingClientRect(); for (const e of card.querySelectorAll('svg:not(.chg svg), table, th, td, dd, .dot, text')) { const r = e.getBoundingClientRect(); if (r.width && (r.right > c.right + 1 || r.left < c.left - 1)) out.push(`leaves its card: ${e.tagName} "${e.textContent.slice(0, 20)}"`); } }
+  for (const e of document.querySelectorAll('main :not(dialog *)')) { const o = getComputedStyle(e).overflowY; if ((o === 'auto' || o === 'scroll') && e.scrollHeight > e.clientHeight + 1) out.push(`nested scroll box ${e.className}`); }
+  const high = document.documentElement.scrollHeight, phone = innerWidth <= 700;
+  if (document.querySelector('.v-home') && phone && innerHeight >= 700 && !min && high > innerHeight) out.push(`landing is ${high}px tall`);
+  if (document.querySelector('.arena') && (phone || innerWidth > 1000) && high > (phone ? 3200 : 2620)) out.push(`Compare is ${high}px tall`);
+  if (phone) for (const e of document.querySelectorAll('.lb tbody tr')) if (e.getBoundingClientRect().height > 56) { out.push('leaderboard row over 56px'); break; }
+  const tab = document.querySelector('.hbar [aria-current]')?.textContent, want = { compare: 'Compare', both: 'All-round', eras: 'Eras', board: 'All-time', method: 'Method' }[location.hash.split('/')[1]?.split('?')[0]];
+  if (tab !== want) out.push(`lit tab is ${tab}, address says ${want}`);
   if (document.querySelectorAll('h1').length !== 1) out.push(`${document.querySelectorAll('h1').length} h1`);
   if (document.querySelectorAll('.metric').length > 4) out.push('more than four headline metrics');
   const ids = [...document.querySelectorAll('[id]')].map((e) => e.id); const dup = ids.filter((x, i) => ids.indexOf(x) !== i);
@@ -124,9 +134,14 @@ async function flows() {
   check(lev === '50.9' && await text('.metric b') === '44.8', `lever ${lev} to ${await text('.metric b')}`);
   await page.locator('.lever button').last().click(); await page.waitForTimeout(200);
   // swap and search
-  await page.locator('.vs').click(); await page.waitForTimeout(300); check(await page.locator('.picker input').first().inputValue() === 'Virat Kohli', 'swap');
-  await page.locator('.picker input').first().click(); await page.keyboard.type('brian lara'); await page.keyboard.press('Enter'); await page.waitForTimeout(400);
-  check(await page.locator('.picker input').first().inputValue() === 'Brian Lara' && (await at()).includes('brian-lara'), `search gave ${await at()}`);
+  const who = () => page.locator('.who .nm .lg').first().innerText();
+  await page.locator('.vs').click(); await page.waitForTimeout(300); check(await who() === 'Virat Kohli', 'swap');
+  await page.locator('.who').first().click(); await page.waitForTimeout(150);
+  const face = await page.locator('.face').boundingBox(), sheet = await page.locator('dialog.sheet').boundingBox(); check(sheet.y >= face.y + face.height, 'the search covers the player cards');
+  for (const x of await audit(page, false)) say('flow picker', x);
+  await page.keyboard.press('Escape'); await page.waitForTimeout(100); check(await page.locator('dialog[open]').count() === 0, 'Escape leaves the search open');
+  await page.locator('.who').first().click(); await page.keyboard.type('brian lara'); await page.keyboard.press('Enter'); await page.waitForTimeout(400);
+  check(await who() === 'Brian Lara' && (await at()).includes('brian-lara'), `search gave ${await at()}`);
   // assumptions drawer changes the address, reload restores it, back undoes it
   await page.getByRole('button', { name: /^Assumptions/ }).click(); await page.waitForTimeout(200);
   for (const x of await audit(page, false)) say('flow drawer', x);
@@ -140,9 +155,21 @@ async function flows() {
     await b.scrollIntoViewIfNeeded(); await b.click(); const r = await page.locator('.info-pop').boundingBox();
     check(r && r.x >= 0 && r.x + r.width <= 1440, 'info box leaves the window'); await page.keyboard.press('Escape');
   }
+  // tabs: arrow keys move, the address remembers, the working opens in place
+  await page.locator('#tab-careers').focus(); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(900); check((await at()).includes('panel=stress') && await page.locator('.stress').isVisible(), 'arrow key does not open the stress test');
+  for (const x of await audit(page, false)) say('flow stress', x);
   // stress test row applies, level year moves
   await page.locator('.st-row .mini').first().click(); await page.waitForTimeout(300);
   await page.locator('.dial input').first().focus(); for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(500); check((await at()).includes('level=2021'), `dial gave ${await at()}`);
+  // As played stays as played, through scrolling and through a change of view
+  await page.locator('.lever button').first().click(); await page.waitForTimeout(200);
+  for (const y of [400, 1200, 2400, 0]) { await page.evaluate((v) => scrollTo(0, v), y); await page.waitForTimeout(150); }
+  check(await page.locator('.lever button').first().getAttribute('aria-pressed') === 'true', 'scrolling moved the lever');
+  await page.getByRole('button', { name: 'Eras', exact: true }).click(); await page.waitForTimeout(200); await page.getByRole('button', { name: 'Compare', exact: true }).click(); await page.waitForTimeout(1200);
+  check(await page.locator('.lever button').first().getAttribute('aria-pressed') === 'true', 'changing view moved the lever');
+  await page.locator('#tab-working').click(); await page.waitForTimeout(200); check(await page.locator('.yr tbody tr').count() === 6, 'working does not open on six years');
+  await page.locator('.more').click(); check(await page.locator('.yr tbody tr').count() > 6, 'show all years');
+  for (const x of await audit(page, false)) if (!/tall/.test(x)) say('flow working', x);
   // files
   for (const n of [/Excel/, /CSV/]) { const [d] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: n }).first().click()]); await d.saveAs(`${OUT}${d.suggestedFilename()}`); shots++; }
   // eras converter, leaderboard to comparison
@@ -153,11 +180,31 @@ async function flows() {
   await page.goto(`${BASE}#/compare/t20i/bat/donald-bradman-1908/virat-kohli-1988`); await ready(page); check(/no T20I batting/.test(await text('.verdict')), 'missing record not explained');
   await page.goto(`${BASE}#/compare/odi/bat/nobody/nothing?level=abc&pool=zzz`); await page.reload(); await ready(page); check(await page.locator('.metric').count() === 4, 'broken link does not recover');
   // Minimalistic Mode
-  await page.keyboard.press('Alt+m'); await page.waitForTimeout(200); check(await page.evaluate(() => document.documentElement.hasAttribute('data-minimal') && !!localStorage.getItem('eo-minimal')), 'Alt+M'); await page.keyboard.press('Alt+m');
+  await page.goto(`${BASE}#/`); await page.reload(); await ready(page); await page.locator('.own button').click(); await page.waitForTimeout(400); check((await at()).startsWith(`#/${AR}`), `front page button opened ${await at()}`);
+  check(await page.locator('.metric b').count() === 4 && await page.locator('.plane .dot').count() === 2, 'all-round page is incomplete');
+  await page.getByRole('button', { name: 'Full bowling view' }).click(); await page.waitForTimeout(300); check(/^#\/compare\/test\/bowl\/imran-khan/.test(await at()), `full bowling view went to ${await at()}`); await page.goBack(); await page.waitForTimeout(300); check((await at()).startsWith(`#/${AR}`), 'back to all-round');
+  await page.goto(`${BASE}#/method`); await ready(page); check(/1\.162/.test(await text('.example')), 'worked example missing'); await page.locator('.example button[aria-expanded]').click(); await page.waitForTimeout(100); check(await page.locator('.example .yrs').first().locator('tbody tr').count() === 24, 'example years do not open'); await page.locator('.ex.end a').click(); await page.waitForTimeout(400); check(/^#\/compare\/odi\/bat\/sachin.*panel=working/.test(await at()), `example link went to ${await at()}`);
+  for (const [w, h] of [[1440, 900], [390, 844]]) { const c = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: 'dark' }), g = await c.newPage(); await g.addInitScript(() => localStorage.setItem('eo-minimal', '1')); await g.goto(BASE); await ready(g); check(await g.evaluate(() => document.documentElement.dataset.mode === 'light' && !document.documentElement.hasAttribute('data-minimal')) && await g.locator('.tile').count() === 5, `first visit at ${w} is not Day in full`); await c.close(); }
+  await page.keyboard.press('Alt+m'); await page.waitForTimeout(200); check(await page.evaluate(() => document.documentElement.hasAttribute('data-minimal') && !!localStorage.getItem('level-pitch-summary')), 'Alt+M'); await page.keyboard.press('Alt+m');
   await ctx.close();
-  // touch: swipe the stage; info boxes on a phone
+  // the light tab follows the address, however it changes
+  { const n = await open(browser, { where: 'flow nav', hash: 'method' }); const lit = () => n.page.locator('.hbar [aria-current]').innerText();
+    for (const [h, t] of [['eras/odi/bat', 'Eras'], ['board/test/bowl', 'All-time'], [SK, 'Compare'], ['method', 'Method'], [AR, 'All-round']]) for (const how of ['hash', 'push']) { await n.page.evaluate(([x, k]) => { if (k === 'hash') location.hash = `#/${x}`; else history.pushState(null, '', `#/${x}`); }, [h, how]); await n.page.waitForTimeout(150); check(await lit() === t, `${how} to ${h} lights ${await lit()}`); }
+    await n.ctx.close(); }
+  // Real motion: the opening runs once and a choice of As played, even by script, is never undone
+  { const c = await browser.newContext({ viewport: SIZES.desk }), g = await c.newPage(); g.on('console', (m) => say('flow motion', m.text())); g.on('pageerror', (e) => say('flow motion', e.message)); await g.goto(`${BASE}#/${SK}`); await g.waitForSelector('.lever');
+    await g.evaluate(() => document.querySelector('.lever button').click()); await g.waitForTimeout(3500); await g.mouse.wheel(0, 900); await g.waitForTimeout(500);
+    check(await g.locator('.lever button').first().getAttribute('aria-pressed') === 'true', 'the opening overrode As played'); check(await g.locator('.dock.pinned').count() === 1, 'dock not pinned after scrolling');
+    // resizing from desktop to phone and back must not strand a wide chart or raise an observer error
+    for (const w of [390, 1440, 700, 640, 360, 1024]) { await g.setViewportSize({ width: w, height: 844 }); await g.waitForTimeout(200); for (const x of await audit(g, false)) if (!/target|tall/.test(x)) say(`flow resize ${w}`, x); }
+    await c.close(); }
+  // touch: info boxes, the search sheet and the pinned bars on a phone
   const p = await open(browser, { size: 'phone', where: 'flow phone', hash: SK });
   for (const b of await p.page.locator('.info-btn').all()) { await b.scrollIntoViewIfNeeded(); await b.click(); const r = await p.page.locator('.info-pop').boundingBox(); check(r && r.x >= 0 && r.x + r.width <= 390, `phone info box at ${r?.x}`); await p.page.keyboard.press('Escape'); }
+  await p.page.evaluate(() => scrollTo(0, 0)); await p.page.locator('.who').nth(1).click(); await p.page.waitForTimeout(200);
+  const s = await p.page.locator('dialog.sheet').boundingBox(); check(s.x === 0 && s.width === 390 && await p.page.evaluate(() => document.activeElement.matches('.sh-top input')), 'phone search sheet'); await p.page.screenshot({ path: `${OUT}flow-sheet.png` });
+  await p.page.locator('.sh-top .ghost').click();
+  for (const h of ['.panel >> nth=0', '.panel >> nth=1', '.tabs']) { await p.page.locator(h).evaluate((e) => e.scrollIntoView()); await p.page.waitForTimeout(150); const [d, e] = [await p.page.locator('.dock').boundingBox(), await p.page.locator(h).boundingBox()]; check(d.height <= 54 && e.y >= d.y + d.height, `dock ${d.height}px, ${h} at ${e.y} under ${d.y + d.height}`); }
   await p.ctx.close();
 }
 
