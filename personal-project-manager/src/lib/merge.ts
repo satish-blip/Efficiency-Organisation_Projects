@@ -17,7 +17,7 @@ import type { BackupFile } from '@/types/models';
 export const SYNC_COLLECTIONS = [
   'projects', 'tasks', 'goals', 'notes', 'timeEntries', 'savedViews',
   'people', 'teamUnits', 'reportingLines', 'feedback', 'meetings', 'meals', 'activities', 'foods',
-  'externalCalendars', 'flows', 'keyring', 'logins', 'customRoutines', 'wisdomFavorites',
+  'externalCalendars', 'flows', 'keyring', 'logins', 'finance', 'customRoutines', 'wisdomFavorites',
 ] as const;
 export type SyncCollection = (typeof SYNC_COLLECTIONS)[number];
 
@@ -43,6 +43,7 @@ export const COLLECTION_LABEL: Record<SyncCollection, [one: string, many: string
   flows: ['flowchart', 'flowcharts'],
   keyring: ['vault lock', 'vault locks'],
   logins: ['saved login', 'saved logins'],
+  finance: ['finance record', 'finance records'],
   customRoutines: ['routine', 'routines'],
   wisdomFavorites: ['saved quote', 'saved quotes'],
 };
@@ -285,7 +286,7 @@ export function stateAfterMerge(state: SyncState, plan: MergePlan, withDeletions
 /** What to call a record in the preview. */
 export function rowTitle(c: SyncCollection, r: Row): string {
   // Encrypted: there is no name to show.
-  if (c === 'keyring' || c === 'logins') return COLLECTION_LABEL[c][0].replace(/^./, (x) => x.toUpperCase());
+  if (c === 'keyring' || c === 'logins' || c === 'finance') return COLLECTION_LABEL[c][0].replace(/^./, (x) => x.toUpperCase());
   const t = c === 'tasks' || c === 'goals' || c === 'notes' ? r.title : r.name;
   return typeof t === 'string' && t.trim() ? t.trim() : 'Untitled';
 }

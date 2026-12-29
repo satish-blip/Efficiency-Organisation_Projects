@@ -13,18 +13,19 @@ import type { Activity, Meal, MyFood } from '@/types/wellness';
 import type { ExternalCalendar, ExternalEvent } from '@/types/external';
 import type { StoredFlow } from '@/types/flows';
 import type { KeyringRow, LoginRow } from '@/types/vault';
+import type { FinanceRow } from '@/types/finance';
 
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 /** Tables added after version 1 (Team mode, Wellness, imported calendars, flowcharts, vaults). Backups carry them when present. */
-export const EXTRA_TABLES = ['people', 'teamUnits', 'reportingLines', 'feedback', 'meetings', 'meals', 'activities', 'foods', 'externalCalendars', 'externalEvents', 'flows', 'keyring', 'logins'] as const;
+export const EXTRA_TABLES = ['people', 'teamUnits', 'reportingLines', 'feedback', 'meetings', 'meals', 'activities', 'foods', 'externalCalendars', 'externalEvents', 'flows', 'keyring', 'logins', 'finance'] as const;
 export type ExtraTable = (typeof EXTRA_TABLES)[number];
 
 /**
  * Encrypted tables (lib/vault). They hold what cannot be made again, so a restore never deletes from
  * them: it adds what is missing and takes the newer of two versions. Start fresh leaves them alone.
  */
-export const SEALED_TABLES: readonly ExtraTable[] = ['keyring', 'logins'];
+export const SEALED_TABLES: readonly ExtraTable[] = ['keyring', 'logins', 'finance'];
 
 export class OrbitDB extends Dexie {
   projects!: Table<Project, string>;
@@ -48,6 +49,7 @@ export class OrbitDB extends Dexie {
   flows!: Table<StoredFlow, string>;
   keyring!: Table<KeyringRow, string>;
   logins!: Table<LoginRow, string>;
+  finance!: Table<FinanceRow, string>;
 
   constructor(options?: ConstructorParameters<typeof Dexie>[1]) {
     super('orbit', options);
@@ -90,6 +92,10 @@ export class OrbitDB extends Dexie {
     this.version(6).stores({
       keyring: 'id, scope',
       logins: 'id, vault',
+    });
+    // Version 7 adds Finances, encrypted the same way; existing tables and records are untouched.
+    this.version(7).stores({
+      finance: 'id, vault',
     });
   }
 }

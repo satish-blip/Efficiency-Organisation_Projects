@@ -5,6 +5,7 @@
 
 import type { ExternalCalendar, ExternalEvent } from './external';
 import type { StoredFlow } from './flows';
+import type { FinanceRow } from './finance';
 import type { KeyringRow, LoginRow } from './vault';
 import type { ActiveRoutineConfig, CustomRoutine } from '@/lib/routines';
 import type { Feedback, Meeting, Person, ProjectTeam, ReportingLine, TaskRaci, TeamUnit } from './team';
@@ -321,6 +322,8 @@ export interface BackupFile {
   /** Vaults and saved logins, encrypted (added in schemaVersion 6; absent in older backups). */
   keyring?: KeyringRow[];
   logins?: LoginRow[];
+  /** Finances, encrypted (added in schemaVersion 7; absent in older backups). */
+  finance?: FinanceRow[];
   /** Personal content kept with the settings rather than in a table (absent before 2.4.0). */
   preferences?: BackupPreferences;
 }

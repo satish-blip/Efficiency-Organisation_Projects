@@ -309,6 +309,22 @@ Flowcharts are saved as you go and are part of your backups.
 
 For everything else, press **How to use** on the Flowcharts page, or read [the full guide](flowcharts.md): every kind of step, variables, arrows, exports, and an example to build along.
 
+## Finances
+
+Settings → Finances adds a page for your money (`G J`). It is off until you switch it on, and switching it off again keeps your records.
+
+**The lock.** The first time, you choose a master password and get a recovery key. Everything on the page is encrypted with them on your device: the database, backups, restore points and the Sync Folder hold nothing readable. Sundial cannot reset the password, so keep the recovery key somewhere safe. The page locks itself after five minutes without a key or a click (Settings → Finances changes that). *Finance choices* changes the password, makes a new recovery key, or erases everything.
+
+**Payments.** Download a statement from your bank or card as Excel or CSV and drop it on the page. Sundial finds the columns, shows what it found, and checks the lines against the balance before anything is saved. The same payment is never added twice, so overlapping statements are fine. If the columns are wrong, press *Something looks wrong* and point at them. PDF statements and files locked with a password cannot be read.
+
+**Sorting.** Sundial recognises common payees and words. The others wait in a short list, biggest first: one press on a category sorts every payment from that payee, now and in later statements. Any payment can be changed on its own, and you can add your own categories.
+
+**Own and owe.** Accounts, deposits, funds, shares, gold, retirement money, property; loans and cards. The Overview shows your savings in three parts: ready to use, growing, and for later life.
+
+**Plan.** How a usual month is split between needs, wants and what you keep; how many months your cushion lasts; savings goals with the monthly amount each needs; and the years ahead in today's money. These are sums, not advice, and leave out taxes.
+
+*See an example first* fills the page with made-up numbers. One button clears them.
+
 ## Handing work over
 
 **Hand over** is on every goal card, project page and task, and in the bar that appears when you tick
