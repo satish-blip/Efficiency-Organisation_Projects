@@ -5,8 +5,10 @@
 import { ZxcvbnFactory } from '@zxcvbn-ts/core';
 import { adjacencyGraphs, dictionary } from '@zxcvbn-ts/language-common';
 
-/** 7,776 easy English words made for passphrases by the Electronic Frontier Foundation (CC BY). */
-export const WORDS: readonly string[] = dictionary['diceware-common'] as string[];
+/** Words left out: sites refuse a password with "password" in it, and the others are a slur and a brand. */
+const LEFT_OUT = ['password', 'eskimo', 'nintendo'];
+/** Easy English words made for passphrases by the Electronic Frontier Foundation (CC BY), less three. */
+export const WORDS: readonly string[] = (dictionary['diceware-common'] as string[]).filter((w) => !LEFT_OUT.includes(w));
 
 const checker = new ZxcvbnFactory({ graphs: adjacencyGraphs, dictionary });
 

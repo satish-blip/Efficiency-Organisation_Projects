@@ -19,7 +19,7 @@ Names, sites, user names, passwords, notes and earlier passwords are all encrypt
 - While open, the data key is in memory as a key that page code can use but not read. It is dropped on lock, on reload, after the idle time, and after the computer slept.
 - **Copied passwords** are cleared after 30 seconds. The Mac and Windows apps also mark them so clipboard histories and cloud clipboards skip them, and clear them only if they are still there. A web page cannot see whether you copied something else in another window, so there it asks first.
 - The page may contact only its own address, GitHub (to look for updates) and Google Fonts. It will not open the vault inside another site's page.
-- The generator uses the browser's cryptographic random numbers without bias. Four words from the EFF's list of 7,776 and a digit give about 2^57 possibilities; twenty random characters about 2^122.
+- The generator uses the browser's cryptographic random numbers without bias. Four words from the EFF's list (7,773 of its 7,776) and a digit give about 2^57 possibilities; twenty random characters about 2^122.
 
 ## Restoring, merging, deleting
 

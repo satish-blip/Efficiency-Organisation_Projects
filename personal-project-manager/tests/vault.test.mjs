@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * The encrypted vault and the password generator: node --test --test-force-exit tests/vault.test.mjs
+ * The encrypted vault and the password generator: node --test tests/vault.test.mjs
  *
  * Runs the real modules on an in-memory database: what is stored, what an attacker with a copy can
  * do with it, what a backup, a merge and Undo do to it, and how random the generator is.
@@ -26,6 +26,18 @@ const page = new EventTarget();
 globalThis.window = Object.assign(page, { matchMedia: () => ({ matches: false, addEventListener() {} }), location: { hash: '' } });
 window.top = window.self = window;
 globalThis.document = Object.assign(new EventTarget(), { visibilityState: 'visible', documentElement: { classList: { toggle() {} } } });
+// Channels to other tabs stay open as long as the page does. Close them at the end, or Node never exits.
+const channels = [];
+globalThis.BroadcastChannel = class extends BroadcastChannel {
+  constructor(name) {
+    super(name);
+    channels.push(this);
+  }
+};
+test.after(() => channels.forEach((c) => c.close()));
+// The same for the idle clock of a vault that a test leaves open.
+const everyFew = globalThis.setInterval;
+globalThis.setInterval = (...args) => everyFew(...args).unref();
 const kept = new Map();
 globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, String(v)), removeItem: (k) => void kept.delete(k) };
 
@@ -285,7 +297,8 @@ test('sites: only real web addresses open', () => {
 });
 
 test('generator: every result has the promised form, and stays within a site limit', () => {
-  assert.equal(new Set(WORDS).size, 7776);
+  assert.equal(new Set(WORDS).size, 7773);
+  assert.ok(!WORDS.includes('password'), 'sites refuse it');
   for (let i = 0; i < 3000; i++) {
     const m = G.memorable(WORDS, { words: 4, separator: '-', maxLength: null });
     assert.match(m.text, /^(?=[^0-9]*[0-9][^0-9]*$)[A-Z][a-z]+\d?(-[A-Z][a-z]+\d?){3}$/);
@@ -295,7 +308,7 @@ test('generator: every result has the promised form, and stays within a site lim
   }
   for (const maxLength of [16, 20, 24, 32]) for (let i = 0; i < 300; i++) assert.ok(G.memorable(WORDS, { words: 5, separator: '-', maxLength }).text.length <= maxLength);
   assert.throws(() => G.memorable(WORDS, { words: 3, separator: '-', maxLength: 8 }), RangeError);
-  assert.ok(Math.abs(G.memorable(WORDS, { words: 4, separator: '-', maxLength: null }).bits - (4 * Math.log2(7776) + Math.log2(40))) < 1e-9);
+  assert.ok(Math.abs(G.memorable(WORDS, { words: 4, separator: '-', maxLength: null }).bits - (4 * Math.log2(7773) + Math.log2(40))) < 1e-9);
 });
 
 test('generator: numbers are evenly spread', () => {

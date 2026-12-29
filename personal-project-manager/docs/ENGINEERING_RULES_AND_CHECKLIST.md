@@ -73,7 +73,7 @@ Run from `personal-project-manager/`:
 npm run typecheck
 npm run build:all
 node --test tests/security-scaling.test.mjs tests/handover.test.mjs tests/note-doc.test.mjs
-node --test --test-force-exit tests/vault.test.mjs
+node --test tests/vault.test.mjs
 node tests/e2e-interactivity.test.mjs   # the built app in a real browser, after build:pages
 ```
 If Rust files in `desktop/src-tauri/` were touched:

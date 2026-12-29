@@ -65,7 +65,7 @@ export function LoginDialog({ login, usernames, onClose }: { login: Login | null
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent
-        className="max-w-lg"
+        className="flex max-w-lg flex-col overflow-hidden top-[5vh] max-h-[90vh]"
         aria-describedby={undefined}
         // A stray click beside the form must not throw away what was typed.
         onInteractOutside={(e) => dirty && e.preventDefault()}
@@ -77,6 +77,7 @@ export function LoginDialog({ login, usernames, onClose }: { login: Login | null
         }}
       >
         <form
+          className="flex min-h-0 flex-1 flex-col"
           onSubmit={(e) => {
             e.preventDefault();
             void save();
@@ -85,7 +86,7 @@ export function LoginDialog({ login, usernames, onClose }: { login: Login | null
           <DialogHeader>
             <DialogTitle className="break-words pr-8">{login ? login.name : 'New login'}</DialogTitle>
           </DialogHeader>
-          <div className="grid gap-3.5 px-5 pb-5">
+          <div className="grid min-h-0 flex-1 gap-3.5 overflow-y-auto px-5 pb-5 pt-1">
             <div className="grid gap-3.5 sm:grid-cols-2">
               <Field label="Website or app">
                 <Input autoFocus={!login} value={draft.site} onChange={(e) => set({ site: e.target.value })} placeholder="github.com" autoComplete="off" autoCapitalize="none" spellCheck={false} />
@@ -150,7 +151,7 @@ export function LoginDialog({ login, usernames, onClose }: { login: Login | null
             )}
             {error && <p role="alert" className="text-[0.78rem] font-medium text-destructive">{error}</p>}
           </div>
-          <DialogFooter>
+          <DialogFooter className="shrink-0">
             {login && (
               <Button
                 type="button"

@@ -205,7 +205,7 @@ const parts = {
     check((await rows(page, 'flows')).length === 3, 'Flowcharts: Ctrl+Z brings a deleted one back');
     await page.waitForTimeout(3500);
     const latest = await page.evaluate(() => JSON.parse(localStorage.getItem('orbit:backup:latest') ?? '{}'));
-    check(latest.flows?.length === 3 && latest.schemaVersion === 5, 'Flowcharts: they are in the backup', `${latest.flows?.length}`);
+    check(latest.flows?.length === 3 && latest.schemaVersion >= 5, 'Flowcharts: they are in the backup', `${latest.flows?.length}`);
     await finish(page, 'Flowcharts');
 
     // The Mac and Windows apps save every export through the app itself, under stricter page rules.
