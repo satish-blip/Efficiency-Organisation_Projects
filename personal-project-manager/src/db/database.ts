@@ -12,12 +12,19 @@ import type { Feedback, Meeting, Person, ReportingLine, TeamUnit } from '@/types
 import type { Activity, Meal, MyFood } from '@/types/wellness';
 import type { ExternalCalendar, ExternalEvent } from '@/types/external';
 import type { StoredFlow } from '@/types/flows';
+import type { KeyringRow, LoginRow } from '@/types/vault';
 
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
-/** Tables added after version 1 (Team mode, Wellness, imported calendars, flowcharts). Backups carry them when present. */
-export const EXTRA_TABLES = ['people', 'teamUnits', 'reportingLines', 'feedback', 'meetings', 'meals', 'activities', 'foods', 'externalCalendars', 'externalEvents', 'flows'] as const;
+/** Tables added after version 1 (Team mode, Wellness, imported calendars, flowcharts, vaults). Backups carry them when present. */
+export const EXTRA_TABLES = ['people', 'teamUnits', 'reportingLines', 'feedback', 'meetings', 'meals', 'activities', 'foods', 'externalCalendars', 'externalEvents', 'flows', 'keyring', 'logins'] as const;
 export type ExtraTable = (typeof EXTRA_TABLES)[number];
+
+/**
+ * Encrypted tables (lib/vault). They hold what cannot be made again, so a restore never deletes from
+ * them: it adds what is missing and takes the newer of two versions. Start fresh leaves them alone.
+ */
+export const SEALED_TABLES: readonly ExtraTable[] = ['keyring', 'logins'];
 
 export class OrbitDB extends Dexie {
   projects!: Table<Project, string>;
@@ -39,6 +46,8 @@ export class OrbitDB extends Dexie {
   externalCalendars!: Table<ExternalCalendar, string>;
   externalEvents!: Table<ExternalEvent, string>;
   flows!: Table<StoredFlow, string>;
+  keyring!: Table<KeyringRow, string>;
+  logins!: Table<LoginRow, string>;
 
   constructor(options?: ConstructorParameters<typeof Dexie>[1]) {
     super('orbit', options);
@@ -75,6 +84,12 @@ export class OrbitDB extends Dexie {
     // Version 5 adds flowcharts; existing tables and records are untouched.
     this.version(5).stores({
       flows: 'id, name, updatedAt',
+    });
+    // Version 6 adds encrypted vaults and saved logins; existing tables and records are untouched.
+    // Only ids are indexed: nothing about a login is readable here.
+    this.version(6).stores({
+      keyring: 'id, scope',
+      logins: 'id, vault',
     });
   }
 }

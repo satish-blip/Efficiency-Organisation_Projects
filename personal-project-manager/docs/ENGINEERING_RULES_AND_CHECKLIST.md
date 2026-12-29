@@ -9,7 +9,7 @@
 ### Identity & Data Safety
 1. **Never change `identifier`:** `io.github.satishblip.orbit` in `desktop/src-tauri/tauri.conf.json` and IndexedDB name `"orbit"` in `src/db/database.ts` are permanent. Changing them orphans existing users' IndexedDB and `Backups/` folders.
 2. **Additive Dexie schema only:** Never rename or delete tables or fields in place. Always add a new `.version(N)` block in `database.ts`.
-3. **Backward-compatible backups:** `importBackup()` must always accept v1, v2, v3, and v4 backups, including legacy inline `data:` image URLs and absent Team/Wellness tables.
+3. **Backward-compatible backups:** `importBackup()` must always accept backups of every earlier version (v1 to v5), including legacy inline `data:` image URLs and absent Team/Wellness tables.
 4. **Brand hygiene:** Every user-facing string, heading, title, tooltip, and release note must say **Sundial** — never `SS`, `Sundials and Sticks`, or `Orbit` (except in legacy-app migration notices).
 
 ### Layout, Viewport & Modes
@@ -30,6 +30,8 @@
 15. **Notes are one page, stored as Markdown:** `NoteTextEditor` shows formatted text only; people never see codes. `src/lib/noteDoc.ts` reads and writes the stored Markdown: blocks that were not edited go back character for character, so older versions, backups and `[[links]]` keep working. A new kind of formatting needs a round trip in `tests/note-doc.test.mjs`. Programmatic edits must keep the cursor and scroll position.
 16. **Universal `Ctrl/⌘ + Z, Y, C, V, S`:** Never break undo/redo/copy/paste/snapshot in Notes, Planner, Tasks, Projects, or standard inputs (including macOS physical `Ctrl` fallback and `⌘Y` redo). Trigger bottom-right confirmation toasts respecting `settings.shortcutToasts`.
 16a. **Every delete warns and can be undone:** Go through `askDelete` / `askDeleteGoal|Project|Note|Tasks` (or `useDraftDelete` inside an unsaved form), never a bare `db.x.delete()`. The delete itself uses `removeWithUndo` (`src/db/removal.ts`), listing every row it drops or edits, so Ctrl+Z restores all links. `tests/delete-undo.test.mjs` compares every table before and after. Promise Ctrl+Z only where it works.
+
+16b. **Encrypted sections stay encrypted:** Anything private goes through a vault (`src/lib/vault`, see `docs/passwords.md`). Its tables belong in `SEALED_TABLES`, so no restore, merge or Start fresh deletes or replaces them. Never put names, sites or amounts in an undo label, a toast after a lock, the address bar, `LocalStorage` or the command palette. Copy secrets only with `copySecret`.
 
 ### Progress Math, Dates & Scaling
 17. **Partial `%` roll-up & local dates:**
@@ -71,6 +73,7 @@ Run from `personal-project-manager/`:
 npm run typecheck
 npm run build:all
 node --test tests/security-scaling.test.mjs tests/handover.test.mjs tests/note-doc.test.mjs
+node --test tests/vault.test.mjs
 node tests/e2e-interactivity.test.mjs   # the built app in a real browser, after build:pages
 ```
 If Rust files in `desktop/src-tauri/` were touched:

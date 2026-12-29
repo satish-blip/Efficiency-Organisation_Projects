@@ -8,6 +8,7 @@ import {
   GanttChartSquare,
   Home,
   HeartPulse,
+  KeyRound,
   Network,
   LifeBuoy,
   LineChart,
@@ -63,17 +64,19 @@ export const SHUTDOWN_ITEM: NavItem = { name: 'shutdown', label: 'Evening shutdo
 /** Shown under Today in the sidebar and top bar, in the order of the day. */
 export const EXTRA_ITEMS: NavItem[] = [BRIEFING_ITEM, FOCUS_ITEM, SHUTDOWN_ITEM];
 
-/** Team mode adds Team; Wellness adds Wellness. These and Routines stay out of the menu when switched off. */
+/** Team mode adds Team; Wellness adds Wellness. These, Passwords and Routines stay out of the menu when switched off. */
 export const TEAM_ITEM: NavItem = { name: 'team', label: 'Team', icon: Network, shortcut: 'G M' };
 export const WELLNESS_ITEM: NavItem = { name: 'wellness', label: 'Wellness', icon: HeartPulse, shortcut: 'G W' };
+export const PASSWORDS_ITEM: NavItem = { name: 'passwords', label: 'Passwords', icon: KeyRound, shortcut: 'G V' };
 
-export function withOptional(items: NavItem[], team: boolean, wellness: boolean, routines = true): NavItem[] {
+export function withOptional(items: NavItem[], team: boolean, wellness: boolean, routines = true, passwords = true): NavItem[] {
   const out: NavItem[] = [];
   for (const i of items) {
     if (i.name === 'routines' && !routines) continue;
     out.push(i);
     if (i.name === 'projects' && team) out.push(TEAM_ITEM);
     if (i.name === 'goals' && wellness) out.push(WELLNESS_ITEM);
+    if (i.name === 'notes' && passwords) out.push(PASSWORDS_ITEM);
   }
   return out;
 }
@@ -93,7 +96,7 @@ export const NAV_SECTIONS: NavSection[] = [
   { id: 'start', label: '', items: ['dashboard'] },
   { id: 'plan', label: 'Plan', items: ['today', 'routines', 'planner', 'calendar', 'timeline'] },
   { id: 'work', label: 'Work', items: ['tasks', 'projects', 'goals', 'flowcharts', 'team'] },
-  { id: 'personal', label: 'Personal', items: ['notes', 'wellness'] },
+  { id: 'personal', label: 'Personal', items: ['notes', 'wellness', 'passwords'] },
   { id: 'review', label: 'Look back', items: ['review'] },
 ];
 
@@ -126,5 +129,6 @@ export function useNavItems(): NavItem[] {
   const team = useSettings((s) => s.teamMode);
   const wellness = useSettings((s) => s.wellness);
   const routines = useSettings((s) => s.routines);
-  return withOptional(NAV_ITEMS, team, wellness, routines);
+  const passwords = useSettings((s) => s.passwords);
+  return withOptional(NAV_ITEMS, team, wellness, routines, passwords);
 }

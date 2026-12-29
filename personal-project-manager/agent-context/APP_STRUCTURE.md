@@ -114,7 +114,7 @@ personal-project-manager/
 ## 5. Non-Negotiable Invariants
 
 1. **Never change `identifier`** (`io.github.satishblip.orbit`) in `desktop/src-tauri/tauri.conf.json`. Changing it orphans existing users' IndexedDB and `Backups/` folders.
-2. **Additive Dexie schema only**: never rename or delete tables/fields in place. Current version is `SCHEMA_VERSION = 5` (`flows` table).
+2. **Additive Dexie schema only**: never rename or delete tables/fields in place. Current version is `SCHEMA_VERSION = 6` (`keyring` and `logins` tables, encrypted by `src/lib/vault`).
 3. **Backward-compatible backups**: `importBackup()` must always accept v1 to v4 backups (including legacy inline `data:` URLs in notes/attachments).
 4. **Strict privacy & security defaults**:
    - Keep Tauri CSP enabled in `tauri.conf.json`.

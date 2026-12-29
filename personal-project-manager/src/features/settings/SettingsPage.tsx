@@ -1,7 +1,7 @@
 import { pomodoroLengthChanged } from '@/store/timer';
 import { useDropTarget } from '@/lib/drag';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Bell, Check, Info, NotebookPen, Cloud, Database, FolderOpen, CalendarClock, HeartPulse, Network, RefreshCw, ShieldCheck, SlidersHorizontal, Download, HardDrive, History, Laptop, Monitor, Moon, Palette, RotateCcw, Settings, Smartphone, Sparkles, Sun, Timer, Trash2, Upload, User } from 'lucide-react';
+import { Bell, Check, Info, NotebookPen, Cloud, Database, FolderOpen, CalendarClock, HeartPulse, KeyRound, Network, RefreshCw, ShieldCheck, SlidersHorizontal, Download, HardDrive, History, Laptop, Monitor, Moon, Palette, RotateCcw, Settings, Smartphone, Sparkles, Sun, Timer, Trash2, Upload, User } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -45,6 +45,8 @@ import { checkUpdatesNow, openUpdateDialog, runBackupAndInstallUpdate, updaterSt
 import { chooseBackupFolder, listFolderFiles, readFolderFile, resumeFolderBackup, stopFolderBackup, useFolderBackup, writeFolderBackup, type FolderFile } from '@/lib/folderBackup';
 import { checkNow, openBackupJson, openSync, removePassphrase, renameDevice, shareSampleData, syncedLabel, syncFolderReady, syncSupported, turnOffSync, turnOnSync, useSync } from '@/lib/syncFolder';
 import { cryptoAvailable, WrongPassphrase } from '@/lib/cryptoBox';
+import { loginsVault } from '@/lib/vault/logins';
+import { lockMinutes } from '@/lib/vault';
 import { restoreTeamOSLocal, undoTeamOSRestore } from '@/lib/teamos';
 
 declare const __APP_VERSION__: string;
@@ -698,6 +700,32 @@ export function SettingsPage() {
         </Row>
       </Section>
 
+      <Section
+        icon={<KeyRound />}
+        title="Passwords"
+        description="Saved logins and a password generator. Everything in it is encrypted on this device with a master password only you know, also in backups and the Sync Folder."
+      >
+        <Row label="Show Passwords" hint="Adds a Passwords page (G V). Switching it off locks it and keeps your saved logins.">
+          <Switch
+            checked={s.passwords}
+            onCheckedChange={(passwords) => {
+              if (!passwords) loginsVault.lock();
+              updateSettings({ passwords });
+            }}
+            aria-label="Show Passwords"
+          />
+        </Row>
+        <Row label="Lock after" hint="Minutes without a key or click. It also locks when Sundial closes and when the computer sleeps.">
+          <NativeSelect
+            value={String(lockMinutes())}
+            onChange={(v) => updateSettings({ vaultLockMinutes: Number(v) })}
+            options={['1', '2', '5', '10', '15', '30', '60'].map((value) => ({ value, label: value === '1' ? '1 minute' : `${value} minutes` }))}
+            className="w-32"
+            aria-label="Lock after"
+          />
+        </Row>
+      </Section>
+
       <Section icon={<Bell />} title="Notifications" description={
           isDesktop
             ? desktopOS === 'mac' ? 'Mac notifications for task and project reminders, the morning briefing and focus sessions. They come even with the window closed, while Sundial is running. Nothing leaves your device.' : 'Notifications on this PC for task and project reminders, the morning briefing and focus sessions. They come while Sundial is open, also minimised. Nothing leaves your device.'
@@ -824,7 +852,7 @@ export function SettingsPage() {
             <Sparkles /> Load sample data
           </Button>
         </Row>
-        <Row label="Delete all data" status="Removes every project, task, goal, note and time entry from this browser.">
+        <Row label="Delete all data" status="Removes every project, task, goal, note, time entry and saved login from this browser.">
           <Button variant="destructive" size="sm" onClick={() => setConfirmClear(true)}>
             <Trash2 /> Delete everything
           </Button>
@@ -899,7 +927,8 @@ export function SettingsPage() {
             <Button
               variant="destructive"
               onClick={async () => {
-                await startFresh();
+                loginsVault.lock();
+                await startFresh(true);
                 if (isDesktop && alsoClearDiskBackups) await clearNativeBackups();
                 updateSettings({ sampleData: false });
                 setSnapshots(listSnapshots());

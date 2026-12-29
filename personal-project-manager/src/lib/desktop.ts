@@ -133,7 +133,7 @@ export async function newestNativeBackup(): Promise<{ name: string; backup: Back
   try {
     for (const f of await listNativeBackups()) {
       const parsed = JSON.parse(await readNativeBackup(f.name)) as BackupFile;
-      if (parsed?.app === 'orbit' && (parsed.projects?.length || parsed.tasks?.length)) return { name: f.name, backup: parsed };
+      if (parsed?.app === 'orbit' && (parsed.projects?.length || parsed.tasks?.length || parsed.keyring?.length)) return { name: f.name, backup: parsed };
     }
   } catch {
     /* fall through: nothing usable */
@@ -189,6 +189,11 @@ export async function saveToDownloads(filename: string, content: string | Blob):
 /** Save a file attached to a task to the Downloads folder. */
 export async function saveAttachment(filename: string, content: Blob): Promise<string> {
   return invoke<string>('save_attachment', { filename, content: toBase64(new Uint8Array(await content.arrayBuffer())) });
+}
+
+/** Put a password on the clipboard: kept out of clipboard histories, and cleared after `seconds` if it is still there. */
+export function copySecretNative(text: string, seconds: number): Promise<void> {
+  return invoke<void>('copy_secret', { text, seconds });
 }
 
 /** Open a web or email link in the person's own browser or mail app. The caller checks it is a safe link. */

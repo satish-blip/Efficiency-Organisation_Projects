@@ -51,10 +51,12 @@ async function bootstrap() {
 
   // First run (or the in-memory fallback): restore the LocalStorage backup, else seed samples.
   const empty = (await db.projects.count()) === 0 && (await db.tasks.count()) === 0;
+  // Encrypted vaults come back from a backup even when it holds no projects or tasks.
+  const noVault = (await db.keyring.count()) === 0;
   if (empty) {
     const snapshot = readLatestSnapshot();
     const fromMac = !snapshot ? await newestNativeBackup() : null;
-    if (snapshot && (snapshot.projects.length || snapshot.tasks.length)) {
+    if (snapshot && (snapshot.projects.length || snapshot.tasks.length || (noVault && snapshot.keyring?.length))) {
       await importBackup(snapshot, 'replace');
     } else if (fromMac) {
       // The Mac app's own storage was emptied (a reset, or a changed app identifier): the newest

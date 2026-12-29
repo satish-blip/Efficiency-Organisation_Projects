@@ -8,6 +8,7 @@ import { CalendarPlus,
   FolderPlus,
   Keyboard,
   LayoutTemplate,
+  Lock,
   Moon,
   NotebookPen,
   PanelLeft,
@@ -34,6 +35,7 @@ import { newNote, saveNote } from '@/db/repository';
 import { PROJECT_TEMPLATES } from '@/lib/templates';
 import { excerpt } from '@/lib/markdown';
 import { startTracking } from '@/store/timer';
+import { loginsVault } from '@/lib/vault/logins';
 
 const itemCls =
   'flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-[0.82rem] aria-selected:bg-accent [&_svg]:size-4 [&_svg]:text-muted-foreground';
@@ -45,6 +47,7 @@ export function CommandPalette() {
   const NAV_ITEMS = orderedNav(useNavItems());
   const { projects, tasks, notes, goals, homeOf } = useWorkspace();
   const flowcharts = useLiveQuery(() => db.flows.toArray(), []);
+  const vaultOpen = loginsVault.use((s) => s.current !== null);
   const [query, setQuery] = useState('');
   const close = () => {
     uiStore.set({ paletteOpen: false });
@@ -152,6 +155,7 @@ export function CommandPalette() {
                 { heading: 'Actions', items: [
                   { id: 'completed', label: 'Completed tasks (reporting, Excel)', icon: CheckSquare, fn: () => navigate('tasks', null, { layout: 'completed' }) },
                   { id: 'timer', label: 'Start timer (unassigned)', icon: Play, fn: () => startTracking(null) },
+                  ...(vaultOpen ? [{ id: 'lock-passwords', label: 'Lock Passwords now', icon: Lock, fn: () => loginsVault.lock() }] : []),
                   { id: 'theme', label: 'Toggle dark mode', icon: Moon, hint: '⇧D', fn: toggleTheme },
                   { id: 'sidebar', label: 'Toggle sidebar', icon: PanelLeft, hint: '[', fn: () => updateSettings({ sidebarCollapsed: !getSettings().sidebarCollapsed }) },
                   { id: 'export', label: 'Export backup (JSON)', icon: Download, fn: () => void downloadJSONBackup() },
