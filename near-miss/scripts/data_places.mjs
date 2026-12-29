@@ -1,0 +1,18 @@
+/** Coastal place names from GeoNames (npm all-the-cities, CC BY 4.0), thinned, plus small places that storms are remembered by. */
+import { readFileSync, writeFileSync } from 'node:fs';
+import cities from 'all-the-cities';
+const R = new URL('..', import.meta.url).pathname;
+const c = JSON.parse(readFileSync(`${R}src/data/cells.json`)), m = JSON.parse(readFileSync(`${R}src/data/mask.json`));
+const land = Buffer.from(m.us, 'base64'), on = (la, lo) => { const i = Math.floor((lo - m.lon0) * 10), j = Math.floor((la - m.lat0) * 10), k = j * m.nx + i; return i < 0 || i >= m.nx || j < 0 || j >= m.ny ? 0 : (land[k >> 3] >> (k & 7)) & 1; };
+const sea = (la, lo) => { for (let a = -5; a <= 5; a++) for (let b = -5; b <= 5; b++) if (Math.hypot(a, b) <= 5 && !on(la + a / 10, lo + b / 10)) return true; return false; };
+const ST = { TX:1, LA:1, MS:1, AL:1, FL:1, GA:1, SC:1, NC:1, VA:1, MD:1, DE:1, NJ:1, NY:1, CT:1, RI:1, MA:1, NH:1, ME:1 };
+const must = ['Cedar Key,FL','Key West,FL','Homestead,FL','Naples,FL','Perry,FL','Apalachicola,FL','Houma,LA','Morgan City,LA','Cameron,LA','Wilmington,NC','Morehead City,NC','Galveston,TX','Corpus Christi,TX','Rockport,TX','Port Lavaca,TX','Bay City,TX','Brownsville,TX','Georgetown,SC','Beaufort,SC','Charleston,SC','Biloxi,MS','Gulf Shores,AL','Montauk,NY','New Bedford,MA','Nantucket,MA','Ocean City,MD','Atlantic City,NJ','Virginia Beach,VA','Panama City,FL','Pensacola,FL','Vero Beach,FL','Marathon,FL','Tampa,FL','Miami,FL','Fort Myers,FL','New Orleans,LA','Sarasota,FL','Port Arthur,TX','Savannah,GA','Brunswick,GA','Jacksonville,FL','Daytona Beach,FL','West Palm Beach,FL','Fort Lauderdale,FL','Myrtle Beach,SC','Norfolk,VA','New York City,NY','Boston,MA','Providence,RI','Portland,ME','Houston,TX','Orlando,FL','Mobile,AL','Lake Charles,LA','Punta Gorda,FL','Melbourne,FL','Clearwater,FL','Gulfport,MS','Destin,FL','Lafayette,LA','Baton Rouge,LA','Tallahassee,FL','Steinhatchee,FL','Marco Island,FL','Kill Devil Hills,NC','Hampton Bays,NY','New Haven,CT','Newport,RI','Hyannis,MA','Bar Harbor,ME','Chincoteague,VA','Rehoboth Beach,DE','Toms River,NJ','Port Saint Lucie,FL','Fort Pierce,FL','Key Largo,FL','Freeport,TX','Port Isabel,TX','Palacios,TX','Grand Isle,LA','Venice,LA','New Bern,NC','Jacksonville,NC','Bradenton,FL','Saint Petersburg,FL','Crystal River,FL','Gainesville,FL','Ocala,FL','Lakeland,FL','Kissimmee,FL','Hilton Head Island,SC','Columbia,SC','Raleigh,NC','Richmond,VA','Philadelphia,PA','Baltimore,MD','Washington,DC','Beaumont,TX','Victoria,TX','Hattiesburg,MS'];
+const us = cities.filter((x) => x.country === 'US');
+const out = []; const add = (x) => out.push([x.name.replace('Saint ', 'St. ').replace(' City', x.name === 'New York City' ? '' : ' City'), x.adminCode, Math.round(x.loc.coordinates[1] * 100), Math.round(x.loc.coordinates[0] * 100)]);
+const miss = [];
+for (const k of must) { const [n, s] = k.split(','); const f = us.filter((x) => x.name === n && x.adminCode === s).sort((a, b) => b.population - a.population)[0]; if (f) add(f); else miss.push(k); }
+for (const x of us.filter((x) => ST[x.adminCode] && x.population > 15000 && sea(x.loc.coordinates[1], x.loc.coordinates[0])).sort((a, b) => b.population - a.population)) {
+  const [lo, la] = x.loc.coordinates; if (lo > -66 || lo < -98 || (la > 41.8 && lo < -73) || out.some((o) => Math.hypot((o[2] / 100 - la) * 60, (o[3] / 100 - lo) * 51) < 22)) continue; add(x);
+}
+out.push(['Cedar Key', 'FL', 2914, -8304], ['Cape Hatteras', 'NC', 3522, -7553], ['St. Petersburg', 'FL', 2777, -8264], ['Washington', 'DC', 3890, -7704]);
+console.log(out.length, 'missing', miss.join('; ')); writeFileSync(`${R}src/data/places.json`, JSON.stringify(out));

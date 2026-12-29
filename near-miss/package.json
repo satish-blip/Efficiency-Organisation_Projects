@@ -1,0 +1,38 @@
+{
+  "name": "near-miss",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Rewind a real hurricane, move it, and see what your portfolio nearly lost.",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "node scripts/build.mjs",
+    "check": "npm run typecheck && npm test && npm run build",
+    "qa": "node scripts/qa.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^6.0.1",
+    "@fontsource-variable/jetbrains-mono": "^6.0.1",
+    "@fontsource-variable/newsreader": "^6.0.2",
+    "@fontsource-variable/plus-jakarta-sans": "^6.0.1",
+    "@fontsource-variable/space-grotesk": "^6.0.1",
+    "@fontsource-variable/syne": "^6.0.0",
+    "@fontsource/ibm-plex-mono": "^6.0.1",
+    "@fontsource/instrument-serif": "^6.0.0",
+    "@fontsource/space-mono": "^6.0.1",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "all-the-cities": "^3.1.0",
+    "esbuild": "^0.28.2",
+    "topojson-client": "^3.1.0",
+    "topojson-server": "^3.0.1",
+    "topojson-simplify": "^3.0.3",
+    "typescript": "^7.1.2",
+    "us-atlas": "^3.0.1",
+    "vitest": "^5.1.2",
+    "world-atlas": "^2.0.2"
+  }
+}
