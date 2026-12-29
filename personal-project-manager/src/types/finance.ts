@@ -63,12 +63,16 @@ export interface Txn extends Base {
   tag: string | null;
 }
 
-/** "Everything from this payee is Groceries." */
+/** "Everything from this payee is Groceries", or only one amount of it: "12,000 to this payee is the loan". */
 export interface TagRule extends Base {
   kind: 'rule';
   payee: string;
   dir: 'in' | 'out';
   tag: string;
+  /** Only payments of exactly this amount (without its sign). */
+  amount?: number;
+  /** Every amount but these, which are kept apart to be sorted on their own. */
+  not?: number[];
 }
 
 /** Where a category counts: income, one of the three parts of the split, or not at all (moves between your own accounts). */
@@ -101,6 +105,16 @@ export interface Snapshot extends Base {
   owe: number;
 }
 
+/** One statement that was brought in: what it covered and what was left out as a repeat. */
+export interface ImportNote extends Base {
+  kind: 'import';
+  account: ID;
+  from: ISODate;
+  to: ISODate;
+  added: number;
+  repeats: number;
+}
+
 /** Choices that belong to the money itself, so they are sealed too. */
 export interface FinancePrefs extends Base {
   kind: 'prefs';
@@ -115,11 +129,15 @@ export interface FinancePrefs extends Base {
   years: number;
   /** Savings of this many times a year's spending count as enough to live on. */
   enoughTimes: number;
+  /** The account holder, as statements write it: payments to that name are between their own accounts. */
+  names?: string[];
+  /** The month a year starts with in reports: 1, or 4 for April to March. */
+  yearStart?: 1 | 4;
   /** The made-up example is loaded. */
   example?: boolean;
 }
 
-export type FinanceRecord = OwnItem | OweItem | Txn | TagRule | CustomTag | Pot | Snapshot | FinancePrefs;
+export type FinanceRecord = OwnItem | OweItem | Txn | TagRule | CustomTag | Pot | Snapshot | ImportNote | FinancePrefs;
 
 /** The payments of one account in one month, packed (lib/finance/sheets.ts). */
 export interface StoredSheet extends Base {

@@ -1,6 +1,6 @@
 /** Bring in a statement: what was found is shown first, and nothing is saved until the person says so. */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CircleCheck, FileUp, TriangleAlert } from 'lucide-react';
+import { CircleCheck, CopyCheck, FileUp, TriangleAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -12,7 +12,8 @@ import { toast } from '@/store/toast';
 import { cn, formatDate, pluralize, shortDate } from '@/lib/utils';
 import { allTags, tagByName } from '@/lib/finance/categories';
 import { dateOrder, findColumns, readGrids, readStatement, usable, type Columns, type DayFirst, type Field as Col, type Grid } from '@/lib/finance/statement';
-import { dirOf, payeeOf, ruleKey, tagAll } from '@/lib/finance/tagging';
+import { accountOf, findRepeats, type Repeat } from '@/lib/finance/repeats';
+import { dirOf, holderNames, payeeOf, ruleKey, tagAll } from '@/lib/finance/tagging';
 import type { CustomTag, FinanceRecord, TagRule, Txn } from '@/types/finance';
 import { useMoney } from './parts';
 
@@ -57,9 +58,8 @@ export function ImportDialog({ file: given, onClose, onDone }: { file: File | nu
       setAdjust(!best.c);
       setSwap(false);
       setName(f.name);
-      // The account these lines were seen in before, or the only one there is.
-      const keys = best.c ? new Set(readStatement(best.g, best.c, { order: dateOrder(best.g, best.c).order }).lines.map((l) => l.key)) : new Set<string>();
-      const known = getFinance().txns.find((t) => keys.has(t.key))?.account;
+      // The account that has most of these lines already, or the only one there is.
+      const known = best.c ? accountOf(readStatement(best.g, best.c, { order: dateOrder(best.g, best.c).order }).lines, getFinance().txns) : null;
       const guess = asked(f.name);
       const same = guess === NEW_CARD ? cards : banks;
       setAccount(known ?? (same.length === 1 ? same[0].id : guess));
@@ -80,11 +80,10 @@ export function ImportDialog({ file: given, onClose, onDone }: { file: File | nu
   const ready = !!grid && !!columns && usable(columns.at);
   const statement = useMemo(() => (ready ? readStatement(grid, columns, { order, swap, card: onCard }) : null), [ready, grid, columns, order, swap, onCard]);
   const sure = useMemo(() => (ready ? dateOrder(grid, columns).sure : true), [ready, grid, columns]);
-  const fresh = useMemo(() => {
-    if (!statement) return [];
-    const have = new Set(txns.filter((t) => t.account === account).map((t) => t.key));
-    return statement.lines.filter((l) => !have.has(l.key));
-  }, [statement, txns, account]);
+  const { fresh, repeats } = useMemo(() => findRepeats(statement?.lines ?? [], txns.filter((t) => t.account === account)), [statement, txns, account]);
+  /** Payments saved before that this file reads better: a sign that was wrong, or a text with less covered. */
+  const fixes = useMemo(() => repeats.flatMap((r) => (r.fixed ? [r.fixed] : [])), [repeats]);
+  const signs = repeats.filter((r) => r.fixed && r.fixed.amount !== r.txn.amount).length;
 
   /** The new records: payments, categories the file names, and rules learned from them. */
   const plan = useMemo(() => {
@@ -114,9 +113,10 @@ export function ImportDialog({ file: given, onClose, onDone }: { file: File | nu
     const had = new Set(d.rules.map((r) => ruleKey(r.payee, r.dir)));
     const rules: TagRule[] = [...seen].filter(([k, tag]) => tag && !had.has(k)).map(([k, tag]) => financeRecord({ kind: 'rule' as const, dir: k.startsWith('in:') ? ('in' as const) : ('out' as const), payee: k.slice(k.indexOf(':') + 1), tag: tag! }));
     const known = new Set([...tags.map((t) => t.id), ...newTags.map((t) => t.id)]);
-    const sorted = tagAll(lines, [...d.rules, ...rules], () => onCard, (id) => known.has(id)).filter((t) => t.tag).length;
+    const holders = [...(d.prefs.names ?? []), ...holderNames(d.txns), ...(statement?.holders ?? [])];
+    const sorted = tagAll(lines, [...d.rules, ...rules], () => onCard, (id) => known.has(id), holders).filter((t) => t.tag).length;
     return { lines, newTags, rules, sorted };
-  }, [fresh, account, onCard]);
+  }, [fresh, account, onCard, statement]);
 
   const existing = own.find((i) => i.id === account) ?? owe.find((i) => i.id === account);
   const closing = statement?.closing ?? null;
@@ -141,9 +141,17 @@ export function ImportDialog({ file: given, onClose, onDone }: { file: File | nu
         id = made.id;
         put.push(made);
       }
-      const entry = await saveFinance('import a statement', [...put, ...plan.lines.map((t) => ({ ...t, account: id }))]);
+      const { prefs } = getFinance();
+      const names = [...new Set([...(prefs.names ?? []), ...statement.holders])];
+      if (names.length > (prefs.names?.length ?? 0)) put.push(financeRecord({ ...prefs, names }) as FinanceRecord);
+      put.push(financeRecord({ kind: 'import' as const, account: id, from: statement.from, to: statement.to, added: plan.lines.length, repeats: repeats.length }));
+      const entry = await saveFinance('import a statement', [...put, ...fixes, ...plan.lines.map((t) => ({ ...t, account: id }))]);
       const left = plan.lines.length - plan.sorted;
-      toast(`${pluralize(plan.lines.length, 'payment')} imported`, { description: left ? `${plan.sorted} sorted already, ${left} to go.` : 'All of them are sorted.', duration: 12_000, action: entry ? { label: 'Undo', onClick: () => void undoEntry(entry) } : undefined });
+      const said = [
+        repeats.length ? `${pluralize(repeats.length, 'repeated payment')} left out${signs ? `, ${signs} corrected` : ''}.` : '',
+        plan.lines.length ? (left ? `${plan.sorted} sorted already, ${left} to go.` : 'All of them are sorted.') : '',
+      ];
+      toast(plan.lines.length ? `${pluralize(plan.lines.length, 'payment')} imported` : `${pluralize(fixes.length, 'payment')} brought up to date`, { description: said.filter(Boolean).join(' '), duration: 12_000, action: entry ? { label: 'Undo', onClick: () => void undoEntry(entry) } : undefined });
       onDone();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'The payments could not be saved.');
@@ -224,6 +232,8 @@ export function ImportDialog({ file: given, onClose, onDone }: { file: File | nu
                       </p>
                     )}
                     {fresh.length === 0 && <p className="text-muted-foreground">Everything in this file is here already. Nothing will be added twice.</p>}
+                    {repeats.length > 0 && fresh.length > 0 && <Repeats repeats={repeats} name={existing?.name ?? 'this account'} />}
+                    {signs > 0 && <p className="text-muted-foreground">{pluralize(signs, 'payment')} saved before {signs === 1 ? 'was' : 'were'} read the wrong way round, as money out instead of money in. {signs === 1 ? 'It' : 'They'} will be corrected.</p>}
                     {statement.adds === true && <p className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400"><CircleCheck className="size-4" /> Every line adds up with the balance on the statement.</p>}
                     {statement.adds === false && <p className="flex items-start gap-1.5 text-amber-700 dark:text-amber-400"><TriangleAlert className="mt-0.5 size-4 shrink-0" /> The lines do not add up with the balance on the statement. Check the columns, or whether part of the file is missing.</p>}
                     {statement.skipped > 0 && <p className="text-amber-700 dark:text-amber-400">{pluralize(statement.skipped, 'row')} without an amount left out.</p>}
@@ -258,9 +268,39 @@ export function ImportDialog({ file: given, onClose, onDone }: { file: File | nu
           {grid && !adjust && <Button variant="ghost" className="mr-auto" onClick={() => setAdjust(true)}>Something looks wrong</Button>}
           {grid && <Button variant="outline" onClick={() => { setGrid(null); setError(''); }}>Other file</Button>}
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          {grid && <Button disabled={busy || !fresh.length} onClick={() => void save()}>{busy ? 'Saving…' : `Import ${fresh.length || ''}`}</Button>}
+          {grid && <Button disabled={busy || !(fresh.length || fixes.length)} onClick={() => void save()}>{busy ? 'Saving…' : fresh.length || !fixes.length ? `Import ${fresh.length || ''}` : `Update ${fixes.length}`}</Button>}
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Says that payments from an earlier statement were found again, and shows which. */
+function Repeats({ repeats, name }: { repeats: Repeat[]; name: string }) {
+  const m = useMoney();
+  const [open, setOpen] = useState(false);
+  const days = repeats.map((r) => r.line.date).sort();
+  const [from, to] = [days[0], days[days.length - 1]];
+  return (
+    <div data-repeats className="rounded-lg border border-primary/30 bg-primary/5 px-3 py-2">
+      <p className="flex items-start gap-2">
+        <CopyCheck className="mt-0.5 size-4 shrink-0 text-primary" />
+        <span className="min-w-0 flex-1">
+          <b className="font-semibold">{pluralize(repeats.length, 'repeated payment')} left out.</b> {repeats.length === 1 ? 'It is' : 'They are'} in {name} already, from {from === to ? formatDate(from) : `${formatDate(from)} to ${formatDate(to)}`}, so nothing counts twice.
+        </span>
+        <Button size="sm" variant="ghost" className="-my-1" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Hide' : 'See them'}</Button>
+      </p>
+      {open && (
+        <ul className="mt-2 max-h-44 divide-y overflow-y-auto border-t text-[0.74rem]">
+          {[...repeats].reverse().slice(0, 300).map(({ line: l, txn }) => (
+            <li key={txn.id} className="grid grid-cols-[4.2rem_minmax(0,1fr)_auto] gap-2 py-1">
+              <span className="tabular-nums text-muted-foreground">{shortDate(l.date)}</span>
+              <span className="truncate" title={l.text}>{payeeOf(l.text)}</span>
+              <span className="tabular-nums">{l.amount >= 0 ? '+' : ''}{m.exact(l.amount)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

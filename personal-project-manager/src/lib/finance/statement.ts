@@ -228,6 +228,8 @@ export interface Statement {
   closing: number | null;
   /** Every balance follows from the one before it: true, false, or null without a balance column. */
   adds: boolean | null;
+  /** Whose account it is, when the heading says so. */
+  holders: string[];
 }
 
 export interface ReadOptions {
@@ -240,11 +242,37 @@ export interface ReadOptions {
 
 const cents = (n: number) => Math.round(n * 100);
 
+function mostlyMinus(g: Grid, c: Columns, col: number | undefined): boolean {
+  if (col === undefined) return false;
+  let n = 0;
+  for (const r of g.slice(c.row + 1)) n += Math.sign(readAmount(r[col]) ?? 0);
+  return n < 0;
+}
+
+/** The names of the people the account belongs to, from the lines above the table. */
+export function holdersOf(g: Grid, c: Columns): string[] {
+  const names = new Set<string>();
+  for (const r of g.slice(0, Math.max(0, c.row)))
+    for (let j = 0; j < r.length; j++) {
+      const cell = r[j];
+      if (typeof cell !== 'string') continue;
+      const s = cell.replace(/\s+/g, ' ').trim();
+      const title = /^(?:mr|mrs|ms|miss|dr|shri|smt)\.? +(.+)$/i.exec(s)?.[1];
+      const said = /^(?:account holder(?:'?s)?(?: name)?|a\/c holder|(?:account|customer) name|name) ?[:-]? ?(.*)$/i.exec(s);
+      const name = title ?? (said ? said[1] || (typeof r[j + 1] === 'string' ? (r[j + 1] as string) : '') : '');
+      const clean = name.replace(/^(?:mr|mrs|ms|miss|dr|shri|smt)\.? +/i, '').replace(/\s+/g, ' ').trim().toUpperCase();
+      if (/^[A-Z][A-Z.' ]{4,60}$/.test(clean) && clean.includes(' ')) names.add(clean);
+    }
+  return [...names].slice(0, 4);
+}
+
 export function readStatement(g: Grid, c: Columns, o: ReadOptions): Statement {
   const { at } = c;
   const lines: StatementLine[] = [];
   let skipped = 0;
   const single = at.out === undefined && at.in === undefined;
+  // Some banks write every withdrawal with a minus. Where most have none, a minus is one that was taken back.
+  const minus = { out: mostlyMinus(g, c, at.out), in: mostlyMinus(g, c, at.in) };
   for (const r of g.slice(c.row + 1)) {
     const date = readDate(r[at.date!], o.order);
     if (!date) {
@@ -268,8 +296,7 @@ export function readStatement(g: Grid, c: Columns, o: ReadOptions): Statement {
     } else {
       const out = at.out === undefined ? null : readAmount(r[at.out]);
       const into = at.in === undefined ? null : readAmount(r[at.in]);
-      // A minus in the "out" column still means out: some banks write it both ways.
-      if (out || into) amount = Math.abs(into ?? 0) - Math.abs(out ?? 0);
+      if (out || into) amount = (minus.in ? -(into ?? 0) : (into ?? 0)) - (minus.out ? -(out ?? 0) : (out ?? 0));
     }
     if (!amount) {
       if (r.some((x) => typeof x === 'string' && x.length > 2)) skipped++;
@@ -302,5 +329,5 @@ export function readStatement(g: Grid, c: Columns, o: ReadOptions): Statement {
     adds = lines.every((l, i) => i === 0 || l.balance === null || lines[i - 1].balance === null || Math.abs(cents(lines[i - 1].balance!) + cents(l.amount) - cents(l.balance)) <= 1);
   }
   const dates = lines.map((l) => l.date).sort();
-  return { lines, from: dates[0] ?? '', to: dates[dates.length - 1] ?? '', skipped, closing: withBalance[withBalance.length - 1]?.balance ?? null, adds };
+  return { lines, from: dates[0] ?? '', to: dates[dates.length - 1] ?? '', skipped, closing: withBalance[withBalance.length - 1]?.balance ?? null, adds, holders: holdersOf(g, c) };
 }

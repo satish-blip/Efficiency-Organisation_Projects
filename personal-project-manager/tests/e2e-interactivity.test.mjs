@@ -1178,10 +1178,10 @@ const parts = {
     let balance = 50000;
     const csv = (list) => ['Statement of account,,,,', ',,,,', 'Date,Narration,Withdrawal Amt.,Deposit Amt.,Closing Balance', ...list.map(([day, back, text, out, into]) => { balance += (into || 0) - (out || 0); return `${d(day, back)},${text},${out},${into},${balance}`; })].join('\n');
     const file = { name: 'statement.csv', mimeType: 'text/csv', buffer: Buffer.from(csv(lines)) };
-    const bring = async () => {
+    const bring = async (f = file) => {
       await page.getByRole('button', { name: 'Import', exact: true }).click();
-      await page.getByLabel('Statement file').setInputFiles(file);
-      await page.getByRole('dialog').getByText(/from .* to /).waitFor();
+      await page.getByLabel('Statement file').setInputFiles(f);
+      await page.getByRole('dialog').getByText(/from .* to /).first().waitFor();
     };
     await bring();
     const said = await page.getByRole('dialog').innerText();
@@ -1200,8 +1200,66 @@ const parts = {
     check(/Nothing will be added twice/.test(await page.getByRole('dialog').innerText()), 'Finances: the same statement again adds nothing');
     await page.keyboard.press('Escape');
 
+    // A longer statement over the same days: the bank now covers the addresses with stars.
+    const older = [6, 5, 4, 3].flatMap((b) => [
+      [2, b, 'UPI-GOOGLE INDIA DIGITAL-GPAY-REPAYMENT@okpayaxis-LOAN', 7000, ''],
+      [9, b, 'UPI-GOOGLE INDIA DIGITAL-********LITY@okpayaxis-PAY', 300 + b, ''],
+      [12, b, 'UPI-KIRAN SAMPLE-kiran@oksbi-PAY', 4000, ''],
+      ...(b % 2 ? [[15, b, 'UPI-KIRAN SAMPLE-kiran@oksbi-PAY', 110 + b, '']] : []),
+    ]);
+    balance = 50000 + older.reduce((n, l) => n + l[3], 0);
+    const stars = lines.map(([a, b, text, ...rest]) => [a, b, text.replace(/-(\w+)@/, (_, h) => `-${'*'.repeat(h.length - 2)}${h.slice(-2)}@`), ...rest]);
+    await bring({ name: 'longer.csv', mimeType: 'text/csv', buffer: Buffer.from(csv([...older, ...stars])) });
+    const again = await page.getByRole('dialog').innerText();
+    check(/14 new of 23 payments/.test(again) && /9 repeated payments left out/.test(again), 'Finances: payments from an earlier statement are found again and left out', again.slice(0, 500));
+    await page.getByRole('button', { name: 'See them' }).click();
+    check((await page.locator('[data-repeats] li').count()) === 9, 'Finances: the repeats can be looked at');
+    await page.getByRole('button', { name: 'Import 14' }).click();
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    check(await page.getByText(/^9 repeated payments left out\. /).isVisible(), 'Finances: the import says how many repeats it left out');
+    const pays = page.locator('[data-payments]');
+    check(/23 payments/.test(await pays.innerText()), 'Finances: nothing is in twice', (await pays.innerText()).slice(0, 200));
+    check((await page.getByRole('button', { name: /Category of GOOGLE INDIA DIGITAL . Loan EMIs: Loan payments/ }).count()) === 4 && (await page.getByRole('button', { name: /Category of GOOGLE INDIA DIGITAL . Utility bills: Bills and utilities/ }).count()) === 4, 'Finances: a loan and the bills paid through one app are sorted apart');
+
+    // A payee opens as a link: only its payments below, split by amount.
+    const sorter = page.locator('[data-sorter]');
+    check(/4,000 out every month/.test(await sorter.innerText()), 'Finances: a monthly amount stands apart from other payments to the same person', await sorter.innerText());
+    await sorter.getByRole('button', { name: 'Show the payments to KIRAN SAMPLE' }).first().click();
+    const panel = page.locator('[data-payee-panel]');
+    await panel.waitFor();
+    check((await pays.locator('ul > li').count()) === 4, 'Finances: pressing a payee shows only its payments', String(await pays.locator('ul > li').count()));
+    await panel.getByRole('button', { name: /^Other amounts/ }).click();
+    await panel.getByRole('button', { name: 'Put all 2 in…' }).click();
+    await page.getByRole('button', { name: 'Gifts and giving' }).last().click();
+    await page.waitForTimeout(400);
+    await panel.getByRole('button', { name: /^All 6/ }).click();
+    check((await pays.getByRole('button', { name: /: Gifts and giving$/ }).count()) === 2 && (await pays.getByRole('button', { name: /: not sorted$/ }).count()) === 4, 'Finances: one payee holds two categories, by amount', (await pays.innerText()).slice(0, 600));
+    await pays.getByRole('checkbox', { name: /^Tick KIRAN/ }).nth(0).click();
+    await pays.getByRole('checkbox', { name: /^Tick KIRAN/ }).nth(1).click();
+    await pays.getByRole('button', { name: 'Put these 2 in…' }).click();
+    await page.getByRole('button', { name: 'Family support' }).last().click();
+    await page.waitForTimeout(400);
+    check((await pays.getByRole('button', { name: /: Family support$/ }).count()) === 2, 'Finances: ticked payments change together');
+    await undo(page);
+    await panel.getByRole('button', { name: 'Show all payments' }).click();
+    check(/23 payments/.test(await pays.innerText()), 'Finances: back to all payments');
+
+    await go(page, 'finances/reports');
+    await page.getByLabel('Category to show').selectOption('loan');
+    check(/Loan payments, month by month.*7k/.test((await page.locator('[data-report=category] [role=img][aria-label]').getAttribute('aria-label')) ?? ''), 'Finances: one category, month by month', await page.locator('[data-report=category] [role=img][aria-label]').getAttribute('aria-label'));
+    check(/Loan payments/.test(await page.locator('[data-report=moves] tbody').allInnerTexts().then((t) => t.join())), 'Finances: every category has its row of months');
+    await page.getByRole('tab', { name: 'Balance sheet' }).click();
+    const sides = await page.locator('[data-sides]').first().innerText();
+    const totals = [...sides.matchAll(/Total\s*([^\n]+)/g)].map((x) => x[1]);
+    check(totals.length === 2 && totals[0] === totals[1], 'Finances: both sides of the balance sheet come to the same', totals.join(' / '));
+    await page.getByRole('button', { name: 'Hide amounts' }).click();
+    check(!/\d{1,2},\d{3}|\d(\.\d+)?k\b|lakh/i.test(await page.locator('[data-finances]').innerText()), 'Finances: Hide amounts covers the reports too');
+    await page.getByRole('button', { name: 'Show amounts' }).click();
+    await page.getByRole('button', { name: 'See the payments' }).click();
+    check(/^4 payments/m.test(await pays.innerText()) && (await page.getByLabel('Category', { exact: true }).inputValue()) === 'loan', 'Finances: a report opens its payments');
+
     // What is saved: nothing readable, in the database, the restore points or anywhere in the browser.
-    const secret = /ACME|MAPLE|GROCER|NETFLIX|Groceries|90000|My bank account/i;
+    const secret = /ACME|MAPLE|GROCER|NETFLIX|KIRAN|GOOGLE INDIA|Groceries|90000|My bank account/i;
     const stored = await rows(page, 'finance');
     check(stored.length > 3 && stored.every((r) => Object.keys(r).sort().join() === 'id,sealed,updatedAt,vault') && !secret.test(JSON.stringify(stored)), 'Finances: every saved record is encrypted', `${stored.length}`);
     check(!stored.some((r) => r.sealed.data.length > 20_000), 'Finances: a month of payments is one small record');
@@ -1249,7 +1307,7 @@ const parts = {
     await page.getByRole('button', { name: 'Unlock' }).click();
     await page.locator('[data-finances]').waitFor();
     await go(page, 'finances/payments');
-    check(/9 payments/.test(await page.locator('main').innerText()), 'Finances: everything is back after unlocking');
+    check(/23 payments/.test(await page.locator('main').innerText()), 'Finances: everything is back after unlocking');
     await finish(page, 'Finances');
   },
 

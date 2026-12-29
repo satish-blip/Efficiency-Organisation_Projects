@@ -25,7 +25,7 @@ export function PageHeader({ title, description, guide, actions, icon }: { title
           {guide && <p data-guide className="text-[0.78rem] text-muted-foreground">{guide}</p>}
         </div>
       </div>
-      {actions && <div className="no-print flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="no-print flex max-w-full flex-wrap items-center gap-2">{actions}</div>}
     </motion.div>
   );
 }

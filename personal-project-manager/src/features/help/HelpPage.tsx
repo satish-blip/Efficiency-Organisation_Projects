@@ -1064,8 +1064,9 @@ function WellnessGuide() {
 function FinancesGuide() {
   const on = useSettings((s) => s.finances);
   const steps = [
-    { title: 'Import a statement', text: 'Drop the Excel or CSV file from your bank or card on the page. Sundial finds the columns, checks the lines against the balance, and never adds a payment twice. PDF statements cannot be read: most banks offer Excel or CSV next to them.' },
-    { title: 'Sort the few it does not know', text: 'Most payments are sorted for you. The rest wait as a short list of payees, biggest first. One press sorts every payment from that payee, now and in later statements.' },
+    { title: 'Import a statement', text: 'Drop the Excel or CSV file from your bank or card on the page. Sundial finds the columns, checks the lines against the balance, and leaves out payments you already have when two statements cover the same days, and tells you how many. PDF statements cannot be read: most banks offer Excel or CSV next to them.' },
+    { title: 'Sort the few it does not know', text: 'Most payments are sorted for you. The rest wait as a short list of payees, biggest first. One press sorts every payment from that payee, now and in later statements. A payee with several kinds of payment, such as a loan and bills through one app, is split by kind of bill or by amount. Press a payee’s name to see its payments and correct them.' },
+    { title: 'See where it goes', text: 'Reports shows each category month by month, how it moves, and a summary for the year, simple or as a balance sheet. Press a bar to see the payments behind it.' },
     { title: 'Add what you own and owe', text: 'Accounts, funds, gold, retirement money, loans. Three answers are enough: what it is, its name and the amount. Net worth and your savings, in their categories, follow from it.' },
     { title: 'Look ahead', text: 'Plan shows how your money is split, how long your cushion lasts, whether each savings goal is on track, and where your savings may be in the years ahead, in today’s money.' },
   ];
