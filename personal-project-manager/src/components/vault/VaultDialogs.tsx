@@ -8,7 +8,6 @@ import type { Vault } from '@/lib/vault';
 import { Spinner, useStep } from './LockGate';
 import { EMPTY_MASTER, MasterFields, useMaster } from './MasterFields';
 import { PasswordInput } from './PasswordInput';
-import { RecoveryKey } from './RecoveryKey';
 
 export type VaultDialog = 'password' | 'recovery' | 'join' | 'destroy' | null;
 
@@ -71,21 +70,13 @@ function ChangePassword({ vault, onClose }: { vault: Vault; onClose: () => void 
   );
 }
 
+/** LockGate takes over with the new key, and keeps it until it is saved. */
 function NewRecoveryKey({ vault, onClose }: { vault: Vault; onClose: () => void }) {
   const [password, setPassword] = useState('');
-  const [code, setCode] = useState<string | null>(null);
   const { busy, error, run } = useStep();
-  if (code)
-    return (
-      <Shell title="Save your new recovery key" text="The old one no longer works." onClose={() => undefined}>
-        <div className="px-5 pb-5">
-          <RecoveryKey name={vault.name} code={code} onDone={onClose} />
-        </div>
-      </Shell>
-    );
   return (
-    <Shell title="Make a new recovery key" text="Do this if you lost the old one, or someone may have seen it." onClose={onClose}>
-      <Ask busy={busy} ready={!!password} verb="Make a new key" onClose={onClose} onSubmit={() => void run(async () => setCode(await vault.changeRecoveryKey(password)), WRONG)}>
+    <Shell title="Make a new recovery key" text="Do this if you lost the old one, or someone may have seen it. The old key stops working." onClose={onClose}>
+      <Ask busy={busy} ready={!!password} verb="Make a new key" onClose={onClose} onSubmit={() => void run(() => vault.changeRecoveryKey(password), WRONG).then((ok) => ok && onClose())}>
         <Field label="Master password" error={error}>
           <PasswordInput autoFocus value={password} onChange={(e) => setPassword(e.target.value)} what="master password" />
         </Field>

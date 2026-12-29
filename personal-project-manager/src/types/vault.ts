@@ -17,8 +17,8 @@ export interface VaultKdf {
 }
 
 /**
- * One vault: its random data key, locked up once per way of opening it. The data key itself, the
- * master password and the recovery key are never stored.
+ * One vault: its random data key, locked up once per way of opening it. The data key itself and the
+ * master password are never stored, and the recovery key only until it is saved (see `unsaved`).
  */
 export interface KeyringRow {
   id: string;
@@ -32,6 +32,8 @@ export interface KeyringRow {
   password: Sealed;
   /** The data key under the recovery key. */
   recovery: Sealed;
+  /** The recovery key under the data key, only until the person says it is saved: then it can be shown again. */
+  unsaved?: Sealed;
   /** The data key under another vault's data key (by vault id), so opening that one opens this one too. */
   linked?: Record<string, Sealed>;
 }

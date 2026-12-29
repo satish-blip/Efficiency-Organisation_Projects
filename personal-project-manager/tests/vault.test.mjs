@@ -189,6 +189,25 @@ test('a new master password: the old one stops working, every login still opens'
   recovery = fresh;
 });
 
+test('the recovery key can be shown again until it is saved, and only by the open vault', async () => {
+  const { vault, code } = await L.loginsVault.keyToSave();
+  assert.equal(code, recovery);
+  assert.ok(!JSON.stringify(await db().keyring.toArray()).includes(recovery));
+  L.loginsVault.lock();
+  assert.equal(await L.loginsVault.keyToSave(), null);
+  await assert.rejects(L.loginsVault.keySaved(), VaultClosed);
+  await L.loginsVault.unlock(MASTER);
+  assert.equal((await L.loginsVault.keyToSave()).code, recovery, 'after a lock');
+  await L.loginsVault.changePassword(MASTER, NEXT);
+  await L.loginsVault.changePassword(NEXT, MASTER);
+  assert.equal((await L.loginsVault.keyToSave()).code, recovery, 'after a new master password');
+  await L.loginsVault.keySaved();
+  assert.deepEqual(await L.loginsVault.keyToSave(), { vault, code: null });
+  assert.ok(!(await db().keyring.toArray()).some((r) => 'unsaved' in r), 'no copy is left');
+  // It still opens the vault.
+  await L.loginsVault.recover(recovery, MASTER);
+});
+
 test('a restore never loses a login: missing ones come back, newer ones stay, old backups change nothing', async () => {
   const [{ id }] = await db().logins.toArray();
   const before = await backup.exportBackup();

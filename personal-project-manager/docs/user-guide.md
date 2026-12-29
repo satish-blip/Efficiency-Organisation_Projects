@@ -280,7 +280,7 @@ in Settings turns it off.
 
 ## Passwords
 
-Press **G V**, or **Passwords** in the menu. The first time, choose a master password (**Suggest** gives you five easy words) and save the recovery key it shows you. Without either of them, nobody can open your logins, us included.
+Press **G V**, or **Passwords** in the menu. The first time, choose a master password (**Suggest** gives you five easy words) and save the recovery key it shows you. The key stays there until you tick **I have saved my recovery key**, even if you leave the page. Keep it out of Notes, which are not encrypted. Without either of them, nobody can open your logins, us included.
 
 - **Add** a login with **New login**, or bring them all over with **⋯ > Import from a CSV file**. Chrome, Edge, Safari, Firefox, 1Password, Bitwarden and LastPass can all export one. Delete the CSV file afterwards: anyone can read it.
 - **Copy** a password with one click. It leaves the clipboard after 30 seconds.
@@ -313,7 +313,7 @@ For everything else, press **How to use** on the Flowcharts page, or read [the f
 
 Settings → Finances adds a page for your money (`G J`). It is off until you switch it on, and switching it off again keeps your records.
 
-**The lock.** The first time, you choose a master password and get a recovery key. Everything on the page is encrypted with them on your device: the database, backups, restore points and the Sync Folder hold nothing readable. Sundial cannot reset the password, so keep the recovery key somewhere safe. The page locks itself after five minutes without a key or a click (Settings → Finances changes that). *Finance choices* changes the password, makes a new recovery key, or erases everything.
+**The lock.** The first time, you choose a master password and get a recovery key. Everything on the page is encrypted with them on your device: the database, backups, restore points and the Sync Folder hold nothing readable. Sundial cannot reset the password, so keep the recovery key somewhere safe. It stays on screen until you say you have saved it. The page locks itself after five minutes without a key or a click (Settings → Finances changes that). *Finance choices* changes the password, makes a new recovery key, or erases everything.
 
 **Payments.** Download a statement from your bank or card as Excel or CSV and drop it on the page. Sundial finds the columns, shows what it found, and checks the lines against the balance before anything is saved. The same payment is never added twice, so overlapping statements are fine. If the columns are wrong, press *Something looks wrong* and point at them. PDF statements and files locked with a password cannot be read.
 
