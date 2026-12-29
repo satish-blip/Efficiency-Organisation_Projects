@@ -488,7 +488,7 @@ export function SettingsPage() {
         <Row label="Shortcut notifications" hint="Show a brief confirmation in the bottom right whenever you use a keyboard shortcut.">
           <Switch checked={s.shortcutToasts} onCheckedChange={(shortcutToasts) => updateSettings({ shortcutToasts })} aria-label="Shortcut notifications" />
         </Row>
-        <Row label="Shortcuts on screen" hint={`Press or hold ${modKey} and each button shows its shortcut.`}>
+        <Row label="Shortcuts on screen" hint={`Press or hold ${modKey} and everything in sight shows its shortcut. Let go and type the letters.`}>
           <Switch checked={s.shortcutHints} onCheckedChange={(shortcutHints) => updateSettings({ shortcutHints })} aria-label="Shortcuts on screen" />
         </Row>
         <Row label="Week starts on">

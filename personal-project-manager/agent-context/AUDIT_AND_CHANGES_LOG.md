@@ -309,3 +309,9 @@ A full security, malware/supply-chain, data-leak, architecture, and scaling audi
 - **One text:** `actuarial-flow-studio/src/studio/guide/content.ts` is shown in both apps; `npm run docs` there writes `docs/flowcharts.md` here, and never edit that file by hand.
 - **Find:** `Ctrl/⌘ F` in a flowchart, or the Find button: names, details, notes, comments, arrows and groups, with options for names only, type, status and person.
 - **Fixed:** Tidy up treated a Reference arrow back to the start as part of the order; in lanes, arrows ran behind steps.
+
+## 2026-12-29 — Unreleased: a Shortcut for Everything in Sight
+- **Ask:** Command or Ctrl should show the shortcuts of all visible options, from anywhere in the app. About two controls in three had none, and letters did not work while writing or in a dialog.
+- **Built:** `src/lib/keyTargets.ts` finds every control in sight and gives those without `data-keys` one or two letters. `KeyHints.tsx` takes the letters and presses the control. New sections take part without extra work.
+- **Flow Studio:** `Canvas.tsx` captures the pointer only for a real press, so a step can be chosen by its letters.
+- **Tests:** the `hints` part now counts controls and badges on 22 pages.

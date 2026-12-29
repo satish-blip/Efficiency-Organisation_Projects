@@ -1238,7 +1238,7 @@ function FlowchartsGuide() {
 
 function ImmersionAndShortcutsGuide() {
   const shortcuts: [string, string][] = [
-    ['⌘ / Ctrl', 'Press or hold it alone to see the shortcut on every button'],
+    ['⌘ / Ctrl', 'Press it alone, anywhere: everything in sight shows its letters. Type them to use it'],
     ['Alt + F', 'Toggle Full-Screen Immersion on any screen (Esc to exit)'],
     ['Alt + M', 'Toggle Minimalistic Mode'],
     ['⌘ / Ctrl + K', 'Command palette & instant search'],

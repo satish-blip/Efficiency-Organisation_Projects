@@ -4,7 +4,7 @@
 
 | Keys | Action |
 |---|---|
-| `Ctrl` / `⌘` alone | Press or hold it to see the shortcut on every button. The keys stay for a few seconds, so you can press them next. Switch off in **Settings → Appearance → Shortcuts on screen** |
+| `Ctrl` / `⌘` alone | Show the shortcut of everything in sight, on any page, in a dialog or while writing. Let go and type the letters to use it. Filled badges always work; outlined letters are given for the moment and can differ next time. `Esc`, a click or `Ctrl/⌘` again hides them, or they go after 10 seconds. Switch off in **Settings → Appearance → Shortcuts on screen** |
 | `Ctrl/⌘ K` | Command palette and global search |
 | `/` | Search |
 | `N` or `Q` | Quick add task |

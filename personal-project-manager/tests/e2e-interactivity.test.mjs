@@ -283,11 +283,97 @@ const parts = {
     await page.keyboard.press('Control');
     await page.waitForTimeout(100);
     const writing = await badges(page);
-    check(['B', 'I', 'U', 'Ctrl K'].every((k) => writing.includes(k)) && !writing.some((k) => k.startsWith('G ') || k === 'N'), 'Hints: while writing, only keys that work there', writing.join(', '));
-    await page.keyboard.press('x');
+    check(['Ctrl B', 'Ctrl I', 'Ctrl U', 'Ctrl K', 'G T', 'N'].every((k) => writing.includes(k)), 'Hints: while writing, the toolbar and the pages show their keys', writing.join(', '));
+    await page.keyboard.press('1');
     await page.waitForTimeout(100);
-    check(!(await shown(page)), 'Hints: typing puts them away');
+    check(!(await shown(page)) && (await page.locator('.note-page').innerText()).includes('1'), 'Hints: a key that is on no badge is typed as always');
+    // The letters on a control, whatever they are this time.
+    const press = async (p, selector) => {
+      await p.keyboard.press('Control');
+      await p.waitForTimeout(120);
+      const code = await p.evaluate((sel) => {
+        const r = [...document.querySelectorAll(sel)].find((e) => e.checkVisibility()).getBoundingClientRect();
+        const near = [...document.querySelectorAll('[data-key-badge]:not([data-key-own])')].map((b) => { const q = b.getBoundingClientRect(); return [b.dataset.keyBadge, Math.hypot(Math.max(r.left - q.right, q.left - r.right, 0), Math.max(r.top - q.bottom, q.top - r.bottom, 0)) + Math.abs(r.left + r.width / 2 - q.left - q.width / 2) / 1000]; });
+        return near.sort((a, b) => a[1] - b[1])[0]?.[0];
+      }, selector);
+      for (const k of (code ?? '').toLowerCase()) await p.keyboard.press(k);
+      await p.waitForTimeout(350);
+      return code;
+    };
+    const before = await page.locator('.note-page').innerText();
+    await press(page, '[role=toolbar] [aria-label="Bulleted list"]');
+    check((await page.locator('.note-page ul').count()) === 1 && (await page.evaluate(() => !!document.activeElement.closest('.note-page'))), 'Hints: a toolbar button without a shortcut works by its letters, and the cursor stays');
+    check((await page.locator('.note-page').innerText()).trim() === before.trim(), 'Hints: its letters are not typed into the note');
+    await page.keyboard.press('Control');
+    await page.keyboard.press('g');
+    await page.keyboard.press('t');
+    await page.waitForTimeout(400);
+    check(page.url().endsWith('#/tasks'), 'Hints: G T leaves a note for Tasks', page.url());
+
+    await page.keyboard.press('Control');
+    await page.keyboard.press('n');
+    await page.waitForTimeout(300);
+    await page.getByRole('button', { name: 'More details' }).click();
+    await page.waitForTimeout(300);
+    const form = page.getByRole('dialog');
+    await press(page, '[role=dialog] [aria-label="Add a description"], [role=dialog] textarea:nth-of-type(1)');
+    check(await page.evaluate(() => !!document.activeElement.closest('[role=dialog]') && /TEXTAREA|INPUT/.test(document.activeElement.tagName)), 'Hints: letters put the cursor in a field of a dialog');
+    const cancel = await press(page, '[role=dialog] [aria-label="Close"], [role=dialog] button:has(> .sr-only)');
+    check((await form.count()) === 0, 'Hints: letters close a dialog', cancel);
+
+    await press(page, 'main button[aria-haspopup=menu]');
+    check((await page.getByRole('menu').count()) === 1, 'Hints: letters open a menu');
+    await press(page, '[role=menu] [role^=menuitem]');
+    check((await page.locator('[role=menu] [aria-checked=true]').count()) === 1, 'Hints: letters tick an option in the menu');
+    await page.keyboard.press('Escape');
+
+    await go(page, 'planner');
+    await press(page, '[data-planner-node]');
+    check((await page.locator('[data-planner-node].ring-primary').count()) === 1, 'Hints: letters choose a card in the Planner');
+    await go(page, 'flowcharts');
+    await page.locator('main').getByRole('button', { name: /^New/ }).first().click();
+    await page.waitForTimeout(600);
+    const canvas = await page.locator('.fs-canvas').boundingBox();
+    await page.mouse.dblclick(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
+    await page.waitForTimeout(200);
+    await page.keyboard.type('First');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(200);
+    await page.mouse.click(canvas.x + canvas.width / 2, canvas.y + canvas.height - 90);
+    await page.waitForTimeout(200);
+    const handles = () => page.locator('[data-hit=resize]').count();
+    const none = await handles();
+    const step = await press(page, '[data-hit=node]');
+    check(none === 0 && (await handles()) > 0, 'Hints: letters choose a step in a flowchart', `${step} ${none} ${await handles()}`);
     await finish(page, 'Hints');
+
+    // Every control that can be clicked has keys, on every page; no code is the start of another.
+    const all2 = await open({ data: { ...data, tasks: [task('Draft', { dueDate: iso(), projectId: 'Site' }), task('Two', { goalId: 'Learn', scheduledAt: '10:00', dueDate: iso() })] }, settings: { layout: 'classic', teamMode: true, wellness: true, advanced: true } });
+    for (const route of ['dashboard', 'today', 'routines', 'planner', 'briefing', 'shutdown', 'focus', 'projects', 'projects/Site', 'tasks', 'tasks?layout=board', 'calendar', 'timeline', 'goals', 'flowcharts', 'notes/Plan', 'review', 'review?tab=trends', 'settings', 'help', 'team', 'wellness']) {
+      await go(all2, route);
+      await all2.waitForTimeout(250);
+      await all2.keyboard.press('Control');
+      await all2.waitForTimeout(80);
+      const seen = await all2.evaluate(() => {
+        const overlay = document.querySelector('[data-key-hints]');
+        const free = [...document.querySelectorAll('button,a[href],input,select,textarea,summary,[tabindex="0"],.cursor-pointer')].filter((e) => {
+          const r = e.getBoundingClientRect();
+          const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return r.width > 4 && r.height > 4 && top && e.contains(top) && !e.disabled && getComputedStyle(e).cursor !== 'default' && e.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+        });
+        const at = [...(overlay?.querySelectorAll('[data-key-badge]') ?? [])].map((b) => ({ code: b.dataset.keyBadge, r: b.getBoundingClientRect() }));
+        const far = free.filter((e) => { const r = e.getBoundingClientRect(); return !at.some(({ r: q }) => q.left < r.right + 40 && q.right > r.left - 40 && q.top < r.bottom + 40 && q.bottom > r.top - 40); });
+        return { free: free.length, codes: at.map((a) => a.code), far: far.map((e) => e.outerHTML.slice(0, 120)) };
+      });
+      const codes = seen.codes.map((c) => c.replace(' ', '').toLowerCase());
+      const clash = codes.filter((c, i) => codes.some((d, j) => i !== j && d !== c && !/^(ctrl|alt|⇧|⌘|⌥)/.test(d) && !/^(ctrl|alt|⇧|⌘|⌥)/.test(c) && d.startsWith(c)));
+      check(seen.codes.length > 0 && seen.codes.length >= seen.free * 0.95 && !seen.far.length && !clash.length, `Hints ${route}: ${seen.free} controls in sight, ${seen.codes.length} with keys`, `${seen.far.join(' ')} ${clash.join()}`);
+      const bad = [...(await outside(all2)), ...(await touching(all2))];
+      check(!bad.length, `Hints ${route}: no badge off screen or on another`, bad.join(', '));
+      if (process.env.SHOTS) await all2.screenshot({ path: `${process.env.SHOTS}/page-${route.replace(/\W/g, '-')}.png` });
+      await all2.keyboard.press('Escape');
+    }
+    await finish(all2, 'Hints on every page');
 
     const off = await open({ data, settings: { shortcutHints: false } });
     await off.keyboard.press('Control');
@@ -302,7 +388,7 @@ const parts = {
       await p.keyboard.press('Control');
       await p.waitForTimeout(100);
       const covered = await p.evaluate(() => {
-        const s = document.querySelector('[data-key-strip] > div').getBoundingClientRect();
+        const s = document.querySelector('[data-key-strip]').getBoundingClientRect();
         return [...document.querySelectorAll('[data-key-badge]')].filter((e) => { const r = e.getBoundingClientRect(); return r.left < s.right && s.left < r.right && r.top < s.bottom && s.top < r.bottom; }).map((e) => `strip over ${e.dataset.keyBadge}`);
       });
       const bad = [...(await outside(p)), ...(await touching(p)), ...covered];
