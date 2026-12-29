@@ -1427,6 +1427,51 @@ const parts = {
       await page.context().close();
     }
   },
+
+  /** The desktop app's updates, when the signed updater does not answer. `fails` is how many of its checks fail. */
+  async updates() {
+    const release = { tag_name: 'Sundial-v99.0.0', draft: false, prerelease: false, html_url: 'https://github.com/x', body: 'News', assets: ['Sundial-mac.dmg', 'Sundial-windows-setup.exe', 'latest.json'].map((name) => ({ name, browser_download_url: `https://github.com/x/${name}` })) };
+    const start = async (fails, api) => {
+      const page = await open({ desktop: true, settings: { autoCheckUpdates: false } });
+      await page.route('https://api.github.com/**', (r) => (api ? r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify([release]) }) : r.abort()));
+      await page.evaluate((n) => {
+        const before = window.__TAURI_INTERNALS__.invoke;
+        window.checks = 0;
+        window.__TAURI_INTERNALS__.invoke = async (cmd, args) => {
+          const answer = await before(cmd, args);
+          if (cmd === 'check_app_update') { if (++window.checks <= n) throw 'connection reset'; return { version: '99.0.0', currentVersion: '1.0.0', notes: null, pubDate: null }; }
+          if (cmd === 'get_update_progress') return { stage: 'downloading', downloaded: 0, total: null, error: null };
+          return answer;
+        };
+      }, fails);
+      await go(page, 'settings');
+      await page.getByRole('button', { name: 'Check for updates', exact: true }).click();
+      return page;
+    };
+    const now = (page) => page.locator('main').getByRole('button', { name: 'Backup & Update now' });
+
+    const once = await start(1, true);
+    await now(once).waitFor();
+    check((await once.evaluate(() => window.checks)) === 2 && !(await once.locator('main').innerText()).includes('connection reset'), 'Updates: one failed check is tried again by itself');
+    await finish(once, 'Updates, one failure');
+
+    const twice = await start(9, true);
+    await now(twice).waitFor();
+    check((await twice.locator('main').innerText()).includes('connection reset'), 'Updates: when the updater does not answer, the button stays and the reason shows');
+    await now(twice).click();
+    await twice.waitForFunction(() => window.asked.some((a) => a.cmd === 'install_app_update'));
+    const order = await twice.evaluate(() => window.asked.map((a) => a.cmd));
+    check(order.includes('save_backup') && order.lastIndexOf('save_backup') < order.indexOf('install_app_update'), 'Updates: the button saves a backup, then installs');
+    twice.outside = twice.outside.filter((u) => !u.startsWith('https://api.github.com/repos/'));
+    await finish(twice, 'Updates, no answer');
+
+    const none = await start(9, false);
+    await none.locator('main').getByText('Could not check for updates (connection reset)').waitFor();
+    check(!(await none.locator('body').innerText()).includes('You are up to date'), 'Updates: with no connection it says so, and not "up to date"');
+    none.outside = none.outside.filter((u) => !u.startsWith('https://api.github.com/repos/'));
+    none.problems = none.problems.filter((p) => !p.includes('ERR_FAILED'));
+    await finish(none, 'Updates, no connection');
+  },
 };
 
 const only = process.env.ONLY?.split(',');

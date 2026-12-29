@@ -333,3 +333,8 @@ A full security, malware/supply-chain, data-leak, architecture, and scaling audi
 - **Built:** the **Finances** page (`G J`), off by default (Settings), with a master password of its own. Bank and card statements come in from Excel or CSV files. Not included: PDF statements, currency conversion, tax.
 - **Data:** table `finance` (schema version 7, additive), sealed rows only. Always go through `src/db/financeRepo.ts`. The Excel export is the one unencrypted output, and says so.
 - **Tests:** `tests/finance.test.mjs` and the `finances` part of `tests/e2e-interactivity.test.mjs`.
+
+## 2026-12-29 — Next release: an Update That Tries Again
+- **Reported:** 2.12.0 on a Mac saw 2.13.0 but offered no update inside the app. Its one request to the signed updater had failed, which hid the button and the reason. Why it failed there is not known; the feed and its signature were correct.
+- **Fixed:** `checkForUpdate` asks the signed updater twice. If both fail, a version in the GitHub releases list keeps **Backup & Update now** when it has an update file, since installing asks the updater again, and Settings shows the reason. With nothing reachable it says so; before, it said "up to date".
+- **Tests:** the `updates` part of `tests/e2e-interactivity.test.mjs`.
