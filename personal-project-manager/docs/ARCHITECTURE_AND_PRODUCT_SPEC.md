@@ -68,7 +68,7 @@ src/
 
 ## 3. Complete Data Model & Persistence Layer
 
-### 3.1 IndexedDB Schema (`src/db/database.ts`, `OrbitDB`, `SCHEMA_VERSION = 5`)
+### 3.1 IndexedDB Schema (`src/db/database.ts`, `OrbitDB`, `SCHEMA_VERSION = 6`)
 Database name: `"orbit"`. Falls back automatically to `fake-indexeddb` in memory hydrated from LocalStorage if `indexedDB` is blocked (`file://` or private mode).
 
 - **v1 tables:**
@@ -93,6 +93,9 @@ Database name: `"orbit"`. Falls back automatically to `fake-indexeddb` in memory
   - `externalCalendars`: `id` (imported `.ics` files) · `externalEvents`: `id, calendarId` (their read-only events, never tasks).
 - **v5 tables (additive):**
   - `flows`: `id, name, updatedAt` (one flowchart per row; `flow` is the whole Flow Studio file). The editor is shared source in `../actuarial-flow-studio/src/studio`, imported as `@studio`.
+- **v6 tables (additive), encrypted:**
+  - `keyring`: `id, scope` (one per vault: its data key, locked with the master password and with the recovery key)
+  - `logins`: `id, vault` (one per saved login; `head` and `secret` are AES-256-GCM). See [passwords.md](passwords.md).
 
 ### 3.2 Domain Entities (`src/types/models.ts` & `src/types/team.ts`)
 - **Dates:** Calendar dates stored as local ISO `yyyy-MM-dd`; timestamps as full ISO strings; time slots & reminders as local `yyyy-MM-ddTHH:mm`.
@@ -107,7 +110,7 @@ Database name: `"orbit"`. Falls back automatically to `fake-indexeddb` in memory
 - **`Feedback`:** `id, date, employee_id, reviewer_id, feedback_type, comments, rating, follow_up_actions, follow_up_status, project_id, goal_id?, taskId?`.
 - **`Meeting`:** `id, date, meeting_type, title, project_id, goal_id?, attendee_ids[], notes, decisions, action_items: ActionItem[]`.
 - **`ProjectTeam`:** `accountableId, consulted[], informed[], unitIds?[], client?, members?, milestones?, teamosStatus?`.
-- **`BackupFile`:** `{ app: 'orbit', schemaVersion: 5, exportedAt, projects, tasks, goals, notes, timeEntries, savedViews, blobs?, people?, teamUnits?, reportingLines?, feedback?, meetings?, meals?, activities?, foods?, externalCalendars?, externalEvents?, flows?, preferences? }`. `preferences` holds `customRoutines, wisdomFavorites, activeRoutine, routineCheckins`. v1–v3 backups have none and leave settings untouched.
+- **`BackupFile`:** `{ app: 'orbit', schemaVersion: 6, exportedAt, projects, tasks, goals, notes, timeEntries, savedViews, blobs?, people?, teamUnits?, reportingLines?, feedback?, meetings?, meals?, activities?, foods?, externalCalendars?, externalEvents?, flows?, keyring?, logins?, preferences? }`. `preferences` holds `customRoutines, wisdomFavorites, activeRoutine, routineCheckins`. v1–v3 backups have none and leave settings untouched.
 - **`CustomRoutine`:** a `RoutineTemplate` plus `custom: true, sourceName, createdAt, updatedAt`.
 - **`ExternalCalendar` / `ExternalEvent` (`src/types/external.ts`):** name, color, visibility and import time; title, location, wall-clock start with its zone, length, `rrule`, exceptions, `busy`. Descriptions, guests and links in a file are never read.
 

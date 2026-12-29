@@ -22,6 +22,8 @@ tauri-plugin-notification = "2"
 tauri-plugin-autostart = "2"
 tauri-plugin-updater = "2"
 tauri-plugin-dialog = "2"
+# Copied passwords: marked private, so clipboard histories and cloud clipboards leave them out.
+arboard = { version = "3.6", default-features = false }
 tokio = { version = "1", features = ["sync", "macros", "rt"] }
 
 [profile.release]

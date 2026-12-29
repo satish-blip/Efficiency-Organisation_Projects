@@ -13,6 +13,7 @@
 //! NEVER change `identifier` in tauri.conf.json: it names both folders above, so a new identifier
 //! would start an empty Orbit (the old data would still be on disk, but the app would not see it).
 
+mod clipboard;
 mod reminders;
 mod sync;
 
@@ -783,6 +784,7 @@ pub fn run() {
         // Used only from Rust, for the sync folder picker: the window gets no dialog permissions.
         .plugin(tauri_plugin_dialog::init())
         .manage(reminders::Reminders::default())
+        .manage(clipboard::Secret::default())
         .manage(UpdateState::default())
         .manage(PendingUpdate::default())
         .manage(UpdateCancel::default())
@@ -849,6 +851,7 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            clipboard::copy_secret,
             save_backup,
             list_backups,
             read_backup,
@@ -877,6 +880,10 @@ pub fn run() {
         .expect("error while starting Orbit");
 
     app.run(|handle, event| {
+        // A copied password does not outlive the app.
+        if let tauri::RunEvent::Exit = event {
+            clipboard::clear_now(handle);
+        }
         // Clicking Orbit in the Dock (or a notification) brings the hidden window back.
         #[cfg(target_os = "macos")]
         if let tauri::RunEvent::Reopen { .. } = event {

@@ -87,7 +87,7 @@ export function StartFreshDialog() {
             <Sparkles className="size-4 text-primary" /> Start fresh with my own work
           </DialogTitle>
           <DialogDescription>
-            Removes all projects, tasks, goals, notes and time entries, including the sample data. A restore point is kept in Settings → Data & backups. Your preferences stay.
+            Removes all projects, tasks, goals, notes and time entries, including the sample data. A restore point is kept in Settings → Data & backups. Your preferences and saved logins stay.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 px-5 pb-5">
