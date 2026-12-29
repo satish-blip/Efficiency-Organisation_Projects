@@ -9,7 +9,7 @@
  *  - Mac app: the same moment, a daily JSON file on the Mac's disk (lib/desktop).
  */
 import Dexie from 'dexie';
-import { db, EXTRA_TABLES, SCHEMA_VERSION, usingMemoryFallback } from './database';
+import { db, type ExtraTable, EXTRA_TABLES, SCHEMA_VERSION, SEALED_TABLES, usingMemoryFallback } from './database';
 import { newGoal, newProject, newTask } from './repository';
 import type { BackupFile, BackupPreferences, Goal, Priority, Project, ProjectCategory, ProjectStatus, Task, TaskStatus } from '@/types/models';
 import { PRIORITIES, PROJECT_CATEGORIES, PROJECT_STATUSES, TASK_STATUSES } from '@/types/models';
@@ -64,7 +64,15 @@ export function isBackupFile(x: unknown): x is BackupFile {
   return !!b && b.app === 'orbit' && Array.isArray(b.projects) && Array.isArray(b.tasks);
 }
 
-/** Restore a backup. 'replace' wipes current data first; 'merge' upserts by id. */
+/** Add sealed records that are missing here, and take the newer of two versions. */
+async function putNewer(name: string, rows: unknown[]): Promise<void> {
+  type Row = { id: string; updatedAt: string };
+  const given = rows.filter((r): r is Row => typeof (r as Row | null)?.id === 'string' && typeof (r as Row).updatedAt === 'string');
+  const have = (await db.table(name).bulkGet(given.map((r) => r.id))) as (Row | undefined)[];
+  await db.table(name).bulkPut(given.filter((r, i) => !have[i] || r.updatedAt > have[i].updatedAt));
+}
+
+/** Restore a backup. 'replace' wipes current data first; 'merge' upserts by id. Encrypted tables are only ever added to. */
 export async function importBackup(b: BackupFile, mode: 'replace' | 'merge'): Promise<void> {
   const extra = EXTRA_TABLES.map((n) => db.table(n));
   await db.transaction('rw', [db.projects, db.tasks, db.goals, db.notes, db.timeEntries, db.savedViews, db.blobs, ...extra], async () => {
@@ -77,12 +85,14 @@ export async function importBackup(b: BackupFile, mode: 'replace' | 'merge'): Pr
         db.timeEntries.clear(),
         db.savedViews.clear(),
         db.blobs.clear(),
-        ...extra.map((t) => t.clear()),
+        ...extra.filter((t) => !SEALED_TABLES.includes(t.name as ExtraTable)).map((t) => t.clear()),
       ]);
     }
     for (const name of EXTRA_TABLES) {
       const rows = (b as unknown as Record<string, unknown[] | undefined>)[name];
-      if (Array.isArray(rows) && rows.length) await db.table(name).bulkPut(rows);
+      if (!Array.isArray(rows) || !rows.length) continue;
+      if (SEALED_TABLES.includes(name)) await putNewer(name, rows);
+      else await db.table(name).bulkPut(rows);
     }
     if (Array.isArray(b.blobs) && b.blobs.length) await db.blobs.bulkPut(b.blobs);
     await db.projects.bulkPut(b.projects ?? []);
@@ -148,6 +158,8 @@ export async function importCSV(text: string): Promise<{ kind: 'tasks' | 'projec
   const rows = parseCSV(text);
   if (rows.length === 0) throw new Error('The CSV file has no data rows.');
   const keys = Object.keys(rows[0]);
+  // A password export has a name or title column too, and must not turn into projects or tasks.
+  if (keys.some((k) => /^(login_)?password$/i.test(k))) throw new Error('This file holds passwords. Import it on the Passwords page, where they are encrypted.');
   if (keys.includes('title')) {
     const [projects, goals] = await Promise.all([db.projects.toArray(), db.goals.toArray()]);
     const byName = new Map(projects.map((p) => [p.name.toLowerCase(), p]));
@@ -391,7 +403,8 @@ export function startAutoBackup(): () => void {
   };
 }
 
-export async function clearAllData(): Promise<void> {
+/** Delete every record. Encrypted ones stay unless `sealed` says they go too. */
+export async function clearAllData(sealed = false): Promise<void> {
   const extra = EXTRA_TABLES.map((n) => db.table(n));
   await db.transaction('rw', [db.projects, db.tasks, db.goals, db.notes, db.timeEntries, db.savedViews, db.blobs, ...extra], async () => {
     await Promise.all([
@@ -402,18 +415,19 @@ export async function clearAllData(): Promise<void> {
       db.timeEntries.clear(),
       db.savedViews.clear(),
       db.blobs.clear(),
-      ...extra.map((t) => t.clear()),
+      ...extra.filter((t) => sealed || !SEALED_TABLES.includes(t.name as ExtraTable)).map((t) => t.clear()),
     ]);
   });
 }
 
 /**
  * Start fresh: keep a restore point of the current data, delete every record, and record an
- * empty latest snapshot so a reload does not bring the old data back.
+ * empty latest snapshot so a reload does not bring the old data back. Saved logins stay unless
+ * `everything` is set (Delete all data).
  */
-export async function startFresh(): Promise<void> {
+export async function startFresh(everything = false): Promise<void> {
   await writeSnapshot(true);
-  await clearAllData();
+  await clearAllData(everything);
   clearHistory();
   try {
     localStorage.setItem(LATEST_KEY, JSON.stringify(await exportBackup()));

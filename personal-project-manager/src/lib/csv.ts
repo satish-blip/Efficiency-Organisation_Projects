@@ -17,7 +17,8 @@ export function toCSV(rows: Record<string, unknown>[], columns: string[]): strin
   return [columns.join(','), ...rows.map((r) => columns.map((c) => esc(r[c])).join(','))].join('\r\n');
 }
 
-export function parseCSV(text: string): Record<string, string>[] {
+/** Every cell exactly as written, without empty lines. Passwords need this: a space or an apostrophe can be part of one. */
+export function parseCSVRows(text: string): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let field = '';
@@ -47,7 +48,11 @@ export function parseCSV(text: string): Record<string, string>[] {
     row.push(field);
     rows.push(row);
   }
-  const nonEmpty = rows.filter((r) => r.some((x) => x.trim() !== ''));
+  return rows.filter((r) => r.some((x) => x.trim() !== ''));
+}
+
+export function parseCSV(text: string): Record<string, string>[] {
+  const nonEmpty = parseCSVRows(text);
   if (nonEmpty.length === 0) return [];
   const header = nonEmpty[0].map((h) => h.trim());
   // Undo the export's formula guard, so an exported file imports back unchanged.
