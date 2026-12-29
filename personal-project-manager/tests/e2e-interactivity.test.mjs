@@ -5,7 +5,7 @@
  *   npm run build:pages && node tests/e2e-interactivity.test.mjs
  *
  * Welcome quote → goal with a task straight in it → Timeline, Calendar, Orbit, Mind map, Tasks → routine on Today →
- * Planner → notes editor → a goal's notes, and links, files and Print in the desktop app → feedback in Help! → flowcharts → the notes list, current line and guiding text → every layout, Minimal and full screen → speed with 20,000 tasks.
+ * Planner → notes editor → a goal's notes, and links, files and Print in the desktop app → feedback in Help! → flowcharts → Finances → the notes list, current line and guiding text → every layout, Minimal and full screen → speed with 20,000 tasks.
  *
  * Any console error, page error, sideways overflow or missing element fails the run. Set ORBIT_APP to test
  * another built folder, and ONLY="notes" to run one part.
@@ -205,7 +205,7 @@ const parts = {
     check((await rows(page, 'flows')).length === 3, 'Flowcharts: Ctrl+Z brings a deleted one back');
     await page.waitForTimeout(3500);
     const latest = await page.evaluate(() => JSON.parse(localStorage.getItem('orbit:backup:latest') ?? '{}'));
-    check(latest.flows?.length === 3 && latest.schemaVersion === 5, 'Flowcharts: they are in the backup', `${latest.flows?.length}`);
+    check(latest.flows?.length === 3 && latest.schemaVersion === 7, 'Flowcharts: they are in the backup', `${latest.flows?.length}`);
     await finish(page, 'Flowcharts');
 
     // The Mac and Windows apps save every export through the app itself, under stricter page rules.
@@ -842,6 +842,103 @@ const parts = {
   },
 
   /** Every page in every layout, light and dark, wide and phone-sized, Minimal and full screen. */
+  /** Finances: switch it on, set the lock, import, sort, own and owe, plan. Every name and amount is made up. */
+  async finances() {
+    const PASSWORD = 'copper lantern drifts beyond quiet orchards';
+    const page = await open({ desktop: true });
+    check((await page.getByRole('link', { name: 'Finances' }).count()) + (await page.getByRole('button', { name: 'Finances', exact: true }).count()) === 0, 'Finances: not in the menu until it is switched on');
+    await go(page, 'finances');
+    await page.getByRole('button', { name: 'Switch on Finances' }).click();
+    const gate = page.locator('[data-lock-gate]');
+    await gate.locator('input').nth(0).fill(PASSWORD);
+    await gate.locator('input').nth(1).fill(PASSWORD);
+    await page.getByRole('button', { name: 'Create vault' }).click();
+    await page.getByText('I have saved my recovery key').click({ timeout: 20_000 });
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await page.locator('[data-finances]').waitFor();
+    check(true, 'Finances: the lock is set up in the desktop app too');
+
+    // A bank's layout with lines above the table, opening of a day-first month, and two payees nobody knows.
+    const d = (day, back = 1) => { const x = new Date(); x.setDate(1); x.setMonth(x.getMonth() - back); return `${String(day).padStart(2, '0')}/${String(x.getMonth() + 1).padStart(2, '0')}/${x.getFullYear()}`; };
+    const lines = [[1, 2, 'NEFT CR-ACME WORKS-SALARY', '', 90000], [3, 2, 'UPI-MAPLE HOUSE RENT-maple@example-RENT', 20000, ''], [9, 2, 'UPI-GREEN GROCER-green@example-PAY', 3000, ''], [28, 2, 'NETFLIX', 600, ''], [1, 1, 'NEFT CR-ACME WORKS-SALARY', '', 90000], [3, 1, 'UPI-MAPLE HOUSE RENT-maple@example-RENT', 20000, ''], [14, 1, 'UPI-GREEN GROCER-green@example-PAY', 4000, ''], [20, 1, 'UPI-CORNER BOOKS-books@example-PAY', 1000, ''], [28, 1, 'NETFLIX', 600, '']];
+    let balance = 50000;
+    const csv = (list) => ['Statement of account,,,,', ',,,,', 'Date,Narration,Withdrawal Amt.,Deposit Amt.,Closing Balance', ...list.map(([day, back, text, out, into]) => { balance += (into || 0) - (out || 0); return `${d(day, back)},${text},${out},${into},${balance}`; })].join('\n');
+    const file = { name: 'statement.csv', mimeType: 'text/csv', buffer: Buffer.from(csv(lines)) };
+    const bring = async () => {
+      await page.getByRole('button', { name: 'Import', exact: true }).click();
+      await page.getByLabel('Statement file').setInputFiles(file);
+      await page.getByRole('dialog').getByText(/from .* to /).waitFor();
+    };
+    await bring();
+    const said = await page.getByRole('dialog').innerText();
+    check(/9 payments/.test(said) && /adds up with the balance/.test(said), 'Finances: a statement is read and checked against its balance', said.slice(0, 400));
+    await page.getByRole('button', { name: 'Import 9' }).click();
+    await page.locator('[data-sorter]').waitFor();
+    check(/2 payees to sort/.test(await page.locator('[data-sorter]').innerText()), 'Finances: only the unknown payees are left to sort', await page.locator('[data-sorter]').innerText());
+    await page.locator('[data-sorter] li', { hasText: /green grocer/i }).getByRole('button', { name: 'Groceries' }).click();
+    await page.getByText('1 payee to sort').waitFor();
+    check((await page.getByRole('button', { name: /Category of green grocer: Groceries/i }).count()) === 2, 'Finances: one press sorts every payment from that payee');
+    await undo(page);
+    check(/2 payees to sort/.test(await page.locator('[data-sorter]').innerText()), 'Finances: Ctrl+Z takes the sorting back');
+    await page.keyboard.press('Control+Shift+z');
+    await page.getByText('1 payee to sort').waitFor();
+    await bring();
+    check(/Nothing will be added twice/.test(await page.getByRole('dialog').innerText()), 'Finances: the same statement again adds nothing');
+    await page.keyboard.press('Escape');
+
+    // What is saved: nothing readable, in the database, the restore points or anywhere in the browser.
+    const secret = /ACME|MAPLE|GROCER|NETFLIX|Groceries|90000|My bank account/i;
+    const stored = await rows(page, 'finance');
+    check(stored.length > 3 && stored.every((r) => Object.keys(r).sort().join() === 'id,sealed,updatedAt,vault') && !secret.test(JSON.stringify(stored)), 'Finances: every saved record is encrypted', `${stored.length}`);
+    check(!stored.some((r) => r.sealed.data.length > 20_000), 'Finances: a month of payments is one small record');
+    await page.waitForTimeout(3500);
+    const kept = await page.evaluate(() => JSON.stringify({ ...localStorage }));
+    check(!secret.test(kept), 'Finances: nothing readable in the restore points or settings', kept.match(secret)?.[0]);
+
+    await go(page, 'finances/own');
+    await page.locator('main').getByRole('button', { name: 'Add', exact: true }).nth(1).click();
+    const box = page.getByRole('dialog');
+    await box.getByLabel('Name', { exact: true }).fill('Blue car');
+    await box.getByLabel('Left to pay').fill('100000');
+    await box.getByLabel('Paid every month').fill('5000');
+    await box.getByRole('button', { name: 'Save' }).click();
+    await page.getByText('Blue car').waitFor();
+    check(/paid off/.test(await page.locator('li', { hasText: 'Blue car' }).innerText()), 'Finances: a loan shows when it is paid off');
+    await page.getByRole('button', { name: 'Delete Blue car' }).click();
+    await page.getByRole('alertdialog').or(page.getByRole('dialog')).getByRole('button', { name: 'Delete' }).click();
+    await page.waitForTimeout(400);
+    check((await page.locator('li', { hasText: 'Blue car' }).count()) === 0, 'Finances: deleting asks first');
+    await undo(page);
+    await page.locator('li', { hasText: 'Blue car' }).waitFor();
+    check(true, 'Finances: Undo brings it back');
+
+    await go(page, 'finances/plan');
+    await page.getByRole('button', { name: /savings goal/ }).first().click();
+    await box.locator('input').first().fill('New roof');
+    await box.locator('input[inputmode=decimal]').first().fill('60000');
+    await box.getByRole('button', { name: 'Save' }).click();
+    await page.getByText('New roof').first().waitFor();
+    check(/years ahead/i.test(await page.locator('main').innerText()), 'Finances: the plan looks ahead');
+
+    await go(page, 'finances');
+    await page.getByRole('button', { name: 'Hide amounts' }).click();
+    check(!/\d{2},\d{3}|\d(\.\d+)?k\b|lakh/i.test(await page.locator('[data-finances]').innerText()), 'Finances: Hide amounts covers every amount', await page.locator('[data-finances]').innerText());
+    await page.getByRole('button', { name: 'Show amounts' }).click();
+
+    await page.getByRole('button', { name: 'Lock Finances' }).click();
+    await gate.waitFor();
+    check((await page.locator('[data-finances]').count()) === 0 && !secret.test(await page.locator('body').innerText()), 'Finances: locking clears the screen');
+    await gate.locator('input').fill('not the password at all');
+    await page.getByRole('button', { name: 'Unlock' }).click();
+    await page.getByText('That is not the master password.').waitFor();
+    await gate.locator('input').fill(PASSWORD);
+    await page.getByRole('button', { name: 'Unlock' }).click();
+    await page.locator('[data-finances]').waitFor();
+    await go(page, 'finances/payments');
+    check(/9 payments/.test(await page.locator('main').innerText()), 'Finances: everything is back after unlocking');
+    await finish(page, 'Finances');
+  },
+
   async layouts() {
     const data = {
       goals: [goal('g', { title: 'Goal A', projectIds: ['p'] }), goal('h', { title: LONG, ongoing: true, targetDate: null })],
@@ -851,7 +948,7 @@ const parts = {
       people: [{ id: 'a', name: 'Asha Rao', job_title: 'Analyst', manager_id: null, team_id: 'u', skills: [], responsibilities: '', notes: '' }],
       teamUnits: [{ id: 'u', name: 'Pricing' }],
     };
-    const routes = ['dashboard', 'today', 'routines', 'planner', 'briefing', 'shutdown', 'projects', 'projects/p', 'tasks', 'tasks?layout=board', 'calendar', 'timeline', 'goals', 'notes/n', 'review', 'review?tab=trends', 'settings', 'help', 'team', 'wellness'];
+    const routes = ['dashboard', 'today', 'routines', 'planner', 'briefing', 'shutdown', 'projects', 'projects/p', 'tasks', 'tasks?layout=board', 'calendar', 'timeline', 'goals', 'notes/n', 'review', 'review?tab=trends', 'settings', 'help', 'team', 'wellness', 'finances'];
     const looks = [
       { layout: 'classic', theme: 'light' }, { layout: 'bento', theme: 'dark' }, { layout: 'orbits', theme: 'light', design: 'bauhaus' }, { layout: 'dock', theme: 'dark', design: 'prism' },
       { layout: 'classic', theme: 'dark', width: 390 }, { layout: 'bento', theme: 'light', width: 390 }, { layout: 'dock', theme: 'light', width: 768 }, { layout: 'bento', theme: 'light', minimal: true, width: 390 },
@@ -860,7 +957,7 @@ const parts = {
     await Promise.all([0, 1, 2].map(async () => {
       for (let look = queue.shift(); look; look = queue.shift()) {
         const { layout, theme, design, minimal, width = 1360 } = look;
-        const page = await open({ data, width, settings: { layout, theme, teamMode: true, wellness: true, advanced: true }, ls: { ...(minimal ? { 'eo-minimal': '1' } : {}), ...(design ? { 'eo-design': design } : {}) } });
+        const page = await open({ data, width, settings: { layout, theme, teamMode: true, wellness: true, finances: true, advanced: true }, ls: { ...(minimal ? { 'eo-minimal': '1' } : {}), ...(design ? { 'eo-design': design } : {}) } });
         const wide = [];
         for (const route of routes) {
           await go(page, route);

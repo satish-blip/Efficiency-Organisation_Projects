@@ -25,6 +25,7 @@ const CalendarPage = lazy(() => import('@/features/calendar/CalendarPage'));
 const RoutinesPage = lazy(() => import('@/features/routines/RoutinesPage'));
 const ReviewPage = lazy(() => import('@/features/review/ReviewPage'));
 const HelpPage = lazy(() => import('@/features/help/HelpPage'));
+const FinancesPage = lazy(() => import('@/features/finances/FinancesPage'));
 const TeamPage = lazy(() => import('@/features/team/TeamPage').then((m) => ({ default: m.TeamPage })));
 const WellnessPage = lazy(() => import('@/features/wellness/WellnessPage').then((m) => ({ default: m.WellnessPage })));
 
@@ -97,6 +98,8 @@ export default function App() {
         return <TeamPage />;
       case 'wellness':
         return <WellnessPage />;
+      case 'finances':
+        return <FinancesPage tab={route.param} />;
       case 'flowcharts':
         return <FlowchartsPage openId={route.param} />;
       default:

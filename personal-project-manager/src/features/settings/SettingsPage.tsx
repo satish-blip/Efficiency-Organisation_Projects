@@ -1,7 +1,7 @@
 import { pomodoroLengthChanged } from '@/store/timer';
 import { useDropTarget } from '@/lib/drag';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Bell, Check, Info, NotebookPen, Cloud, Database, FolderOpen, CalendarClock, HeartPulse, Network, RefreshCw, ShieldCheck, SlidersHorizontal, Download, HardDrive, History, Laptop, Monitor, Moon, Palette, RotateCcw, Settings, Smartphone, Sparkles, Sun, Timer, Trash2, Upload, User } from 'lucide-react';
+import { Bell, Check, Info, NotebookPen, Cloud, Database, FolderOpen, CalendarClock, HeartPulse, Network, RefreshCw, ShieldCheck, SlidersHorizontal, Download, HardDrive, History, Laptop, Monitor, Moon, Palette, PiggyBank, RotateCcw, Settings, Smartphone, Sparkles, Sun, Timer, Trash2, Upload, User } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -695,6 +695,16 @@ export function SettingsPage() {
       >
         <Row label="Show Wellness" hint="Adds a Wellness page (G W) and a small wellness line on Today.">
           <Switch checked={s.wellness} onCheckedChange={(wellness) => updateSettings({ wellness })} aria-label="Show Wellness" />
+        </Row>
+      </Section>
+
+      <Section
+        icon={<PiggyBank />}
+        title="Finances"
+        description="Your money in one place: import statements, sort payments, see what you own and owe, and plan ahead. Encrypted on this device with a master password of its own. Never part of Team mode."
+      >
+        <Row label="Show Finances" hint="Adds a Finances page (G J). Switching it off hides the page and keeps your records, encrypted.">
+          <Switch checked={s.finances} onCheckedChange={(finances) => updateSettings({ finances })} aria-label="Show Finances" />
         </Row>
       </Section>
 

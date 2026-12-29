@@ -10,6 +10,7 @@
 1. **Never change `identifier`:** `io.github.satishblip.orbit` in `desktop/src-tauri/tauri.conf.json` and IndexedDB name `"orbit"` in `src/db/database.ts` are permanent. Changing them orphans existing users' IndexedDB and `Backups/` folders.
 2. **Additive Dexie schema only:** Never rename or delete tables or fields in place. Always add a new `.version(N)` block in `database.ts`.
 3. **Backward-compatible backups:** `importBackup()` must always accept v1, v2, v3, and v4 backups, including legacy inline `data:` image URLs and absent Team/Wellness tables.
+   - **Finances:** never write a readable amount, payee or name outside the sealed rows: not in localStorage, an Undo label, a log or a file name. Use made-up figures only in tests, examples and screenshots.
 4. **Brand hygiene:** Every user-facing string, heading, title, tooltip, and release note must say **Sundial** — never `SS`, `Sundials and Sticks`, or `Orbit` (except in legacy-app migration notices).
 
 ### Layout, Viewport & Modes

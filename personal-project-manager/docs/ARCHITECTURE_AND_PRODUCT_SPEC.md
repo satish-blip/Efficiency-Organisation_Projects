@@ -6,7 +6,7 @@
 
 ## 1. Product Architecture — The Three Connected Pillars
 
-Sundial is an offline-first, client-only personal & team work operating system built around **three intricately connected pillars** (plus an optional private **Wellness** module):
+Sundial is an offline-first, client-only personal & team work operating system built around **three intricately connected pillars** (plus an optional private **Wellness** and **Finances** modules):
 
 1. **Pillar 1 — Daily Planning & Execution:**
    `Goals → Projects → Sub-projects (parentProjectId) → Tasks → Subtasks (subtasks[])`
@@ -42,7 +42,7 @@ src/
 ├── index.css                Classic tokens, scrollbars, prose-orbit, Help! SVG animations, FullCalendar, @media print
 ├── design-themes.css        12 non-Classic themes (Light & Dark)
 ├── minimal-mode.css         Minimalistic Mode tokens, progressive disclosure, zero-motion
-├── types/                   models.ts, team.ts, wellness.ts
+├── types/                   models.ts, team.ts, wellness.ts, finance.ts
 ├── db/                      database.ts, blobs.ts, repository.ts, removal.ts, teamRepo.ts, backup.ts, seed.ts
 ├── store/                   createStore.ts, settings.ts, ui.ts, timer.ts, toast.ts, history.ts, confirm.ts, clipboard.ts, updater.ts
 ├── hooks/                   useData.tsx, useTeam.ts, useRoute.ts, useShortcuts.ts, usePersistentState.ts, useNow.ts
@@ -61,7 +61,7 @@ src/
 │   ├── forms/               TaskDialog, ProjectDialog, GoalDialog, CopyProjectDialog, StartFreshDialog
 │   └── timer/               Active timer controls
 └── features/                dashboard, day (MyDayPage), planner (PlannerPage), briefing, tasks, projects, goals,
-                             notes, calendar, timeline, review, reports, analytics, focus, team, wellness, settings, help
+                             notes, calendar, timeline, review, reports, analytics, focus, team, wellness, finances, settings, help
 ```
 
 ---
@@ -93,6 +93,7 @@ Database name: `"orbit"`. Falls back automatically to `fake-indexeddb` in memory
   - `externalCalendars`: `id` (imported `.ics` files) · `externalEvents`: `id, calendarId` (their read-only events, never tasks).
 - **v5 tables (additive):**
   - `flows`: `id, name, updatedAt` (one flowchart per row; `flow` is the whole Flow Studio file). The editor is shared source in `../actuarial-flow-studio/src/studio`, imported as `@studio`.
+  - `finance` (schema version 7): `id, vault`. Sealed rows only (`src/lib/finance/vault.ts`); nothing readable but the times. One row per account, loan, rule, category, goal or month of net worth, and one packed row per account and month of payments (`src/lib/finance/sheets.ts`), so backups stay small. All reads and writes go through `src/db/financeRepo.ts`, which keeps the readable copy in memory only while the page is open and unlocked.
 
 ### 3.2 Domain Entities (`src/types/models.ts` & `src/types/team.ts`)
 - **Dates:** Calendar dates stored as local ISO `yyyy-MM-dd`; timestamps as full ISO strings; time slots & reminders as local `yyyy-MM-ddTHH:mm`.
@@ -112,7 +113,7 @@ Database name: `"orbit"`. Falls back automatically to `fake-indexeddb` in memory
 - **`ExternalCalendar` / `ExternalEvent` (`src/types/external.ts`):** name, color, visibility and import time; title, location, wall-clock start with its zone, length, `rrule`, exceptions, `busy`. Descriptions, guests and links in a file are never read.
 
 ### 3.3 Settings Store (`src/store/settings.ts`, key `orbit:settings`)
-Key defaults: `theme: 'system'`, `design: 'classic'`, `layout: 'bento'`, `weekStartsOn: 1`, `density: 'comfortable'`, `dailyHours: 6`, `briefingTime: '08:30'`, `advanced: false`, `teamMode: false`, `wellness: false`, `remoteFonts: !(isDesktop || __STANDALONE__)`, `autoCheckUpdates: true`, `shortcutToasts: true`, `timelineHorizonYears: 2`, `orbitTimeWeight: 50`, `orbitCriticalityWeight: 50`, `orbitDialStyle: 'thermal'`, `orbitLabelMode: 'auto'`.
+Key defaults: `theme: 'system'`, `design: 'classic'`, `layout: 'bento'`, `weekStartsOn: 1`, `density: 'comfortable'`, `dailyHours: 6`, `briefingTime: '08:30'`, `advanced: false`, `teamMode: false`, `wellness: false`, `finances: false`, `remoteFonts: !(isDesktop || __STANDALONE__)`, `autoCheckUpdates: true`, `shortcutToasts: true`, `timelineHorizonYears: 2`, `orbitTimeWeight: 50`, `orbitCriticalityWeight: 50`, `orbitDialStyle: 'thermal'`, `orbitLabelMode: 'auto'`.
 
 Added in 2.5.0: `routines: true` (shows Routines and its overlays; read the active routine through `activeRoutineOf`, which is null when off).
 
@@ -132,7 +133,7 @@ Optional, off by default, no account and no network request: Sundial only reads 
 ## 4. Routing, State Stores & Keyboard Shortcut Matrix
 
 ### 4.1 Hash Router (`src/hooks/useRoute.ts`)
-- **18 Routes:** `dashboard`, `today`, `routines`, `shutdown`, `planner`, `briefing`, `projects` (`#/projects/:id`), `tasks`, `calendar`, `timeline`, `goals`, `notes`, `review`, `focus`, `settings`, `help`, `team`, `wellness`.
+- **20 Routes:** `dashboard`, `today`, `routines`, `shutdown`, `planner`, `briefing`, `projects` (`#/projects/:id`), `tasks`, `calendar`, `timeline`, `goals`, `notes`, `review`, `focus`, `settings`, `help`, `team`, `wellness`, `flowcharts`, `finances` (`#/finances/payments`, `/own`, `/plan`).
 - **5 Legacy Aliases:** `day → today`, `whiteboard → planner`, `board → tasks?layout=board`, `reports → review?tab=period`, `analytics → review?tab=trends`.
 
 ### 4.2 Observable Stores (`src/store/`)
@@ -152,7 +153,7 @@ Optional, off by default, no account and no network request: Sundial only reads 
 | `[` | Collapse / expand sidebar | Outside inputs |
 | `F` | Open Focus Mode | Outside inputs |
 | `Shift + D` | Toggle Light / Dark mode | Outside inputs |
-| `G` then `D/Y/U/E/B/I/P/T/C/L/O/N/R/F/S/H/M/W` | Navigate to Dashboard / Today / Routines / Shutdown / Planner / Briefing / Projects / Tasks / Calendar / Timeline / Goals / Notes / Review / Focus / Settings / Help / Team / Wellness | 1200ms chord window, or as long as the page letters are on screen |
+| `G` then `D/Y/U/E/B/I/P/T/C/L/O/N/R/F/S/H/M/W/J` | Navigate to Dashboard / Today / Routines / Shutdown / Planner / Briefing / Projects / Tasks / Calendar / Timeline / Goals / Notes / Review / Focus / Settings / Help / Team / Wellness / Finances | 1200ms chord window, or as long as the page letters are on screen |
 | `Ctrl` / `⌘` alone | Show each button's shortcut (`KeyHints.tsx`, `shortcutHints` setting) | After 280ms held, or on a tap. Stays 6s after release; any key, click, `Esc` or `Ctrl/⌘` again hides it |
 
 ---
@@ -263,6 +264,7 @@ TipTap (ProseMirror) on one page. `Note.content` and `Task.notes` stay Markdown 
 12. **Focus (`focus`):** Full-screen Pomodoro timer, optional pinned quote, active task, next 4 tasks, overdue count.
 13. **Team (`team`):** Org Chart, Flowchart (pan/zoom, fold, dotted-line managers), People & Units, Feedback, Meetings, Team & Person Reports (CSV/Print, 1-click `Start 1:1 Note`), Team OS import/export.
 14. **Wellness (`wellness`):** Optional private meal (~200 foods, North Indian first) & activity tracker (WHO 150 min/week).
+    **Finances (`finances`):** Optional and encrypted. Overview, Payments (statement import and sorting), Own and owe, Plan. Statement reading is in `src/lib/finance/statement.ts`, with its own reader for old `.xls` files (`xls.ts`); sorting in `tagging.ts` and `categories.ts`; every sum in `sums.ts`. Tests: `tests/finance.test.mjs`.
 15. **Settings (`settings`):** Profile, Appearance (4 layouts, 13 design themes, Light/Dark/System, Minimalistic Mode, `remoteFonts`, `shortcutToasts`), Planning (`dailyHours`, `timelineHorizonYears`, Orbit weights/style/labels, Advanced planning), Team & Wellness toggles, Data & Backups (JSON/CSV, handover import, Folder backup, Native backups, Restore points, Start fresh), Desktop Updates.
 16. **Help! (`help`):** Illustrated guide with SVG micro-animations and Personal / Professional example switcher.
 17. **Routines (`routines`):** 10 built-in routines plus the person's own: duplicate and edit, start from scratch, change single weekdays, delete with Undo.

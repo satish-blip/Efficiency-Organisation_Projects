@@ -20,7 +20,8 @@ export type RouteName =
   | 'help'
   | 'team'
   | 'wellness'
-  | 'flowcharts';
+  | 'flowcharts'
+  | 'finances';
 
 export interface Route {
   name: RouteName;
@@ -28,7 +29,7 @@ export interface Route {
   query: URLSearchParams;
 }
 
-const NAMES: RouteName[] = ['dashboard', 'today', 'routines', 'planner', 'briefing', 'shutdown', 'projects', 'tasks', 'calendar', 'timeline', 'goals', 'notes', 'review', 'focus', 'settings', 'help', 'team', 'wellness', 'flowcharts'];
+const NAMES: RouteName[] = ['dashboard', 'today', 'routines', 'planner', 'briefing', 'shutdown', 'projects', 'tasks', 'calendar', 'timeline', 'goals', 'notes', 'review', 'focus', 'settings', 'help', 'team', 'wellness', 'flowcharts', 'finances'];
 
 /**
  * Pages that were merged keep working from old links and bookmarks:
@@ -38,6 +39,7 @@ const ALIASES: Record<string, { name: RouteName; query?: Record<string, string> 
   day: { name: 'today' },
   whiteboard: { name: 'planner' },
   flowchart: { name: 'flowcharts' },
+  finance: { name: 'finances' },
   board: { name: 'tasks', query: { layout: 'board' } },
   reports: { name: 'review', query: { tab: 'period' } },
   analytics: { name: 'review', query: { tab: 'trends' } },
