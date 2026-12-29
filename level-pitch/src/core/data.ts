@@ -12,6 +12,8 @@ export interface Data {
   nW: number; wM: Uint16Array; wPid: Uint16Array; wBalls: Uint16Array; wMdn: Uint8Array; wRuns: Uint16Array; wWkts: Uint8Array; wInn: Uint8Array; wTeam: Uint8Array; wOpp: Uint8Array;
   /** rows of each player, by format: start offsets into bRows / wRows */
   bRows: Uint32Array; bAt: Uint32Array; wRows: Uint32Array; wAt: Uint32Array;
+  /** matches a player was picked for without batting or bowling: start offsets into aRows, which index aM */
+  aM: Uint16Array; aRows: Uint32Array; aAt: Uint32Array;
 }
 
 const DAY0 = Date.UTC(1877, 0, 1);
@@ -49,13 +51,13 @@ export function decode(buf: ArrayBuffer): Data {
     for (let i = 0; i < pid.length; i++) rows[next[pid[i]]++] = i;
     return { at, rows };
   };
-  const gb = group(u2('bPid')), gw = group(u2('wPid'));
+  const gb = group(u2('bPid')), gw = group(u2('wPid')), ga = group(u2('aPid'));
   return {
     teams: h.teams, countries: ['', ...h.countries], players,
     nM: mDay.length, mFmt: u1('mFmt'), mDay, mYear, mT1, mT2, mWin: u1('mWin'), mHost: u1('mHost'),
     nB: bM.length, bM, bPid: u2('bPid'), bPos: u1('bPos'), bRuns: u2('bRuns'), bBalls: col.bBalls as Int16Array, b4: u1('b4'), b6: u1('b6'), bInn: b.inn, bOut: b.out, bTeam: b.team, bOpp: b.opp,
     nW: wM.length, wM, wPid: u2('wPid'), wBalls: u2('wBalls'), wMdn: u1('wMdn'), wRuns: u2('wRuns'), wWkts: u1('wWkts'), wInn: w.inn, wTeam: w.team, wOpp: w.opp,
-    bRows: gb.rows, bAt: gb.at, wRows: gw.rows, wAt: gw.at,
+    bRows: gb.rows, bAt: gb.at, wRows: gw.rows, wAt: gw.at, aM: u2('aM'), aRows: ga.rows, aAt: ga.at,
   };
 }
 
@@ -65,4 +67,13 @@ export function rowsOf(d: Data, pid: number, fmt: Fmt, kind: 'bat' | 'bowl'): nu
   const out: number[] = [];
   for (let k = at[pid]; k < at[pid + 1]; k++) if (d.mFmt[m[rows[k]]] === fmt) out.push(rows[k]);
   return out;
+}
+
+/** Every match a player was picked for in one format, in date order, whether or not they batted or bowled: the count the record books use. */
+export function matchesOf(d: Data, pid: number, fmt: Fmt): number[] {
+  const s = new Set<number>(), add = (m: number) => { if (d.mFmt[m] === fmt) s.add(m); };
+  for (let k = d.bAt[pid]; k < d.bAt[pid + 1]; k++) add(d.bM[d.bRows[k]]);
+  for (let k = d.wAt[pid]; k < d.wAt[pid + 1]; k++) add(d.wM[d.wRows[k]]);
+  for (let k = d.aAt[pid]; k < d.aAt[pid + 1]; k++) add(d.aM[d.aRows[k]]);
+  return [...s].sort((a, b) => d.mDay[a] - d.mDay[b] || a - b);
 }

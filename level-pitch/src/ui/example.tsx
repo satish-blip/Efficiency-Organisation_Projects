@@ -15,7 +15,7 @@ function Weights({ w, now }: { w: Window; now: number }) {
   );
 }
 export function WorkedExample() {
-  const e = useMemo(() => once('example', () => workedExample(D, { bat: find('Sachin Tendulkar').id, rival: find('Virat Kohli').id, bowl: find('Glenn McGrath').id, other: find('Jasprit Bumrah').id })), []);
+  const e = useMemo(() => once('example', () => workedExample(D, { bat: find('Sachin Tendulkar').id, rival: find('Virat Kohli').id, bowl: find('Glenn McGrath').id })), []);
   const [all, setAll] = useState(false), { c, inns: z, window: w, level: l, factor: f, v, bowlYear: q } = e, Y = c.years.find((y) => y.year === e.year)!, lv = e.cfg.level;
   const day = dateOf(D.mDay[z.m]).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }), pct = Math.round(Math.max(v.p, 1 - v.p) * 1000) / 10;
   const own = q.runs / q.wkts, parA = (q.parE * q.parS) / 6, parAL = (q.parEL * q.parSL) / 6, rows = all ? c.years : c.years.slice(0, 6);
@@ -25,13 +25,13 @@ export function WorkedExample() {
         <p>On {day}, Sachin Tendulkar made <b>{z.runs}{z.out ? '' : ' not out'}</b> off {z.balls} balls against {D.teams[z.opp]}. What is that worth in {lv}?</p>
       </Step>
       <Step n={2} t={`Find par for ${e.year}`}>
-        <p>Add up what the top seven batters made when two of the eight strongest teams met. The year itself counts four times, its neighbours three, two and one. Tendulkar’s and Kohli’s own figures are already taken out.</p>
+        <p>Add up what the top seven batters made when two of the eight strongest teams met. The year itself counts four times, its neighbours three, two and one. Tendulkar’s own figures are already taken out, so he is not measured against himself.</p>
         <Weights w={w} now={e.year} />
         <p class="sum"><span>par({e.year}) =</span> <Frac top={`${int(w.runs)} runs`} foot={`${int(w.outs)} dismissals`} /> <span>=</span> <b>{num(w.par, 2)}</b></p>
         <p class="aside">{int(w.runs)} is each year’s runs times its weight, added up: {w.rows.map((r) => `${r.w} × ${int(r.runs - r.own)}`).slice(0, 2).join(' + ')} and so on. Dismissals work the same way.</p>
       </Step>
       <Step n={3} t={`Find par for ${lv}`}>
-        <p>The same sum, centred on {lv}. Later years have not been played, so only four count.</p>
+        <p>The same sum, centred on {lv}. Later years have not been played, so only four count. This time nobody is left out: it is the one par that every player is brought to.</p>
         <Weights w={l} now={lv} />
         <p class="sum"><span>par({lv}) =</span> <Frac top={int(l.runs)} foot={int(l.outs)} /> <span>=</span> <b>{num(l.par, 2)}</b></p>
       </Step>

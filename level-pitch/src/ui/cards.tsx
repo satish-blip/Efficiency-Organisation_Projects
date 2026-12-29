@@ -3,10 +3,10 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { FMT_NAMES, type Fmt } from '../core/data.ts';
 import { FAB, FOURS } from '../core/fours.ts';
 import { D, counts, find, formatsOf, openCard, set, useStore, type Kind } from './store.ts';
-import { H, W, fileName, model, paint, playerColour, subOf, titleOf, type Show, type Spec } from './card.ts';
+import { H, W, fileName, model, paint, playerColour, slides, subOf, titleOf, type Show, type Spec } from './card.ts';
 import { Info, Name, Next, Panel, Picker, Seg } from './kit.tsx';
 import { artOf, drawn } from './art.ts';
-import { MADE, METRIC, describe, digits, int, num, surname } from './words.ts';
+import { METRIC, describe, digits, int, num, surname } from './words.ts';
 
 const blobOf = (c: HTMLCanvasElement) => new Promise<Blob>((ok, no) => { try { c.toBlob((b) => (b ? ok(b) : no(new Error('empty'))), 'image/png'); } catch (e) { no(e as Error); } });
 async function big(spec: Spec): Promise<Blob> { const c = document.createElement('canvas'); await paint(c, spec, 2); return blobOf(c); }
@@ -18,9 +18,16 @@ export function Picture({ spec, more }: { spec: Spec; more?: () => void }) {
   useEffect(() => { const o = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) { setNear(true); o.disconnect(); } }, { rootMargin: '500px' }); o.observe(box.current!); return () => o.disconnect(); }, []);
   useEffect(() => { setSaid(''); if (!near) return; const c = ref.current!; delete c.dataset.done; const id = setTimeout(() => { void paint(c, spec, 1, () => now.current === key).then((ok) => { if (ok) c.dataset.done = '1'; }); }, 30); return () => clearTimeout(id); }, [key, near]);
   const m = near ? model(spec) : null, title = titleOf(spec.ids, spec.show);
-  const file = async () => new File([await big(spec)], fileName(spec), { type: 'image/png' });
+  const file = async (s = spec) => new File([await big(s)], fileName(s), { type: 'image/png' }), set3 = near ? slides(spec) : [];
+  const drop = (f: File) => { const a = document.createElement('a'), u = URL.createObjectURL(f); a.href = u; a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 4000); };
   const act = (f: () => Promise<string>) => () => { setBusy(true); setSaid(''); f().then(setSaid, (e: Error) => { if (e.name !== 'AbortError') setSaid(e.name === 'SecurityError' ? 'This browser will not hand the picture over from a file on disk. Use the online page or the one-file version.' : 'That did not work here. Try “Save image”.'); }).finally(() => setBusy(false)); };
-  const save = act(async () => { const f = await file(), a = document.createElement('a'), u = URL.createObjectURL(f); a.href = u; a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 4000); return 'Saved. It is 2160 by 2700 pixels, the tall shape most feeds use.'; });
+  const save = act(async () => { drop(await file()); return 'Saved. It is 2160 by 2700 pixels, the tall shape most feeds use.'; });
+  const saveSet = act(async () => {
+    const all: File[] = []; for (const s of set3) all.push(await file(s));
+    if (matchMedia('(pointer: coarse)').matches && 'canShare' in navigator && navigator.canShare({ files: all })) { await navigator.share({ files: all, title: `${title} | Level Pitch` }); return ''; }
+    for (const f of all) { drop(f); await new Promise((ok) => setTimeout(ok, 350)); }
+    return `Saved ${all.length} pictures, one for each format, numbered in order.`;
+  });
   const copy = act(async () => { await navigator.clipboard.write([new ClipboardItem({ 'image/png': big(spec) })]); return 'Copied. Paste it into a post or a chat.'; });
   const share = act(async () => { await navigator.share({ files: [await file()], title: `${title} | Level Pitch` }); return ''; });
   const link = act(async () => { await navigator.clipboard.writeText(location.href); return 'Link copied. It opens this same card.'; });
@@ -30,20 +37,21 @@ export function Picture({ spec, more }: { spec: Spec; more?: () => void }) {
       <canvas ref={ref} width={W} height={H} role="img" aria-label={`Card: ${title}. ${m ? subOf(spec, m) : ''}. The figures are in the table below it.`} />
       <div class="take">
         <button type="button" class="solid" disabled={busy} onClick={save}>Save image</button>
+        {set3.length > 1 && <button type="button" class="ghost" disabled={busy} onClick={saveSet}>Save as {set3.length} slides</button>}
         {'ClipboardItem' in globalThis && <button type="button" class="ghost" disabled={busy} onClick={copy}>Copy image</button>}
         {canShare && <button type="button" class="ghost" disabled={busy} onClick={share}>Share</button>}
         {more ? <button type="button" class="ghost" onClick={more}>Add players or formats</button> : <button type="button" class="ghost" disabled={busy} onClick={link}>Copy link</button>}
         <p role="status">{busy ? 'Drawing the full-size picture' : said}</p>
       </div>
       {m && <details class="astext"><summary>The figures as text</summary><div class="scrolls"><table class="yrs"><thead><tr><th scope="col">Player</th><th scope="col">Record</th><th scope="col">Statistic</th><th scope="col">As played</th><th scope="col">On level</th><th scope="col">From par, on level</th></tr></thead>
-        <tbody>{m.rows.flatMap((r) => r.cells.flatMap((c) => { const what = `${c.head} ${r.kind === 'bat' ? 'batting' : 'bowling'}`; return [...(c.vol ? [<tr><th scope="row">{D.players[c.pid].name}</th><td>{what}</td><td>{MADE[r.kind][0]}</td><td>{c.vol}</td><td /><td /></tr>] : [<tr><th scope="row">{D.players[c.pid].name}</th><td>{what}</td><td>{c.note}</td><td /><td /><td /></tr>]), ...c.figs.map((f) => <tr><th scope="row">{D.players[c.pid].name}</th><td>{what}</td><td>{METRIC[r.kind][f.m]}</td><td>{f.ok ? num(f.raw, digits(r.kind, f.m)) : 'not recorded'}</td><td>{f.ok ? num(f.lev, digits(r.kind, f.m)) : ''}</td><td>{f.ok ? `${f.u1 >= 0 ? '+' : '−'}${int(Math.abs(100 * f.u1))}%${f.lead ? ', ahead' : ''}` : ''}</td></tr>)]; }))}</tbody></table></div></details>}
+        <tbody>{m.rows.flatMap((r) => r.cells.flatMap((c) => { const what = `${c.head} ${r.kind === 'bat' ? 'batting' : 'bowling'}`; return [...(c.vol ? [<tr><th scope="row">{D.players[c.pid].name}</th><td>{what}</td><td>Matches, {r.kind === 'bat' ? 'runs' : 'wickets'}</td><td>{int(c.c!.raw.matches)}, {c.vol}</td><td /><td /></tr>] : [<tr><th scope="row">{D.players[c.pid].name}</th><td>{what}</td><td>{c.note}</td><td /><td /><td /></tr>]), ...c.figs.map((f) => <tr><th scope="row">{D.players[c.pid].name}</th><td>{what}</td><td>{METRIC[r.kind][f.m]}</td><td>{f.ok ? num(f.raw, digits(r.kind, f.m)) : 'not recorded'}</td><td>{f.ok ? num(f.lev, digits(r.kind, f.m)) : ''}</td><td>{f.ok ? `${f.u >= 0 ? '+' : '−'}${int(Math.abs(100 * f.u))}%${f.lead ? ', ahead' : ''}` : ''}</td></tr>)]; }))}</tbody></table></div></details>}
     </div>
   );
 }
 /** The last panel of every comparison. */
 export function EndCard({ ids, show, k }: { ids: number[]; show: Show; k: string }) {
   const { cfg } = useStore(), [day, setDay] = useState(false);
-  return <Panel k={k} title="Take it with you" tools={<Look day={day} onPick={setDay} />} guide="One picture with both players, drawn from the same figures as the page above. Bars show how far each figure is from par, and the figures in brackets are as played.">
+  return <Panel k={k} title="Take it with you" tools={<Look day={day} onPick={setDay} />} guide="One picture with both players, drawn from the same figures as the page above. Large figures are adjusted to the level year. Figures in brackets are the actual career.">
     <Picture spec={{ ids, fmts: [cfg.fmt], show, cfg, dark: !day }} more={() => { openCard(ids, show); }} />
   </Panel>;
 }

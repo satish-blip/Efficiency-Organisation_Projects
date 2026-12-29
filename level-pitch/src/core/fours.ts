@@ -1,8 +1,8 @@
 /** Ready-made cards. The rule: in each decade, the four batters with the most Test runs above par, and the four bowlers who saved the most below it, both on level. tests/ checks the names against the scorecards. */
-export const FAB = ['Virat Kohli', 'Steven Smith', 'Joe Root', 'Kane Williamson'];
+export const FAB = ['Virat Kohli', 'Steve Smith', 'Joe Root', 'Kane Williamson'];
 export const FOURS: { from: number; bat: string[]; bowl: string[] }[] = [
-  { from: 2020, bat: ['Joe Root', 'Kane Williamson', 'Harry Brook', 'Steven Smith'], bowl: ['Jasprit Bumrah', 'Ravichandran Ashwin', 'Kagiso Rabada', 'Pat Cummins'] },
-  { from: 2010, bat: ['Steven Smith', 'Virat Kohli', 'Joe Root', 'Kane Williamson'], bowl: ['James Anderson', 'Dale Steyn', 'Ravichandran Ashwin', 'Vernon Philander'] },
+  { from: 2020, bat: ['Joe Root', 'Kane Williamson', 'Harry Brook', 'Steve Smith'], bowl: ['Jasprit Bumrah', 'Ravichandran Ashwin', 'Kagiso Rabada', 'Pat Cummins'] },
+  { from: 2010, bat: ['Steve Smith', 'Virat Kohli', 'Joe Root', 'Kane Williamson'], bowl: ['James Anderson', 'Dale Steyn', 'Ravichandran Ashwin', 'Vernon Philander'] },
   { from: 2000, bat: ['Ricky Ponting', 'Jacques Kallis', 'Rahul Dravid', 'Mahela Jayawardene'], bowl: ['Muthiah Muralidaran', 'Glenn McGrath', 'Shane Warne', 'Shaun Pollock'] },
   { from: 1990, bat: ['Sachin Tendulkar', 'Steve Waugh', 'Brian Lara', 'Graham Gooch'], bowl: ['Curtly Ambrose', 'Wasim Akram', 'Waqar Younis', 'Allan Donald'] },
   { from: 1980, bat: ['Allan Border', 'Javed Miandad', 'Viv Richards', 'Gordon Greenidge'], bowl: ['Malcolm Marshall', 'Richard Hadlee', 'Imran Khan', 'Joel Garner'] },

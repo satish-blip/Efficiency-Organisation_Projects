@@ -81,9 +81,9 @@ export type Call = 'none' | 'tie' | 'lean' | 'clear';
 export interface Verdict { p: number; call: Call; capped: boolean; ahead: 'a' | 'b'; a: Band; b: Band }
 const band = (x: Float64Array): Band => { const s = Float64Array.from(x).filter((v) => !Number.isNaN(v)).sort(); return { lo: s[Math.floor(s.length * 0.05)], hi: s[Math.floor(s.length * 0.95)] }; };
 
-/** Ten matches and, where the rate needs them, ten dismissals or wickets. */
+/** Ten matches with the bat or the ball in hand and, where the rate needs them, ten dismissals or wickets. */
 export function enough(c: Career, k: Metric): boolean {
-  if (c.raw.matches < 10) return false;
+  if (c.raw.used < 10) return false;
   if (c.kind === 'bat') return k === 'avg' ? c.raw.outs >= 10 && c.raw.runs > 0 : c.raw.ballsKnown >= 0.5 && c.raw.runs > 0;
   return k === 'econ' || c.raw.wkts >= 10;
 }

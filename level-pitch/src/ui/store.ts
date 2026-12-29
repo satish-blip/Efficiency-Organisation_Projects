@@ -116,10 +116,10 @@ export function refOf(L: Levels, cs: Career[], out: number[]): Ref {
 }
 export function pairOf(cfg: Config, kind: Kind, a: number, b: number): Pair | null {
   const L = levelsFor(cfg), out = [a, b];
-  let x = career(D, L, a, kind, { out }), y = career(D, L, b, kind, { out });
+  let x = career(D, L, a, kind), y = career(D, L, b, kind);
   if (x && y && cfg.sameLength) {
     const first = Math.min(x.inns.length, y.inns.length);
-    x = career(D, L, a, kind, { out, first }); y = career(D, L, b, kind, { out, first });
+    x = career(D, L, a, kind, { first }); y = career(D, L, b, kind, { first });
   }
   return x && y ? { L, a: x, b: y, ref: refOf(L, [x, y], out) } : null;
 }
@@ -199,6 +199,7 @@ export async function start() {
   D = decode(buf);
   for (const p of D.players) {
     let s = `${slug(p.name)}${p.born ? `-${p.born}` : ''}`;
+    if (s === 'steve-smith-1989') { slugs.set(s, p.id); s = 'steven-smith-1989'; } // the address used before the name was shortened, kept so that saved links still open
     if (slugs.has(s)) s += `-${p.id}`;
     slugs.set(s, p.id); names[p.id] = s;
   }

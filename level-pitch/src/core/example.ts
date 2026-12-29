@@ -25,11 +25,11 @@ function window(d: Data, L: Levels, y: number, out: number[]): Window {
   return { rows, runs, outs, par: runs / outs };
 }
 /** Tendulkar's 1998 in ODIs, against Kohli; then McGrath's 2001 in Tests for the bowling half. */
-export function workedExample(d: Data, ids: { bat: number; rival: number; bowl: number; other: number }, year = 1998, bowlYear = 2001): Example {
-  const cfg: Config = { ...DEFAULTS, fmt: 1 }, L = buildLevels(d, cfg), out = [ids.bat, ids.rival];
-  const c = batCareer(d, L, ids.bat, { out })!, rival = batCareer(d, L, ids.rival, { out })!;
-  const a = window(d, L, year, out), b = window(d, L, cfg.level, out);
+export function workedExample(d: Data, ids: { bat: number; rival: number; bowl: number }, year = 1998, bowlYear = 2001): Example {
+  const cfg: Config = { ...DEFAULTS, fmt: 1 }, L = buildLevels(d, cfg), out = [ids.bat];
+  const c = batCareer(d, L, ids.bat)!, rival = batCareer(d, L, ids.rival)!;
+  const a = window(d, L, year, out), b = window(d, L, cfg.level, []);
   const inns = c.inns.filter((x) => x.year === year).reduce((x, y) => (y.runs > x.runs ? y : x));
-  const bowl = bowlCareer(d, buildLevels(d, { ...DEFAULTS, fmt: 0 }), ids.bowl, { out: [ids.bowl, ids.other] })!;
+  const bowl = bowlCareer(d, buildLevels(d, { ...DEFAULTS, fmt: 0 }), ids.bowl)!;
   return { cfg, year, window: a, level: b, factor: b.par / a.par, inns, c, rival, v: verdict(c, rival, L, 'avg'), bowl, bowlYear: bowl.years.find((y) => y.year === bowlYear)! };
 }

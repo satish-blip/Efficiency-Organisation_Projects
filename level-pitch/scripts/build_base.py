@@ -15,6 +15,7 @@ for k,f,fmt,dc in[('test','test','test','Match Start Date'),('odif','odi','odi',
     b['pos']=b.groupby(['mid','inn']).cumcount()+1
     M.append(m[['mid','fmt','date','t1','t2','country','city','winner','result','src']]);B.append(b[['mid','fmt','inn','team','pid','pos','runs','balls','f4','f6','isOut','how','src']]);W.append(w[['mid','fmt','inn','team','opp','pid','balls','maidens','runs','wkts','src']])
 M=pd.concat(M);B=pd.concat(B);W=pd.concat(W)
+M=M[M.date.notna()]  # 12 matches come with a blank header; the ball-by-ball files carry them
 have=set(zip(M.fmt,M.mid))&set(zip(B.fmt,B.mid))
 cc={}
 for c,g in M.dropna(subset=['city','country']).groupby('city'):cc[c]=g.country.mode()[0]
@@ -74,7 +75,8 @@ new=lambda d:d[[ (f,m) not in have for f,m in zip(d.fmt,d.mid)]]
 nm=new(cm);print('added',nm.groupby('fmt').date.agg(['size','min','max']))
 print('added years',nm.assign(y=nm.date.str[:4]).groupby(['fmt','y']).size().to_dict())
 keep=[(f,m) in have for f,m in zip(M.fmt,M.mid)]
-M=pd.concat([M[keep],nm]);B=pd.concat([B,new(cb)]);W=pd.concat([W,new(cw)])
+old=lambda d:d[[(f,m) in have for f,m in zip(d.fmt,d.mid)]]
+M=pd.concat([M[keep],nm]);B=pd.concat([old(B),new(cb)]);W=pd.concat([old(W),new(cw)])
 for d in(M,):
     for c in('t1','t2','country','winner'):d[c]=nt(d[c])
 for d in(B,W):d['team']=nt(d.team)

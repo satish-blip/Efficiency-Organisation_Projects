@@ -10,7 +10,7 @@ export interface Config {
   /** whose scores set the batting par */
   peers: 'top7' | 'all';
   smooth: 'raw' | 'near' | 'wide';
-  /** remove a player's own record from the par he is measured against */
+  /** remove a player's own record from the par of the years he played; the par of the level year is the same for everyone */
   own: 'out' | 'in';
   /** scale each innings by the strength of the side faced */
   opposition: boolean;

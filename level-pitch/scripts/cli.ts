@@ -24,7 +24,7 @@ if (cmd === 'levels') {
   };
   const ids = a.map(find);
   const get = (n: string): Career => {
-    const k = (cmd === 'bat' ? batCareer : bowlCareer)(d, L, find(n), { out: ids });
+    const k = (cmd === 'bat' ? batCareer : bowlCareer)(d, L, find(n));
     if (!k) throw new Error(`${n} has no ${cmd} record here`);
     return k;
   };

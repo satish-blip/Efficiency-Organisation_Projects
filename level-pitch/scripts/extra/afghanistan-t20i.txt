@@ -1,0 +1,285 @@
+Afghanistan T20 internationals that Cricsheet does not carry, February 2024 to November 2026, built from the ball-by-ball
+file AKVanugrah/Cricketers_dataset on Hugging Face. That file names the kind of each extra but not its size, so every wide and
+no-ball is counted as one run: bowlers' runs can be a run or two low in an innings. Batting is exact. Five other matches of
+the same file agree with the published scorecard on every batter's runs, balls, fours, sixes and dismissal.
+Lines: M teams, date, city, host, winner. I batting side, total, wickets, overs, extras. B name, runs, balls, fours, sixes,
+o(ut) or n(ot out). W name, overs, maidens, runs, wickets. D did not bat.
+#1416078
+M|Sri Lanka|Afghanistan|2024-02-19|Dambulla|Sri Lanka|Sri Lanka
+I|Sri Lanka|187|6|20|6
+B|Pathum Nissanka,25,11,5,0,o;Kusal Mendis,23,14,4,0,o;Dhananjaya de Silva,14,14,1,0,o;Sadeera Samarawickrama,51,42,5,0,o;Wanindu Hasaranga,22,9,1,2,o;Charith Asalanka,4,8,0,0,o;Angelo Mathews,42,22,2,4,n
+W|FazalHaq Farooqi,4,0,31,1;Azmatullah Omarzai,4,0,40,2;Naveen ul Haq,4,0,46,1;Karim Janat,2,0,20,0;Mohammad Nabi,4,0,25,2;Noor Ahmad,2,0,20,0
+D|Dasun Shanaka;Maheesh Theekshana;Binura Fernando;Matheesha Pathirana
+I|Afghanistan|113|10|17|9
+B|Hazratullah Zazai,1,2,0,0,o;Ibrahim Zadran,10,7,2,0,o;Rahmanullah Gurbaz,13,8,2,0,o;Gulbadin Naib,4,8,0,0,o;Azmatullah Omarzai,0,1,0,0,o;Mohammad Nabi,27,17,1,2,o;Karim Janat,28,23,2,1,o;Najibullah Zadran,9,15,1,0,o;Noor Ahmad,5,9,0,0,n;Naveen ul Haq,5,9,1,0,o;FazalHaq Farooqi,2,3,0,0,o
+W|Angelo Mathews,2,0,9,2;Binura Fernando,2,0,18,2;Maheesh Theekshana,4,0,29,1;Wanindu Hasaranga,4,0,19,2;Matheesha Pathirana,3,0,21,2;Dasun Shanaka,2,0,17,1
+#1416084
+M|Ireland|Afghanistan|2024-03-15|Sharjah|United Arab Emirates|Ireland
+I|Ireland|143|6|20|9
+B|Andrew Balbirnie,22,14,2,1,o;Paul Stirling,25,27,2,1,o;Lorcan Tucker,4,13,0,0,o;Harry Tector,56,34,7,2,n;Curtis Campher,0,1,0,0,o;Neil Rock,1,4,0,0,o;Gareth Delany,16,20,2,0,o;Mark Adair,10,7,0,1,n
+W|FazalHaq Farooqi,3,0,20,0;Azmatullah Omarzai,3,0,22,1;Naveen ul Haq,4,0,52,0;Rashid Khan,4,0,19,3;Nangeyalia Kharote,4,0,16,2;Mohammad Nabi,2,0,9,0
+D|Barry McCarthy;Joshua Little;Benjamin White
+I|Afghanistan|111|10|18.4|6
+B|Rahmanullah Gurbaz,0,1,0,0,o;Sediqullah Atal,1,5,0,0,o;Ibrahim Zadran,11,16,1,0,o;Azmatullah Omarzai,0,1,0,0,o;Mohammad Ishaq,32,22,6,0,o;Mohammad Nabi,25,21,1,1,o;Ijaz Ahmadzai,16,17,1,0,o;Nangeyalia Kharote,0,1,0,0,o;Rashid Khan,5,10,0,0,o;Naveen ul Haq,13,15,1,1,o;FazalHaq Farooqi,2,4,0,0,n
+W|Mark Adair,3,0,26,1;Joshua Little,4,0,18,3;Barry McCarthy,3.4,0,14,2;Gareth Delany,4,0,32,0;Benjamin White,4,0,20,4
+#1416085
+M|Afghanistan|Ireland|2024-03-17|Sharjah|United Arab Emirates|Afghanistan
+I|Afghanistan|152|9|20|11
+B|Rahmanullah Gurbaz,3,6,0,0,o;Sediqullah Atal,35,32,2,1,o;Ibrahim Zadran,5,7,1,0,o;Mohammad Ishaq,0,1,0,0,o;Azmatullah Omarzai,0,1,0,0,o;Mohammad Nabi,59,38,6,3,o;Ijaz Ahmadzai,9,11,0,1,o;Nangeyalia Kharote,4,10,0,0,n;Rashid Khan,25,12,3,1,o;Naveen ul Haq,0,1,0,0,o;FazalHaq Farooqi,1,1,0,0,n
+W|Mark Adair,4,0,27,3;Joshua Little,4,0,20,2;Barry McCarthy,4,0,33,2;Benjamin White,4,0,32,1;Gareth Delany,2,0,20,0;Curtis Campher,2,0,17,0
+I|Ireland|138|8|20|3
+B|Andrew Balbirnie,45,44,3,2,o;Paul Stirling,24,15,5,0,o;Lorcan Tucker,10,10,0,0,o;Harry Tector,0,1,0,0,o;Curtis Campher,6,10,0,0,o;George Dockrell,5,11,0,0,o;Gareth Delany,39,18,3,4,o;Mark Adair,0,2,0,0,o;Barry McCarthy,6,9,0,0,n
+W|FazalHaq Farooqi,4,0,48,1;Naveen ul Haq,4,0,23,0;Azmatullah Omarzai,1,0,14,0;Nangeyalia Kharote,4,0,23,2;Rashid Khan,4,0,14,4;Mohammad Nabi,3,0,14,1
+D|Joshua Little;Benjamin White
+#1416086
+M|Afghanistan|Ireland|2024-03-18|Sharjah|United Arab Emirates|Afghanistan
+I|Afghanistan|155|7|20|9
+B|Rahmanullah Gurbaz,6,6,0,0,o;Sediqullah Atal,19,19,0,2,o;Ibrahim Zadran,72,51,5,3,n;Azmatullah Omarzai,3,6,0,0,o;Mohammad Ishaq,27,22,3,0,o;Mohammad Nabi,6,8,0,0,o;Rashid Khan,3,5,0,0,o;Ijaz Ahmadzai,10,4,1,1,o;Nangeyalia Kharote,0,0,0,0,n
+W|Mark Adair,4,0,35,1;Joshua Little,4,0,27,1;Barry McCarthy,4,0,34,1;Curtis Campher,3,0,23,1;Gareth Delany,1,0,5,1;Benjamin White,4,0,30,1
+D|Naveen ul Haq;FazalHaq Farooqi
+I|Ireland|98|10|17.2|7
+B|Andrew Balbirnie,9,6,2,0,o;Paul Stirling,4,7,1,0,o;Lorcan Tucker,0,1,0,0,o;Harry Tector,16,21,3,0,o;Curtis Campher,28,23,3,1,o;George Dockrell,3,11,0,0,o;Gareth Delany,21,19,0,2,o;Mark Adair,6,5,1,0,o;Barry McCarthy,1,3,0,0,o;Joshua Little,2,4,0,0,n;Benjamin White,1,4,0,0,o
+W|FazalHaq Farooqi,3,0,19,1;Naveen ul Haq,2.2,0,10,3;Azmatullah Omarzai,4,0,9,4;Rashid Khan,4,0,12,1;Nangeyalia Kharote,3,0,26,1;Mohammad Nabi,1,0,16,0
+#1457920
+M|Afghanistan|Zimbabwe|2024-12-11|Harare|Zimbabwe|Zimbabwe
+I|Afghanistan|144|6|20|7
+B|Rahmanullah Gurbaz,0,3,0,0,o;Sediqullah Atal,3,5,0,0,o;Hazratullah Zazai,20,15,2,1,o;Mohammad Ishaq,1,5,0,0,o;Karim Janat,54,49,5,0,n;Azmatullah Omarzai,13,12,0,1,o;Mohammad Nabi,44,27,5,1,o;Rashid Khan,2,4,0,0,n
+W|Richard Ngarava,4,0,28,3;Blessing Muzarabani,4,0,26,1;Brian Bennett,1,0,12,0;Trevor Gwandu,4,0,35,1;Sikandar Raza,4,0,24,0;Wellington Masakadza,3,0,18,1
+D|Mujeeb Ur Rahman;Naveen ul Haq;Fareed Malik
+I|Zimbabwe|145|6|20|10
+B|Brian Bennett,49,49,5,0,o;Tadiwanashe Marumani,9,9,1,0,o;Dion Myers,32,29,2,1,o;Sikandar Raza,9,5,2,0,o;Ryan Burl,10,7,0,1,o;Wesley Madhevere,4,7,0,0,o;Tashinga Musekiwa,16,13,1,0,n;Wellington Masakadza,6,2,1,0,n
+W|Naveen ul Haq,4,1,33,3;Mujeeb Ur Rahman,4,0,23,0;Azmatullah Omarzai,4,0,34,0;Rashid Khan,4,0,26,2;Fareed Malik,2,0,14,0;Mohammad Nabi,2,0,13,1
+D|Trevor Gwandu;Blessing Muzarabani;Richard Ngarava
+#1457921
+M|Afghanistan|Zimbabwe|2024-12-13|Harare|Zimbabwe|Afghanistan
+I|Afghanistan|153|6|20|4
+B|Rahmanullah Gurbaz,11,11,1,0,o;Sediqullah Atal,18,12,3,0,o;Zubaid Akbari,1,2,0,0,o;Darwish Rasooli,58,42,6,1,o;Azmatullah Omarzai,28,23,0,2,o;Mohammad Nabi,4,7,0,0,o;Gulbadin Naib,26,21,3,0,n;Rashid Khan,3,2,0,0,n
+W|Richard Ngarava,4,0,34,0;Blessing Muzarabani,4,0,28,1;Trevor Gwandu,4,0,29,2;Wellington Masakadza,2,0,19,0;Sikandar Raza,3,0,26,0;Ryan Burl,3,0,16,2
+D|Mujeeb Ur Rahman;Naveen ul Haq;Fareed Malik
+I|Zimbabwe|101|10|17.4|5
+B|Brian Bennett,27,26,2,1,o;Tadiwanashe Marumani,5,5,1,0,o;Dion Myers,4,7,1,0,o;Wesley Madhevere,4,7,0,0,o;Sikandar Raza,35,30,2,1,o;Ryan Burl,4,8,0,0,o;Tashinga Musekiwa,13,10,1,1,o;Wellington Masakadza,2,4,0,0,o;Richard Ngarava,0,1,0,0,o;Blessing Muzarabani,1,3,0,0,o;Trevor Gwandu,1,5,0,0,n
+W|Naveen ul Haq,4,0,19,3;Mujeeb Ur Rahman,4,0,30,2;Azmatullah Omarzai,2,0,10,1;Fareed Malik,3.4,0,22,1;Rashid Khan,4,0,19,3
+#1457922
+M|Zimbabwe|Afghanistan|2024-12-14|Harare|Zimbabwe|Afghanistan
+I|Zimbabwe|126|10|19.5|6
+B|Tadiwanashe Marumani,6,6,1,0,o;Brian Bennett,31,24,4,0,o;Dion Myers,13,12,1,0,o;Wesley Madhevere,21,22,2,0,o;Sikandar Raza,6,7,0,0,o;Faraz Akram,6,10,0,0,o;Tashinga Musekiwa,12,10,2,0,o;Wellington Masakadza,17,15,1,0,o;Richard Ngarava,1,2,0,0,o;Blessing Muzarabani,0,2,0,0,o;Trevor Gwandu,7,9,0,0,n
+W|Naveen ul Haq,3.5,0,27,2;FazalHaq Farooqi,3,0,26,0;Mujeeb Ur Rahman,4,0,20,2;Azmatullah Omarzai,2,0,10,2;Rashid Khan,4,0,27,4;Mohammad Nabi,3,0,13,0
+I|Afghanistan|126|7|19.3|15
+B|Rahmanullah Gurbaz,15,15,2,0,o;Sediqullah Atal,3,7,0,0,o;Zubaid Akbari,2,5,0,0,o;Darwish Rasooli,9,8,1,0,o;Azmatullah Omarzai,34,37,3,0,o;Gulbadin Naib,22,22,0,0,o;Mohammad Nabi,24,18,3,0,n;Rashid Khan,2,5,0,0,o;Mujeeb Ur Rahman,0,0,0,0,n
+W|Richard Ngarava,4,0,25,1;Blessing Muzarabani,4,1,19,2;Trevor Gwandu,4,0,30,2;Faraz Akram,1.3,0,17,0;Wellington Masakadza,2,0,15,0;Sikandar Raza,4,0,19,2
+D|Naveen ul Haq;FazalHaq Farooqi
+#1496920
+M|Afghanistan|Hong Kong|2025-09-09|Abu Dhabi|United Arab Emirates|Afghanistan
+I|Afghanistan|187|6|20|9
+B|Sediqullah Atal,73,52,6,3,n;Rahmanullah Gurbaz,8,5,0,1,o;Ibrahim Zadran,1,4,0,0,o;Mohammad Nabi,33,26,3,1,o;Gulbadin Naib,5,8,0,0,o;Azmatullah Omarzai,53,21,2,5,o;Karim Janat,2,3,0,0,o;Rashid Khan,3,1,0,0,n
+W|Ayush Shukla,4,0,54,2;Ateeq Iqbal,3,1,31,1;Ehsan Khan,4,0,28,1;Aizaz Khan,2,0,26,0;Yasim Murtaza,4,0,23,0;Kinchit Shah,3,0,24,2
+D|Noor Ahmad;Allah Ghazanfar;FazalHaq Farooqi
+I|Hong Kong|90|9|20|6
+B|Zeeshan Ali,5,6,1,0,o;Anshuman Rath,0,1,0,0,o;Babar Hayat,39,43,0,3,o;Nizakat Khan,0,0,0,0,o;Kalhan Challu,4,8,0,0,o;Kinchit Shah,6,10,0,0,o;Yasim Murtaza,16,26,1,0,o;Aizaz Khan,6,10,0,0,o;Ehsan Khan,6,11,0,0,o;Ayush Shukla,1,2,0,0,n;Ateeq Iqbal,1,3,0,0,n
+W|FazalHaq Farooqi,3,0,12,2;Azmatullah Omarzai,2,0,4,1;Allah Ghazanfar,2,0,4,0;Rashid Khan,4,0,24,1;Noor Ahmad,4,0,16,1;Gulbadin Naib,3,0,8,2;Karim Janat,2,0,21,0
+#1496928
+M|Bangladesh|Afghanistan|2025-09-16|Abu Dhabi|United Arab Emirates|Bangladesh
+I|Bangladesh|154|5|20|2
+B|Mohammad Saif Hassan,30,28,2,1,o;Tanzid Hasan,52,31,4,3,o;Liton Das,9,11,0,0,o;Towhid Hridoy,26,20,1,1,o;Shamim Hossain,11,11,2,0,o;Jaker Ali Anik,12,13,1,0,n;Nurul Hasan,12,6,2,0,n
+W|FazalHaq Farooqi,4,0,37,0;Azmatullah Omarzai,3,0,19,1;Allah Ghazanfar,3,0,32,0;Rashid Khan,4,0,26,2;Mohammad Nabi,2,0,17,0;Noor Ahmad,4,0,23,2
+D|Mohammad Rishad Hossain;Nasum Ahmed;Taskin Ahmed;Mustafizur Rahman
+I|Afghanistan|146|10|20|3
+B|Sediqullah Atal,0,1,0,0,o;Rahmanullah Gurbaz,35,31,2,2,o;Ibrahim Zadran,5,12,1,0,o;Gulbadin Naib,16,14,2,0,o;Mohammad Nabi,15,15,0,1,o;Azmatullah Omarzai,30,16,1,3,o;Karim Janat,6,8,0,0,o;Rashid Khan,20,11,2,1,o;Noor Ahmad,14,9,0,2,o;Allah Ghazanfar,0,1,0,0,o;FazalHaq Farooqi,2,3,0,0,n
+W|Nasum Ahmed,4,1,11,2;Taskin Ahmed,4,0,34,2;Mustafizur Rahman,4,0,28,3;Mohammad Rishad Hossain,4,0,18,2;Shamim Hossain,1,0,16,0;Mohammad Saif Hassan,3,0,39,0
+#1496930
+M|Afghanistan|Sri Lanka|2025-09-18|Abu Dhabi|United Arab Emirates|Sri Lanka
+I|Afghanistan|166|8|20|4
+B|Rahmanullah Gurbaz,14,8,2,0,o;Sediqullah Atal,18,14,2,1,o;Karim Janat,1,3,0,0,o;Ibrahim Zadran,24,27,0,1,o;Darwish Rasooli,9,16,0,0,o;Azmatullah Omarzai,6,4,1,0,o;Mohammad Nabi,60,22,3,6,o;Rashid Khan,24,23,2,1,o;Noor Ahmad,6,4,0,0,n
+W|Nuwan Thushara,4,0,18,4;Dushmantha Chameera,4,0,50,1;Dunith Wellalage,4,0,49,1;Dasun Shanaka,4,0,29,1;Wanindu Hasaranga,4,0,18,0
+D|Mujeeb Ur Rahman;FazalHaq Farooqi
+I|Sri Lanka|162|4|18.4|7
+B|Pathum Nissanka,6,5,1,0,o;Kusal Mendis,74,52,10,0,n;Kamil Mishara,4,10,0,0,o;Kusal Perera,28,20,3,0,o;Charith Asalanka,17,12,2,0,o;Kamindu Mendis,26,13,0,2,n
+W|FazalHaq Farooqi,3,0,34,0;Mujeeb Ur Rahman,3.4,0,42,1;Azmatullah Omarzai,2,0,10,1;Mohammad Nabi,3,0,20,1;Rashid Khan,4,0,23,0;Noor Ahmad,3,0,32,1
+D|Dasun Shanaka;Wanindu Hasaranga;Dunith Wellalage;Dushmantha Chameera;Nuwan Thushara
+#1497873
+M|Pakistan|Afghanistan|2025-08-29|Sharjah|United Arab Emirates|Pakistan
+I|Pakistan|176|7|20.1|9
+B|Sahibzada Farhan,21,10,1,2,o;Saim Ayub,14,16,2,0,o;Fakhar Zaman,20,17,1,1,o;Salman Agha,53,36,3,3,n;Hasan Nawaz,9,13,1,0,o;Mohammad Nawaz,21,11,1,2,o;Mohammad Haris,15,13,1,0,o;Faheem Ashraf,14,5,1,1,o
+W|FazalHaq Farooqi,3,0,31,0;Mujeeb Ur Rahman,4,0,22,1;Azmatullah Omarzai,2,0,28,1;Mohammad Nabi,3,0,18,1;Rashid Khan,4,0,26,1;Fareed Malik,4.1,0,46,2
+D|Shaheen Afridi;Haris Rauf;Sufiyan Muqeem
+I|Afghanistan|143|10|19.5|4
+B|Rahmanullah Gurbaz,38,27,3,1,o;Ibrahim Zadran,9,11,2,0,o;Sediqullah Atal,23,19,0,2,o;Darwish Rasooli,21,13,1,1,o;Karim Janat,0,3,0,0,o;Azmatullah Omarzai,0,5,0,0,o;Mohammad Nabi,3,6,0,0,o;Rashid Khan,39,16,1,5,o;Mujeeb Ur Rahman,4,9,0,0,o;Fareed Malik,1,6,0,0,o;FazalHaq Farooqi,1,4,0,0,n
+W|Shaheen Afridi,4,0,21,2;Mohammad Nawaz,4,0,23,2;Faheem Ashraf,1,0,15,0;Haris Rauf,3.5,1,31,4;Saim Ayub,2,0,21,0;Salman Agha,1,0,6,0;Sufiyan Muqeem,4,0,25,2
+#1497875
+M|Afghanistan|United Arab Emirates|2025-09-01|Sharjah|United Arab Emirates|Afghanistan
+I|Afghanistan|187|4|20|10
+B|Rahmanullah Gurbaz,7,11,1,0,o;Sediqullah Atal,54,40,4,3,o;Ibrahim Zadran,63,40,3,4,o;Darwish Rasooli,10,7,1,0,o;Azmatullah Omarzai,20,12,0,2,n;Karim Janat,23,10,2,2,n
+W|Junaid Siddique,4,0,34,0;Muhammad Rohid,4,0,34,2;Haider Ali,4,0,28,0;Muhammad Khan,4,0,52,2;Dhruv Parashar,3,0,30,0;Harshit Kaushik,1,0,8,0
+D|Mohammad Nabi;Rashid Khan;Mujeeb Ur Rahman;Sharafuddin Ashraf;FazalHaq Farooqi
+I|United Arab Emirates|150|8|20|3
+B|Muhammad Zohaib,7,7,1,0,o;Muhammad Waseem,67,37,4,6,o;Ethan Dsouza,12,11,1,0,o;Rahul Chopra,52,35,3,3,n;Asif Khan,1,3,0,0,o;Harshit Kaushik,4,11,0,0,o;Dhruv Parashar,1,4,0,0,o;Muhammad Khan,0,2,0,0,o;Haider Ali,2,5,0,0,o;Junaid Siddique,1,5,0,0,n
+W|Mujeeb Ur Rahman,4,0,36,0;FazalHaq Farooqi,3,0,24,1;Sharafuddin Ashraf,4,0,24,3;Azmatullah Omarzai,3,0,36,0;Rashid Khan,4,0,21,3;Mohammad Nabi,2,0,9,1
+D|Muhammad Rohid
+#1497876
+M|Afghanistan|Pakistan|2025-09-02|Sharjah|United Arab Emirates|Afghanistan
+I|Afghanistan|169|5|20|6
+B|Rahmanullah Gurbaz,8,10,0,1,o;Sediqullah Atal,64,45,3,3,o;Ibrahim Zadran,65,45,8,1,o;Azmatullah Omarzai,4,6,0,0,o;Karim Janat,8,5,1,0,n;Mohammad Nabi,6,5,1,0,o;Rashid Khan,8,4,0,1,n
+W|Shaheen Afridi,4,0,27,0;Saim Ayub,4,0,18,1;Haris Rauf,3,0,38,0;Mohammad Nawaz,2,0,24,0;Sufiyan Muqeem,3,0,33,0;Faheem Ashraf,4,0,27,4
+D|Darwish Rasooli;Allah Ghazanfar;Noor Ahmad;FazalHaq Farooqi
+I|Pakistan|147|9|20|7
+B|Sahibzada Farhan,18,13,1,2,o;Saim Ayub,0,1,0,0,o;Fakhar Zaman,25,18,3,1,o;Salman Agha,20,15,1,1,o;Hasan Nawaz,9,12,0,0,o;Mohammad Nawaz,12,16,0,0,o;Mohammad Haris,1,4,0,0,o;Faheem Ashraf,14,18,0,0,o;Shaheen Afridi,0,1,0,0,o;Haris Rauf,34,16,0,4,n;Sufiyan Muqeem,7,6,1,0,n
+W|Allah Ghazanfar,3,0,24,0;FazalHaq Farooqi,3,0,21,2;Azmatullah Omarzai,2,0,30,0;Rashid Khan,4,0,30,2;Mohammad Nabi,4,0,20,2;Noor Ahmad,4,0,19,2
+#1497878
+M|Afghanistan|United Arab Emirates|2025-09-05|Sharjah|United Arab Emirates|Afghanistan
+I|Afghanistan|166|4|20|11
+B|Rahmanullah Gurbaz,40,38,3,1,o;Ibrahim Zadran,48,35,3,3,o;Mohammad Ishaq,5,10,0,0,o;Karim Janat,28,14,1,3,o;Gulbadin Naib,20,14,2,0,n;Azmatullah Omarzai,14,9,2,0,n
+W|Junaid Siddique,4,0,34,0;Muhammad Rohid,3,0,27,0;Haider Ali,4,0,23,2;Simranjeet Kang,4,0,24,1;Muhammad Farooq,3,0,32,1;Harshit Kaushik,2,0,24,0
+D|Mujeeb Ur Rahman;Sharafuddin Ashraf;Fareed Malik;Noor Ahmad;Abdullah Ahmadzai
+I|United Arab Emirates|166|5|20|10
+B|Alishan Sharafu,27,23,3,1,o;Muhammad Waseem,44,29,2,3,o;Muhammad Zohaib,23,19,2,1,o;Rahul Chopra,7,9,1,0,o;Asif Khan,40,28,4,2,o;Harshit Kaushik,15,12,1,1,n
+W|Fareed Malik,3,0,35,1;Mujeeb Ur Rahman,4,0,27,1;Sharafuddin Ashraf,4,0,20,1;Azmatullah Omarzai,1,0,10,0;Noor Ahmad,4,0,23,1;Abdullah Ahmadzai,3,0,31,1;Gulbadin Naib,1,0,17,0
+D|Haider Ali;Muhammad Farooq;Muhammad Rohid;Junaid Siddique;Simranjeet Kang
+#1497879
+M|Pakistan|Afghanistan|2025-09-07|Sharjah|United Arab Emirates|Pakistan
+I|Pakistan|140|8|20|13
+B|Sahibzada Farhan,0,3,0,0,o;Saim Ayub,17,19,2,0,o;Fakhar Zaman,27,26,2,1,o;Salman Agha,24,27,0,2,o;Hasan Nawaz,15,8,1,1,o;Mohammad Haris,2,3,0,0,o;Mohammad Nawaz,25,21,0,2,o;Faheem Ashraf,15,8,2,1,o;Shaheen Afridi,2,4,0,0,n;Sufiyan Muqeem,0,1,0,0,n
+W|FazalHaq Farooqi,3,0,19,2;Azmatullah Omarzai,1,0,5,0;Allah Ghazanfar,4,0,26,1;Mohammad Nabi,4,0,28,0;Noor Ahmad,4,0,17,2;Rashid Khan,4,0,38,3
+D|Abrar Ahmed
+I|Afghanistan|65|10|15.5|6
+B|Rahmanullah Gurbaz,5,4,1,0,o;Sediqullah Atal,13,15,2,0,o;Ibrahim Zadran,9,15,0,0,o;Darwish Rasooli,0,5,0,0,o;Azmatullah Omarzai,0,1,0,0,o;Mohammad Nabi,3,10,0,0,o;Karim Janat,0,3,0,0,o;Rashid Khan,17,18,0,2,o;Noor Ahmad,3,6,0,0,o;Allah Ghazanfar,7,7,0,1,o;FazalHaq Farooqi,2,11,0,0,n
+W|Shaheen Afridi,2,0,7,1;Abrar Ahmed,4,0,17,2;Saim Ayub,3,0,10,0;Mohammad Nawaz,4,1,19,5;Sufiyan Muqeem,2.5,0,9,2
+#1500390
+M|Afghanistan|Bangladesh|2025-10-02|Sharjah|United Arab Emirates|Bangladesh
+I|Afghanistan|151|9|20|2
+B|Ibrahim Zadran,15,10,3,0,o;Sediqullah Atal,10,12,1,0,o;Rahmanullah Gurbaz,40,31,2,3,o;Darwish Rasooli,0,2,0,0,o;Mohammad Ishaq,1,4,0,0,o;Azmatullah Omarzai,18,18,1,1,o;Mohammad Nabi,38,25,1,4,o;Sharafuddin Ashraf,17,12,1,1,n;Rashid Khan,4,2,1,0,o;Noor Ahmad,6,4,1,0,o
+W|Taskin Ahmed,4,0,40,1;Nasum Ahmed,4,0,18,1;Tanzim Sakib,4,0,34,2;Mustafizur Rahman,4,0,24,1;Mohammad Rishad Hossain,4,0,33,2
+D|Fareed Malik
+I|Bangladesh|150|6|18.4|2
+B|Tanzid Hasan,51,37,3,3,o;Parvez Emon,54,37,4,3,o;Mohammad Saif Hassan,0,3,0,0,o;Jaker Ali Anik,6,7,1,0,o;Shamim Hossain,0,4,0,0,o;Nurul Hasan,23,13,1,2,n;Tanzim Sakib,0,3,0,0,o;Mohammad Rishad Hossain,14,9,3,0,n
+W|Fareed Malik,3,0,26,1;Azmatullah Omarzai,2.4,0,32,0;Mohammad Nabi,3,0,27,0;Rashid Khan,4,0,18,4;Noor Ahmad,4,0,21,1;Sharafuddin Ashraf,2,0,25,0
+D|Taskin Ahmed;Mustafizur Rahman;Nasum Ahmed
+#1500391
+M|Afghanistan|Bangladesh|2025-10-03|Sharjah|United Arab Emirates|Bangladesh
+I|Afghanistan|147|5|20|2
+B|Sediqullah Atal,23,19,1,2,o;Ibrahim Zadran,38,37,3,1,o;Rahmanullah Gurbaz,30,22,1,2,o;Wafiullah Tarakhil,1,4,0,0,o;Darwish Rasooli,14,9,0,2,o;Azmatullah Omarzai,19,17,0,1,n;Mohammad Nabi,20,12,2,1,n
+W|Shoriful Islam,4,0,13,1;Nasum Ahmed,4,0,25,2;Mohammad Saifuddin,4,0,22,0;Mustafizur Rahman,4,0,40,0;Mohammad Rishad Hossain,4,0,45,2
+D|Rashid Khan;Abdullah Ahmadzai;Noor Ahmad;Mujeeb Ur Rahman
+I|Bangladesh|148|8|19.1|3
+B|Tanzid Hasan,2,7,0,0,o;Parvez Emon,2,5,0,0,o;Mohammad Saif Hassan,18,14,1,2,o;Jaker Ali Anik,32,25,2,2,o;Shamim Hossain,33,22,3,2,o;Nurul Hasan,31,21,1,3,n;Nasum Ahmed,10,11,0,1,o;Mohammad Saifuddin,4,2,1,0,o;Mohammad Rishad Hossain,2,2,0,0,o;Shoriful Islam,11,6,2,0,n
+W|Mujeeb Ur Rahman,4,0,18,1;Azmatullah Omarzai,3.1,0,23,4;Rashid Khan,4,0,29,2;Noor Ahmad,4,0,38,1;Mohammad Nabi,3,0,32,0;Abdullah Ahmadzai,1,0,8,0
+D|Mustafizur Rahman
+#1500392
+M|Afghanistan|Bangladesh|2025-10-05|Sharjah|United Arab Emirates|Bangladesh
+I|Afghanistan|139|9|20|8
+B|Rahmanullah Gurbaz,12,9,2,0,o;Ibrahim Zadran,7,6,1,0,o;Sediqullah Atal,28,23,1,1,o;Wafiullah Tarakhil,11,13,0,1,o;Darwish Rasooli,32,29,2,1,o;Azmatullah Omarzai,3,6,0,0,o;Mohammad Nabi,1,4,0,0,o;Rashid Khan,12,7,1,1,o;Abdullah Ahmadzai,0,1,0,0,o;Mujeeb Ur Rahman,23,18,4,0,n;Bashir Ahmad,2,5,0,0,n
+W|Shoriful Islam,4,0,33,1;Nasum Ahmed,4,0,24,2;Tanzim Sakib,4,0,24,2;Mohammad Saifuddin,3,0,15,3;Mohammad Saif Hassan,1,0,6,0;Mohammad Rishad Hossain,4,0,35,1
+I|Bangladesh|141|4|18|10
+B|Parvez Emon,14,16,1,1,o;Tanzid Hasan,33,33,4,1,o;Mohammad Saif Hassan,64,38,2,7,n;Jaker Ali Anik,10,11,1,0,o;Shamim Hossain,0,1,0,0,o;Nurul Hasan,10,9,0,1,n
+W|Mujeeb Ur Rahman,4,1,26,2;Azmatullah Omarzai,3,0,12,1;Bashir Ahmad,3,0,38,0;Rashid Khan,4,1,13,0;Abdullah Ahmadzai,4,0,50,1
+D|Mohammad Rishad Hossain;Mohammad Saifuddin;Shoriful Islam;Nasum Ahmed;Tanzim Sakib
+#1505260
+M|Afghanistan|Zimbabwe|2025-10-29|Harare|Zimbabwe|Afghanistan
+I|Afghanistan|180|6|20.1|7
+B|Rahmanullah Gurbaz,39,25,6,1,o;Ibrahim Zadran,52,33,6,1,o;Sediqullah Atal,25,22,1,1,o;Darwish Rasooli,0,1,0,0,o;Azmatullah Omarzai,27,21,1,1,o;Mohammad Nabi,0,2,0,0,o;Shahidullah Kamal,22,13,4,0,n;Rashid Khan,8,5,0,1,n
+W|Richard Ngarava,4,0,38,0;Blessing Muzarabani,4.1,0,40,2;Brad Evans,3,0,33,1;Tinotenda Maposa,3,0,26,0;Sikandar Raza,4,0,20,3;Ryan Burl,2,0,19,0
+D|Mujeeb Ur Rahman;Fareed Malik;Abdullah Ahmadzai
+I|Zimbabwe|127|10|16.1|4
+B|Brian Bennett,24,15,3,1,o;Tadiwanashe Marumani,0,2,0,0,o;Brendan Taylor,0,1,0,0,o;Sikandar Raza,1,4,0,0,o;Ryan Burl,0,2,0,0,o;Tony Munyonga,20,19,3,0,o;Tashinga Musekiwa,16,16,2,0,o;Brad Evans,24,19,2,0,o;Tinotenda Maposa,32,15,5,0,o;Richard Ngarava,5,2,1,0,n;Blessing Muzarabani,1,2,0,0,o
+W|Azmatullah Omarzai,4,0,29,3;Mujeeb Ur Rahman,3,0,20,4;Fareed Malik,3,0,27,0;Abdullah Ahmadzai,2.1,0,20,2;Rashid Khan,2,0,13,0;Shahidullah Kamal,2,0,18,0
+#1505261
+M|Zimbabwe|Afghanistan|2025-10-31|Harare|Zimbabwe|Afghanistan
+I|Zimbabwe|125|10|19.3|1
+B|Brian Bennett,16,15,0,1,o;Dion Myers,6,9,0,0,o;Brendan Taylor,3,7,0,0,o;Sikandar Raza,37,32,4,0,o;Ryan Burl,10,15,0,0,o;Tony Munyonga,19,12,3,0,o;Tashinga Musekiwa,13,9,1,0,o;Brad Evans,12,8,2,0,o;Tinotenda Maposa,1,3,0,0,o;Wellington Masakadza,5,5,0,0,o;Richard Ngarava,2,2,0,0,n
+W|Azmatullah Omarzai,2,0,9,0;Mujeeb Ur Rahman,4,0,26,2;Fareed Malik,4,0,32,1;Rashid Khan,3,0,9,3;Abdullah Ahmadzai,3.3,0,28,2;Mohammad Nabi,3,0,20,1
+I|Afghanistan|128|3|18|5
+B|Rahmanullah Gurbaz,16,12,2,1,o;Ibrahim Zadran,57,51,7,0,n;Sediqullah Atal,8,12,1,0,o;Darwish Rasooli,17,20,1,0,o;Azmatullah Omarzai,25,13,5,0,n
+W|Wellington Masakadza,4,0,20,1;Richard Ngarava,4,0,35,0;Brad Evans,3,0,21,2;Tinotenda Maposa,2,0,25,0;Sikandar Raza,4,0,15,0;Ryan Burl,1,0,9,0
+D|Rashid Khan;Shahidullah Kamal;Mohammad Nabi;Mujeeb Ur Rahman;Fareed Malik;Abdullah Ahmadzai
+#1505262
+M|Afghanistan|Zimbabwe|2025-11-02|Harare|Zimbabwe|Afghanistan
+I|Afghanistan|206|3|20|8
+B|Rahmanullah Gurbaz,92,48,8,5,o;Ibrahim Zadran,60,49,7,0,o;Sediqullah Atal,35,15,2,3,n;Shahidullah Kamal,10,8,1,0,o;Mohammad Nabi,1,1,0,0,n
+W|Wellington Masakadza,3,0,33,0;Richard Ngarava,4,0,40,1;Brad Evans,4,0,29,2;Tinotenda Maposa,2,0,33,0;Sikandar Raza,4,0,20,0;Ryan Burl,3,0,48,0
+D|Darwish Rasooli;Sharafuddin Ashraf;Mujeeb Ur Rahman;Fareed Malik;Abdullah Ahmadzai;FazalHaq Farooqi
+I|Zimbabwe|201|10|20.1|10
+B|Brian Bennett,47,31,3,2,o;Dion Myers,5,8,0,0,o;Brendan Taylor,4,4,0,0,o;Sikandar Raza,51,29,7,2,o;Ryan Burl,37,15,0,5,o;Tashinga Musekiwa,28,17,2,1,o;Clive Madande,4,5,0,0,o;Brad Evans,1,2,0,0,o;Tinotenda Maposa,4,3,1,0,o;Wellington Masakadza,5,4,0,0,n;Richard Ngarava,5,3,1,0,o
+W|FazalHaq Farooqi,4,0,29,2;Mujeeb Ur Rahman,4,0,30,1;Fareed Malik,3,0,38,2;Sharafuddin Ashraf,3,0,29,0;Abdullah Ahmadzai,4.1,0,41,3;Mohammad Nabi,2,0,28,1
+#1517823
+M|Afghanistan|West Indies|2026-01-19|Dubai|United Arab Emirates|Afghanistan
+I|Afghanistan|180|3|20|7
+B|Rahmanullah Gurbaz,0,1,0,0,o;Ibrahim Zadran,87,56,8,3,n;Sediqullah Atal,2,4,0,0,o;Darwish Rasooli,84,59,8,2,o
+W|Jayden Seales,4,0,30,1;Matthew Forde,4,0,51,1;Khary Pierre,4,0,41,0;Shamar Joseph,4,0,40,0;Gudakesh Motie,4,0,18,0
+D|Rashid Khan;Mohammad Nabi;Azmatullah Omarzai;Gulbadin Naib;Noor Ahmad;Mujeeb Ur Rahman;Ziaur Rahman
+I|West Indies|142|9|20|8
+B|Brandon King,4,4,1,0,o;Evin Lewis,4,11,0,0,o;Johnson Charles,27,16,3,2,o;Amir Jangoo,3,9,0,0,o;Shimron Hetmyer,3,7,0,0,o;Quentin Sampson,30,24,2,2,o;Matthew Forde,25,21,2,1,o;Gudakesh Motie,28,15,2,2,o;Khary Pierre,3,6,0,0,o;Shamar Joseph,4,5,0,0,n;Jayden Seales,3,2,0,0,n
+W|Mujeeb Ur Rahman,4,0,28,2;Azmatullah Omarzai,3,0,12,0;Ziaur Rahman,4,0,36,3;Rashid Khan,4,0,19,2;Mohammad Nabi,1,0,2,0;Noor Ahmad,3,0,34,2;Gulbadin Naib,1,0,9,0
+#1517824
+M|Afghanistan|West Indies|2026-01-21|Dubai|United Arab Emirates|Afghanistan
+I|Afghanistan|186|4|20|9
+B|Rahmanullah Gurbaz,1,4,0,0,o;Ibrahim Zadran,22,17,4,0,o;Sediqullah Atal,53,42,2,3,o;Darwish Rasooli,68,39,5,3,o;Azmatullah Omarzai,26,13,1,2,n;Mohammad Nabi,7,5,1,0,n
+W|Matthew Forde,4,0,25,2;Shamar Joseph,4,0,35,1;Ramon Simmonds,4,0,39,1;Khary Pierre,4,0,29,0;Gudakesh Motie,4,0,54,0
+D|Rashid Khan;Gulbadin Naib;Noor Ahmad;Mujeeb Ur Rahman;FazalHaq Farooqi
+I|West Indies|150|10|18.5|4
+B|Brandon King,50,41,2,4,o;Alick Athanaze,8,12,1,0,o;Evin Lewis,13,17,2,0,o;Johnson Charles,0,1,0,0,o;Shimron Hetmyer,46,17,1,6,o;Quentin Sampson,2,4,0,0,o;Matthew Forde,6,4,1,0,o;Gudakesh Motie,9,6,1,0,n;Khary Pierre,11,8,1,1,o;Shamar Joseph,0,1,0,0,o;Ramon Simmonds,1,2,0,0,o
+W|FazalHaq Farooqi,3.5,0,28,2;Mujeeb Ur Rahman,4,0,21,4;Azmatullah Omarzai,3,0,20,2;Rashid Khan,4,0,19,1;Noor Ahmad,2,0,32,0;Mohammad Nabi,1,0,14,0;Gulbadin Naib,1,0,15,0
+#1517825
+M|West Indies|Afghanistan|2026-01-22|Dubai|United Arab Emirates|West Indies
+I|West Indies|151|7|20|4
+B|Brandon King,47,35,2,3,o;Johnson Charles,17,17,1,1,o;Keacy Carty,10,19,0,0,o;Justin Greaves,12,15,0,0,o;Shimron Hetmyer,13,6,0,2,o;Quentin Sampson,3,7,0,0,o;Matthew Forde,27,11,2,2,o;Shamar Springer,16,9,3,0,n;Gudakesh Motie,2,2,0,0,n
+W|Mujeeb Ur Rahman,4,0,22,0;Ziaur Rahman,4,0,45,2;Shahidullah Kamal,1,0,13,1;Rashid Khan,4,0,13,2;Abdullah Ahmadzai,4,0,30,2;Mohammad Nabi,2,0,18,0;Gulbadin Naib,1,0,8,0
+D|Khary Pierre;Ramon Simmonds
+I|Afghanistan|137|8|20|8
+B|Rahmanullah Gurbaz,73,58,8,1,o;Ibrahim Zadran,28,27,4,0,o;Sediqullah Atal,7,11,0,0,o;Darwish Rasooli,4,6,0,0,o;Mohammad Nabi,6,4,0,1,o;Gulbadin Naib,7,9,0,0,n;Rashid Khan,0,1,0,0,o;Shahidullah Kamal,0,1,0,0,o;Mujeeb Ur Rahman,4,3,1,0,o;Abdullah Ahmadzai,0,0,0,0,n
+W|Matthew Forde,3,0,28,1;Khary Pierre,4,0,30,1;Ramon Simmonds,4,0,26,1;Shamar Springer,4,0,20,4;Justin Greaves,1,0,14,0;Gudakesh Motie,4,0,17,0
+D|Ziaur Rahman
+#1549586
+M|Afghanistan|India|2026-09-13||India|India
+I|Afghanistan|148|8|20|13
+B|Rahmanullah Gurbaz,0,2,0,0,o;Ibrahim Zadran,11,10,2,0,o;Sediqullah Atal,13,13,1,1,o;Gulbadin Naib,2,6,0,0,o;Darwish Rasooli,2,6,0,0,o;Azmatullah Omarzai,64,44,4,4,n;Mohammad Nabi,33,27,2,2,o;Rashid Khan,1,10,0,0,o;Noor Ahmad,0,1,0,0,o;Mujeeb Ur Rahman,9,3,2,0,n
+W|Jasprit Bumrah,4,0,22,1;Arshdeep Singh,4,0,19,3;Axar Patel,4,0,27,1;Varun Chakravarthy,4,0,16,1;Nitish Reddy,2,0,30,0;Abhishek Sharma,1,0,8,0;Shivam Dube,1,0,21,0
+D|FazalHaq Farooqi
+I|India|153|3|13.4|8
+B|Sanju Samson,10,8,2,0,o;Abhishek Sharma,82,32,7,7,o;Ishan Kishan,42,33,5,1,o;Shreyas Iyer,8,5,1,0,n;Namboori Tilak Varma,3,4,0,0,n
+W|FazalHaq Farooqi,2,0,34,0;Mujeeb Ur Rahman,2,0,16,0;Azmatullah Omarzai,1,0,14,1;Mohammad Nabi,3,0,28,2;Rashid Khan,3.4,0,34,0;Noor Ahmad,2,0,25,0
+D|Nitish Reddy;Shivam Dube;Axar Patel;Arshdeep Singh;Jasprit Bumrah;Varun Chakravarthy
+#1549587
+M|Afghanistan|India|2026-09-15||India|India
+I|Afghanistan|159|8|20|4
+B|Ibrahim Zadran,37,33,6,0,o;Rahmanullah Gurbaz,0,3,0,0,o;Sediqullah Atal,12,15,2,0,o;Gulbadin Naib,10,8,1,0,o;Darwish Rasooli,26,15,1,2,o;Azmatullah Omarzai,11,10,2,0,o;Mohammad Nabi,20,14,2,1,o;Rashid Khan,28,16,3,1,o;Noor Ahmad,7,3,0,1,n;Mujeeb Ur Rahman,4,3,0,0,n
+W|Jasprit Bumrah,4,1,25,1;Arshdeep Singh,4,0,35,2;Axar Patel,4,0,28,1;Ravi Bishnoi,4,0,32,1;Nitish Reddy,3,0,24,3;Shivam Dube,1,0,13,0
+D|FazalHaq Farooqi
+I|India|163|3|14.5|3
+B|Sanju Samson,57,22,7,4,o;Abhishek Sharma,39,19,2,4,o;Ishan Kishan,38,23,3,2,n;Shreyas Iyer,11,11,0,1,o;Namboori Tilak Varma,15,14,1,0,n
+W|Mujeeb Ur Rahman,3,0,37,0;Mohammad Nabi,3,0,44,0;Azmatullah Omarzai,2,0,25,0;Rashid Khan,3.5,0,36,3;Noor Ahmad,2,0,14,0;FazalHaq Farooqi,1,0,6,0
+D|Nitish Reddy;Shivam Dube;Axar Patel;Ravi Bishnoi;Arshdeep Singh;Jasprit Bumrah
+#1549588
+M|India|Afghanistan|2026-09-17||India|India
+I|India|221|7|20|2
+B|Sanju Samson,50,35,2,4,o;Abhishek Sharma,108,34,9,11,o;Namboori Tilak Varma,2,5,0,0,o;Shreyas Iyer,29,20,0,2,o;Shivam Dube,14,10,1,1,o;Ishan Kishan,10,8,1,0,o;Nitish Reddy,1,4,0,0,o;Axar Patel,5,4,0,0,n;Ravi Bishnoi,0,0,0,0,n
+W|FazalHaq Farooqi,4,0,39,0;Azmatullah Omarzai,3,0,27,2;Mujeeb Ur Rahman,4,0,45,0;Mohammad Nabi,1,0,29,0;Rashid Khan,4,0,43,1;Abdullah Ahmadzai,4,0,38,1
+D|Yash Thakur;Jasprit Bumrah
+I|Afghanistan|94|10|14.1|5
+B|Rahmanullah Gurbaz,15,11,3,0,o;Ibrahim Zadran,25,16,4,1,o;Sediqullah Atal,1,3,0,0,o;Darwish Rasooli,0,1,0,0,o;Azmatullah Omarzai,17,13,1,1,o;Noor Rahman,11,15,2,0,o;Mohammad Nabi,8,9,1,0,o;Rashid Khan,6,5,1,0,o;Mujeeb Ur Rahman,0,2,0,0,o;Abdullah Ahmadzai,6,8,1,0,o;FazalHaq Farooqi,0,2,0,0,n
+W|Nitish Reddy,4,0,25,3;Jasprit Bumrah,2,0,16,1;Yash Thakur,2,0,17,1;Axar Patel,3,0,9,2;Ravi Bishnoi,3.1,0,26,3
+#1555120
+M|Afghanistan|Zimbabwe|2026-10-27|Sharjah|United Arab Emirates|Afghanistan
+I|Afghanistan|176|10|19.5|5
+B|Rahmanullah Gurbaz,18,21,2,0,o;Ibrahim Zadran,5,6,1,0,o;Sediqullah Atal,2,2,0,0,o;Mohammad Akram,4,2,1,0,o;Shahidullah Kamal,46,42,2,3,o;Azmatullah Omarzai,7,8,0,0,o;Ijaz Ahmadzai,52,22,4,4,o;Rashid Khan,30,10,1,4,o;Noor Ahmad,6,4,1,0,o;Mujeeb Ur Rahman,1,2,0,0,o;FazalHaq Farooqi,0,0,0,0,n
+W|Newman Nyamhuri,3.5,0,30,4;Brad Evans,4,0,34,2;Ernest Masuku,4,0,41,2;Wellington Masakadza,4,0,38,1;Sikandar Raza,4,0,33,1
+I|Zimbabwe|140|10|19.1|10
+B|Brian Bennett,13,18,0,0,o;Ben Curran,7,8,1,0,o;Innocent Kaia,24,26,2,1,o;Ryan Burl,32,24,0,2,o;Sikandar Raza,17,13,1,1,o;Tadiwanashe Marumani,7,6,1,0,o;Wesley Madhevere,17,8,1,1,o;Brad Evans,4,6,0,0,o;Newman Nyamhuri,2,3,0,0,o;Ernest Masuku,0,1,0,0,o;Wellington Masakadza,7,2,0,1,n
+W|FazalHaq Farooqi,3.1,0,13,3;Azmatullah Omarzai,4,0,39,2;Mujeeb Ur Rahman,4,0,27,2;Rashid Khan,4,0,20,2;Noor Ahmad,3,0,28,0;Shahidullah Kamal,1,0,12,1
+#1555121
+M|Afghanistan|Zimbabwe|2026-10-29|Sharjah|United Arab Emirates|Afghanistan
+I|Afghanistan|220|7|20|7
+B|Rahmanullah Gurbaz,0,2,0,0,o;Ibrahim Zadran,1,9,0,0,o;Mohammad Akram,0,2,0,0,o;Sediqullah Atal,17,21,2,0,o;Shahidullah Kamal,0,1,0,0,o;Azmatullah Omarzai,116,50,5,12,o;Ijaz Ahmadzai,52,27,5,3,o;Rashid Khan,25,6,0,4,n;Mujeeb Ur Rahman,2,2,0,0,n
+W|Brad Evans,4,0,40,2;Ernest Masuku,4,0,41,1;Kundai Matigimu,4,1,48,2;Vincent Masekesa,3,0,21,1;Sikandar Raza,4,0,53,1;Ryan Burl,1,0,16,0
+D|Fareed Malik;Abdullah Ahmadzai
+I|Zimbabwe|202|5|20|10
+B|Brian Bennett,22,15,1,2,o;Innocent Kaia,25,13,3,1,o;Sikandar Raza,106,56,5,9,n;Ryan Burl,2,4,0,0,o;Tadiwanashe Marumani,2,5,0,0,o;Wesley Madhevere,4,4,0,0,o;Tafadzwa Tsiga,31,23,1,2,n
+W|Fareed Malik,4,0,51,1;Azmatullah Omarzai,2,0,17,1;Mujeeb Ur Rahman,4,0,43,0;Abdullah Ahmadzai,4,0,34,2;Rashid Khan,4,0,29,1;Shahidullah Kamal,1,0,10,0;Ijaz Ahmadzai,1,0,16,0
+D|Brad Evans;Kundai Matigimu;Ernest Masuku;Vincent Masekesa
+#1555122
+M|Zimbabwe|Afghanistan|2026-11-01|Sharjah|United Arab Emirates|Afghanistan
+I|Zimbabwe|79|10|14.4|12
+B|Brian Bennett,2,3,0,0,o;Innocent Kaia,5,4,1,0,o;Sikandar Raza,2,8,0,0,o;Ryan Burl,30,29,5,0,o;Wesley Madhevere,10,17,0,0,o;Tadiwanashe Marumani,2,3,0,0,o;Tafadzwa Tsiga,0,1,0,0,o;Newman Nyamhuri,9,10,1,0,o;Blessing Muzarabani,1,5,0,0,o;Ernest Masuku,6,5,1,0,o;Vincent Masekesa,0,4,0,0,n
+W|FazalHaq Farooqi,2,0,10,1;Azmatullah Omarzai,2,0,13,1;Abdullah Tarakhail,3,0,14,2;Rashid Khan,2,0,7,0;Noor Ahmad,3.3,0,13,5;Abdullah Ahmadzai,2.1,0,17,1
+I|Afghanistan|80|3|8.1|3
+B|Mohammad Akram,14,5,3,0,o;Ibrahim Zadran,25,17,4,0,n;Sediqullah Atal,20,14,2,1,o;Noor Rahman,0,2,0,0,o;Azmatullah Omarzai,18,12,0,2,n
+W|Blessing Muzarabani,3,0,31,1;Newman Nyamhuri,3,0,22,0;Ernest Masuku,2,0,21,2;Vincent Masekesa,0.1,0,6,0
+D|Ijaz Ahmadzai;Abdullah Tarakhail;Rashid Khan;Noor Ahmad;Abdullah Ahmadzai;FazalHaq Farooqi

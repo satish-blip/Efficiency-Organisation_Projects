@@ -20,7 +20,7 @@ export interface Levels {
 }
 
 /** Teams that had played a Test by year y, ranked on four years of results against each other.
- * A team with no match on file that year holds no place (Afghanistan's matches are missing after early 2024). */
+ * A team with no match on file that year holds no place (some of Afghanistan's matches are missing in 2025 and 2026). */
 export function poolByYear(d: Data, fmt: Fmt, size: Config['pool']): number[][] {
   const nT = d.teams.length, first = new Uint16Array(nT).fill(9999);
   for (let m = 0; m < d.nM; m++) if (d.mFmt[m] === 0) for (const t of [d.mT1[m], d.mT2[m]]) first[t] = Math.min(first[t], d.mYear[m]);
@@ -133,7 +133,7 @@ function survival(L: Levels, y: number, own?: Float64Array): Float64Array {
 /** The score in year y that was as rare as `score` is in the level year. */
 export function sameRarity(L: Levels, y: number, level: number, score: number, own?: Float64Array): number {
   if (y === level) return score;
-  const h = survival(L, level, own)[score], s = survival(L, y, own);
+  const h = survival(L, level)[score], s = survival(L, y, own);
   if (!(h > 0)) return NaN;
   let t = 1;
   while (t < MAXR && s[t] > h) t++;

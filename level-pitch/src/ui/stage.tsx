@@ -14,7 +14,7 @@ interface Bout { cls: string; a: string; b: string; kind: Kind; fmt: Fmt; m: Met
 const BOUTS: Bout[] = [
   { cls: 'w-night', a: 'Sachin Tendulkar', b: 'Virat Kohli', kind: 'bat', fmt: 1, m: 'avg', tab: 'Tendulkar v Kohli', line: 'Around 1990, making about 230 batting first won three matches in four. Since 2023 it has won about half.', art: 'burst' },
   { cls: 'w-ember', a: 'Glenn McGrath', b: 'Jasprit Bumrah', kind: 'bowl', fmt: 0, m: 'avg', tab: 'McGrath v Bumrah', line: 'Raw figures favour Bumrah by a run and a half a wicket. Watch what the eras do to that.', art: 'swing' },
-  { cls: 'w-rose', a: 'Donald Bradman', b: 'Steven Smith', kind: 'bat', fmt: 0, m: 'avg', tab: 'Bradman v Smith', line: 'The most famous number in sport, carried across eighty years.', art: 'skyline' },
+  { cls: 'w-rose', a: 'Donald Bradman', b: 'Steve Smith', kind: 'bat', fmt: 0, m: 'avg', tab: 'Bradman v Smith', line: 'The most famous number in sport, carried across eighty years.', art: 'skyline' },
   { cls: 'w-mint', a: 'Viv Richards', b: 'AB de Villiers', kind: 'bat', fmt: 1, m: 'sr', tab: 'Richards v de Villiers', line: 'A strike rate of 90 when par was in the sixties. What is that worth now?', art: 'wave' },
   { cls: 'w-violet', a: 'Shane Warne', b: 'Muthiah Muralidaran', kind: 'bowl', fmt: 0, m: 'avg', tab: 'Warne v Muralidaran', line: 'Same years, so levelling leaves the gap alone. Adjusting for who they bowled to trims it by half a run.', art: 'spiral' },
 ];

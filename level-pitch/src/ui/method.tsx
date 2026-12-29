@@ -14,7 +14,7 @@ const VOTES: [string, number, string, string][] = [
   ['Leave opposition strength off by default, and offer a switch', 7, '3 wanted it on', 'It improves predictions a little, but it moves careers by less than their own luck does, and it can swap the order of two players who are really tied.'],
   ['Move strike rate by ratio', 6, '4 preferred points', 'The points rule was withdrawn by its own author, who found his test ran only from old to new.'],
   ['Move economy by ratio, with a compressed option', 10, 'unanimous', 'The spread between bowlers grows more slowly than par, so the ratio may flatter the most economical bowlers of the past.'],
-  ['Take the players’ own records out of the par', 7, '3 wanted it in some cases only', 'Bradman raised the par of his own time by about 4%.'],
+  ['Take the players’ own records out of the par', 7, '3 wanted it in some cases only', 'Bradman raised the par of his own time by about 4%. The site does this for the years played. The par of the level year keeps everyone, so that all players share it.'],
   ['Let the eight strongest teams set the par', 9, '1 would also drop other opponents', 'In 2024 the T20I batting average was 20.1 across a hundred teams and 25.1 among the top eight.'],
   ['Count hundreds by rarity', 10, 'unanimous', 'Multiplying old scores gives only 75% to 88% of the ODI hundreds that are really made now.'],
   ['Bring a bowler’s overs per match to the level year', 10, 'unanimous', 'Modern strike rates on 1955 workloads would give a Test side 23 wickets a match. The maximum is 20.'],
@@ -22,7 +22,7 @@ const VOTES: [string, number, string, string][] = [
 ];
 const FOUND: [string, string][] = [
   ['Afghanistan held a top-eight place in 2025 with no matches on file, pushing England out.', 'A team now needs a match on file that year to help set par. Tendulkar’s Test average on level fell from 51.5 to about 51.'],
-  ['Each player was measured against a slightly different target.', 'Both players now leave the par together, so the gap between them no longer depends on the level year.'],
+  ['Each player was measured against a slightly different target.', 'Every player is now brought to one par, the same for all. The gap between two players does not depend on the level year, and a player’s figure is the same on every page and card.'],
   ['A batter with one good match could be called “clearly” better than Tendulkar.', 'Below ten matches, or ten dismissals or wickets, the site says there is too little cricket.'],
   ['Test strike rates before 1985 read 2.8% high, because few balls were recorded.', 'The stand-in, taken from bowling figures, was re-measured and corrected.'],
   ['For wickets, nobody could show that a bowler’s own strike rate moves with par.', 'Every statistic now carries a label for how strong its evidence is, and bowlers have a “wickets as bowled” switch.'],
@@ -61,6 +61,7 @@ export function Method() {
           <li><b>To level a figure, each year uses its own par.</b> An innings of 1998 is multiplied by par in the level year over par in 1998. This is the calculation in the example above. No setting for the par line changes it.</li>
           <li><b>To judge a figure as it was played, par is the average of the years these players played.</b> Take the first year either of them played to the last, leave out any gap when neither career was open, and pool every run and dismissal in between. One innings counts once, so busy years weigh more. Their own records are taken out, as they are everywhere else.</li>
           <li><b>“All years” uses the whole history of the format instead.</b> The switch sits beside the chart. It moves the hollow rings, which show the record books. The solid dots, the levelled figures and the verdict stay where they are.</li>
+          <li><b>Even an innings of the level year can move a little.</b> A player’s own runs are left out of the par they are judged against, but not out of the par everyone is brought to. For Kohli in 2026 that is worth about one and a half per cent. For most players it is nothing you would notice.</li>
           <li><b>On level there is one par.</b> Every year has already been moved to the level year, so the solid dot is read against par in that year. That is why the label shows two numbers, such as “par 36.9 → 35.2”.</li>
           <li><b>All-time follows the same rule.</b> Choose a period there and par becomes the average of that period.</li>
         </ul></H>
@@ -92,7 +93,9 @@ export function Method() {
           <li>Scorecards to early 2024 come from a public Hugging Face dataset compiled by Bhuvanesh Prasad (with a later ODI copy by Faizan Ali), whose identifiers show it was gathered from ESPNcricinfo. No licence is stated there.</li>
           <li>Matches after that come from <b>Cricsheet</b>, used under the Open Data Commons Attribution License (opendatacommons.org/licenses/by/1.0).</li>
           <li>Where the two overlap, 99.97% of 101,230 batting innings have identical runs, and all 66,623 bowling spells have identical wickets.</li>
-          <li>Missing: Afghanistan’s matches after early 2024, which Cricsheet withholds, and a small number of others. Kohli’s T20I runs, for example, are 53 short of the official 4,188.</li>
+          <li>Cricsheet does not carry Afghanistan’s matches, so 81 of them, from January 2024 to November 2026, were added from the published scorecards on ESPN, Sky Sports and Business Standard and from a ball-by-ball set on Hugging Face (AKVanugrah). Every innings was checked by adding it up. In 30 of the T20Is a bowler’s runs may be one or two short, because extra runs off wides are not split out.</li>
+          <li><b>Matches means matches played,</b> as in the record books. It includes the games where a player was picked but neither batted nor bowled. Tendulkar played 463 ODIs and batted in 452. Career totals of 62 well-known records were compared with the official ones, and all 62 agree.</li>
+          <li>Still missing: four of Afghanistan’s T20Is, one against Qatar in November 2025 and three at the 2026 Asian Games.</li>
           <li>Balls faced were often not written down in Tests before 1985. Where under half are known, no strike rate is shown.</li>
           <li>Bowlers were not charged for wides and no-balls until 1983. Because player and par follow the same rule, this moves levelled averages by at most a quarter of one percent.</li>
           <li>Women’s internationals are not included yet. They need pars of their own.</li>

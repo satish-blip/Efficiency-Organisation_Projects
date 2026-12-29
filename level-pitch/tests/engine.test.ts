@@ -16,7 +16,7 @@ const d = decode(z.buffer.slice(z.byteOffset, z.byteOffset + z.byteLength) as Ar
 const cfg = (p: Partial<Config> = {}): Config => ({ ...DEFAULTS, ...p });
 const id = (n: string) => d.players.filter((p) => p.name === n).sort((x, y) => d.bAt[y.id + 1] - d.bAt[y.id] - (d.bAt[x.id + 1] - d.bAt[x.id]))[0].id;
 const S = id('Sachin Tendulkar'), K = id('Virat Kohli'), M = id('Glenn McGrath'), B = id('Jasprit Bumrah'), DON = id('Donald Bradman');
-const pairOf = (c: Config, kind: 'bat' | 'bowl', a: number, b: number) => { const L = buildLevels(d, c), f = (p: number) => (kind === 'bat' ? batCareer : bowlCareer)(d, L, p, { out: [a, b] })! as Career; return { L, a: f(a), b: f(b) }; };
+const pairOf = (c: Config, kind: 'bat' | 'bowl', a: number, b: number) => { const L = buildLevels(d, c), f = (p: number) => (kind === 'bat' ? batCareer : bowlCareer)(d, L, p)! as Career; return { L, a: f(a), b: f(b) }; };
 
 describe('scorecards match the record books', () => {
   it.each([
@@ -25,6 +25,17 @@ describe('scorecards match the record books', () => {
     const c = batCareer(d, buildLevels(d, cfg({ fmt: f as Fmt })), id(n))!;
     expect(c.raw.runs).toBe(runs); expect(c.raw.avg).toBeCloseTo(avg, 1);
   });
+  /** Matches played, innings, runs or wickets and average as the record books had them on 21 December 2026. */
+  it.each([
+    ['Sachin Tendulkar', 0, 'bat', 200, 329, 15921, 53.8], ['Sachin Tendulkar', 1, 'bat', 463, 452, 18426, 44.8],
+    ['Virat Kohli', 0, 'bat', 123, 210, 9230, 46.9], ['Virat Kohli', 2, 'bat', 125, 117, 4188, 48.7],
+    ['Steve Smith', 1, 'bat', 170, 154, 5800, 43.3], ['Steve Smith', 2, 'bat', 67, 55, 1094, 24.9], ['Joe Root', 2, 'bat', 32, 30, 893, 35.7], ['Kane Williamson', 2, 'bat', 93, 90, 2575, 33.4],
+    ['Muthiah Muralidaran', 0, 'bowl', 133, 230, 800, 22.7], ['Shane Warne', 0, 'bowl', 145, 273, 708, 25.4], ['Glenn McGrath', 0, 'bowl', 124, 243, 563, 21.6], ['Shaun Pollock', 0, 'bowl', 108, 202, 421, 23.1],
+  ] as const)('%s, format %i, %s: %i matches, %i innings', (n, f, k, matches, inns, made, avg) => {
+    const c = pairOf(cfg({ fmt: f as Fmt }), k, id(n), id(n)).a;
+    expect([c.raw.matches, c.raw.inns, c.kind === 'bat' ? c.raw.runs : c.raw.wkts]).toEqual([matches, inns, made]); expect(c.raw.avg.toFixed(1)).toBe(avg.toFixed(1));
+  });
+  it('a match with neither bat nor ball counts as played, never as used', () => { const c = pairOf(cfg(), 'bat', S, K).a; expect(c.raw.used).toBe(452); expect(c.raw.matches).toBe(463); expect(c.span).toEqual([1989, 2012]); });
   it.each([['Glenn McGrath', 563, 21.64], ['Shane Warne', 708, 25.41], ['Muthiah Muralidaran', 800, 22.72], ['James Anderson', 704, 26.45]] as const)('%s: %i Test wickets', (n, w, avg) => {
     const c = bowlCareer(d, buildLevels(d, cfg({ fmt: 0 })), id(n))!;
     expect(c.raw.wkts).toBe(w); expect(c.raw.avg).toBeCloseTo(avg, 1);
@@ -49,10 +60,17 @@ describe('pars', () => {
 });
 
 describe('levelling', () => {
-  it('an innings in the level year is unchanged', () => {
-    const { a } = pairOf(cfg({ level: 1998 }), 'bat', S, K); if (a.kind !== 'bat') throw 0;
+  it('an innings in the level year is unchanged, but for the runs a player added to par', () => {
+    const { a } = pairOf(cfg({ level: 1998, own: 'in' }), 'bat', S, K); if (a.kind !== 'bat') throw 0;
     const x = a.inns.filter((q) => q.year === 1998); expect(x.length).toBe(33);
     for (const q of x) { expect(q.lRuns).toBeCloseTo(q.runs, 9); expect(q.fS).toBeCloseTo(1, 9); }
+    const o = pairOf(cfg({ level: 1998 }), 'bat', S, K).a; if (o.kind !== 'bat') throw 0;
+    for (const q of o.inns.filter((z) => z.year === 1998)) { expect(q.fA).toBeGreaterThan(1); expect(q.fA).toBeLessThan(1.04); }
+  });
+  it('every player is brought to the same par', () => {
+    const L = buildLevels(d, cfg({ fmt: 0 })), t = parAverage(L, L.cfg.level);
+    for (const p of [S, K, DON]) for (const y of batCareer(d, L, p)!.years) expect(y.parL).toBe(t);
+    for (const p of [M, B]) for (const y of bowlCareer(d, L, p)!.years) { expect(y.parEL).toBe(parEconomy(L, L.cfg.level)); expect(y.parSL).toBe(parBowlSR(L, L.cfg.level)); }
   });
   it('every innings carries the factor of its own year and never changes the dismissal', () => {
     const { a } = pairOf(cfg(), 'bat', S, K); if (a.kind !== 'bat') throw 0;
@@ -75,8 +93,8 @@ describe('levelling', () => {
     const L = (own: 'in' | 'out') => batCareer(d, buildLevels(d, cfg({ fmt: 0, own })), DON)!.lev.avg; expect(L('out')).toBeGreaterThan(L('in') + 1);
   });
   it('headline results hold', () => {
-    const o = pairOf(cfg(), 'bat', S, K); expect(o.a.lev.avg).toBeCloseTo(50.8, 0); expect(o.b.lev.avg).toBeCloseTo(58.9, 0); expect(o.a.lev.sr).toBeCloseTo(107.3, 0);
-    const t = pairOf(cfg({ fmt: 0 }), 'bowl', M, B); expect(t.a.lev.avg).toBeCloseTo(20.3, 0); expect(t.b.lev.avg).toBeCloseTo(20.1, 0);
+    const o = pairOf(cfg(), 'bat', S, K); expect(o.a.lev.avg).toBeCloseTo(52.0, 1); expect(o.b.lev.avg).toBeCloseTo(60.2, 0); expect(o.a.lev.sr).toBeCloseTo(107.9, 1);
+    const t = pairOf(cfg({ fmt: 0 }), 'bowl', M, B); expect(t.a.lev.avg).toBeCloseTo(20.1, 1); expect(t.b.lev.avg).toBeCloseTo(20.3, 1);
   });
   it('no setting yields a missing or negative number', () => {
     const alt: Partial<Config>[] = [{ pool: 10 }, { pool: 'all' }, { peers: 'all' }, { smooth: 'raw' }, { smooth: 'near' }, { own: 'in' }, { opposition: true }, { onlyPool: true }, { strikeRate: 'points' }, { economy: 'compressed' }, { byType: true }, { workload: false }, { wickets: 'asBowled' }];
@@ -131,7 +149,7 @@ describe('Excel workbook', () => {
 });
 
 describe('the worked example on the Method page', () => {
-  const e = workedExample(d, { bat: S, rival: K, bowl: M, other: B }), Y = e.c.years.find((y) => y.year === e.year)!;
+  const e = workedExample(d, { bat: S, rival: K, bowl: M }), Y = e.c.years.find((y) => y.year === e.year)!;
   it('rebuilds the same par and factor as the engine', () => {
     expect(e.window.par).toBeCloseTo(Y.par, 9); expect(e.level.par).toBeCloseTo(Y.parL, 9); expect(e.inns.runs * e.factor).toBeCloseTo(e.inns.lRuns, 9);
   });
@@ -148,8 +166,8 @@ describe('the worked example on the Method page', () => {
 describe('who is listed', () => {
   const pass = (k: 'bat' | 'bowl') => { const n = [0, 0, 0]; for (const p of d.players) innings(d, p.id, k).forEach((x, f) => { if (x >= LISTED[f]) n[f]++; }); return n; };
   it('counts innings batted and bowled, not matches', () => {
-    expect(LISTED).toEqual([15, 20, 20]); expect(pass('bat')).toEqual([1456, 1072, 1048]); expect(pass('bowl')).toEqual([850, 776, 772]);
-    expect(d.players.filter((p) => listed(d, p.id)).length).toBe(2893);
+    expect(LISTED).toEqual([15, 20, 20]); expect(pass('bat')).toEqual([1466, 1077, 1058]); expect(pass('bowl')).toEqual([851, 778, 778]);
+    expect(d.players.filter((p) => listed(d, p.id)).length).toBe(2907);
   });
   it('keeps the greats and leaves out the one-innings wonders', () => {
     for (const p of [S, K, M, B, DON]) expect(listed(d, p)).toBe(true);
