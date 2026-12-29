@@ -26,7 +26,7 @@ export function Toaster() {
             )}
             <div className="flex-1 min-w-0">
               <p className="text-[0.8rem] font-medium">{t.title}</p>
-              {t.description && <p className="mt-0.5 text-xs text-muted-foreground truncate">{t.description}</p>}
+              {t.description && <p className="mt-0.5 text-xs text-muted-foreground line-clamp-3 break-words">{t.description}</p>}
             </div>
             {t.action && (
               <button

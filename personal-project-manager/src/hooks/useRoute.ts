@@ -21,7 +21,8 @@ export type RouteName =
   | 'team'
   | 'wellness'
   | 'flowcharts'
-  | 'finances';
+  | 'finances'
+  | 'passwords';
 
 export interface Route {
   name: RouteName;
@@ -29,7 +30,7 @@ export interface Route {
   query: URLSearchParams;
 }
 
-const NAMES: RouteName[] = ['dashboard', 'today', 'routines', 'planner', 'briefing', 'shutdown', 'projects', 'tasks', 'calendar', 'timeline', 'goals', 'notes', 'review', 'focus', 'settings', 'help', 'team', 'wellness', 'flowcharts', 'finances'];
+const NAMES: RouteName[] = ['dashboard', 'today', 'routines', 'planner', 'briefing', 'shutdown', 'projects', 'tasks', 'calendar', 'timeline', 'goals', 'notes', 'review', 'focus', 'settings', 'help', 'team', 'wellness', 'flowcharts', 'finances', 'passwords'];
 
 /**
  * Pages that were merged keep working from old links and bookmarks:

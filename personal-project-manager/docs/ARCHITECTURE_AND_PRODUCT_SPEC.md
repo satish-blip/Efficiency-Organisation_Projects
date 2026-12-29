@@ -68,7 +68,7 @@ src/
 
 ## 3. Complete Data Model & Persistence Layer
 
-### 3.1 IndexedDB Schema (`src/db/database.ts`, `OrbitDB`, `SCHEMA_VERSION = 5`)
+### 3.1 IndexedDB Schema (`src/db/database.ts`, `OrbitDB`, `SCHEMA_VERSION = 6`)
 Database name: `"orbit"`. Falls back automatically to `fake-indexeddb` in memory hydrated from LocalStorage if `indexedDB` is blocked (`file://` or private mode).
 
 - **v1 tables:**
@@ -93,7 +93,11 @@ Database name: `"orbit"`. Falls back automatically to `fake-indexeddb` in memory
   - `externalCalendars`: `id` (imported `.ics` files) · `externalEvents`: `id, calendarId` (their read-only events, never tasks).
 - **v5 tables (additive):**
   - `flows`: `id, name, updatedAt` (one flowchart per row; `flow` is the whole Flow Studio file). The editor is shared source in `../actuarial-flow-studio/src/studio`, imported as `@studio`.
-  - `finance` (schema version 7): `id, vault`. Sealed rows only (`src/lib/finance/vault.ts`); nothing readable but the times. One row per account, loan, rule, category, goal or month of net worth, and one packed row per account and month of payments (`src/lib/finance/sheets.ts`), so backups stay small. All reads and writes go through `src/db/financeRepo.ts`, which keeps the readable copy in memory only while the page is open and unlocked.
+- **v6 tables (additive), encrypted:**
+  - `keyring`: `id, scope` (one per vault: its data key, locked with the master password and with the recovery key)
+  - `logins`: `id, vault` (one per saved login; `head` and `secret` are AES-256-GCM). See [passwords.md](passwords.md).
+- **v7 table (additive), encrypted:**
+  - `finance`: `id, vault`. Sealed rows only (`src/lib/finance/vault.ts`); nothing readable but the times. One row per account, loan, rule, category, goal or month of net worth, and one packed row per account and month of payments (`src/lib/finance/sheets.ts`), so backups stay small. All reads and writes go through `src/db/financeRepo.ts`, which keeps the readable copy in memory only while the page is open and unlocked.
 
 ### 3.2 Domain Entities (`src/types/models.ts` & `src/types/team.ts`)
 - **Dates:** Calendar dates stored as local ISO `yyyy-MM-dd`; timestamps as full ISO strings; time slots & reminders as local `yyyy-MM-ddTHH:mm`.
@@ -108,7 +112,7 @@ Database name: `"orbit"`. Falls back automatically to `fake-indexeddb` in memory
 - **`Feedback`:** `id, date, employee_id, reviewer_id, feedback_type, comments, rating, follow_up_actions, follow_up_status, project_id, goal_id?, taskId?`.
 - **`Meeting`:** `id, date, meeting_type, title, project_id, goal_id?, attendee_ids[], notes, decisions, action_items: ActionItem[]`.
 - **`ProjectTeam`:** `accountableId, consulted[], informed[], unitIds?[], client?, members?, milestones?, teamosStatus?`.
-- **`BackupFile`:** `{ app: 'orbit', schemaVersion: 5, exportedAt, projects, tasks, goals, notes, timeEntries, savedViews, blobs?, people?, teamUnits?, reportingLines?, feedback?, meetings?, meals?, activities?, foods?, externalCalendars?, externalEvents?, flows?, preferences? }`. `preferences` holds `customRoutines, wisdomFavorites, activeRoutine, routineCheckins`. v1–v3 backups have none and leave settings untouched.
+- **`BackupFile`:** `{ app: 'orbit', schemaVersion: 6, exportedAt, projects, tasks, goals, notes, timeEntries, savedViews, blobs?, people?, teamUnits?, reportingLines?, feedback?, meetings?, meals?, activities?, foods?, externalCalendars?, externalEvents?, flows?, keyring?, logins?, preferences? }`. `preferences` holds `customRoutines, wisdomFavorites, activeRoutine, routineCheckins`. v1–v3 backups have none and leave settings untouched.
 - **`CustomRoutine`:** a `RoutineTemplate` plus `custom: true, sourceName, createdAt, updatedAt`.
 - **`ExternalCalendar` / `ExternalEvent` (`src/types/external.ts`):** name, color, visibility and import time; title, location, wall-clock start with its zone, length, `rrule`, exceptions, `busy`. Descriptions, guests and links in a file are never read.
 
@@ -133,7 +137,7 @@ Optional, off by default, no account and no network request: Sundial only reads 
 ## 4. Routing, State Stores & Keyboard Shortcut Matrix
 
 ### 4.1 Hash Router (`src/hooks/useRoute.ts`)
-- **20 Routes:** `dashboard`, `today`, `routines`, `shutdown`, `planner`, `briefing`, `projects` (`#/projects/:id`), `tasks`, `calendar`, `timeline`, `goals`, `notes`, `review`, `focus`, `settings`, `help`, `team`, `wellness`, `flowcharts`, `finances` (`#/finances/payments`, `/own`, `/plan`).
+- **21 Routes:** `dashboard`, `today`, `routines`, `shutdown`, `planner`, `briefing`, `projects` (`#/projects/:id`), `tasks`, `calendar`, `timeline`, `goals`, `notes`, `review`, `focus`, `settings`, `help`, `team`, `wellness`, `flowcharts`, `finances` (`#/finances/payments`, `/own`, `/plan`), `passwords`.
 - **5 Legacy Aliases:** `day → today`, `whiteboard → planner`, `board → tasks?layout=board`, `reports → review?tab=period`, `analytics → review?tab=trends`.
 
 ### 4.2 Observable Stores (`src/store/`)
@@ -153,7 +157,7 @@ Optional, off by default, no account and no network request: Sundial only reads 
 | `[` | Collapse / expand sidebar | Outside inputs |
 | `F` | Open Focus Mode | Outside inputs |
 | `Shift + D` | Toggle Light / Dark mode | Outside inputs |
-| `G` then `D/Y/U/E/B/I/P/T/C/L/O/N/R/F/S/H/M/W/J` | Navigate to Dashboard / Today / Routines / Shutdown / Planner / Briefing / Projects / Tasks / Calendar / Timeline / Goals / Notes / Review / Focus / Settings / Help / Team / Wellness / Finances | 1200ms chord window, or as long as the page letters are on screen |
+| `G` then `D/Y/U/E/B/I/P/T/C/L/O/N/R/F/S/H/M/W/J/V` | Navigate to Dashboard / Today / Routines / Shutdown / Planner / Briefing / Projects / Tasks / Calendar / Timeline / Goals / Notes / Review / Focus / Settings / Help / Team / Wellness / Finances / Passwords | 1200ms chord window, or as long as the page letters are on screen |
 | `Ctrl` / `⌘` alone | Show each button's shortcut (`KeyHints.tsx`, `shortcutHints` setting) | After 280ms held, or on a tap. Stays 6s after release; any key, click, `Esc` or `Ctrl/⌘` again hides it |
 
 ---

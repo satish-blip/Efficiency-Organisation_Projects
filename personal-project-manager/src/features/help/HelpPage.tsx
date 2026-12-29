@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
-import { ArrowDown, ArrowRight, BookOpen, Calendar, Check, CheckSquare, ChevronDown, Copy, Crosshair, FileText, FolderKanban, GanttChartSquare, GripVertical, Home, Keyboard, LifeBuoy, LineChart, MessageSquare, MousePointerClick, Newspaper, NotebookPen, PartyPopper, Settings, Sun, Target, Waypoints, Workflow, MoonStar, Repeat } from 'lucide-react';
+import { ArrowDown, ArrowRight, BookOpen, Calendar, Check, CheckSquare, ChevronDown, Copy, Crosshair, FileText, FolderKanban, GanttChartSquare, GripVertical, Home, Keyboard, KeyRound, LifeBuoy, LineChart, MessageSquare, MousePointerClick, Newspaper, NotebookPen, PartyPopper, Settings, Sun, Target, Waypoints, Workflow, MoonStar, Repeat } from 'lucide-react';
 import { navigate, type RouteName } from '@/hooks/useRoute';
 import { openGoal, openProject, openQuickAdd } from '@/store/ui';
 import { cn } from '@/lib/utils';
@@ -72,6 +72,7 @@ const SECTIONS = [
   { id: 'planner-canvas', label: 'Planner Canvas' },
   { id: 'flowcharts', label: 'Flowcharts' },
   { id: 'notes-studio', label: 'Notes & Mind Map' },
+  { id: 'passwords', label: 'Passwords' },
   { id: 'immersion', label: 'Full screen & Shortcuts' },
   { id: 'progress', label: 'How progress adds up' },
   { id: 'start', label: 'Start in 5 steps' },
@@ -114,6 +115,7 @@ export default function HelpPage() {
         <PlannerCanvasGuide />
         <FlowchartsGuide />
         <NotesStudioGuide />
+        <PasswordsGuide />
         <ImmersionAndShortcutsGuide />
         <ProgressFlow />
         <FiveSteps />
@@ -741,6 +743,7 @@ const PAGES: { name: RouteName; label: string; icon: ReactNode; q: string; key: 
   { name: 'projects', label: 'Projects', icon: <FolderKanban />, q: 'How is each project going?', key: 'G P' },
   { name: 'goals', label: 'Goals', icon: <Target />, q: 'Am I moving towards what matters?', key: 'G O' },
   { name: 'notes', label: 'Notes', icon: <NotebookPen />, q: 'Where did I write that down?', key: 'G N' },
+  { name: 'passwords', label: 'Passwords', icon: <KeyRound />, q: 'What is my login for that?', key: 'G V' },
   { name: 'calendar', label: 'Calendar', icon: <Calendar />, q: 'What is due, and which meetings do I have?', key: 'G C' },
   { name: 'routines', label: 'Routines', icon: <Repeat />, q: 'What shape should my day have?', key: 'G U' },
   { name: 'shutdown', label: 'Shutdown', icon: <MoonStar />, q: 'How do I close the day calmly?', key: 'G E' },
@@ -753,10 +756,11 @@ const PAGES: { name: RouteName; label: string; icon: ReactNode; q: string; key: 
 
 function PageMap() {
   const routinesOn = useSettings((s) => s.routines);
+  const passwordsOn = useSettings((s) => s.passwords);
   return (
     <Section id="pages" title="Where things are" intro="Each page answers one question. Click a card to go there. The keys show the shortcut: press G, then the letter.">
       <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
-        {PAGES.filter((p) => p.name !== 'routines' || routinesOn).map((p) => (
+        {PAGES.filter((p) => (p.name !== 'routines' || routinesOn) && (p.name !== 'passwords' || passwordsOn)).map((p) => (
           <button
             key={p.name}
             onClick={() => navigate(p.name)}
@@ -1273,9 +1277,40 @@ function FlowchartsGuide() {
   );
 }
 
+const PASSWORD_STEPS: [string, string][] = [
+  ['Choose one master password', 'It is the only one you need to remember. Suggest gives you five easy words. Sundial never stores it.'],
+  ['Keep the recovery key safe', 'You see it once. Print it and put it away from your computer: it is the only way back in if you forget the master password.'],
+  ['Add your logins', 'Type them, or bring them all from your browser or another password manager as a CSV file. Delete that file afterwards.'],
+  ['Copy and go', 'One click copies a password, and it leaves the clipboard after 30 seconds. Fix the ones marked Weak or Used twice.'],
+];
+
+function PasswordsGuide() {
+  return (
+    <Section id="passwords" title="Passwords: one to remember, the rest kept for you" intro="Save logins and make new passwords. Everything is encrypted on your device, and locks itself when you are away.">
+      <ol className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+        {PASSWORD_STEPS.map(([title, text], i) => (
+          <li key={title} className="rounded-xl border bg-card p-3.5 shadow-[var(--shadow-soft)]">
+            <p className="flex items-center gap-2 text-sm font-semibold">
+              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs text-primary tabular-nums">{i + 1}</span>
+              {title}
+            </p>
+            <p className="mt-1.5 text-[0.8rem] text-muted-foreground">{text}</p>
+          </li>
+        ))}
+      </ol>
+      <p className="mt-3 text-[0.8rem] text-muted-foreground">
+        The generator makes passwords you can remember, like Maple-Drift7-Copper-Lantern, with the capital, number and symbol sites ask for. If a site allows only 16 characters, set its limit there. Backups and synced copies hold your logins only in encrypted form, and restoring an old backup never removes one.
+      </p>
+      <Button variant="outline" className="mt-3" onClick={() => navigate('passwords')}>
+        <KeyRound /> Open Passwords
+      </Button>
+    </Section>
+  );
+}
+
 function ImmersionAndShortcutsGuide() {
   const shortcuts: [string, string][] = [
-    ['⌘ / Ctrl', 'Press or hold it alone to see the shortcut on every button'],
+    ['⌘ / Ctrl', 'Press it alone, anywhere: everything in sight shows its letters. Type them to use it'],
     ['Alt + F', 'Toggle Full-Screen Immersion on any screen (Esc to exit)'],
     ['Alt + M', 'Toggle Minimalistic Mode'],
     ['⌘ / Ctrl + K', 'Command palette & instant search'],

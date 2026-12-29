@@ -1,6 +1,6 @@
 import { BriefingPage } from '@/features/briefing/BriefingPage';
 import { lazy, Suspense } from 'react';
-import { CalendarClock } from 'lucide-react';
+import { CalendarClock, KeyRound } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty';
 import { updateSettings, useSettings } from '@/store/settings';
@@ -30,6 +30,7 @@ const TeamPage = lazy(() => import('@/features/team/TeamPage').then((m) => ({ de
 const WellnessPage = lazy(() => import('@/features/wellness/WellnessPage').then((m) => ({ default: m.WellnessPage })));
 
 const FlowchartsPage = lazy(() => import('@/features/flowcharts/FlowchartsPage'));
+const PasswordsPage = lazy(() => import('@/features/passwords/PasswordsPage'));
 
 function PageSkeleton() {
   return (
@@ -57,10 +58,22 @@ function RoutinesOff() {
   );
 }
 
+function PasswordsOff() {
+  return (
+    <EmptyState
+      icon={<KeyRound />}
+      title="Passwords is switched off"
+      description="Your saved logins are kept, encrypted."
+      action={<Button onClick={() => updateSettings({ passwords: true })}>Switch on Passwords</Button>}
+    />
+  );
+}
+
 export default function App() {
   const route = useRoute();
   const { loaded } = useWorkspace();
   const routinesOn = useSettings((s) => s.routines);
+  const passwordsOn = useSettings((s) => s.passwords);
 
   const page = (() => {
     switch (route.name) {
@@ -102,6 +115,8 @@ export default function App() {
         return <FinancesPage tab={route.param} />;
       case 'flowcharts':
         return <FlowchartsPage openId={route.param} />;
+      case 'passwords':
+        return passwordsOn ? <PasswordsPage /> : <PasswordsOff />;
       default:
         return <DashboardPage />;
     }

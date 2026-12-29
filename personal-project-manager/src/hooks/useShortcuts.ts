@@ -45,6 +45,7 @@ export const GOTO_KEYS: Record<string, RouteName> = {
   w: 'wellness',
   x: 'flowcharts',
   j: 'finances',
+  v: 'passwords',
 };
 
 export function isTyping(target: EventTarget | null): boolean {
@@ -222,8 +223,7 @@ export function useGlobalShortcuts(): void {
       const st = uiStore.get();
       if (st.paletteOpen || st.taskDialog || st.projectDialog || st.goalDialog || st.quickAddOpen) return;
       if (document.querySelector('[role="dialog"]')) return;
-      // With the page letters on screen, G waits as long as they do.
-      if ((Date.now() - pendingG < 1200 || st.keyHints === 'pages') && GOTO_KEYS[lower]) {
+      if (Date.now() - pendingG < 1200 && GOTO_KEYS[lower]) {
         e.preventDefault();
         pendingG = 0;
         const dest = GOTO_KEYS[lower];

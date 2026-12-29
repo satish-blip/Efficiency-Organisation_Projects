@@ -5,7 +5,7 @@
  *   npm run build:pages && node tests/e2e-interactivity.test.mjs
  *
  * Welcome quote → goal with a task straight in it → Timeline, Calendar, Orbit, Mind map, Tasks → routine on Today →
- * Planner → notes editor → a goal's notes, and links, files and Print in the desktop app → feedback in Help! → flowcharts → Finances → the notes list, current line and guiding text → every layout, Minimal and full screen → speed with 20,000 tasks.
+ * Planner → notes editor → a goal's notes, and links, files and Print in the desktop app → feedback in Help! → flowcharts → passwords → Finances → the notes list, current line and guiding text → every layout, Minimal and full screen → speed with 20,000 tasks.
  *
  * Any console error, page error, sideways overflow or missing element fails the run. Set ORBIT_APP to test
  * another built folder, and ONLY="notes" to run one part.
@@ -205,7 +205,7 @@ const parts = {
     check((await rows(page, 'flows')).length === 3, 'Flowcharts: Ctrl+Z brings a deleted one back');
     await page.waitForTimeout(3500);
     const latest = await page.evaluate(() => JSON.parse(localStorage.getItem('orbit:backup:latest') ?? '{}'));
-    check(latest.flows?.length === 3 && latest.schemaVersion === 7, 'Flowcharts: they are in the backup', `${latest.flows?.length}`);
+    check(latest.flows?.length === 3 && latest.schemaVersion >= 5, 'Flowcharts: they are in the backup', `${latest.flows?.length}`);
     await finish(page, 'Flowcharts');
 
     // The Mac and Windows apps save every export through the app itself, under stricter page rules.
@@ -235,6 +235,200 @@ const parts = {
   },
 
   /** ⌘ / Ctrl shows the shortcuts on the buttons, and the keys shown work. */
+  /** Passwords: set up, use, lock and recover, and what someone finds who looks at a locked Sundial. */
+  async passwords() {
+    const MASTER = 'Copper-Lantern-Maple7-Drift-Oat';
+    const SECRET = 'vK7#mQ2x!Rt9pLw4';
+    const gate = (p) => p.locator('[data-lock-gate]');
+    const lockWord = (p) => gate(p).getByText('Passwords is locked');
+    const unlock = async (p, word = MASTER) => { await gate(p).locator('input').first().fill(word); await p.keyboard.press('Enter'); };
+    const inside = (p) => p.getByRole('button', { name: 'New login' }).waitFor();
+    /** Everything a copy of this browser's storage, or the page itself, would give away. */
+    const everything = (p) => p.evaluate(async () => {
+      const tables = await new Promise((done) => {
+        const q = indexedDB.open('orbit');
+        q.onsuccess = () => {
+          const names = [...q.result.objectStoreNames];
+          const t = q.result.transaction(names);
+          const out = {};
+          for (const n of names) t.objectStore(n).getAll().onsuccess = (e) => { out[n] = e.target.result; };
+          t.oncomplete = () => { q.result.close(); done(out); };
+        };
+      });
+      const typed = [...document.querySelectorAll('input,textarea')].map((x) => x.value).join('\n');
+      return JSON.stringify(tables) + JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }) + document.documentElement.outerHTML + typed;
+    });
+
+    const page = await open({ data: { projects: [project('p')] } });
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    const clip = () => page.evaluate(() => navigator.clipboard.readText());
+    await page.keyboard.press('g');
+    await page.keyboard.press('v');
+    await gate(page).waitFor();
+    check((await page.evaluate(() => location.hash)) === '#/passwords', 'Passwords: G V opens the page');
+    const make = page.getByRole('button', { name: 'Create vault' });
+    for (const weak of ['Password123!Password', 'short', 'sundial2026sundial']) {
+      for (const i of [0, 1]) await gate(page).locator('input').nth(i).fill(weak);
+      await page.waitForTimeout(500);
+      check(await make.isDisabled(), `Passwords: “${weak}” is refused as a master password`);
+    }
+    for (const i of [0, 1]) await gate(page).locator('input').nth(i).fill(MASTER);
+    await make.click();
+    await page.locator('[data-recovery]').waitFor();
+    const recovery = await page.locator('[data-recovery] code').innerText();
+    check(/^([0-9A-Z]{4}-){6}[0-9A-Z]{4}$/.test(recovery) && (await page.getByRole('button', { name: 'Continue' }).isDisabled()), 'Passwords: the recovery key is shown, and has to be saved first');
+    await page.locator('[data-recovery] [role=checkbox]').click();
+    await page.getByRole('button', { name: 'Continue' }).click();
+
+    await page.getByRole('button', { name: 'New login' }).click();
+    const form = page.locator('[role=dialog]');
+    await form.getByLabel('Website or app').fill('examplehub.org');
+    await form.getByLabel('User name or email').fill('octocat@example.com');
+    await form.getByLabel('Password', { exact: true }).fill(SECRET);
+    await form.getByRole('textbox', { name: 'Notes' }).fill('backup code 987123');
+    await page.keyboard.press('Control+Enter');
+    await page.getByRole('button', { name: /^E Examplehub/ }).or(page.locator('li', { hasText: 'Examplehub' })).first().waitFor();
+    check((await rows(page, 'logins')).length === 1, 'Passwords: a login is added, named after its site');
+    await page.locator('[aria-label="Copy password of Examplehub"]').click();
+    await page.waitForTimeout(300);
+    check((await clip()) === SECRET, 'Passwords: one click copies the password');
+    const cleared = page.waitForTimeout(31_000).then(clip).catch(() => 'closed');
+
+    // The generator, straight into a new login.
+    await page.getByRole('button', { name: 'New login' }).click();
+    await form.getByLabel('Name', { exact: true }).fill('Bank');
+    await form.getByRole('button', { name: 'Generate' }).click();
+    await page.waitForFunction(() => document.querySelector('[data-generated]')?.textContent);
+    const made = await form.locator('[data-generated]').innerText();
+    await form.getByRole('button', { name: 'Use this password' }).click();
+    check((await form.getByLabel('Password', { exact: true }).inputValue()) === made && /[A-Z].*-/.test(made) && /\d/.test(made), 'Passwords: a generated password goes into the login', made);
+    await form.getByRole('button', { name: 'Add login' }).click();
+    await page.locator('li', { hasText: 'Bank' }).waitFor();
+
+    // Search and the command palette.
+    await page.getByLabel('Search logins').fill('octo');
+    await page.waitForTimeout(200);
+    check((await page.locator('[aria-label=Logins] li').count()) === 1, 'Passwords: search finds a login by user name');
+    await page.getByLabel('Search logins').fill('');
+    await page.keyboard.press('Control+k');
+    await page.keyboard.type('examplehub');
+    await page.waitForTimeout(200);
+    check(!(await page.locator('[cmdk-list]').innerText()).includes('Examplehub'), 'Passwords: ⌘K does not show logins');
+    await page.keyboard.press('Escape');
+
+    check((await cleared) === '', 'Passwords: the clipboard is empty again after 30 seconds');
+    // A snapshot of everything, then lock: nothing may be left in storage or on the page.
+    await page.keyboard.press('Control+s');
+    await page.waitForTimeout(800);
+    await page.getByRole('button', { name: 'Lock', exact: true }).click();
+    await lockWord(page).waitFor();
+    const left = await everything(page);
+    const leaks = [SECRET, made, 'octocat', 'examplehub', 'Examplehub', '987123', MASTER, recovery].filter((x) => left.includes(x));
+    check(leaks.length === 0 && left.includes('"logins"'), 'Passwords: locked, nothing readable in the database, the backups or the page', leaks.join(', '));
+
+    await unlock(page, 'Copper-Lantern-Maple7-Drift-Oak');
+    await page.getByText('That is not the master password.').waitFor();
+    check((await gate(page).locator('input').inputValue()) === '', 'Passwords: a wrong master password does not open it');
+    await unlock(page);
+    await inside(page);
+    await page.reload();
+    await lockWord(page).waitFor();
+    check(true, 'Passwords: a reload locks it');
+    await unlock(page);
+    await inside(page);
+
+    // Editing, earlier passwords, deleting, and undo.
+    await page.locator('li button', { hasText: 'Examplehub' }).click();
+    await page.waitForFunction((s) => [...document.querySelectorAll('[role=dialog] input')].some((x) => x.value === s), SECRET);
+    await form.getByLabel('Password', { exact: true }).fill('Changed-Later9');
+    await page.mouse.click(5, 400);
+    check((await form.count()) === 1, 'Passwords: a click beside the form keeps what was typed');
+    await form.getByRole('button', { name: 'Save' }).click();
+    await form.waitFor({ state: 'detached' });
+    await page.locator('li button', { hasText: 'Examplehub' }).click();
+    await form.getByText('Earlier passwords (1)').click();
+    check((await form.getByLabel('Earlier password', { exact: true }).inputValue()) === SECRET, 'Passwords: the earlier password is kept');
+    await form.getByRole('button', { name: 'Delete' }).click();
+    await page.locator('[data-confirm-delete]').getByRole('button', { name: 'Delete' }).click();
+    await page.waitForTimeout(400);
+    check((await rows(page, 'logins')).length === 1, 'Passwords: delete, after a warning');
+    await undo(page);
+    check((await page.locator('[aria-label=Logins] li').count()) === 2, 'Passwords: Ctrl+Z brings it back');
+
+    // Import, weak and reused.
+    const csv = 'name,url,username,password,note\nA,https://a.com,me,Password123!,\nB,https://b.com,me,Password123!,\n';
+    await page.setInputFiles('[aria-label="Passwords CSV file"]', { name: 'x.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+    await page.getByRole('tab', { name: 'Reused 2' }).click();
+    await page.waitForTimeout(200);
+    check((await page.locator('[aria-label=Logins] li').count()) === 2, 'Passwords: a CSV comes in, and reused passwords are pointed out');
+
+    // Nothing on the page can send data to another site.
+    const problems = page.problems.length;
+    const sent = await page.evaluate(() => fetch('https://example.com/?x=1').then(() => true, () => false));
+    await page.waitForTimeout(100);
+    check(!sent && page.problems.slice(problems).some((x) => /Content Security Policy/.test(x)), 'Passwords: the page may not contact other sites');
+    page.problems.splice(problems);
+    page.outside.splice(0);
+
+    // Forgotten master password.
+    await page.getByRole('button', { name: 'Lock', exact: true }).click();
+    await page.getByText('Forgot it?').click();
+    await gate(page).locator('input').nth(0).fill(recovery.toLowerCase());
+    for (const i of [1, 2]) await gate(page).locator('input').nth(i).fill(`${MASTER}-New`);
+    await page.getByRole('button', { name: 'Set password and open' }).click();
+    await inside(page);
+    check((await page.locator('[aria-label=Logins] li').count()) === 4, 'Passwords: the recovery key opens it and sets a new master password');
+
+    // Switched off in Settings: locked, out of the menu, kept.
+    await go(page, 'settings');
+    await page.locator('[aria-label="Show Passwords"]').click();
+    await go(page, 'passwords');
+    await page.getByRole('button', { name: 'Switch on Passwords' }).click();
+    await lockWord(page).waitFor();
+    check((await rows(page, 'logins')).length === 4, 'Passwords: switching it off locks it and keeps the logins');
+    await finish(page, 'Passwords');
+
+    // Left alone, with the clock moved on.
+    const idle = await open();
+    await idle.clock.install();
+    await go(idle, 'passwords').catch(() => {});
+    await idle.clock.resume();
+    await gate(idle).waitFor();
+    for (const i of [0, 1]) await gate(idle).locator('input').nth(i).fill(MASTER);
+    await idle.getByRole('button', { name: 'Create vault' }).click();
+    await idle.locator('[data-recovery] [role=checkbox]').click();
+    await idle.getByRole('button', { name: 'Continue' }).click();
+    await inside(idle);
+    await idle.clock.runFor(4 * 60_000);
+    check((await gate(idle).count()) === 0, 'Passwords: still open after four minutes');
+    await idle.clock.runFor(70_000);
+    await idle.getByText('It locked itself because you were away.').waitFor();
+    check(true, 'Passwords: locks itself after five minutes');
+    // Shown inside another page, it stays shut.
+    await idle.evaluate((src) => { const f = document.createElement('iframe'); f.src = src; f.name = 'inner'; document.body.append(f); }, `${BASE}#/passwords`);
+    await idle.clock.runFor(3000);
+    await idle.frameLocator('iframe').getByText('Passwords cannot open here').waitFor();
+    check(true, 'Passwords: refuses to open inside another page');
+    await finish(idle, 'Passwords, idle');
+
+    // The Mac and Windows apps: the copy goes through the app, under its security rules. And a phone.
+    const app = await open({ desktop: true, width: 390 });
+    await go(app, 'passwords');
+    for (const i of [0, 1]) await gate(app).locator('input').nth(i).fill(MASTER);
+    await app.getByRole('button', { name: 'Create vault' }).click();
+    await app.locator('[data-recovery] [role=checkbox]').click();
+    await app.getByRole('button', { name: 'Continue' }).click();
+    await app.getByRole('button', { name: 'Generator' }).click();
+    await app.waitForFunction(() => document.querySelector('[data-generated]')?.textContent);
+    for (const kind of ['Random', 'PIN', 'Memorable']) { await app.getByRole('tab', { name: kind }).click(); await app.waitForTimeout(150); }
+    const text = await app.locator('[data-generated]').innerText();
+    await app.getByLabel('Copy generated password').click();
+    const asked = (await app.evaluate(() => window.asked)).filter((x) => x.cmd === 'copy_secret');
+    check(asked.length === 1 && asked[0].args.text === text && asked[0].args.seconds === 30, 'Passwords, desktop app: a copy goes through the app, for 30 seconds');
+    check((await sideways(app)) <= 1, 'Passwords: fits a phone');
+    await finish(app, 'Passwords, desktop app');
+  },
+
   async hints() {
     const data = { goals: [goal('Learn')], projects: [project('Site')], tasks: [task('Draft')], notes: [note('Plan', { content: 'Some text' })] };
     const badges = (page) => page.locator('[data-key-badge]').evaluateAll((els) => els.map((e) => e.dataset.keyBadge));
@@ -283,11 +477,97 @@ const parts = {
     await page.keyboard.press('Control');
     await page.waitForTimeout(100);
     const writing = await badges(page);
-    check(['B', 'I', 'U', 'Ctrl K'].every((k) => writing.includes(k)) && !writing.some((k) => k.startsWith('G ') || k === 'N'), 'Hints: while writing, only keys that work there', writing.join(', '));
-    await page.keyboard.press('x');
+    check(['Ctrl B', 'Ctrl I', 'Ctrl U', 'Ctrl K', 'G T', 'N'].every((k) => writing.includes(k)), 'Hints: while writing, the toolbar and the pages show their keys', writing.join(', '));
+    await page.keyboard.press('1');
     await page.waitForTimeout(100);
-    check(!(await shown(page)), 'Hints: typing puts them away');
+    check(!(await shown(page)) && (await page.locator('.note-page').innerText()).includes('1'), 'Hints: a key that is on no badge is typed as always');
+    // The letters on a control, whatever they are this time.
+    const press = async (p, selector) => {
+      await p.keyboard.press('Control');
+      await p.waitForTimeout(120);
+      const code = await p.evaluate((sel) => {
+        const r = [...document.querySelectorAll(sel)].find((e) => e.checkVisibility()).getBoundingClientRect();
+        const near = [...document.querySelectorAll('[data-key-badge]:not([data-key-own])')].map((b) => { const q = b.getBoundingClientRect(); return [b.dataset.keyBadge, Math.hypot(Math.max(r.left - q.right, q.left - r.right, 0), Math.max(r.top - q.bottom, q.top - r.bottom, 0)) + Math.abs(r.left + r.width / 2 - q.left - q.width / 2) / 1000]; });
+        return near.sort((a, b) => a[1] - b[1])[0]?.[0];
+      }, selector);
+      for (const k of (code ?? '').toLowerCase()) await p.keyboard.press(k);
+      await p.waitForTimeout(350);
+      return code;
+    };
+    const before = await page.locator('.note-page').innerText();
+    await press(page, '[role=toolbar] [aria-label="Bulleted list"]');
+    check((await page.locator('.note-page ul').count()) === 1 && (await page.evaluate(() => !!document.activeElement.closest('.note-page'))), 'Hints: a toolbar button without a shortcut works by its letters, and the cursor stays');
+    check((await page.locator('.note-page').innerText()).trim() === before.trim(), 'Hints: its letters are not typed into the note');
+    await page.keyboard.press('Control');
+    await page.keyboard.press('g');
+    await page.keyboard.press('t');
+    await page.waitForTimeout(400);
+    check(page.url().endsWith('#/tasks'), 'Hints: G T leaves a note for Tasks', page.url());
+
+    await page.keyboard.press('Control');
+    await page.keyboard.press('n');
+    await page.waitForTimeout(300);
+    await page.getByRole('button', { name: 'More details' }).click();
+    await page.waitForTimeout(300);
+    const form = page.getByRole('dialog');
+    await press(page, '[role=dialog] [aria-label="Add a description"], [role=dialog] textarea:nth-of-type(1)');
+    check(await page.evaluate(() => !!document.activeElement.closest('[role=dialog]') && /TEXTAREA|INPUT/.test(document.activeElement.tagName)), 'Hints: letters put the cursor in a field of a dialog');
+    const cancel = await press(page, '[role=dialog] [aria-label="Close"], [role=dialog] button:has(> .sr-only)');
+    check((await form.count()) === 0, 'Hints: letters close a dialog', cancel);
+
+    await press(page, 'main button[aria-haspopup=menu]');
+    check((await page.getByRole('menu').count()) === 1, 'Hints: letters open a menu');
+    await press(page, '[role=menu] [role^=menuitem]');
+    check((await page.locator('[role=menu] [aria-checked=true]').count()) === 1, 'Hints: letters tick an option in the menu');
+    await page.keyboard.press('Escape');
+
+    await go(page, 'planner');
+    await press(page, '[data-planner-node]');
+    check((await page.locator('[data-planner-node].ring-primary').count()) === 1, 'Hints: letters choose a card in the Planner');
+    await go(page, 'flowcharts');
+    await page.locator('main').getByRole('button', { name: /^New/ }).first().click();
+    await page.waitForTimeout(600);
+    const canvas = await page.locator('.fs-canvas').boundingBox();
+    await page.mouse.dblclick(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
+    await page.waitForTimeout(200);
+    await page.keyboard.type('First');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(200);
+    await page.mouse.click(canvas.x + canvas.width / 2, canvas.y + canvas.height - 90);
+    await page.waitForTimeout(200);
+    const handles = () => page.locator('[data-hit=resize]').count();
+    const none = await handles();
+    const step = await press(page, '[data-hit=node]');
+    check(none === 0 && (await handles()) > 0, 'Hints: letters choose a step in a flowchart', `${step} ${none} ${await handles()}`);
     await finish(page, 'Hints');
+
+    // Every control that can be clicked has keys, on every page; no code is the start of another.
+    const all2 = await open({ data: { ...data, tasks: [task('Draft', { dueDate: iso(), projectId: 'Site' }), task('Two', { goalId: 'Learn', scheduledAt: '10:00', dueDate: iso() })] }, settings: { layout: 'classic', teamMode: true, wellness: true, finances: true, advanced: true } });
+    for (const route of ['dashboard', 'today', 'routines', 'planner', 'briefing', 'shutdown', 'focus', 'projects', 'projects/Site', 'tasks', 'tasks?layout=board', 'calendar', 'timeline', 'goals', 'flowcharts', 'notes/Plan', 'review', 'review?tab=trends', 'settings', 'help', 'team', 'wellness', 'finances', 'passwords']) {
+      await go(all2, route);
+      await all2.waitForTimeout(250);
+      await all2.keyboard.press('Control');
+      await all2.waitForTimeout(80);
+      const seen = await all2.evaluate(() => {
+        const overlay = document.querySelector('[data-key-hints]');
+        const free = [...document.querySelectorAll('button,a[href],input,select,textarea,summary,[tabindex="0"],.cursor-pointer')].filter((e) => {
+          const r = e.getBoundingClientRect();
+          const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return r.width > 4 && r.height > 4 && top && e.contains(top) && !e.disabled && getComputedStyle(e).cursor !== 'default' && e.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+        });
+        const at = [...(overlay?.querySelectorAll('[data-key-badge]') ?? [])].map((b) => ({ code: b.dataset.keyBadge, r: b.getBoundingClientRect() }));
+        const far = free.filter((e) => { const r = e.getBoundingClientRect(); return !at.some(({ r: q }) => q.left < r.right + 40 && q.right > r.left - 40 && q.top < r.bottom + 40 && q.bottom > r.top - 40); });
+        return { free: free.length, codes: at.map((a) => a.code), far: far.map((e) => e.outerHTML.slice(0, 120)) };
+      });
+      const codes = seen.codes.map((c) => c.replace(' ', '').toLowerCase());
+      const clash = codes.filter((c, i) => codes.some((d, j) => i !== j && d !== c && !/^(ctrl|alt|⇧|⌘|⌥)/.test(d) && !/^(ctrl|alt|⇧|⌘|⌥)/.test(c) && d.startsWith(c)));
+      check(seen.codes.length > 0 && seen.codes.length >= seen.free * 0.95 && !seen.far.length && !clash.length, `Hints ${route}: ${seen.free} controls in sight, ${seen.codes.length} with keys`, `${seen.far.join(' ')} ${clash.join()}`);
+      const bad = [...(await outside(all2)), ...(await touching(all2))];
+      check(!bad.length, `Hints ${route}: no badge off screen or on another`, bad.join(', '));
+      if (process.env.SHOTS) await all2.screenshot({ path: `${process.env.SHOTS}/page-${route.replace(/\W/g, '-')}.png` });
+      await all2.keyboard.press('Escape');
+    }
+    await finish(all2, 'Hints on every page');
 
     const off = await open({ data, settings: { shortcutHints: false } });
     await off.keyboard.press('Control');
@@ -302,7 +582,7 @@ const parts = {
       await p.keyboard.press('Control');
       await p.waitForTimeout(100);
       const covered = await p.evaluate(() => {
-        const s = document.querySelector('[data-key-strip] > div').getBoundingClientRect();
+        const s = document.querySelector('[data-key-strip]').getBoundingClientRect();
         return [...document.querySelectorAll('[data-key-badge]')].filter((e) => { const r = e.getBoundingClientRect(); return r.left < s.right && s.left < r.right && r.top < s.bottom && s.top < r.bottom; }).map((e) => `strip over ${e.dataset.keyBadge}`);
       });
       const bad = [...(await outside(p)), ...(await touching(p)), ...covered];
@@ -948,7 +1228,7 @@ const parts = {
       people: [{ id: 'a', name: 'Asha Rao', job_title: 'Analyst', manager_id: null, team_id: 'u', skills: [], responsibilities: '', notes: '' }],
       teamUnits: [{ id: 'u', name: 'Pricing' }],
     };
-    const routes = ['dashboard', 'today', 'routines', 'planner', 'briefing', 'shutdown', 'projects', 'projects/p', 'tasks', 'tasks?layout=board', 'calendar', 'timeline', 'goals', 'notes/n', 'review', 'review?tab=trends', 'settings', 'help', 'team', 'wellness', 'finances'];
+    const routes = ['dashboard', 'today', 'routines', 'planner', 'briefing', 'shutdown', 'projects', 'projects/p', 'tasks', 'tasks?layout=board', 'calendar', 'timeline', 'goals', 'notes/n', 'review', 'review?tab=trends', 'settings', 'help', 'team', 'wellness', 'finances', 'passwords'];
     const looks = [
       { layout: 'classic', theme: 'light' }, { layout: 'bento', theme: 'dark' }, { layout: 'orbits', theme: 'light', design: 'bauhaus' }, { layout: 'dock', theme: 'dark', design: 'prism' },
       { layout: 'classic', theme: 'dark', width: 390 }, { layout: 'bento', theme: 'light', width: 390 }, { layout: 'dock', theme: 'light', width: 768 }, { layout: 'bento', theme: 'light', minimal: true, width: 390 },

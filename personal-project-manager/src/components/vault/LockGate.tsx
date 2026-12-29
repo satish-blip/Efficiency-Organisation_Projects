@@ -23,7 +23,7 @@ function Panel({ icon, title, children, onSubmit }: { icon: ReactNode; title: st
       <Card className="w-full max-w-md p-5" data-lock-gate>
         <div className="mb-4 flex items-center gap-3">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border bg-muted/60 text-primary [&_svg]:size-4.5">{icon}</span>
-          <h2 className="text-base font-semibold tracking-tight">{title}</h2>
+          <h1 className="text-base font-semibold tracking-tight">{title}</h1>
         </div>
         {onSubmit ? <form onSubmit={onSubmit} className="grid gap-4">{children}</form> : children}
       </Card>

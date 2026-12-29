@@ -23,7 +23,7 @@ export async function copySecret(text: string, what: string): Promise<void> {
     toast('Could not copy', { description: 'The clipboard is not available here. Show it and copy it by hand.', tone: 'error' });
     return;
   }
-  toast(`${what} copied`, { description: `It leaves the clipboard in ${CLEAR_SECONDS} seconds.`, tone: 'success', duration: 3000 });
+  toast(`${what} copied`, { description: `Clears in ${CLEAR_SECONDS} seconds`, tone: 'success', duration: 3000 });
   if (!isDesktop) watch(mine);
 }
 

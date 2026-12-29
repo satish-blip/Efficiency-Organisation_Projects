@@ -4,7 +4,7 @@
 
 | Keys | Action |
 |---|---|
-| `Ctrl` / `⌘` alone | Press or hold it to see the shortcut on every button. The keys stay for a few seconds, so you can press them next. Switch off in **Settings → Appearance → Shortcuts on screen** |
+| `Ctrl` / `⌘` alone | Show the shortcut of everything in sight, on any page, in a dialog or while writing. Let go and type the letters to use it. Filled badges always work; outlined letters are given for the moment and can differ next time. `Esc`, a click or `Ctrl/⌘` again hides them, or they go after 10 seconds. Switch off in **Settings → Appearance → Shortcuts on screen** |
 | `Ctrl/⌘ K` | Command palette and global search |
 | `/` | Search |
 | `N` or `Q` | Quick add task |
@@ -12,7 +12,7 @@
 | `[` | Collapse / expand sidebar |
 | `F` | Focus mode (`Esc` exits, `Space` starts/pauses the Pomodoro) |
 | `Shift D` | Toggle dark mode |
-| `G` then `D` `Y` `I` `P` `T` `C` `L` `O` `N` `R` `S` `H` `X` | Go to Home, Today, Briefing, Projects, Tasks, Calendar, Timeline, Goals, Notes, Review, Settings, Help!, Flowcharts |
+| `G` then `D` `Y` `I` `P` `T` `C` `L` `O` `N` `R` `S` `H` `X` `V` | Go to Home, Today, Briefing, Projects, Tasks, Calendar, Timeline, Goals, Notes, Review, Settings, Help!, Flowcharts, Passwords |
 | `Ctrl/⌘ Enter` | Save in the task editor |
 | `Ctrl/⌘ B` / `I` / `U` | Bold / italic / underline in a note |
 
@@ -277,6 +277,19 @@ in Settings turns it off.
   out). Good for work that comes round again, like next quarter's report.
 - **Tasks**: **Duplicate** in the task editor, drag a task onto **Copy** in the dock, or select
   several in the table and press **Copy** (the copies are then selected, ready to move or edit).
+
+## Passwords
+
+Press **G V**, or **Passwords** in the menu. The first time, choose a master password (**Suggest** gives you five easy words) and save the recovery key it shows you. Without either of them, nobody can open your logins, us included.
+
+- **Add** a login with **New login**, or bring them all over with **⋯ > Import from a CSV file**. Chrome, Edge, Safari, Firefox, 1Password, Bitwarden and LastPass can all export one. Delete the CSV file afterwards: anyone can read it.
+- **Copy** a password with one click. It leaves the clipboard after 30 seconds.
+- **Weak** and **Used 2 times** mark the passwords to change first.
+- **Generator** makes memorable words, random characters or a PIN. If a site limits the length, set **Site's limit**.
+- **It locks** after 5 minutes without a key or click (change this in Settings), when the computer sleeps, on a reload, and with **Lock**.
+- **Two devices** in one Sync Folder that each set up Passwords keep both sets. Type the other device's master password once to open them together.
+
+How it is protected, and what it cannot protect against: [passwords.md](passwords.md).
 
 ## Flowcharts
 

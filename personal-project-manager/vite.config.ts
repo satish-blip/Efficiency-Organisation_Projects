@@ -18,9 +18,26 @@ import { readFileSync } from 'node:fs';
 /** One version for the web app and the Mac app (desktop/src-tauri/tauri.conf.json reads the same file). */
 const APP_VERSION = (JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }).version;
 
+/**
+ * The Mac and Windows apps' security rules (what may run, load or be contacted) for the web builds too,
+ * so nothing on the page can send data to another site. A page cannot set frame-ancestors for itself.
+ */
+const contentSecurity = (): PluginOption => ({
+  name: 'sundial-content-security',
+  apply: 'build',
+  transformIndexHtml: {
+    order: 'pre',
+    handler: () => {
+      const conf = JSON.parse(readFileSync(new URL('./desktop/src-tauri/tauri.conf.json', import.meta.url), 'utf8')) as { app: { security: { csp: string } } };
+      const content = conf.app.security.csp.split(';').filter((x) => !x.trim().startsWith('frame-ancestors')).join(';').trim();
+      return [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content }, injectTo: 'head-prepend' }];
+    },
+  },
+});
+
 export default defineConfig(({ mode }) => {
   const standalone = mode === 'standalone';
-  const plugins: PluginOption[] = [react(), tailwindcss()];
+  const plugins: PluginOption[] = [react(), tailwindcss(), contentSecurity()];
 
   if (standalone) {
     plugins.push(viteSingleFile({ removeViteModuleLoader: true }));
