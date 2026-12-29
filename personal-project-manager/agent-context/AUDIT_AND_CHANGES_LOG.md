@@ -338,3 +338,8 @@ A full security, malware/supply-chain, data-leak, architecture, and scaling audi
 - **Reported:** 2.12.0 on a Mac saw 2.13.0 but offered no update inside the app. Its one request to the signed updater had failed, which hid the button and the reason. Why it failed there is not known; the feed and its signature were correct.
 - **Fixed:** `checkForUpdate` asks the signed updater twice. If both fail, a version in the GitHub releases list keeps **Backup & Update now** when it has an update file, since installing asks the updater again, and Settings shows the reason. With nothing reachable it says so; before, it said "up to date".
 - **Tests:** the `updates` part of `tests/e2e-interactivity.test.mjs`.
+
+## 2026-12-29 — `Sundial-v2.13.2`: the Recovery Key Stays Until It Is Saved
+- **Reported:** going to Notes while the recovery key was on screen lost it for good. Passwords and Finances alike, at set-up and with **New recovery key**.
+- **Fixed:** until the person says it is saved, the key is kept in the keyring row, sealed with the vault's data key (`unsaved`), and `LockGate` shows it after another page, a reload or a lock (unlock first). Confirming deletes it. No schema change.
+- **Tests:** `tests/vault.test.mjs`, and the `passwords` and `finances` parts of `tests/e2e-interactivity.test.mjs`.
