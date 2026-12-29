@@ -1,0 +1,32 @@
+{
+  "name": "plumbline",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A local-first studio for measuring, pooling and pricing with expert judgement.",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "node scripts/build.mjs",
+    "check": "npm run typecheck && npm test && npm run build",
+    "qa": "node scripts/qa.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^6.0.1",
+    "@fontsource-variable/jetbrains-mono": "^6.0.1",
+    "@fontsource-variable/newsreader": "^6.0.2",
+    "@fontsource-variable/plus-jakarta-sans": "^6.0.1",
+    "@fontsource-variable/space-grotesk": "^6.0.1",
+    "@fontsource-variable/syne": "^6.0.0",
+    "@fontsource/ibm-plex-mono": "^6.0.1",
+    "@fontsource/instrument-serif": "^6.0.0",
+    "@fontsource/space-mono": "^6.0.1",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

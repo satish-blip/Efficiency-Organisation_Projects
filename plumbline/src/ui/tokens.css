@@ -1,0 +1,67 @@
+/* Five design systems, each with its own light and dark steps. Contrast is checked in tests/contrast.test.ts. */
+:root, [data-design='marginalia-boardroom'] {
+  --bg: #faf7f2; --surface: #ffffff; --sunk: #f2ece1; --ink: #111e2d; --mute: #3e4c59; --line: #e5dfd5; --edge: #857c6d;
+  --accent: #6e1e2b; --on-accent: #ffffff; --data: #2f6ca8; --judge: #b0384e; --good: #1f6b45; --warn: #8a5300; --bad: #a3202f;
+  --mark: #facc15; --on-mark: #111e2d; --radius: 3px; --edge-w: 1px; --shadow: none;
+  --serif: 'Newsreader', 'Iowan Old Style', Georgia, serif; --sans: 'Plus Jakarta Sans', -apple-system, 'Segoe UI', sans-serif; --mono: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
+  --display-weight: 500; --display-track: -0.015em;
+}
+[data-design='marginalia-boardroom'][data-mode='dark'] {
+  --bg: #0f1822; --surface: #16212d; --sunk: #1d2a38; --ink: #f4efe6; --mute: #b7c0c9; --line: #2b3a49; --edge: #748699;
+  --accent: #eba3ad; --on-accent: #1a0c0f; --data: #4b8fce; --judge: #d95f74; --good: #7fcaa0; --warn: #e8b562; --bad: #f29aa3;
+}
+[data-design='chrono-swiss'] {
+  --bg: #f7f7f5; --surface: #ffffff; --sunk: #ecece8; --ink: #0a0a0b; --mute: #46464a; --line: #dcdcd7; --edge: #77777c;
+  --accent: #3b4d00; --on-accent: #ffffff; --data: #1f6fb5; --judge: #b8431a; --good: #2c6a1e; --warn: #7d5200; --bad: #b01c1c;
+  --mark: #ccff00; --on-mark: #0a0a0b; --radius: 0px;
+  --serif: 'Space Grotesk', 'Helvetica Neue', sans-serif; --sans: 'Inter', -apple-system, 'Segoe UI', sans-serif; --mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+  --display-weight: 500; --display-track: -0.035em;
+}
+[data-design='chrono-swiss'][data-mode='dark'] {
+  --bg: #0a0a0b; --surface: #131315; --sunk: #1d1d20; --ink: #f7f7f5; --mute: #b4b4b8; --line: #2a2a2e; --edge: #7e7e85;
+  --accent: #ccff00; --on-accent: #0a0a0b; --data: #4593db; --judge: #d9632f; --good: #9bd77d; --warn: #f0b84a; --bad: #ff8d85;
+}
+[data-design='phosphor-putty'] {
+  --bg: #e8e6df; --surface: #faf9f6; --sunk: #dddad0; --ink: #141413; --mute: #44433f; --line: #c4c1b6; --edge: #141413;
+  --accent: #0033cc; --on-accent: #ffffff; --data: #2f62d9; --judge: #c04a14; --good: #00602f; --warn: #724700; --bad: #a3181b;
+  --mark: #ffd84d; --on-mark: #141413; --radius: 0px; --shadow: 4px 4px 0 #141413;
+  --serif: 'Space Grotesk', 'Helvetica Neue', sans-serif; --sans: 'Inter', -apple-system, 'Segoe UI', sans-serif; --mono: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
+  --display-weight: 600; --display-track: -0.03em;
+}
+[data-design='phosphor-putty'][data-mode='dark'] {
+  --bg: #141413; --surface: #1d1d1b; --sunk: #292926; --ink: #f2f0e9; --mute: #bcb9ae; --line: #37362f; --edge: #a5a296;
+  --accent: #9db4ff; --on-accent: #0b1026; --data: #5b86ee; --judge: #d9662f; --good: #5fd394; --warn: #edb950; --bad: #ff9a92; --shadow: 4px 4px 0 #a5a296;
+}
+[data-design='travertine-moss'] {
+  --bg: #f6f3ec; --surface: #fffdf8; --sunk: #ebe5d8; --ink: #1c2e26; --mute: #43544b; --line: #ddd6c6; --edge: #7a8074;
+  --accent: #9e4422; --on-accent: #ffffff; --data: #00799a; --judge: #b84f28; --good: #2a6640; --warn: #7f5300; --bad: #a12a22;
+  --mark: #f3cf6b; --on-mark: #1c2e26; --radius: 20px;
+  --serif: 'Instrument Serif', Georgia, serif; --sans: 'Plus Jakarta Sans', -apple-system, 'Segoe UI', sans-serif; --mono: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
+  --display-weight: 400; --display-track: -0.01em;
+}
+[data-design='travertine-moss'][data-mode='dark'] {
+  --bg: #14201b; --surface: #1b2a23; --sunk: #24362d; --ink: #f3efe4; --mute: #b9c4ba; --line: #30443a; --edge: #7f9287;
+  --accent: #eda283; --on-accent: #23100a; --data: #2b9db3; --judge: #d96f46; --good: #8ccf9f; --warn: #ebb860; --bad: #f6a096;
+}
+[data-design='specimen-lab-04'] {
+  --bg: #fafafc; --surface: #ffffff; --sunk: #eeeef3; --ink: #121318; --mute: #45474f; --line: #dcdce4; --edge: #121318;
+  --accent: #c80e5e; --on-accent: #ffffff; --data: #0077bd; --judge: #c80e5e; --good: #00663f; --warn: #7a5000; --bad: #b3161b;
+  --mark: #ffe600; --on-mark: #121318; --radius: 2px;
+  --serif: 'Syne', 'Helvetica Neue', sans-serif; --sans: 'Inter', -apple-system, 'Segoe UI', sans-serif; --mono: 'Space Mono', ui-monospace, Menlo, monospace;
+  --display-weight: 600; --display-track: -0.025em;
+}
+[data-design='specimen-lab-04'][data-mode='dark'] {
+  --bg: #101116; --surface: #181a20; --sunk: #22242d; --ink: #f6f6fa; --mute: #b8bac6; --line: #2f313c; --edge: #8b8e9d;
+  --accent: #ff7fb2; --on-accent: #26000f; --data: #1f93dc; --judge: #e0468a; --good: #63d3a0; --warn: #f0c14a; --bad: #ff958f;
+}
+/* Minimalistic Mode replaces every palette with one calm pair. */
+[data-minimal] {
+  --bg: #f7f6f3; --surface: #f7f6f3; --sunk: #eceae5; --ink: #26282b; --mute: #46494e; --line: #d9d6cf; --edge: #71747a;
+  --accent: #2f4a63; --on-accent: #ffffff; --data: #2f6ca8; --judge: #b0384e; --good: #1f5a3c; --warn: #6b4200; --bad: #8a1f2a;
+  --mark: #e6dfcc; --on-mark: #26282b; --radius: 6px; --shadow: none;
+}
+[data-minimal][data-mode='dark'] {
+  --bg: #1f252c; --surface: #1f252c; --sunk: #2a323b; --ink: #eceae4; --mute: #c6cbd1; --line: #38424d; --edge: #8593a1;
+  --accent: #b7cfe4; --on-accent: #14202b; --data: #4b8fce; --judge: #d95f74; --good: #9bd3b1; --warn: #efc684; --bad: #f5b3b9;
+  --mark: #4a4535; --on-mark: #f4efe0;
+}

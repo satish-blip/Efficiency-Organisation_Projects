@@ -1,0 +1,11 @@
+:root{color-scheme:light dark;--bg:#faf7f2;--ink:#111e2d;--mute:#3e4c59;--line:#857c6d;--accent:#6e1e2b;--on:#fff;--bad:#a3202f}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1822;--ink:#f4efe6;--mute:#b7c0c9;--line:#748699;--accent:#eba3ad;--on:#1a0c0f;--bad:#f29aa3}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 'Plus Jakarta Sans',-apple-system,'Segoe UI',sans-serif}
+main{max-width:44rem;margin:0 auto;padding:4rem 1.25rem 6rem}h1{font:500 2.4rem/1.1 Newsreader,'Iowan Old Style',Georgia,serif;margin:0 0 1rem}
+p{max-width:62ch}.how{color:var(--mute);border-top:3px double var(--line);padding-top:1rem;margin:1.5rem 0 2.5rem}
+fieldset{border:0;margin:0;padding:0 0 1.5rem}#questions{margin-top:2.5rem}legend{display:block;width:100%;border-top:1px solid var(--line);padding:1.25rem 0 0;font-weight:600;max-width:60ch}
+.row{display:flex;flex-wrap:wrap;gap:.75rem;align-items:end;margin-top:.75rem}label{display:block;font-size:.9rem;color:var(--mute)}
+input{display:block;width:8.5rem;min-height:44px;margin-top:.25rem;padding:0 .75rem;font:inherit;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:3px}
+#name{width:min(100%,22rem)}.unit{padding-bottom:.6rem;color:var(--mute)}button{min-height:48px;padding:0 1.5rem;font:inherit;font-weight:600;color:var(--on);background:var(--accent);border:0;border-radius:3px;cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}.err{color:var(--bad);margin:.4rem 0 0}.err:empty{display:none}#saved{color:var(--mute);font-size:.9rem;margin-left:1rem}
+@media(max-width:480px){.row label{flex:1 1 28%}input{width:100%}}
