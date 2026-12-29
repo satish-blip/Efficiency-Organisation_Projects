@@ -29,7 +29,7 @@ const FOUND: [string, string][] = [
 /** How many players pass, for each format and discipline. */
 const count = () => { const people = D.players.filter((p) => p.name && p.name !== 'Name not recorded'), of = (k: Kind) => { const n = [0, 0, 0]; for (const p of people) innings(D, p.id, k).forEach((x, f) => { if (x >= LISTED[f]) n[f]++; }); return n; }; return { bat: of('bat'), bowl: of('bowl'), any: people.filter((p) => listed(D, p.id)).length, all: people.length }; };
 const slug = (k: string) => k.toLowerCase().replaceAll(' ', '-');
-const TOC = ['The example', 'The list', 'The limit', 'The evidence', 'The debate', 'The review', 'The data', 'The words'];
+const TOC = ['The example', 'The par', 'The list', 'The limit', 'The evidence', 'The debate', 'The review', 'The data', 'The words'];
 const jump = (k: string) => { const e = document.getElementById(slug(k))!; e.scrollIntoView({ behavior: still() ? 'auto' : 'smooth' }); e.focus({ preventScroll: true }); };
 const H = ({ k, t, children }: { k: string; t: string; children: ComponentChildren }) => <section class="mh" id={slug(k)} tabIndex={-1}><div><p class="k">{k}</p><h2>{t}</h2></div><div>{children}</div></section>;
 export function Method() {
@@ -46,6 +46,15 @@ export function Method() {
         <li><b>4</b><h3>Ask how sure</h3><p>Redraw each career 1,000 times, add the error in par, and only then name a leader.</p></li>
       </ol>
       <H k="The example" t="One innings, followed all the way"><WorkedExample /></H>
+      <H k="The par" t="Which average a player is measured against">
+        <p>There are two questions here, and they need two different pars.</p>
+        <ul class="plain">
+          <li><b>To level a figure, each year uses its own par.</b> An innings of 1998 is multiplied by par in the level year over par in 1998. This is the calculation in the example above. No setting for the par line changes it.</li>
+          <li><b>To judge a figure as it was played, par is the average of the years these players played.</b> Take the first year either of them played to the last, leave out any gap when neither career was open, and pool every run and dismissal in between. One innings counts once, so busy years weigh more. Their own records are taken out, as they are everywhere else.</li>
+          <li><b>“All years” uses the whole history of the format instead.</b> The switch sits beside the chart. It moves the hollow rings, which show the record books. The solid dots, the levelled figures and the verdict stay where they are.</li>
+          <li><b>On level there is one par.</b> Every year has already been moved to the level year, so the solid dot is read against par in that year. That is why the label shows two numbers, such as “par 36.9 → 35.2”.</li>
+          <li><b>All-time follows the same rule.</b> Choose a period there and par becomes the average of that period.</li>
+        </ul></H>
       <H k="The list" t="Who you can choose, and who is ranked">
         <p>Two or three innings can produce a strike rate of 400 and mean nothing. So a player is listed only after enough cricket in at least one format.</p>
         <table class="yrs"><thead><tr><th scope="col">Format</th><th scope="col">To be listed</th><th scope="col">Batters</th><th scope="col">Bowlers</th><th scope="col">To be ranked</th></tr></thead>
@@ -54,6 +63,8 @@ export function Method() {
           <li><b>One format is enough.</b> That leaves {int(tally.any)} of {int(tally.all)} players. Asking for all three would lose Tendulkar, McGrath, Bradman and Warne.</li>
           <li><b>Innings, not matches.</b> A batter’s count is innings batted and a bowler’s is innings bowled. A match spent waiting in the pavilion does not count.</li>
           <li><b>The all-time tables ask for more.</b> A ranking needs a steadier average than a list does, so it also sets a minimum of dismissals or wickets.</li>
+          <li><b>A shorter period needs less.</b> Choose a period on All-time and only the innings inside it count. The {LISTED[0]}, {LISTED[1]} or {LISTED[2]} innings must all fall in those years, and half the usual dismissals or wickets will do.</li>
+          <li><b>A country’s line uses all its players.</b> The country chart pools every innings by its top seven batters, or by all its bowlers, whether or not they are ranked. A player counts for one country, but a country’s line counts whoever wore its colours that day.</li>
           <li><b>Par still uses everyone.</b> The limits decide who is listed. They never change a par, a factor or a result. “Show everyone” in the player search brings the rest back.</li>
         </ul></H>
       <H k="The limit" t="What this cannot tell you"><p class="lede">{INFO.limit}</p><p>The panel tried to measure whether the average player has improved, by following the same players from year to year. It gave a rise of 52% a decade. A simulated world with no improvement at all gave 45% to 57%, so the method was measuring form and selection, not progress. We left the question open, because the data cannot close it.</p></H>

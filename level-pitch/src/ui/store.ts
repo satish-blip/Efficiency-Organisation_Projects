@@ -1,15 +1,16 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import packed from '../data/scorecards.bin.gz';
-import { DEFAULTS, type Config } from '../core/config.ts';
+import { DEFAULTS, FIRST_YEAR, LAST_FULL_YEAR, type Config } from '../core/config.ts';
 import { decode, FMT_KEYS, type Data, type Fmt, type Player } from '../core/data.ts';
 import { buildLevels, levelYears, type Levels } from '../core/levels.ts';
 import { innings } from '../core/board.ts';
 import { career, type Career } from '../core/career.ts';
+import { periodPar, spanText, union, type Rates, type Span } from '../core/period.ts';
 import { verdict, type Metric, type Verdict } from '../core/compare.ts';
 
 export type Kind = 'bat' | 'bowl';
 export type View = 'home' | 'compare' | 'both' | 'eras' | 'board' | 'method';
-export interface State { view: View; kind: Kind; a: number; b: number; cfg: Config; minimal: boolean; mode: 'light' | 'dark'; drawer: boolean; ready: boolean; metric: Metric; deep: Deep }
+export interface State { view: View; kind: Kind; a: number; b: number; cfg: Config; minimal: boolean; mode: 'light' | 'dark'; drawer: boolean; ready: boolean; metric: Metric; deep: Deep; land: number; from: number; to: number }
 export type Deep = 'careers' | 'stress' | 'working';
 const DEEP: readonly Deep[] = ['careers', 'stress', 'working'];
 
@@ -20,7 +21,7 @@ const listeners = new Set<() => void>();
 const store = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* storage is optional */ } };
 const read = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 
-let state: State = { view: 'home', kind: 'bat', a: 0, b: 0, cfg: DEFAULTS, minimal: 'minimal' in document.documentElement.dataset, mode: document.documentElement.dataset.mode === 'dark' ? 'dark' : 'light', drawer: false, ready: false, metric: 'avg', deep: 'careers' };
+let state: State = { view: 'home', kind: 'bat', a: 0, b: 0, cfg: DEFAULTS, minimal: 'minimal' in document.documentElement.dataset, mode: document.documentElement.dataset.mode === 'dark' ? 'dark' : 'light', drawer: false, ready: false, metric: 'avg', deep: 'careers', land: -1, from: 0, to: 0 };
 export const getState = () => state;
 export function useStore(): State {
   const [, tick] = useState(0);
@@ -49,16 +50,18 @@ export const setCfg = (p: Partial<Config>) => {
   set({ cfg });
 };
 
+const slug = (s: string) => s.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 /** The address holds the whole comparison, so a link reproduces it exactly. */
 export const hrefTo = (p: Partial<State>) => hashOf({ ...state, ...p });
 export function hashOf(s: State): string {
   const q = new URLSearchParams();
   for (const k of Object.keys(DEFAULTS) as (keyof Config)[]) if (k !== 'fmt' && s.cfg[k] !== DEFAULTS[k]) q.set(k, String(s.cfg[k]));
   if (s.view === 'compare' && s.deep !== 'careers') q.set('panel', s.deep);
+  if (s.view === 'board') { if (s.land >= 0) q.set('country', slug(D.teams[s.land])); if (s.from) { q.set('from', String(s.from)); q.set('to', String(s.to)); } if (s.metric !== 'avg') q.set('by', s.metric); }
   const base = s.view === 'home' ? '#/' : s.view === 'compare' ? `#/compare/${FMT_KEYS[s.cfg.fmt]}/${s.kind}/${names[s.a]}/${names[s.b]}` : s.view === 'both' ? `#/both/${FMT_KEYS[s.cfg.fmt]}/${names[s.a]}/${names[s.b]}` : s.view === 'method' ? '#/method' : `#/${s.view}/${FMT_KEYS[s.cfg.fmt]}/${s.kind}`;
   return base + (q.size && s.view !== 'home' && s.view !== 'method' ? `?${q}` : '');
 }
-const CHOICES: Partial<Record<keyof Config, readonly (string | number | boolean)[]>> = { pool: [8, 10, 'all'], peers: ['top7', 'all'], smooth: ['raw', 'near', 'wide'], own: ['out', 'in'], strikeRate: ['ratio', 'points'], economy: ['ratio', 'compressed'], wickets: ['level', 'asBowled'] };
+const CHOICES: Partial<Record<keyof Config, readonly (string | number | boolean)[]>> = { pool: [8, 10, 'all'], peers: ['top7', 'all'], smooth: ['raw', 'near', 'wide'], own: ['out', 'in'], strikeRate: ['ratio', 'points'], economy: ['ratio', 'compressed'], wickets: ['level', 'asBowled'], parYears: ['theirs', 'all'] };
 export function parseHash(h: string): Partial<State> {
   const [path, query] = h.replace(/^#\/?/, '').split('?'), [v, f, ...rest] = path.split('/'), [k, a, b] = v === 'both' ? ['bat', ...rest] : rest;
   const view = (['compare', 'both', 'eras', 'board', 'method'] as const).find((x) => x === v) ?? 'home';
@@ -75,6 +78,11 @@ export function parseHash(h: string): Partial<State> {
   if (!ys.includes(cfg.level)) cfg.level = ys.at(-1)!;
   const out: Partial<State> = { view, cfg, kind: k === 'bowl' ? 'bowl' : 'bat', drawer: false };
   if (view === 'both') delete out.kind;
+  if (view === 'board') {
+    const a = Number(q.get('from')), b = Number(q.get('to')), by = q.get('by') as Metric;
+    out.land = D.teams.findIndex((t) => slug(t) === q.get('country')); [out.from, out.to] = Number.isInteger(a) && a >= FIRST_YEAR[cfg.fmt] && b >= a && b <= LAST_FULL_YEAR ? [a, b] : [0, 0];
+    out.metric = metricsOf(out.kind!).includes(by) ? by : 'avg';
+  }
   if (view === 'compare') out.deep = DEEP.find((x) => x === q.get('panel')) ?? 'careers';
   if (view === 'compare' || view === 'both') { out.a = slugs.get(a) ?? state.a; out.b = slugs.get(b) ?? state.b; }
   return out;
@@ -88,7 +96,13 @@ export function levelsFor(cfg: Config): Levels {
   if (!L) { if (cache.size > 14) cache.delete(cache.keys().next().value!); cache.set(k, L = buildLevels(D, cfg)); }
   return { ...L, cfg };
 }
-export interface Pair { L: Levels; a: Career; b: Career }
+export interface Pair { L: Levels; a: Career; b: Career; ref: Ref }
+/** Par as it was played, over the years these careers cover or over every year, and the years themselves. */
+export interface Ref { par: Rates; years: string }
+export function refOf(L: Levels, cs: Career[], out: number[]): Ref {
+  const spans: Span[] = L.cfg.parYears === 'all' ? [[levelYears(L)[0], LAST_FULL_YEAR]] : union(cs.map((c) => [c.years[0].year, c.years.at(-1)!.year]));
+  return { par: periodPar(D, L, cs[0].kind, spans, out, L.cfg.byType && cs[0].kind === 'bowl' ? D.players[cs[0].pid].type : 0), years: spanText(spans) };
+}
 export function pairOf(cfg: Config, kind: Kind, a: number, b: number): Pair | null {
   const L = levelsFor(cfg), out = [a, b];
   let x = career(D, L, a, kind, { out }), y = career(D, L, b, kind, { out });
@@ -96,7 +110,7 @@ export function pairOf(cfg: Config, kind: Kind, a: number, b: number): Pair | nu
     const first = Math.min(x.inns.length, y.inns.length);
     x = career(D, L, a, kind, { out, first }); y = career(D, L, b, kind, { out, first });
   }
-  return x && y ? { L, a: x, b: y } : null;
+  return x && y ? { L, a: x, b: y, ref: refOf(L, [x, y], out) } : null;
 }
 const memo = new Map<string, unknown>();
 export function once<T>(key: string, f: () => T): T {
@@ -160,7 +174,7 @@ export async function start() {
   const buf = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   D = decode(buf);
   for (const p of D.players) {
-    let s = `${p.name.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}${p.born ? `-${p.born}` : ''}`;
+    let s = `${slug(p.name)}${p.born ? `-${p.born}` : ''}`;
     if (slugs.has(s)) s += `-${p.id}`;
     slugs.set(s, p.id); names[p.id] = s;
   }

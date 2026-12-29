@@ -4,8 +4,8 @@ import type { Fmt } from '../core/data.ts';
 import { FMT_NAMES } from '../core/data.ts';
 import type { Verdict } from '../core/compare.ts';
 import { D, metricsOf, pair, playIntro, set, setCfg, useLever, useStore, verdicts, type Kind, type Pair } from './store.ts';
-import { Shift, ShiftAxis, mix, scaleOf, ticks } from './charts.tsx';
-import { Big, Dock, Swap } from './arena.tsx';
+import { Shift, ShiftAxis, levelPar, mix, scaleOf, ticks } from './charts.tsx';
+import { Big, Dock, ParNote, ParYears, Swap } from './arena.tsx';
 import { Info, Next, Panel, Picker, Seg, useWidth } from './kit.tsx';
 import { INFO, code, describe, int, num, shortNames, signed } from './words.ts';
 
@@ -20,8 +20,8 @@ function clause(kind: Kind, v: Verdict | undefined, n: [string, string]): string
 function Plane({ bat, bowl, names }: { bat: Pair; bowl: Pair; names: [string, string] }) {
   const t = useLever(), [ref, W] = useWidth<HTMLDivElement>(), phone = W < 600, H = phone ? 320 : 400, pl = 44, pr = 16, pt = 22, pb = 42;
   const who = [0, 1].map((i) => { const x = i ? bat.b : bat.a, y = i ? bowl.b : bowl.a; return { x0: x.raw.avg, x1: x.lev.avg, y0: y.raw.avg, y1: y.lev.avg }; }).map((p, i) => ({ ...p, name: names[i], ok: [p.x0, p.x1, p.y0, p.y1].every(Number.isFinite) }));
-  const px = bat.a.kind === 'bat' ? bat.a.years[0].parL : 0, by = bowl.a.kind === 'bowl' ? bowl.a.years[0] : null, py = by ? (by.parEL * by.parSL) / 6 : 0;
-  const on = who.filter((p) => p.ok), xs = [px, ...on.flatMap((p) => [p.x0, p.x1])], ys = [py, ...on.flatMap((p) => [p.y0, p.y1])];
+  const px = mix(bat.ref.par.avg, levelPar(bat, 'avg'), t), py = mix(bowl.ref.par.avg, levelPar(bowl, 'avg'), t);
+  const on = who.filter((p) => p.ok), xs = [bat.ref.par.avg, levelPar(bat, 'avg'), ...on.flatMap((p) => [p.x0, p.x1])], ys = [bowl.ref.par.avg, levelPar(bowl, 'avg'), ...on.flatMap((p) => [p.y0, p.y1])];
   // One run is the same length across and up.
   const ends = (q: number[]) => [Math.min(...q), Math.max(...q)], [xa, xb] = ends(xs), [ya, yb] = ends(ys), iw = Math.max(1, W - pl - pr), ih = H - pt - pb, run = Math.max((xb - xa + 9) / iw, (yb - ya + 9) / ih, 24 / ih);
   const around = (a: number, b: number, size: number) => { const lo = Math.max(0, (a + b - size * run) / 2); return [lo, lo + size * run]; }, [x0, x1] = around(xa, xb, iw), [y0, y1] = around(ya, yb, ih);
@@ -53,6 +53,7 @@ export function Both() {
     <main class="arena both" id="main">
       <div class="bar">
         <Seg label="Format" value={cfg.fmt} options={[[0, 'Test'], [1, 'ODI'], [2, 'T20I']] as const} onPick={(f) => setCfg({ fmt: f as Fmt })} />
+        <ParYears />
         <button type="button" class="ghost" onClick={() => set({ drawer: true })}>Assumptions{off.length ? <em>{off.length} changed</em> : <em>defaults</em>}</button>
       </div>
       <section class="face" aria-label="The two players">
@@ -72,16 +73,17 @@ export function Both() {
         <p class="under">Judged on averages, with both records at the {cfg.level} level. {thin.length > 0 && `${thin.join(', and ')}. `}<Info title="How sure are we?">{INFO.sure}</Info></p>
         <Next>Pick any two players above, then switch between “As played” and “On level”.</Next>
         <Dock />
-        {draw && bat && bowl ? <Panel k="01 The all-round picture" title="Bat across, ball up" guide="A run is the same distance across as up. Right is a higher batting average. Up is a lower bowling average. The dashed cross is par in the level year, so the shaded corner is better than par at both. Batting par is for the top seven in the order, which is a stiff test for a bowler who bats. The hollow ring is the record as played.">
+        {draw && bat && bowl ? <Panel k="01 The all-round picture" title="Bat across, ball up" guide="A run is the same distance across as up. Right is a higher batting average. Up is a lower bowling average. The dashed cross is par: over the years they played while “As played” is on, and in the level year on level. The shaded corner is better than par at both. Batting par is for the top seven in the order, which is a stiff test for a bowler who bats. The hollow ring is the record as played.">
           <Plane bat={bat} bowl={bowl} names={names} />
           <p class="gap">Batting average less bowling average: <b class="a">{names[0]} {signed(gap(0, 'raw'))} <i>→</i> {signed(gap(0, 'lev'))}</b> <b class="b">{names[1]} {signed(gap(1, 'raw'))} <i>→</i> {signed(gap(1, 'lev'))}</b> <Info title="Average difference">A quick yardstick for all-rounders: runs made per dismissal, less runs given per wicket. It says nothing about how much of each they did, and it has no error bar here.</Info></p>
         </Panel> : <p class="quiet mid">{bowl ? 'One of these players has no average with bat or ball in this format, so there is no all-round picture to draw.' : `One of them has no ${FMT_NAMES[cfg.fmt]} bowling on record. Their batting is below.`}</p>}
         {([['bat', bat, vb], ['bowl', bowl, vw]] as const).map(([k, p, v], i) => p && v && (
           <Panel k={`0${i + 2} ${k === 'bat' ? 'With the bat' : 'With the ball'}`} title={k === 'bat' ? 'Batting, from the books to the level' : 'Bowling, from the books to the level'}
             tools={<button type="button" class="ghost" onClick={() => set({ view: 'compare', kind: k, metric: 'avg' }, 'push')}>Full {JOB[k][1]} view</button>}
-            guide="Batting and bowling share one scale: how far a figure sits from par in the level year, in per cent. Right is always better. The numbers beside the dots are the real figures. The hollow ring is the record books, and the solid dot is the same record on level. An arrow beside a number means it lies off the scale. The pale bar is where the levelled figure could plausibly sit. The full view adds the yearly river, the stress test, the working and the Excel file.">
+            guide="Batting and bowling share one scale: how far a figure sits from par, in per cent. Right is always better. The numbers beside the dots are the real figures. The hollow ring is the record books, read against par over the years played. The solid dot is the same record on level, read against par in the level year. An arrow beside a number means it lies off the scale. The pale bar is where the levelled figure could plausibly sit. The full view adds the yearly river, the stress test, the working and the Excel file.">
             {metricsOf(k).filter((_, j) => more || j < 2).map((m) => <Shift p={p} kind={k} m={m} names={names} v={v[m]} scale={scale} />)}
             <ShiftAxis scale={scale} />
+            <ParNote p={p} />
             {k === 'bowl' && <button type="button" class="ghost more" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Hide bowling strike rate' : 'Show bowling strike rate'}</button>}
           </Panel>))}
       </>}

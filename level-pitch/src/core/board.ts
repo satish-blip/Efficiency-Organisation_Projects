@@ -13,24 +13,32 @@ export function innings(d: Data, pid: number, kind: 'bat' | 'bowl'): [number, nu
 export const listed = (d: Data, pid: number) => !!d.players[pid].name && d.players[pid].name !== 'Name not recorded' && (['bat', 'bowl'] as const).some((k) => innings(d, pid, k).some((n, f) => n >= LISTED[f]));
 
 export const QUALIFY = { bat: [40, 50, 40], bowl: [100, 100, 50] } as const; // dismissals; wickets
-export interface Row { pid: number; raw: number; lev: number; rawRank: number; rank: number; size: number; from: number; to: number; r2: number; l2: number }
+export interface Row { pid: number; raw: number; lev: number; rawRank: number; rank: number; size: number; from: number; to: number }
 
-export function board(d: Data, L: Levels, kind: 'bat' | 'bowl', metric: 'avg' | 'sr' | 'econ', min?: number): Row[] {
-  const f = L.cfg.fmt, need = min ?? QUALIFY[kind][f], out: Row[] = [];
+/** Inside a chosen stretch of years there is less cricket to go on, so half the dismissals or wickets will do. The innings limit stays whole. */
+export const needed = (kind: 'bat' | 'bowl', f: number, years?: [number, number]) => QUALIFY[kind][f] / (years ? 2 : 1);
+
+export function board(d: Data, L: Levels, kind: 'bat' | 'bowl', metric: 'avg' | 'sr' | 'econ', years?: [number, number]): Row[] {
+  const f = L.cfg.fmt, need = needed(kind, f, years), out: Row[] = [];
   for (const p of d.players) {
-    const rows = rowsOf(d, p.id, f, kind);
-    const size = (rs: number[]) => rs.reduce((n, r) => n + (kind === 'bat' ? d.bOut[r] : d.wWkts[r]), 0);
-    if (!p.name || p.name === 'Name not recorded' || rows.length < LISTED[f] || size(rows) < need) continue;
-    const c = kind === 'bat' ? batCareer(d, L, p.id) : bowlCareer(d, L, p.id);
+    let rows = rowsOf(d, p.id, f, kind);
+    if (rows.length < LISTED[f] || !p.name || p.name === 'Name not recorded') continue;
+    if (years) rows = rows.filter((r) => { const y = d.mYear[kind === 'bat' ? d.bM[r] : d.wM[r]]; return y >= years[0] && y <= years[1]; });
+    if (rows.length < LISTED[f] || rows.reduce((n, r) => n + (kind === 'bat' ? d.bOut[r] : d.wWkts[r]), 0) < need) continue;
+    const c = kind === 'bat' ? batCareer(d, L, p.id, { years }) : bowlCareer(d, L, p.id, { years });
     if (!c) continue;
     const n = c.kind === 'bat' ? c.raw.outs : c.raw.wkts;
     if (n < need) continue;
     if (c.kind === 'bat' && metric === 'sr' && c.inns.reduce((t, x) => t + (x.balls >= 0 ? x.runs : 0), 0) < 0.8 * c.raw.runs) continue;
-    const g = (s: object) => (s as Record<string, number>)[metric], alt = kind === 'bat' ? (metric === 'avg' ? 'sr' : 'avg') : metric === 'avg' ? 'econ' : 'avg', h = (s: object) => (s as Record<string, number>)[alt];
+    const g = (s: object) => (s as Record<string, number>)[metric];
     if (!Number.isFinite(g(c.lev))) continue;
-    out.push({ pid: p.id, raw: g(c.raw), lev: g(c.lev), rawRank: 0, rank: 0, size: n, from: c.years[0].year, to: c.years.at(-1)!.year, r2: h(c.raw), l2: h(c.lev) });
+    out.push({ pid: p.id, raw: g(c.raw), lev: g(c.lev), rawRank: 0, rank: 0, size: n, from: c.years[0].year, to: c.years.at(-1)!.year });
   }
-  const s = kind === 'bat' ? -1 : 1;
+  return ranked(out, kind);
+}
+/** Ranks a list from best to worst, as played and on level. Used again after a filter, so places run from one. */
+export function ranked(rows: Row[], kind: 'bat' | 'bowl'): Row[] {
+  const s = kind === 'bat' ? -1 : 1, out = rows.map((r) => ({ ...r }));
   out.sort((a, b) => s * (a.raw - b.raw)).forEach((r, i) => { r.rawRank = i + 1; });
   out.sort((a, b) => s * (a.lev - b.lev)).forEach((r, i) => { r.rank = i + 1; });
   return out;

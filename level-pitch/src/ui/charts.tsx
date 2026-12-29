@@ -28,8 +28,9 @@ export const noBalls = (p: Pair, m: Metric) => m === 'sr' && [p.a, p.b].some((c)
 export function scaleOf(parts: [Kind, Pair | null, Record<Metric, Verdict> | null][]): Scale {
   const q = [-0.1, 0.1];
   for (const [kind, p, v] of parts) if (p && v) for (const m of metricsOf(kind)) if (!noBalls(p, m) && v[m].call !== 'none') {
-    const par = levelPar(p, m);
-    for (const x of [stat(p.a, m, 'raw'), stat(p.a, m, 'lev'), stat(p.b, m, 'raw'), stat(p.b, m, 'lev'), v[m].a.lo, v[m].a.hi, v[m].b.lo, v[m].b.hi]) if (Number.isFinite(x)) q.push(better(kind, x, par));
+    const par = levelPar(p, m), was = p.ref.par[m];
+    for (const x of [stat(p.a, m, 'lev'), stat(p.b, m, 'lev'), v[m].a.lo, v[m].a.hi, v[m].b.lo, v[m].b.hi]) if (Number.isFinite(x)) q.push(better(kind, x, par));
+    for (const x of [stat(p.a, m, 'raw'), stat(p.b, m, 'raw')]) if (Number.isFinite(x)) q.push(better(kind, x, was));
   }
   const lo = Math.max(-1, Math.min(...q)), hi = Math.min(2.5, Math.max(...q)), pad = (hi - lo) * 0.05;
   return { lo: lo - pad, hi: hi + pad };
@@ -40,7 +41,7 @@ const pct = (u: number) => (Math.abs(u) < 1e-9 ? 'par' : `${u > 0 ? '+' : '−'}
 /** The numbers under a stack of rows. */
 export function Axis({ scale, W }: { scale: Scale; W: number }) {
   const x = place(scale, W);
-  return <svg class="axis" width={W} height="42" role="img" aria-label="Scale: per cent better or worse than par in the level year"><line class="lane" x1="0" x2={W} y1="1" y2="1" />
+  return <svg class="axis" width={W} height="42" role="img" aria-label="Scale: per cent better or worse than par"><line class="lane" x1="0" x2={W} y1="1" y2="1" />
     {scaleTicks(scale, W).map((u) => <text class={`tick${Math.abs(u) < 1e-9 ? ' zero' : ''}`} x={x(u)} y="18" text-anchor={x(u) < 24 ? 'start' : x(u) > W - 24 ? 'end' : 'middle'}>{pct(u)}</text>)}
     <text class="tick" x="0" y="38">← worse than par</text><text class="tick" x={W} y="38" text-anchor="end">better →</text></svg>;
 }
@@ -52,8 +53,8 @@ export function ShiftAxis({ scale }: { scale: Scale }) {
 /** One statistic: both players slide from the number in the books to the number on level. */
 export function Shift({ p, kind, m, names, v, scale }: { p: Pair; kind: Kind; m: Metric; names: [string, string]; v: Verdict; scale: Scale }) {
   const t = useLever(), [ref, W] = useWidth<HTMLDivElement>(), dg = digits(kind, m);
-  const ev = EVIDENCE[kind][m][p.L.cfg.fmt], cs: Career[] = [p.a, p.b], target = levelPar(p, m), hidden = noBalls(p, m);
-  const at = place(scale, W), x = (q: number) => at(better(kind, q, target)), off = (q: number) => { const u = better(kind, q, target); return u < scale.lo ? '◂ ' : u > scale.hi ? ' ▸' : ''; };
+  const ev = EVIDENCE[kind][m][p.L.cfg.fmt], cs: Career[] = [p.a, p.b], target = levelPar(p, m), was = p.ref.par[m], hidden = noBalls(p, m);
+  const at = place(scale, W), x = (q: number) => at(better(kind, q, target)), off = (u: number) => (u < scale.lo ? '◂ ' : u > scale.hi ? ' ▸' : '');
   const H = 118, lead = v.call === 'lean' || v.call === 'clear' ? names[v.ahead === 'a' ? 0 : 1] : '';
   return (
     <article class="shift">
@@ -67,17 +68,17 @@ export function Shift({ p, kind, m, names, v, scale }: { p: Pair; kind: Kind; m:
           <svg width={W} height={H} role="img" aria-label={`${METRIC[kind][m]}: ${names.map((n, i) => `${n} ${num(stat(cs[i], m, 'raw'), dg)} as played, ${num(stat(cs[i], m, 'lev'), dg)} on level`).join('; ')}`}>
             {scaleTicks(scale, W).map((u) => <line class="grid" x1={at(u)} x2={at(u)} y1={6} y2={H - 18} />)}
             <line class="par" x1={x(target)} x2={x(target)} y1={6} y2={H - 18} />
-            <text class="tick" x={x(target)} y={H - 4} text-anchor={x(target) < 60 ? 'start' : x(target) > W - 60 ? 'end' : 'middle'}>{`par ${num(target, dg)}`}</text>
+            <text class="tick" x={x(target)} y={H - 4} text-anchor={x(target) < 75 ? 'start' : x(target) > W - 75 ? 'end' : 'middle'}>{`par ${num(was, dg)} → ${num(target, dg)}`}</text>
             {cs.map((c, i) => {
-              const y = 31 + i * 47, r = stat(c, m, 'raw'), l = stat(c, m, 'lev'), now = mix(r, l, t), b = i ? v.b : v.a, k = i ? 'b' : 'a', o = off(now);
+              const y = 31 + i * 47, r = stat(c, m, 'raw'), l = stat(c, m, 'lev'), now = mix(r, l, t), b = i ? v.b : v.a, k = i ? 'b' : 'a', u0 = better(kind, r, was), u1 = better(kind, l, target), u = u0 + (u1 - u0) * t, o = off(u);
               if (!Number.isFinite(r)) return null;
-              const px = x(now), left = px < 40, right = px > W - 40;
+              const px = at(u), left = px < 40, right = px > W - 40;
               return (
                 <g class={k}>
                   <line class="lane" x1={0} x2={W} y1={y} y2={y} />
                   {Number.isFinite(b.hi) && <rect class="band" x={Math.min(x(b.lo), x(b.hi))} width={Math.abs(x(b.hi) - x(b.lo))} y={y - 7} height={14} rx={7} style={{ opacity: 0.32 * t }} />}
-                  <line class="trail" x1={x(r)} x2={px} y1={y} y2={y} />
-                  <circle class="ring" cx={x(r)} cy={y} r={6} />
+                  <line class="trail" x1={at(u0)} x2={px} y1={y} y2={y} />
+                  <circle class="ring" cx={at(u0)} cy={y} r={6} />
                   <circle class="dot" cx={px} cy={y} r={9} />
                   <text class="val" x={px} y={y - 15} text-anchor={left ? 'start' : right ? 'end' : 'middle'}>{o === '◂ ' ? o : ''}{num(now, dg)}{o === ' ▸' ? o : ''}</text>
                 </g>
@@ -103,13 +104,15 @@ export function River({ p, kind, m, names }: { p: Pair; kind: Kind; m: Metric; n
   }).filter((q) => Number.isFinite(q.raw) && q.n >= 3)), [p, m]);
   const y0 = Math.min(Y, p.a.years[0].year, p.b.years[0].year), y1 = Math.max(Y, p.a.years.at(-1)!.year, p.b.years.at(-1)!.year);
   const river = useMemo(() => { const o: [number, number][] = []; for (let y = y0; y <= y1; y++) { const q = L.matches[y - 1877] ? parOf(L, kind, m, y) : NaN; o.push([y, q]); } return o; }, [p, m, y0, y1]);
-  const target = parOf(L, kind, m, Y), H = W < 600 ? 260 : 350, pl = 40, pr = 14, pt = 34, pb = 30;
+  const target = parOf(L, kind, m, Y), usual = p.ref.par[m], H = W < 600 ? 260 : 350, pl = 40, pr = 14, pt = 34, pb = 30;
   const all = series.flat().flatMap((q) => [q.raw, q.lev]).sort((a, b) => a - b), top = Math.max(1.15 * Math.max(...river.map((q) => q[1] || 0)), all[Math.floor(all.length * 0.96)] ?? 1) * 1.06;
   const floor = kind === 'bat' && m === 'avg' ? 0 : Math.min(...all, ...river.map((q) => q[1]).filter(Number.isFinite)) * 0.9;
   const x = (y: number) => pl + ((y - y0) / Math.max(1, y1 - y0)) * (W - pl - pr), low = kind === 'bowl';
   const yy = (q: number) => { const u = Math.min(1, Math.max(0, (q - floor) / (top - floor))); return pt + (low ? u : 1 - u) * (H - pt - pb); };
   let pen = false, d = '';
   for (const [y, q] of river) { if (!Number.isFinite(q)) { pen = false; continue; } d += `${pen ? 'L' : 'M'}${x(y).toFixed(1)},${yy(mix(q, target, t)).toFixed(1)}`; pen = true; }
+  // one shape for each unbroken run of years, so the war years stay empty
+  const foot = low ? pt : H - pb, water = d.split('M').filter(Boolean).map((run) => { const q = run.split('L'); return `M${run}L${q.at(-1)!.split(',')[0]},${foot}L${q[0].split(',')[0]},${foot}Z`; }).join('');
   let was = ''; pen = false;
   for (const [y, q] of river) { if (!Number.isFinite(q)) { pen = false; continue; } was += `${pen ? 'L' : 'M'}${x(y).toFixed(1)},${yy(q).toFixed(1)}`; pen = true; }
   const spots = series.map((s) => s.map((q) => ({ ...q, now: mix(q.raw, q.lev, t) })));
@@ -122,15 +125,16 @@ export function River({ p, kind, m, names }: { p: Pair; kind: Kind; m: Metric; n
           <defs><linearGradient id="deep" x1="0" x2="0" y1={low ? 1 : 0} y2={low ? 0 : 1}><stop offset="0" class="g0" /><stop offset="1" class="g1" /></linearGradient></defs>
           {ticks(floor, top, 4).map((q) => <g><line class="grid" x1={pl} x2={W - pr} y1={yy(q)} y2={yy(q)} /><text class="tick" x={pl - 8} y={yy(q) + 4} text-anchor="end">{num(q, q % 1 ? 1 : 0)}</text></g>)}
           {ticks(y0, y1, Math.max(2, Math.floor(W / 150))).filter((q) => q % 1 === 0).map((q) => <text class="tick" x={x(q)} y={H - 8} text-anchor={x(q) < pl + 16 ? 'start' : x(q) > W - 24 ? 'end' : 'middle'}>{q}</text>)}
-          <path class="water" d={`${d}L${x(y1)},${low ? pt : H - pb}L${x(y0)},${low ? pt : H - pb}Z`} fill="url(#deep)" />
+          <path class="water" d={water} fill="url(#deep)" />
           <path class="was" d={was} style={{ opacity: t * 0.75 }} /><path class="surface glow" d={d} /><path class="surface" d={d} />
+          {t < 0.98 && <g style={{ opacity: 1 - t }}><line class="usual" x1={pl} x2={W - pr} y1={yy(usual)} y2={yy(usual)} /></g>}
           <line class="flag" x1={x(Y)} x2={x(Y)} y1={pt - 8} y2={H - pb} /><text class="flag-t" x={x(Y)} y={pt - 14} text-anchor={x(Y) > W - 90 ? 'end' : x(Y) < 90 ? 'start' : 'middle'}>{`level year ${Y}`}</text>
           {spots.map((s, i) => <g class={i ? 'b' : 'a'}>{s.map((q) => <line class="stem" x1={x(q.y) + (i ? 2 : -2)} x2={x(q.y) + (i ? 2 : -2)} y1={yy(mix(q.from, q.to, t))} y2={yy(q.now)} />)}{s.map((q) => (q.now > top ? <path class="dot over" d={`M${x(q.y) + (i ? 2 : -2)},${low ? H - pb + 1 : pt - 1}l-5,${low ? -8 : 8}h10z`} /> : <circle class="dot" cx={x(q.y) + (i ? 2 : -2)} cy={yy(q.now)} r={Math.min(9, 2 + Math.sqrt(q.n) * 1.15)} />))}</g>)}
           {hot !== null && <line class="hair" x1={x(hot)} x2={x(hot)} y1={pt} y2={H - pb} />}
         </svg>
       )}
       <p class="read" aria-live="polite">
-        {say && (say[0] || say[1]) ? <><b>{hot}</b>{say.map((q, i) => q && <span class={i ? 'b' : 'a'}>{names[i]} {num(q.raw, dg)} against a par of {num(q.from, dg)}; {num(q.lev, dg)} on level</span>)}</> : <><span class="a">{names[0]}</span><span class="b">{names[1]}</span><span class="w">par</span><i>Bigger dots mean more cricket that year. Point at or tap a year for its numbers.</i></>}
+        {say && (say[0] || say[1]) ? <><b>{hot}</b>{say.map((q, i) => q && <span class={i ? 'b' : 'a'}>{names[i]} {num(q.raw, dg)} against a par of {num(q.from, dg)}; {num(q.lev, dg)} on level</span>)}</> : <><span class="a">{names[0]}</span><span class="b">{names[1]}</span><span class="w">par each year</span>{t < 0.98 && <span class="w dots">par over {p.ref.years}: {num(usual, dg)}</span>}<i>Bigger dots mean more cricket that year. Point at or tap a year for its numbers.</i></>}
       </p>
     </div>
   );

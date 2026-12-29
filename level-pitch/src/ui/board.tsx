@@ -1,24 +1,27 @@
 import { useMemo, useState } from 'preact/hooks';
-import { board, LISTED, QUALIFY } from '../core/board.ts';
+import { board, LISTED, needed, ranked } from '../core/board.ts';
+import { spanText, type Span } from '../core/period.ts';
 import { FMT_NAMES, type Fmt } from '../core/data.ts';
 import { D, levelsFor, metricsOf, once, set, setCfg, useStore } from './store.ts';
+import { Countries, Filters } from './lands.tsx';
 import { EVIDENCE } from '../core/compare.ts';
 import { Info, Next, Panel, Seg, useWidth } from './kit.tsx';
 import { EVID, INFO, METRIC, brief, code, describe, digits, num, surname } from './words.ts';
 
 export function Board() {
-  const { cfg, kind, metric } = useStore(), m = metricsOf(kind).includes(metric) ? metric : 'avg', [picked, setPicked] = useState<number[]>([]), [full, setFull] = useState(false), [every, setEvery] = useState(false), [hot, setHot] = useState(-1), [ref, W] = useWidth<HTMLDivElement>();
-  const use = { ...cfg, onlyPool: !every, sameLength: false }, key = `b${JSON.stringify(use)}${kind}${m}`;
-  const rows = useMemo(() => once(key, () => board(D, levelsFor(use), kind, m)), [key]);
-  const top = rows.slice(0, full ? 50 : 20), d = digits(kind, m), need = QUALIFY[kind][cfg.fmt], ev = EVIDENCE[kind][m][cfg.fmt];
-  const old = [...rows].sort((a, b) => a.rawRank - b.rawRank).slice(0, 15), now = rows.slice(0, 15), ids = new Set([...old, ...now].map((r) => r.pid)), H = 15 * 30 + 50, two = W > 700;
-  const y = (k: number) => 44 + (Math.min(k, 16.2) - 1) * 30, side = two ? 250 : Math.min(118, W * 0.34), xl = side, xr = W - side;
+  const { cfg, kind, metric, land, from, to } = useStore(), m = metricsOf(kind).includes(metric) ? metric : 'avg', [picked, setPicked] = useState<number[]>([]), [full, setFull] = useState(false), [every, setEvery] = useState(false), [hot, setHot] = useState(-1), [ref, W] = useWidth<HTMLDivElement>();
+  const use = { ...cfg, onlyPool: !every, sameLength: false }, years: Span | undefined = from ? [from, to] : undefined, key = `b${JSON.stringify(use)}${kind}${m}${from}${to}`;
+  const world = useMemo(() => once(key, () => board(D, levelsFor(use), kind, m, years)), [key]), rows = useMemo(() => (land < 0 ? world : ranked(world.filter((r) => D.players[r.pid].team === land), kind)), [world, land]);
+  const when = years ? spanText([years]) : '', where = land < 0 ? '' : D.teams[land], n15 = Math.min(15, rows.length);
+  const top = rows.slice(0, full ? 50 : 20), d = digits(kind, m), need = needed(kind, cfg.fmt, years), ev = EVIDENCE[kind][m][cfg.fmt];
+  const old = [...rows].sort((a, b) => a.rawRank - b.rawRank).slice(0, 15), now = rows.slice(0, 15), ids = new Set([...old, ...now].map((r) => r.pid)), H = n15 * 30 + 50, two = W > 700;
+  const y = (k: number) => 44 + (Math.min(k, n15 + 1.2) - 1) * 30, side = two ? 250 : Math.min(118, W * 0.34), xl = side, xr = W - side;
   const shown = [...ids].map(surname), tag = (id: number) => { const s = surname(id); return shown.filter((x) => x === s).length > 1 ? `${D.players[id].name[0]} ${s}` : s; }, one = rows.find((r) => r.pid === hot);
   const toggle = (id: number) => setPicked(picked.includes(id) ? picked.filter((x) => x !== id) : [...picked.slice(-1), id]);
   const go = () => set({ view: 'compare', a: picked[0], b: picked[1] }, 'push');
   return (
     <main class="page" id="main">
-      <div class="lead"><p class="k">Everyone, on one level</p><h1>The all-time table, <em>redrawn</em></h1><p>{rows.length} players with at least {need} {kind === 'bat' ? 'dismissals' : 'wickets'} and {LISTED[cfg.fmt]} innings, brought to {cfg.level}. It ranks standing against contemporaries, not ability. <Info title="What this cannot say">{INFO.limit}</Info></p></div>
+      <div class="lead"><p class="k">Everyone, on one level</p><h1>The all-time table, <em>redrawn</em></h1><p>{rows.length} {rows.length === 1 ? 'player' : 'players'}{where && ` from ${where}`} with at least {need} {kind === 'bat' ? 'dismissals' : 'wickets'} and {LISTED[cfg.fmt]} innings{when && ` in ${when}`}, brought to {cfg.level}. {when && 'Only what they did inside those years counts. '}It ranks standing against contemporaries, not ability. <Info title="What this cannot say">{INFO.limit}</Info></p></div>
       <Next>Tick two players in the table, then compare them.</Next>
       <div class="bar">
         <Seg label="Discipline" value={kind} options={[['bat', 'Batting'], ['bowl', 'Bowling']] as const} onPick={(k) => { set({ kind: k, metric: 'avg' }); setPicked([]); }} />
@@ -27,7 +30,8 @@ export function Board() {
         <Seg label="Opponents" value={every} options={[[false, 'v pool teams'], [true, 'v everyone']] as const} onPick={setEvery} />
         <button type="button" class="ghost" onClick={() => set({ drawer: true })}>Assumptions{describe({ ...cfg, onlyPool: false }).length ? <em>{describe({ ...cfg, onlyPool: false }).length} changed</em> : <em>defaults</em>}</button>
       </div>
-      {!rows.length ? <p class="lede">Nobody qualifies under these settings.</p> : <>
+      <Filters world={world} />
+      {!rows.length ? <p class="lede">Nobody{where && ` from ${where}`} qualifies{when && ` in ${when}`}. Try a longer period, or “v everyone”.</p> : <>
         <Panel k="Rise and fall" title={`${FMT_NAMES[cfg.fmt]} ${METRIC[kind][m].toLowerCase()}: the books, then the level`} guide="Left is the ranking in the record books. Right is the ranking once every record is brought to the level year. Lines that climb belong to players whose era hid them. Lines that leave the foot of the chart rank below fifteenth on that side.">
           <p class={`evid ${ev}`}>{EVID[ev][0]} <Info title={EVID[ev][0]}>{EVID[ev][1]}</Info></p>
           <div class="slope" ref={ref}>{W > 0 && <svg width={W} height={H} role="img" aria-label="Rank as played against rank on level" onPointerLeave={(e) => { if (e.pointerType === 'mouse') setHot(-1); }}>
@@ -42,13 +46,14 @@ export function Board() {
           </svg>}</div>
           <p class="callout" role="status">{one ? <><b>{D.players[one.pid].name}</b> {num(one.raw, d)} as played, rank {one.rawRank}. {num(one.lev, d)} on level, rank {one.rank}.</> : <i>Point at or tap a line for the player.</i>}</p>
         </Panel>
-        <Panel k="The table" title={`Top ${top.length}`} guide="Rank and figure on level, with the change from the record books. Tick any two to compare them.">
+        <Countries kind={kind} m={m} cfg={use} world={world} />
+        <Panel k="The table" title={`${where || (when ? `Best of ${when}` : 'Top')}${where ? `, top ${top.length}` : when ? '' : ` ${top.length}`}`} guide="Rank and figure on level, with the change from the record books. Tick any two to compare them.">
           <table class="lb"><thead><tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col">Years</th><th scope="col"><span class="lg">As played</span><span class="sm">Played</span></th><th scope="col"><span class="lg">On level</span><span class="sm">Level</span></th><th scope="col">Move</th><th scope="col"><span class="lg">Compare</span><span class="sm">Pick</span></th></tr></thead>
             <tbody>{top.map((r) => { const mv = r.rawRank - r.rank, cls = mv > 0 ? 'up' : mv < 0 ? 'down' : '', move = mv > 0 ? `▲ ${mv}` : mv < 0 ? `▼ ${-mv}` : 'same', team = D.teams[D.players[r.pid].team]; return <tr class={picked.includes(r.pid) ? 'sel' : ''}><td>{r.rank}</td><th scope="row"><span class="lg">{D.players[r.pid].name}</span><span class="sm">{brief(r.pid)}</span><small><span class="lg">{team}</span><span class="sm">{code(team)} · {r.from}–{String(r.to).slice(2)} · <span class={cls}>{move}</span></span></small></th><td>{r.from}–{r.to}</td><td>{num(r.raw, d)}</td><td><b>{num(r.lev, d)}</b></td><td class={cls}>{move}</td><td><label class="tickbox"><input type="checkbox" checked={picked.includes(r.pid)} aria-label={`Compare ${D.players[r.pid].name}`} onChange={() => toggle(r.pid)} /></label></td></tr>; })}</tbody></table>
           {!full && rows.length > 20 && <button type="button" class="ghost" onClick={() => setFull(true)}>Show 50</button>}
         </Panel>
       </>}
-      {picked.length > 0 && <div class="tray" role="status"><span>{picked.map((x) => D.players[x].name).join(' v ')}{picked.length === 1 && ' v …'}</span><button type="button" class="solid" disabled={picked.length < 2} onClick={go}>Compare</button></div>}
+      {picked.length > 0 && <div class="tray" role="status"><span>{picked.map((x) => D.players[x].name).join(' v ')}{picked.length === 1 && ' v …'}{when && <small> whole careers</small>}</span><button type="button" class="solid" disabled={picked.length < 2} onClick={go}>Compare</button></div>}
     </main>
   );
 }

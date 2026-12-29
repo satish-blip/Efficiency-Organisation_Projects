@@ -14,8 +14,8 @@ export interface BowlCareer { kind: 'bowl'; pid: number; inns: BowlInn[]; years:
 
 const div = (a: number, b: number) => (b > 0 ? a / b : NaN);
 const own = () => ({ num: new Float64Array(NY), den: new Float64Array(NY) });
-/** `out` lists whose records leave the par (both players, in a comparison, so that they share one target). `first` keeps the first N innings. */
-export interface Scope { out?: number[]; first?: number }
+/** `out` lists whose records leave the par (both players, in a comparison, so that they share one target). `first` keeps the first N innings, `years` only those inside a stretch of years. */
+export interface Scope { out?: number[]; first?: number; years?: [number, number] }
 
 export function batCareer(d: Data, L: Levels, pid: number, scope: Scope = {}): BatCareer | null {
   const c = L.cfg, nT = d.teams.length, last = c.peers === 'top7' ? 7 : 11;
@@ -29,6 +29,7 @@ export function batCareer(d: Data, L: Levels, pid: number, scope: Scope = {}): B
     oA.num[i] += d.bRuns[r]; oA.den[i] += d.bOut[r]; oH[i * MAXR + Math.min(MAXR - 1, d.bRuns[r])]++;
     if (d.bBalls[r] >= 0 && !(c.fmt === 0 && y < 1985)) { oS.num[i] += d.bRuns[r]; oS.den[i] += d.bBalls[r]; }
   }
+  if (scope.years) rows = rows.filter((r) => d.mYear[d.bM[r]] >= scope.years![0] && d.mYear[d.bM[r]] <= scope.years![1]);
   if (c.onlyPool) rows = rows.filter((r) => L.inPool[(d.mYear[d.bM[r]] - Y0) * nT + d.bOpp[r]]);
   if (scope.first) rows = rows.slice(0, scope.first);
   if (!rows.length) return null;
@@ -71,6 +72,7 @@ export function bowlCareer(d: Data, L: Levels, pid: number, scope: Scope = {}): 
     if (!(L.inPool[i * nT + d.wTeam[r]] && L.inPool[i * nT + d.wOpp[r]])) continue;
     oR[i] += d.wRuns[r]; oB[i] += d.wBalls[r]; oW[i] += d.wWkts[r];
   }
+  if (scope.years) rows = rows.filter((r) => d.mYear[d.wM[r]] >= scope.years![0] && d.mYear[d.wM[r]] <= scope.years![1]);
   if (c.onlyPool) rows = rows.filter((r) => L.inPool[(d.mYear[d.wM[r]] - Y0) * nT + d.wOpp[r]]);
   if (scope.first) rows = rows.slice(0, scope.first);
   if (!rows.length || !rows.some((r) => d.wBalls[r])) return null;

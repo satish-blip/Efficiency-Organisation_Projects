@@ -23,6 +23,7 @@ export function Drawer() {
           <Row t="Own record in the par" info={INFO.own}><Seg label="Own record" value={cfg.own} options={[['out', 'Removed'], ['in', 'Left in']] as const} onPick={(own) => setCfg({ own })} /></Row>
         </>}
         {view === 'compare' && <Row t="Career length" info="A finished career includes its decline. This compares the first innings of each career, up to the length of the shorter one."><Seg label="Career length" value={cfg.sameLength} options={[[false, 'Whole careers'], [true, 'Same number of innings']] as const} onPick={(sameLength) => setCfg({ sameLength })} /></Row>}
+        {view !== 'eras' && <Row t="Par for as-played figures" info={INFO.parYears}><Seg label="Par years" value={cfg.parYears} options={[['theirs', 'Years they played'], ['all', 'All years']] as const} onPick={(parYears) => setCfg({ parYears })} /></Row>}
         {(kind === 'bat' || view === 'eras') && <>
           <Row t="Batters who set the par" info="Tail-enders say little about how hard it was to bat, and their share of innings changes over time. So par uses positions one to seven."><Seg label="Peers" value={cfg.peers} options={[['top7', 'Top seven'], ['all', 'All eleven']] as const} onPick={(peers) => setCfg({ peers })} /></Row>
         </>}

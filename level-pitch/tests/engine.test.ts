@@ -6,7 +6,8 @@ import { DEFAULTS, type Config } from '../src/core/config.ts';
 import { buildLevels, parAverage, parBalls, parBowlAvg, parBowlSR, parEconomy, parStrike, Y0 } from '../src/core/levels.ts';
 import { batCareer, bowlCareer, type Career } from '../src/core/career.ts';
 import { enough, verdict } from '../src/core/compare.ts';
-import { board, innings, listed, LISTED, QUALIFY } from '../src/core/board.ts';
+import { board, innings, listed, LISTED, QUALIFY, ranked } from '../src/core/board.ts';
+import { countries, periodPar, spanText, union } from '../src/core/period.ts';
 import { workedExample } from '../src/core/example.ts';
 import { comparisonBook } from '../src/core/excel.ts';
 
@@ -154,5 +155,36 @@ describe('who is listed', () => {
     for (const p of [S, K, M, B, DON]) expect(listed(d, p)).toBe(true);
     for (const [f, k, m] of [[0, 'bat', 'sr'], [1, 'bat', 'sr'], [2, 'bat', 'sr'], [0, 'bowl', 'avg'], [2, 'bowl', 'econ']] as const)
       for (const r of board(d, buildLevels(d, cfg({ fmt: f })), k, m).slice(0, 50)) { expect(innings(d, r.pid, k)[f]).toBeGreaterThanOrEqual(LISTED[f]); expect(r.size).toBeGreaterThanOrEqual(QUALIFY[k][f]); }
+  });
+});
+
+describe('par over the years played, and periods', () => {
+  const L0 = () => buildLevels(d, cfg({ fmt: 0 }));
+  it('joins careers that overlap and keeps a gap between those that do not', () => {
+    expect(union([[1989, 2013], [2011, 2026]])).toEqual([[1989, 2026]]); expect(spanText(union([[2010, 2026], [1928, 1948]]))).toBe('1928 to 1948 and 2010 to 2026');
+  });
+  it('is the pooled average of the pool matches, with own records out', () => {
+    const L = L0(), own = new Set(rowsOf(d, S, 0, 'bat')); let a = 0, b = 0;
+    for (let r = 0; r < d.nB; r++) { const m = d.bM[r], y = d.mYear[m]; if (d.mFmt[m] !== 0 || y < 1989 || y > 2013 || d.bPos[r] > 7 || own.has(r)) continue; const at = (y - Y0) * d.teams.length; if (!L.inPool[at + d.bTeam[r]] || !L.inPool[at + d.bOpp[r]]) continue; a += d.bRuns[r]; b += d.bOut[r]; }
+    expect(periodPar(d, L, 'bat', [[1989, 2013]], [S]).avg).toBeCloseTo(a / b, 9);
+    expect(periodPar(d, L, 'bat', [[1928, 1948]], [DON]).avg).toBeLessThan(periodPar(d, L, 'bat', [[1928, 1948]]).avg);
+  });
+  it('bowling: average is economy times strike rate over six, and types can be split', () => {
+    const p = periodPar(d, L0(), 'bowl', [[1993, 2007]], [M], 0); expect(p.avg).toBeCloseTo((p.econ * p.sr) / 6, 9); expect(periodPar(d, L0(), 'bowl', [[1993, 2007]], [M], 1).avg).not.toBeCloseTo(p.avg, 2);
+  });
+  it('the par line never moves a levelled figure', () => {
+    const x = pairOf(cfg({ fmt: 0 }), 'bat', S, K), y = pairOf(cfg({ fmt: 0, parYears: 'all' }), 'bat', S, K); expect(y.a.lev).toEqual(x.a.lev); expect(y.b.lev).toEqual(x.b.lev);
+  });
+  it('a period board counts only what happened inside it', () => {
+    const rows = board(d, L0(), 'bat', 'avg', [1990, 1999]); expect(rows.length).toBeGreaterThan(40);
+    for (const r of rows) { expect(r.from).toBeGreaterThanOrEqual(1990); expect(r.to).toBeLessThanOrEqual(1999); expect(r.size).toBeGreaterThanOrEqual(20); }
+    const s = rows.find((r) => r.pid === S)!; let n = 0, o = 0; for (const r of rowsOf(d, S, 0, 'bat')) if (d.mYear[d.bM[r]] >= 1990 && d.mYear[d.bM[r]] <= 1999) { n += d.bRuns[r]; o += d.bOut[r]; }
+    expect(o).toBeGreaterThan(80); expect(Math.abs(s.raw - n / o)).toBeLessThan(4);
+    const ind = ranked(rows.filter((r) => d.players[r.pid].team === d.teams.indexOf('India')), 'bat'); expect(ind[0].rank).toBe(1); expect(ind.map((r) => r.rank)).toEqual(ind.map((_, i) => i + 1));
+  });
+  it('country lines add up to the innings on file', () => {
+    const L = buildLevels(d, cfg({ fmt: 1 })), t = d.teams.indexOf('India'), c = countries(d, L, 'bowl', [2010, 2019], false).find((x) => x.team === t)!; let a = 0, w = 0;
+    for (let r = 0; r < d.nW; r++) { const m = d.wM[r]; if (d.mFmt[m] === 1 && d.wTeam[r] === t && d.mYear[m] >= 2010 && d.mYear[m] <= 2019) { a += d.wRuns[r]; w += d.wWkts[r]; } }
+    expect(c.raw.avg).toBeCloseTo(a / w, 9); expect(c.lev.avg).toBeCloseTo((c.lev.econ * c.lev.sr) / 6, 9);
   });
 });

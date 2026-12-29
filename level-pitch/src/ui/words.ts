@@ -52,6 +52,7 @@ export const EVID: Record<Evidence, [string, string]> = {
 };
 export const INFO = {
   par: 'What was normal that year: the combined average, strike rate or economy in matches between the strongest teams. Batting par uses the top seven in the order. Every player is measured against the par of the years they played.',
+  parYears: 'Figures as played are read against par over the years these players actually played, counting every innings once. If their careers do not overlap, the gap between them is left out. “All years” uses the whole history of the format instead. On level, every year’s par has been moved to the level year, so there is only one par and this choice does not matter. It never changes a levelled figure or a verdict.',
   factor: 'Par in the level year divided by par in the year of the innings. If par rose from 30 to 36, the factor is 1.2, so 50 runs count as 60. Dismissals never change.',
   pool: 'The teams that set the par: by default, the eight with the best results over the latest four years. Performances against other teams still count in a career, and can flatter it. Switch them off to check.',
   own: 'A great player raises the par they are judged against. We take the figures of both players out first, in their playing years and in the level year, so a figure can move slightly when you change the other player. For Bradman this matters; for most players it barely shows.',
@@ -75,5 +76,6 @@ export const describe = (c: Config): string[] => {
   if (!c.workload) o.push('Overs per match as bowled');
   if (c.wickets !== 'level') o.push('Wickets as bowled');
   if (c.sameLength) o.push('Same number of innings');
+  if (c.parYears !== 'theirs') o.push('Par over all years');
   return o;
 };
