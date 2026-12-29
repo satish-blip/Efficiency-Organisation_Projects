@@ -543,7 +543,7 @@ const parts = {
 
     // Every control that can be clicked has keys, on every page; no code is the start of another.
     const all2 = await open({ data: { ...data, tasks: [task('Draft', { dueDate: iso(), projectId: 'Site' }), task('Two', { goalId: 'Learn', scheduledAt: '10:00', dueDate: iso() })] }, settings: { layout: 'classic', teamMode: true, wellness: true, advanced: true } });
-    for (const route of ['dashboard', 'today', 'routines', 'planner', 'briefing', 'shutdown', 'focus', 'projects', 'projects/Site', 'tasks', 'tasks?layout=board', 'calendar', 'timeline', 'goals', 'flowcharts', 'notes/Plan', 'review', 'review?tab=trends', 'settings', 'help', 'team', 'wellness']) {
+    for (const route of ['dashboard', 'today', 'routines', 'planner', 'briefing', 'shutdown', 'focus', 'projects', 'projects/Site', 'tasks', 'tasks?layout=board', 'calendar', 'timeline', 'goals', 'flowcharts', 'notes/Plan', 'review', 'review?tab=trends', 'settings', 'help', 'team', 'wellness', 'passwords']) {
       await go(all2, route);
       await all2.waitForTimeout(250);
       await all2.keyboard.press('Control');
