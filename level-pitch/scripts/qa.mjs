@@ -86,6 +86,7 @@ const audit = (page, minimal) => page.evaluate((min) => {
   const vb = document.querySelector('.vs'), v = vb && (({ left, right, top, bottom }, w) => ({ left: left + w, right: right - w, top: top + w, bottom: bottom - w }))(vb.getBoundingClientRect(), parseFloat(getComputedStyle(vb).borderTopWidth));
   if (v) for (const e of document.querySelectorAll('.metric b, .metric small, .metric span, .bio')) { const g = document.createRange(); g.selectNodeContents(e); for (const r of g.getClientRects()) if (r.right > v.left + 1 && r.left < v.right - 1 && r.bottom > v.top + 1 && r.top < v.bottom - 1) out.push(`v badge covers "${e.textContent}"`); }
   // nothing drawn or written may leave its card
+  const pars = [...document.querySelectorAll('.shift .par')].map((e) => Math.round(e.getBoundingClientRect().left)); if (new Set(pars).size > 1) out.push(`par stands at ${[...new Set(pars)].join(', ')}`);
   for (const card of document.querySelectorAll('.panel, .half')) { const c = card.getBoundingClientRect(); for (const e of card.querySelectorAll('svg:not(.chg svg), table, th, td, dd, .dot, text')) { const r = e.getBoundingClientRect(); if (r.width && (r.right > c.right + 1 || r.left < c.left - 1)) out.push(`leaves its card: ${e.tagName} "${e.textContent.slice(0, 20)}"`); } }
   for (const e of document.querySelectorAll('main :not(dialog *)')) { const o = getComputedStyle(e).overflowY; if ((o === 'auto' || o === 'scroll') && e.scrollHeight > e.clientHeight + 1) out.push(`nested scroll box ${e.className}`); }
   const high = document.documentElement.scrollHeight, phone = innerWidth <= 700;
@@ -102,13 +103,13 @@ const audit = (page, minimal) => page.evaluate((min) => {
 }, minimal);
 
 const browser = await pw.chromium.launch(process.env.QA_CHROME ? { executablePath: process.env.QA_CHROME } : {});
-const want = process.argv[2] ?? 'all';
+const want = process.argv[2] ?? 'all', only = process.argv[3]?.split(',');
 let shots = 0;
 if (want !== 'flows') {
   const runs = Object.keys(SIZES).flatMap((size) => ['dark', 'light'].flatMap((mode) => (size === 'desk' || size === 'phone' ? [false, true] : [false]).map((minimal) => ({ size, mode, minimal }))));
   const work = async () => { for (let r = runs.shift(); r; r = runs.shift()) {
     const name = `${r.size}-${r.mode}${r.minimal ? '-minimal' : ''}`, { ctx, page } = await open(browser, { ...r, where: name });
-    for (const [k, h] of Object.entries(VIEWS)) {
+    for (const [k, h] of Object.entries(VIEWS)) if (!only || only.includes(k)) {
       await page.evaluate((x) => { location.hash = `#/${x}`; }, h); await ready(page);
       for (const x of await audit(page, r.minimal)) say(`${name} ${k}`, x);
       await page.screenshot({ path: `${OUT}${name}--${k}.png`, fullPage: true }); shots++;
@@ -142,6 +143,9 @@ async function flows() {
   await page.keyboard.press('Escape'); await page.waitForTimeout(100); check(await page.locator('dialog[open]').count() === 0, 'Escape leaves the search open');
   await page.locator('.who').first().click(); await page.keyboard.type('brian lara'); await page.keyboard.press('Enter'); await page.waitForTimeout(400);
   check(await who() === 'Brian Lara' && (await at()).includes('brian-lara'), `search gave ${await at()}`);
+  // the list leaves out short careers until asked; the choice is the reader's
+  await page.locator('.who').first().click(); await page.waitForTimeout(100); await page.keyboard.type('barry richards'); await page.waitForTimeout(150); const few = await page.locator('.hits li').count(); await page.locator('.who-in button').click(); await page.waitForTimeout(150);
+  check(few === 0 && await page.locator('.hits li').count() === 1, `short careers: ${few} before, ${await page.locator('.hits li').count()} after`); await page.locator('.who-in button').click(); await page.keyboard.press('Escape'); await page.waitForTimeout(100);
   // assumptions drawer changes the address, reload restores it, back undoes it
   await page.getByRole('button', { name: /^Assumptions/ }).click(); await page.waitForTimeout(200);
   for (const x of await audit(page, false)) say('flow drawer', x);

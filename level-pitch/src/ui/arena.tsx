@@ -1,3 +1,4 @@
+import { ShiftAxis, scaleOf } from './charts.tsx';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { BatCareer, BowlCareer, Career } from '../core/career.ts';
 import { weakShare } from '../core/career.ts';
@@ -49,7 +50,7 @@ const levelYearsFor = (cfg: Parameters<typeof levelsFor>[0]) => levelYears(level
 
 export function Arena() {
   const s = useStore(), { cfg, kind, a, b } = s, p = pair(cfg, kind, a, b), v = verdicts(cfg, kind, a, b), names = shortNames(a, b);
-  const m = metricsOf(kind).includes(s.metric) ? s.metric : 'avg';
+  const scale = scaleOf([[kind, p, v]]), m = metricsOf(kind).includes(s.metric) ? s.metric : 'avg';
   useLayoutEffect(() => { if (p) playIntro(); }, [!!p]);
   const swap = (x: { a?: number; b?: number }) => set(x), off = describe(cfg);
   return (
@@ -75,8 +76,9 @@ export function Arena() {
         <p class="under">Judged with both records at the {cfg.level} level. {off.length > 0 && `${off.join(', ')}. `}{[a, b].some((x) => D.teams[D.players[x].team] === 'Afghanistan') && 'Records of Afghanistan’s players here end in March 2024. '}<Info title="How sure are we?">{INFO.sure} In simulations, “leans” was right 86% of the time and “clearly” 97%; between two greats, 75% and 91%.</Info></p>
         <Next>Switch between “As played” and “On level” in the bar below, then read the first chart.</Next>
         <Dock />
-        <Panel k="01 The shift" title="From the books to the level" guide="The hollow ring is the figure in the record books. The solid dot is the same record on level. Right is always better, so bowling scales run backwards. The pale bar is where the levelled figure could plausibly sit.">
-          {metricsOf(kind).map((x) => <Shift p={p} kind={kind} m={x} names={names} v={v[x]} />)}
+        <Panel k="01 The shift" title="From the books to the level" guide="Every row uses the same scale: how far a figure sits from par in the level year, in per cent. Equal distances mean equal amounts, par is one straight line, and right is always better. The numbers beside the dots are the real figures. The hollow ring is the record books, and the solid dot is the same record on level. An arrow beside a number means it lies off the scale. The pale bar is where the levelled figure could plausibly sit.">
+          {metricsOf(kind).map((x) => <Shift p={p} kind={kind} m={x} names={names} v={v[x]} scale={scale} />)}
+          <ShiftAxis scale={scale} />
         </Panel>
         <Panel k="02 The river" title={cfg.fmt === 0 ? 'What was normal kept moving' : 'What was normal kept rising'} tools={<Seg small label="Statistic" value={m} options={metricsOf(kind).map((x) => [x, METRIC[kind][x]] as const)} onPick={(x) => set({ metric: x })} />}
           guide="The pale line is par: what was normal that year. Each dot is one player’s year, and the stem is the distance from par. On level, the line goes flat, its old course stays as a dotted trace, and every dot keeps its proportion to it. For bowlers the chart is turned over, so higher is better.">
@@ -89,8 +91,8 @@ export function Arena() {
           <div class="bursts"><Burst c={p.a} side="a" name={D.players[a].name} /><Burst c={p.b} side="b" name={D.players[b].name} /></div>
         </Panel>}
             {s.deep === 'stress' && <Panel k="04 The stress test" title="Does the answer survive a different judgement?" tools={<Seg small label="Statistic for the stress test" value={m} options={metricsOf(kind).map((x) => [x, METRIC[kind][x]] as const)} onPick={(x) => set({ metric: x })} />}
-            guide="Each row changes one assumption and leaves the rest alone. Faint ticks show the answer under your settings. Rows where the order flips are marked. Press “use” to adopt a setting.">
-            <Stress p={p} kind={kind} m={m} names={names} onUse={(c) => { set({ cfg: c }); }} />
+            guide="Each row changes one assumption and leaves the rest alone. The scale is the one used in the first chart. Faint ticks show the answer under your settings. Rows where the order flips are marked. Press “use” to adopt a setting.">
+            <Stress p={p} kind={kind} m={m} names={names} scale={scale} onUse={(c) => { set({ cfg: c }); }} />
           </Panel>}
             {s.deep === 'working' && <Ledger a={p.a} b={p.b} names={names} m={m} />}
           </div>

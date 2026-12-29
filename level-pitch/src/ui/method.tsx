@@ -1,6 +1,8 @@
 import type { ComponentChildren } from 'preact';
 import { WorkedExample } from './example.tsx';
-import { D, set, still } from './store.ts';
+import { FMT_NAMES } from '../core/data.ts';
+import { innings, listed, LISTED, QUALIFY } from '../core/board.ts';
+import { D, once, set, still } from './store.ts';
 import { EVIDENCE, type Metric } from '../core/compare.ts';
 import { EVID, INFO, METRIC, int } from './words.ts';
 import { metricsOf, type Kind } from './store.ts';
@@ -24,11 +26,14 @@ const FOUND: [string, string][] = [
   ['For wickets, nobody could show that a bowler’s own strike rate moves with par.', 'Every statistic now carries a label for how strong its evidence is, and bowlers have a “wickets as bowled” switch.'],
   ['The error bars resampled matches, but matches in one series share conditions.', 'They now resample whole series. The bars grew.'],
 ];
+/** How many players pass, for each format and discipline. */
+const count = () => { const people = D.players.filter((p) => p.name && p.name !== 'Name not recorded'), of = (k: Kind) => { const n = [0, 0, 0]; for (const p of people) innings(D, p.id, k).forEach((x, f) => { if (x >= LISTED[f]) n[f]++; }); return n; }; return { bat: of('bat'), bowl: of('bowl'), any: people.filter((p) => listed(D, p.id)).length, all: people.length }; };
 const slug = (k: string) => k.toLowerCase().replaceAll(' ', '-');
-const TOC = ['The example', 'The limit', 'The evidence', 'The debate', 'The review', 'The data', 'The words'];
+const TOC = ['The example', 'The list', 'The limit', 'The evidence', 'The debate', 'The review', 'The data', 'The words'];
 const jump = (k: string) => { const e = document.getElementById(slug(k))!; e.scrollIntoView({ behavior: still() ? 'auto' : 'smooth' }); e.focus({ preventScroll: true }); };
 const H = ({ k, t, children }: { k: string; t: string; children: ComponentChildren }) => <section class="mh" id={slug(k)} tabIndex={-1}><div><p class="k">{k}</p><h2>{t}</h2></div><div>{children}</div></section>;
 export function Method() {
+  const tally = once('listed', count);
   const cell = (k: Kind, m: Metric, f: number) => { const e = EVIDENCE[k][m][f]; return <td><span class={`evid ${e}`}>{EVID[e][0]}</span></td>; };
   return (
     <main class="page method" id="main">
@@ -41,6 +46,16 @@ export function Method() {
         <li><b>4</b><h3>Ask how sure</h3><p>Redraw each career 1,000 times, add the error in par, and only then name a leader.</p></li>
       </ol>
       <H k="The example" t="One innings, followed all the way"><WorkedExample /></H>
+      <H k="The list" t="Who you can choose, and who is ranked">
+        <p>Two or three innings can produce a strike rate of 400 and mean nothing. So a player is listed only after enough cricket in at least one format.</p>
+        <table class="yrs"><thead><tr><th scope="col">Format</th><th scope="col">To be listed</th><th scope="col">Batters</th><th scope="col">Bowlers</th><th scope="col">To be ranked</th></tr></thead>
+          <tbody>{FMT_NAMES.map((f, i) => <tr><th scope="row">{f}</th><td>{LISTED[i]} innings</td><td>{int(tally.bat[i])}</td><td>{int(tally.bowl[i])}</td><td>{QUALIFY.bat[i]} outs or {QUALIFY.bowl[i]} wickets</td></tr>)}</tbody></table>
+        <ul class="plain">
+          <li><b>One format is enough.</b> That leaves {int(tally.any)} of {int(tally.all)} players. Asking for all three would lose Tendulkar, McGrath, Bradman and Warne.</li>
+          <li><b>Innings, not matches.</b> A batter’s count is innings batted and a bowler’s is innings bowled. A match spent waiting in the pavilion does not count.</li>
+          <li><b>The all-time tables ask for more.</b> A ranking needs a steadier average than a list does, so it also sets a minimum of dismissals or wickets.</li>
+          <li><b>Par still uses everyone.</b> The limits decide who is listed. They never change a par, a factor or a result. “Show everyone” in the player search brings the rest back.</li>
+        </ul></H>
       <H k="The limit" t="What this cannot tell you"><p class="lede">{INFO.limit}</p><p>The panel tried to measure whether the average player has improved, by following the same players from year to year. It gave a rise of 52% a decade. A simulated world with no improvement at all gave 45% to 57%, so the method was measuring form and selection, not progress. We left the question open, because the data cannot close it.</p></H>
       <H k="The evidence" t="Which numbers have earned their factor">
         <p>For each statistic the reviewers asked whether a player’s own figures move with par during one career. If they do, levelling is describing something real. If not, the levelled figure is only a fair way to express standing within an era.</p>

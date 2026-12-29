@@ -18,15 +18,42 @@ export const ticks = (lo: number, hi: number, n: number) => {
   const out: number[] = []; for (let v = Math.ceil(lo / s) * s; v <= hi + 1e-9; v += s) out.push(Number(v.toFixed(6))); return out;
 };
 
+/** One scale for every statistic: how far a figure sits from par in the level year, with better always to the right. */
+export interface Scale { lo: number; hi: number }
+export const better = (kind: Kind, q: number, par: number) => (kind === 'bat' ? q / par - 1 : 1 - q / par);
+/** Par in the level year, as this pair is measured. */
+export const levelPar = (p: Pair, m: Metric) => { const y = p.a.years[0]; return 'par' in y ? (m === 'avg' ? y.parL : y.parSrL) : m === 'avg' ? (y.parEL * y.parSL) / 6 : m === 'econ' ? y.parEL : y.parSL; };
+export const noBalls = (p: Pair, m: Metric) => m === 'sr' && [p.a, p.b].some((c) => c.kind === 'bat' && c.raw.ballsKnown < 0.5);
+/** Records with too little cricket do not stretch the scale; they sit at its end with an arrow. */
+export function scaleOf(parts: [Kind, Pair | null, Record<Metric, Verdict> | null][]): Scale {
+  const q = [-0.1, 0.1];
+  for (const [kind, p, v] of parts) if (p && v) for (const m of metricsOf(kind)) if (!noBalls(p, m) && v[m].call !== 'none') {
+    const par = levelPar(p, m);
+    for (const x of [stat(p.a, m, 'raw'), stat(p.a, m, 'lev'), stat(p.b, m, 'raw'), stat(p.b, m, 'lev'), v[m].a.lo, v[m].a.hi, v[m].b.lo, v[m].b.hi]) if (Number.isFinite(x)) q.push(better(kind, x, par));
+  }
+  const lo = Math.max(-1, Math.min(...q)), hi = Math.min(2.5, Math.max(...q)), pad = (hi - lo) * 0.05;
+  return { lo: lo - pad, hi: hi + pad };
+}
+export const place = (s: Scale, W: number) => (u: number) => 8 + (Math.min(1, Math.max(0, (u - s.lo) / (s.hi - s.lo)))) * (W - 16);
+export const scaleTicks = (s: Scale, W: number) => ticks(s.lo, s.hi, Math.max(3, Math.min(8, Math.floor(W / 58))));
+const pct = (u: number) => (Math.abs(u) < 1e-9 ? 'par' : `${u > 0 ? '+' : '−'}${num(Math.abs(u) * 100, 0)}%`);
+/** The numbers under a stack of rows. */
+export function Axis({ scale, W }: { scale: Scale; W: number }) {
+  const x = place(scale, W);
+  return <svg class="axis" width={W} height="42" role="img" aria-label="Scale: per cent better or worse than par in the level year"><line class="lane" x1="0" x2={W} y1="1" y2="1" />
+    {scaleTicks(scale, W).map((u) => <text class={`tick${Math.abs(u) < 1e-9 ? ' zero' : ''}`} x={x(u)} y="18" text-anchor={x(u) < 24 ? 'start' : x(u) > W - 24 ? 'end' : 'middle'}>{pct(u)}</text>)}
+    <text class="tick" x="0" y="38">← worse than par</text><text class="tick" x={W} y="38" text-anchor="end">better →</text></svg>;
+}
+export function ShiftAxis({ scale }: { scale: Scale }) {
+  const [ref, W] = useWidth<HTMLDivElement>();
+  return <div class="shift axis-row"><span class="sh-head" /><div class="sh-plot" ref={ref}>{W > 0 && <Axis scale={scale} W={W} />}</div><span /></div>;
+}
+
 /** One statistic: both players slide from the number in the books to the number on level. */
-export function Shift({ p, kind, m, names, v }: { p: Pair; kind: Kind; m: Metric; names: [string, string]; v: Verdict }) {
-  const t = useLever(), [ref, W] = useWidth<HTMLDivElement>(), low = kind === 'bowl', dg = digits(kind, m);
-  const ev = EVIDENCE[kind][m][p.L.cfg.fmt], cs: Career[] = [p.a, p.b];
-  const target = p.a.kind === 'bat' ? p.a.years[0][m === 'avg' ? 'parL' : 'parSrL'] : m === 'avg' ? (p.a.years[0].parEL * p.a.years[0].parSL) / 6 : p.a.years[0][m === 'econ' ? 'parEL' : 'parSL'];
-  const hidden = kind === 'bat' && m === 'sr' && cs.some((c) => c.raw && (c as BatCareer).raw.ballsKnown < 0.5);
-  const fin = [...cs.flatMap((c) => [stat(c, m, 'raw'), stat(c, m, 'lev')]), v.a.lo, v.a.hi, v.b.lo, v.b.hi, target].filter(Number.isFinite);
-  const pad = (Math.max(...fin) - Math.min(...fin)) * 0.07 || 1, lo = Math.min(...fin) - pad, hi = Math.max(...fin) + pad;
-  const x = (q: number) => { const u = (q - lo) / (hi - lo); return 8 + (low ? 1 - u : u) * (W - 16); };
+export function Shift({ p, kind, m, names, v, scale }: { p: Pair; kind: Kind; m: Metric; names: [string, string]; v: Verdict; scale: Scale }) {
+  const t = useLever(), [ref, W] = useWidth<HTMLDivElement>(), dg = digits(kind, m);
+  const ev = EVIDENCE[kind][m][p.L.cfg.fmt], cs: Career[] = [p.a, p.b], target = levelPar(p, m), hidden = noBalls(p, m);
+  const at = place(scale, W), x = (q: number) => at(better(kind, q, target)), off = (q: number) => { const u = better(kind, q, target); return u < scale.lo ? '◂ ' : u > scale.hi ? ' ▸' : ''; };
   const H = 118, lead = v.call === 'lean' || v.call === 'clear' ? names[v.ahead === 'a' ? 0 : 1] : '';
   return (
     <article class="shift">
@@ -38,10 +65,11 @@ export function Shift({ p, kind, m, names, v }: { p: Pair; kind: Kind; m: Metric
       <div class="sh-plot" ref={ref}>
         {hidden ? <p class="quiet">Fewer than half of the balls one of these players faced were written down, so no strike rate is shown.</p> : W > 0 && (
           <svg width={W} height={H} role="img" aria-label={`${METRIC[kind][m]}: ${names.map((n, i) => `${n} ${num(stat(cs[i], m, 'raw'), dg)} as played, ${num(stat(cs[i], m, 'lev'), dg)} on level`).join('; ')}`}>
-            <line class="par" x1={x(target)} x2={x(target)} y1={6} y2={H - 20} style={{ opacity: 0.25 + 0.75 * t }} />
+            {scaleTicks(scale, W).map((u) => <line class="grid" x1={at(u)} x2={at(u)} y1={6} y2={H - 18} />)}
+            <line class="par" x1={x(target)} x2={x(target)} y1={6} y2={H - 18} />
             <text class="tick" x={x(target)} y={H - 4} text-anchor={x(target) < 60 ? 'start' : x(target) > W - 60 ? 'end' : 'middle'}>{`par ${num(target, dg)}`}</text>
             {cs.map((c, i) => {
-              const y = 31 + i * 47, r = stat(c, m, 'raw'), l = stat(c, m, 'lev'), now = mix(r, l, t), b = i ? v.b : v.a, k = i ? 'b' : 'a';
+              const y = 31 + i * 47, r = stat(c, m, 'raw'), l = stat(c, m, 'lev'), now = mix(r, l, t), b = i ? v.b : v.a, k = i ? 'b' : 'a', o = off(now);
               if (!Number.isFinite(r)) return null;
               const px = x(now), left = px < 40, right = px > W - 40;
               return (
@@ -51,7 +79,7 @@ export function Shift({ p, kind, m, names, v }: { p: Pair; kind: Kind; m: Metric
                   <line class="trail" x1={x(r)} x2={px} y1={y} y2={y} />
                   <circle class="ring" cx={x(r)} cy={y} r={6} />
                   <circle class="dot" cx={px} cy={y} r={9} />
-                  <text class="val" x={px} y={y - 15} text-anchor={left ? 'start' : right ? 'end' : 'middle'}>{num(now, dg)}</text>
+                  <text class="val" x={px} y={y - 15} text-anchor={left ? 'start' : right ? 'end' : 'middle'}>{o === '◂ ' ? o : ''}{num(now, dg)}{o === ' ▸' ? o : ''}</text>
                 </g>
               );
             })}
@@ -151,7 +179,7 @@ export function alternatives(c: Config, kind: Kind): Alt[] {
   return o;
 }
 /** Does the answer survive if one assumption changes? */
-export function Stress({ p, kind, m, names, onUse }: { p: Pair; kind: Kind; m: Metric; names: [string, string]; onUse: (c: Config) => void }) {
+export function Stress({ p, kind, m, names, scale, onUse }: { p: Pair; kind: Kind; m: Metric; names: [string, string]; scale: Scale; onUse: (c: Config) => void }) {
   const { a, b, cfg } = getState(), key = pairKey(cfg, kind, a, b), [ref, W] = useWidth<HTMLDivElement>(), low = kind === 'bowl', dg = digits(kind, m);
   const [rows, setRows] = useState<{ alt: Alt; x: number; y: number }[]>([]);
   const alts = useMemo(() => alternatives(cfg, kind), [key]);
@@ -167,16 +195,16 @@ export function Stress({ p, kind, m, names, onUse }: { p: Pair; kind: Kind; m: M
     const id = setTimeout(() => go(0), 250);
     return () => { live = false; clearTimeout(id); };
   }, [key, m]);
-  const base = { x: stat(p.a, m, 'lev'), y: stat(p.b, m, 'lev') }, vals = [base, ...rows].flatMap((r) => [r.x, r.y]).filter(Number.isFinite), pad = (Math.max(...vals) - Math.min(...vals)) * 0.12 || 1;
-  const lo = Math.min(...vals) - pad, hi = Math.max(...vals) + pad, w = Math.max(60, W), px = (v: number) => { const u = (v - lo) / (hi - lo); return 10 + (low ? 1 - u : u) * (w - 20); };
+  const base = { x: stat(p.a, m, 'lev'), y: stat(p.b, m, 'lev') }, target = levelPar(p, m), w = Math.max(60, W), at = place(scale, w), px = (v: number) => at(better(kind, v, target));
   const leads = (r: { x: number; y: number }) => (low ? r.x < r.y : r.x > r.y), flips = rows.filter((r) => leads(r) !== leads(base)).length, done = rows.length === alts.length;
-  const line = (r: { x: number; y: number }) => <svg width={w} height="26" aria-hidden="true"><line class="lane" x1="0" x2={w} y1="13" y2="13" /><line class="tk a" x1={px(base.x)} x2={px(base.x)} y1="2" y2="24" /><line class="tk b" x1={px(base.y)} x2={px(base.y)} y1="2" y2="24" /><circle class="a dot" cx={px(r.x)} cy="13" r="6" /><circle class="b dot" cx={px(r.y)} cy="13" r="6" /></svg>;
+  const line = (r: { x: number; y: number }) => <svg width={w} height="26" aria-hidden="true">{scaleTicks(scale, w).map((u) => <line class="grid" x1={at(u)} x2={at(u)} y1="0" y2="26" />)}<line class="lane" x1="0" x2={w} y1="13" y2="13" /><line class="tk a" x1={px(base.x)} x2={px(base.x)} y1="2" y2="24" /><line class="tk b" x1={px(base.y)} x2={px(base.y)} y1="2" y2="24" /><circle class="a dot" cx={px(r.x)} cy="13" r="6" /><circle class="b dot" cx={px(r.y)} cy="13" r="6" /></svg>;
   return (
     <div class="stress" data-wait={done ? undefined : ''}>
       <p class="lede">{!done ? 'Working through the alternatives.' : flips === 0 ? `Whoever leads, leads under all ${alts.length} alternatives.` : `The order flips under ${flips} of ${alts.length} alternatives.`}</p>
       <div class="st-row head"><span>Change one assumption</span><div ref={ref} /><span class="n a">{names[0]}</span><span class="n b">{names[1]}</span><span /></div>
       <div class="st-row base"><span>Your settings</span>{W > 0 && line(base)}<span class="n">{num(base.x, dg)}</span><span class="n">{num(base.y, dg)}</span><span /></div>
       {rows.map((r) => <div class={`st-row${leads(r) !== leads(base) ? ' flip' : ''}`}><span>{r.alt.label}{leads(r) !== leads(base) && <em>order flips</em>}</span>{W > 0 && line(r)}<span class="n">{num(r.x, dg)}</span><span class="n">{num(r.y, dg)}</span><button type="button" class="mini" onClick={() => onUse(r.alt.cfg)} aria-label={`Use this setting: ${r.alt.label}`}>use</button></div>)}
+      <div class="st-row st-axis"><span />{W > 0 && <Axis scale={scale} W={w} />}<span /><span /><span /></div>
     </div>
   );
 }
@@ -188,7 +216,7 @@ export function Art({ kind, cfg, a, b, style }: { kind: Kind; cfg: Config; a: nu
     if (!p) return null;
     const v = (c: Career) => (c.inns as { runs: number; wkts?: number; lRuns: number; lWkts?: number }[]).map((z) => (c.kind === 'bat' ? z.lRuns : z.lWkts!)), A = v(p.a), B = v(p.b);
     const poly = (cx: number, cy: number, r0: number, r1: number, xs: number[], full: number) => xs.map((q, i) => { const u = (i / xs.length) * 2 * Math.PI - Math.PI / 2, r = r0 + (r1 - r0) * Math.min(1.1, q / full); return q > 0 ? `M${(cx + r0 * Math.cos(u)).toFixed(1)},${(cy + r0 * Math.sin(u)).toFixed(1)}L${(cx + r * Math.cos(u)).toFixed(1)},${(cy + r * Math.sin(u)).toFixed(1)}` : ''; }).join('');
-    if (style === 'burst') return <><g class="spin slow"><path class="a" d={poly(165, 165, 44, 150, A, 210)} /></g><g class="spin back"><path class="b" d={poly(290, 268, 34, 118, B, 210)} /></g><circle class="ring" cx="165" cy="165" r="100" /><circle class="ring" cx="290" cy="268" r="76" /></>;
+    if (style === 'burst') return <><g class="spin slow"><path class="a" d={poly(148, 148, 38, 132, A, 210)} /></g><g class="spin back"><path class="b" d={poly(284, 278, 38, 132, B, 210)} /></g><circle class="ring" cx="148" cy="148" r="83" /><circle class="ring" cx="284" cy="278" r="83" /></>;
     if (style === 'spiral') {
       const sp = (xs: number[], cx: number, cy: number, dir: number, cls: string) => <g class={`spin ${dir > 0 ? 'slow' : 'back'}`} style={{ transformOrigin: `${cx}px ${cy}px` }}>{xs.map((q, i) => { const u = i / xs.length, th = dir * u * 7 * Math.PI, r = 8 + 128 * Math.sqrt(u); return q > 0 && <circle class={cls} cx={cx + r * Math.cos(th)} cy={cy + r * Math.sin(th)} r={0.8 + q * 0.72} />; })}</g>;
       return <>{sp(A, 150, 160, 1, 'a f')}{sp(B, 290, 262, -1, 'b f')}</>;
@@ -198,9 +226,9 @@ export function Art({ kind, cfg, a, b, style }: { kind: Kind; cfg: Config; a: nu
       return <><rect class="strip" x="176" y="20" width="68" height="370" rx="4" />{arc(p.a, -1, 'a fly')}{arc(p.b, 1, 'b fly')}<g class="stumps"><path d="M198,26V58M210,26V58M222,26V58" /></g></>;
     }
     const ys = (c: Career) => c.years.map((q) => { const z = q as BatCareer['years'][0]; return style === 'wave' ? (100 * z.lSr) / Math.max(1, z.balls) : z.lRuns / Math.max(1, z.outs); });
-    if (style === 'skyline') { const bar = (xs: number[], x0: number, cls: string, wd: number) => xs.map((q, i) => { const h = Math.min(300, q * 1.9); return <rect class={`${cls} rise`} style={{ animationDelay: `${(i * 0.06).toFixed(2)}s` }} x={x0 + (i * wd) / xs.length} y={340 - h} width={(wd / xs.length) * 0.72} height={h} rx="2" />; }); return <>{bar(ys(p.b), 214, 'b f', 190)}{bar(ys(p.a), 20, 'a f', 180)}<line class="parline" x1="10" x2="410" y1={340 - (p.a as BatCareer).years[0].parL * 1.9} y2={340 - (p.a as BatCareer).years[0].parL * 1.9} /><line class="ring" x1="10" x2="410" y1="340" y2="340" /></>; }
-    const wave = (xs: number[], cls: string, off: number) => [0, 1, 2, 3, 4, 5].map((k) => { const pts = xs.map((q, i) => [10 + (400 * i) / (xs.length - 1), 330 - off - q * (1.05 + k * 0.07) + k * 26]); return <path class={cls} style={{ opacity: 1 - k * 0.14 }} d={pts.map(([x, y], i) => (i ? `S${(x - 14).toFixed(1)},${y.toFixed(1)} ${x.toFixed(1)},${y.toFixed(1)}` : `M${x},${y}`)).join('')} />; });
-    return <>{wave(ys(p.a), 'a wv', 60)}{wave(ys(p.b), 'b wv', -40)}</>;
+    if (style === 'skyline') { const n = p.a.years.length + p.b.years.length + 2, step = 390 / n, bar = (xs: number[], x0: number, cls: string) => xs.map((q, i) => { const h = Math.min(300, q * 1.9); return <rect class={`${cls} rise`} style={{ animationDelay: `${(i * 0.06).toFixed(2)}s` }} x={x0 + i * step} y={340 - h} width={step * 0.72} height={h} rx="2" />; }); return <>{bar(ys(p.b), 15 + (p.a.years.length + 2) * step, 'b f')}{bar(ys(p.a), 15, 'a f')}<line class="parline" x1="10" x2="410" y1={340 - (p.a as BatCareer).years[0].parL * 1.9} y2={340 - (p.a as BatCareer).years[0].parL * 1.9} /><line class="ring" x1="10" x2="410" y1="340" y2="340" /></>; }
+    const long = Math.max(p.a.years.length, p.b.years.length) - 1, wave = (xs: number[], cls: string, off: number) => [0, 1, 2, 3, 4, 5].map((k) => { const pts = xs.map((q, i) => [10 + (400 * i) / long, 330 - off - q * (1.05 + k * 0.07) + k * 26]); return <path class={cls} style={{ opacity: 1 - k * 0.14 }} d={pts.map(([x, y], i) => (i ? `S${(x - 14).toFixed(1)},${y.toFixed(1)} ${x.toFixed(1)},${y.toFixed(1)}` : `M${x},${y}`)).join('')} />; });
+    return <>{wave(ys(p.a), 'a wv', 0)}{wave(ys(p.b), 'b wv', 0)}</>;
   }, [p]);
   return <svg viewBox="0 0 420 400" aria-hidden="true" class={`art ${style}`}>{g}</svg>;
 }

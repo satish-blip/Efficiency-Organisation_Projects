@@ -4,7 +4,7 @@ import type { Fmt } from '../core/data.ts';
 import { FMT_NAMES } from '../core/data.ts';
 import type { Verdict } from '../core/compare.ts';
 import { D, metricsOf, pair, playIntro, set, setCfg, useLever, useStore, verdicts, type Kind, type Pair } from './store.ts';
-import { Shift, mix, ticks } from './charts.tsx';
+import { Shift, ShiftAxis, mix, scaleOf, ticks } from './charts.tsx';
 import { Big, Dock, Swap } from './arena.tsx';
 import { Info, Next, Panel, Picker, Seg, useWidth } from './kit.tsx';
 import { INFO, code, describe, int, num, shortNames, signed } from './words.ts';
@@ -22,17 +22,19 @@ function Plane({ bat, bowl, names }: { bat: Pair; bowl: Pair; names: [string, st
   const who = [0, 1].map((i) => { const x = i ? bat.b : bat.a, y = i ? bowl.b : bowl.a; return { x0: x.raw.avg, x1: x.lev.avg, y0: y.raw.avg, y1: y.lev.avg }; }).map((p, i) => ({ ...p, name: names[i], ok: [p.x0, p.x1, p.y0, p.y1].every(Number.isFinite) }));
   const px = bat.a.kind === 'bat' ? bat.a.years[0].parL : 0, by = bowl.a.kind === 'bowl' ? bowl.a.years[0] : null, py = by ? (by.parEL * by.parSL) / 6 : 0;
   const on = who.filter((p) => p.ok), xs = [px, ...on.flatMap((p) => [p.x0, p.x1])], ys = [py, ...on.flatMap((p) => [p.y0, p.y1])];
-  const span = (q: number[]): [number, number] => { const a = Math.min(...q), b = Math.max(...q), g = Math.max(6, (b - a) * 0.22); return [Math.max(0, a - g), b + g]; }, [x0, x1] = span(xs), [y0, y1] = span(ys);
+  // One run is the same length across and up.
+  const ends = (q: number[]) => [Math.min(...q), Math.max(...q)], [xa, xb] = ends(xs), [ya, yb] = ends(ys), iw = Math.max(1, W - pl - pr), ih = H - pt - pb, run = Math.max((xb - xa + 9) / iw, (yb - ya + 9) / ih, 24 / ih);
+  const around = (a: number, b: number, size: number) => { const lo = Math.max(0, (a + b - size * run) / 2); return [lo, lo + size * run]; }, [x0, x1] = around(xa, xb, iw), [y0, y1] = around(ya, yb, ih);
   const X = (q: number) => pl + ((q - x0) / (x1 - x0)) * (W - pl - pr), Y = (q: number) => pt + ((q - y0) / (y1 - y0)) * (H - pt - pb);
   return (
     <div class="plane" ref={ref}>
       {W > 0 && <svg width={W} height={H} role="img" aria-label={on.map((p) => `${p.name}: batting average ${num(p.x0)} as played, ${num(p.x1)} on level; bowling average ${num(p.y0)} as played, ${num(p.y1)} on level`).join('. ')}>
         <rect class="best" x={X(px)} y={pt} width={W - pr - X(px)} height={Y(py) - pt} />
-        {ticks(x0, x1, phone ? 4 : 7).map((q) => <g><line class="grid" x1={X(q)} x2={X(q)} y1={pt} y2={H - pb} /><text class="tick" x={X(q)} y={H - pb + 18} text-anchor="middle">{num(q, q % 1 ? 1 : 0)}</text></g>)}
+        {ticks(x0, x1, phone ? 4 : 9).map((q) => <g><line class="grid" x1={X(q)} x2={X(q)} y1={pt} y2={H - pb} /><text class="tick" x={X(q)} y={H - pb + 18} text-anchor="middle">{num(q, q % 1 ? 1 : 0)}</text></g>)}
         {ticks(y0, y1, 5).map((q) => <g><line class="grid" x1={pl} x2={W - pr} y1={Y(q)} y2={Y(q)} /><text class="tick" x={pl - 8} y={Y(q) + 4} text-anchor="end">{num(q, q % 1 ? 1 : 0)}</text></g>)}
         <line class="flag" x1={X(px)} x2={X(px)} y1={pt} y2={H - pb} /><line class="flag" x1={pl} x2={W - pr} y1={Y(py)} y2={Y(py)} />
         <text class="tick" x={W - pr} y={H - 4} text-anchor="end">batting average →</text><text class="tick" x={2} y={12}>↑ bowling average, lower is higher</text>
-        {who.map((p, i) => p.ok && (() => { const a = X(mix(p.x0, p.x1, t)), b = Y(mix(p.y0, p.y1, t)), end = a > W - 130, o = who[1 - i], under = o.ok && Y(o.y1) < Y(p.y1); return (
+        {who.map((p, i) => p.ok && (() => { const a = X(mix(p.x0, p.x1, t)), b = Y(mix(p.y0, p.y1, t)), end = a > W - 130, o = who[1 - i], under = o.ok && Y(o.y1) < Y(p.y1) && b < H - pb - 30; return (
           <g class={i ? 'b' : 'a'}><line class="trail" x1={X(p.x0)} y1={Y(p.y0)} x2={a} y2={b} /><circle class="ring" cx={X(p.x0)} cy={Y(p.y0)} r="6" /><circle class="dot" cx={a} cy={b} r="11" />
             <text class="val" x={end ? a - 18 : a + 18} y={b + (under ? 17 : -7)} text-anchor={end ? 'end' : 'start'}>{p.name}</text></g>); })())}
       </svg>}
@@ -41,6 +43,7 @@ function Plane({ bat, bowl, names }: { bat: Pair; bowl: Pair; names: [string, st
 }
 export function Both() {
   const { cfg, a, b } = useStore(), names = shortNames(a, b), bat = pair(cfg, 'bat', a, b), bowl = pair(cfg, 'bowl', a, b), off = describe(cfg), [more, setMore] = useState(false);
+  const scale = scaleOf([['bat', bat, verdicts(cfg, 'bat', a, b)], ['bowl', bowl, verdicts(cfg, 'bowl', a, b)]]);
   const vb = verdicts(cfg, 'bat', a, b), vw = verdicts(cfg, 'bowl', a, b), any = !!(bat || bowl);
   useLayoutEffect(() => { if (any) playIntro(); }, [any]);
   const gap = (i: 0 | 1, w: 'raw' | 'lev') => (bat && bowl ? (i ? bat.b : bat.a)[w].avg - (i ? bowl.b : bowl.a)[w].avg : NaN), draw = !!(bat && bowl && [bowl.a, bowl.b].every((c) => c.raw.matches && Number.isFinite(c.raw.avg)) && [bat.a, bat.b].every((c) => Number.isFinite(c.raw.avg)));
@@ -69,15 +72,16 @@ export function Both() {
         <p class="under">Judged on averages, with both records at the {cfg.level} level. {thin.length > 0 && `${thin.join(', and ')}. `}<Info title="How sure are we?">{INFO.sure}</Info></p>
         <Next>Pick any two players above, then switch between “As played” and “On level”.</Next>
         <Dock />
-        {draw && bat && bowl ? <Panel k="01 The all-round picture" title="Bat across, ball up" guide="Right is a higher batting average. Up is a lower bowling average. The dashed cross is par in the level year, so the shaded corner is better than par at both. Batting par is for the top seven in the order, which is a stiff test for a bowler who bats. The hollow ring is the record as played.">
+        {draw && bat && bowl ? <Panel k="01 The all-round picture" title="Bat across, ball up" guide="A run is the same distance across as up. Right is a higher batting average. Up is a lower bowling average. The dashed cross is par in the level year, so the shaded corner is better than par at both. Batting par is for the top seven in the order, which is a stiff test for a bowler who bats. The hollow ring is the record as played.">
           <Plane bat={bat} bowl={bowl} names={names} />
           <p class="gap">Batting average less bowling average: <b class="a">{names[0]} {signed(gap(0, 'raw'))} <i>→</i> {signed(gap(0, 'lev'))}</b> <b class="b">{names[1]} {signed(gap(1, 'raw'))} <i>→</i> {signed(gap(1, 'lev'))}</b> <Info title="Average difference">A quick yardstick for all-rounders: runs made per dismissal, less runs given per wicket. It says nothing about how much of each they did, and it has no error bar here.</Info></p>
         </Panel> : <p class="quiet mid">{bowl ? 'One of these players has no average with bat or ball in this format, so there is no all-round picture to draw.' : `One of them has no ${FMT_NAMES[cfg.fmt]} bowling on record. Their batting is below.`}</p>}
         {([['bat', bat, vb], ['bowl', bowl, vw]] as const).map(([k, p, v], i) => p && v && (
           <Panel k={`0${i + 2} ${k === 'bat' ? 'With the bat' : 'With the ball'}`} title={k === 'bat' ? 'Batting, from the books to the level' : 'Bowling, from the books to the level'}
             tools={<button type="button" class="ghost" onClick={() => set({ view: 'compare', kind: k, metric: 'avg' }, 'push')}>Full {JOB[k][1]} view</button>}
-            guide="The hollow ring is the figure in the record books. The solid dot is the same record on level. Right is always better, so bowling scales run backwards. The pale bar is where the levelled figure could plausibly sit. The full view adds the yearly river, the stress test, the working and the Excel file.">
-            {metricsOf(k).filter((_, j) => more || j < 2).map((m) => <Shift p={p} kind={k} m={m} names={names} v={v[m]} />)}
+            guide="Batting and bowling share one scale: how far a figure sits from par in the level year, in per cent. Right is always better. The numbers beside the dots are the real figures. The hollow ring is the record books, and the solid dot is the same record on level. An arrow beside a number means it lies off the scale. The pale bar is where the levelled figure could plausibly sit. The full view adds the yearly river, the stress test, the working and the Excel file.">
+            {metricsOf(k).filter((_, j) => more || j < 2).map((m) => <Shift p={p} kind={k} m={m} names={names} v={v[m]} scale={scale} />)}
+            <ShiftAxis scale={scale} />
             {k === 'bowl' && <button type="button" class="ghost more" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Hide bowling strike rate' : 'Show bowling strike rate'}</button>}
           </Panel>))}
       </>}

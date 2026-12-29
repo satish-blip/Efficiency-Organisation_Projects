@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'preact/hooks';
-import { board, QUALIFY } from '../core/board.ts';
+import { board, LISTED, QUALIFY } from '../core/board.ts';
 import { FMT_NAMES, type Fmt } from '../core/data.ts';
 import { D, levelsFor, metricsOf, once, set, setCfg, useStore } from './store.ts';
 import { EVIDENCE } from '../core/compare.ts';
@@ -18,7 +18,7 @@ export function Board() {
   const go = () => set({ view: 'compare', a: picked[0], b: picked[1] }, 'push');
   return (
     <main class="page" id="main">
-      <div class="lead"><p class="k">Everyone, on one level</p><h1>The all-time table, <em>redrawn</em></h1><p>{rows.length} players with at least {need} {kind === 'bat' ? 'dismissals' : 'wickets'}, brought to {cfg.level}. It ranks standing against contemporaries, not ability. <Info title="What this cannot say">{INFO.limit}</Info></p></div>
+      <div class="lead"><p class="k">Everyone, on one level</p><h1>The all-time table, <em>redrawn</em></h1><p>{rows.length} players with at least {need} {kind === 'bat' ? 'dismissals' : 'wickets'} and {LISTED[cfg.fmt]} innings, brought to {cfg.level}. It ranks standing against contemporaries, not ability. <Info title="What this cannot say">{INFO.limit}</Info></p></div>
       <Next>Tick two players in the table, then compare them.</Next>
       <div class="bar">
         <Seg label="Discipline" value={kind} options={[['bat', 'Batting'], ['bowl', 'Bowling']] as const} onPick={(k) => { set({ kind: k, metric: 'avg' }); setPicked([]); }} />

@@ -6,7 +6,7 @@ import { DEFAULTS, type Config } from '../src/core/config.ts';
 import { buildLevels, parAverage, parBalls, parBowlAvg, parBowlSR, parEconomy, parStrike, Y0 } from '../src/core/levels.ts';
 import { batCareer, bowlCareer, type Career } from '../src/core/career.ts';
 import { enough, verdict } from '../src/core/compare.ts';
-import { board } from '../src/core/board.ts';
+import { board, innings, listed, LISTED, QUALIFY } from '../src/core/board.ts';
 import { workedExample } from '../src/core/example.ts';
 import { comparisonBook } from '../src/core/excel.ts';
 
@@ -141,5 +141,18 @@ describe('the worked example on the Method page', () => {
   it('still says what its sentences say', () => {
     expect([e.v.call, e.v.ahead]).toEqual(['lean', 'b']); expect(e.level.rows.length).toBe(4); expect(e.factor).toBeGreaterThan(1);
     const q = e.bowlYear; expect(q.parEL).toBeGreaterThan(q.parE); expect(q.parSL).toBeLessThan(q.parS); const f = (q.parEL * q.parSL) / (q.parE * q.parS); expect(f).toBeLessThan(1); expect(f).toBeGreaterThan(0.88);
+  });
+});
+
+describe('who is listed', () => {
+  const pass = (k: 'bat' | 'bowl') => { const n = [0, 0, 0]; for (const p of d.players) innings(d, p.id, k).forEach((x, f) => { if (x >= LISTED[f]) n[f]++; }); return n; };
+  it('counts innings batted and bowled, not matches', () => {
+    expect(LISTED).toEqual([15, 20, 20]); expect(pass('bat')).toEqual([1456, 1072, 1048]); expect(pass('bowl')).toEqual([850, 776, 772]);
+    expect(d.players.filter((p) => listed(d, p.id)).length).toBe(2893);
+  });
+  it('keeps the greats and leaves out the one-innings wonders', () => {
+    for (const p of [S, K, M, B, DON]) expect(listed(d, p)).toBe(true);
+    for (const [f, k, m] of [[0, 'bat', 'sr'], [1, 'bat', 'sr'], [2, 'bat', 'sr'], [0, 'bowl', 'avg'], [2, 'bowl', 'econ']] as const)
+      for (const r of board(d, buildLevels(d, cfg({ fmt: f })), k, m).slice(0, 50)) { expect(innings(d, r.pid, k)[f]).toBeGreaterThanOrEqual(LISTED[f]); expect(r.size).toBeGreaterThanOrEqual(QUALIFY[k][f]); }
   });
 });

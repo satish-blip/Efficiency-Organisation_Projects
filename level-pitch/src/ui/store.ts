@@ -3,6 +3,7 @@ import packed from '../data/scorecards.bin.gz';
 import { DEFAULTS, type Config } from '../core/config.ts';
 import { decode, FMT_KEYS, type Data, type Fmt, type Player } from '../core/data.ts';
 import { buildLevels, levelYears, type Levels } from '../core/levels.ts';
+import { innings } from '../core/board.ts';
 import { career, type Career } from '../core/career.ts';
 import { verdict, type Metric, type Verdict } from '../core/compare.ts';
 
@@ -113,11 +114,7 @@ export const verdicts = (cfg: Config, kind: Kind, a: number, b: number) => once(
 export const find = (name: string): Player => D.players.filter((p) => p.name === name).sort((x, y) => size(y.id) - size(x.id))[0];
 export const size = (id: number) => D.bAt[id + 1] - D.bAt[id] + D.wAt[id + 1] - D.wAt[id];
 /** innings per format for the player picker */
-export function counts(id: number, kind: Kind): number[] {
-  const n = [0, 0, 0], at = kind === 'bat' ? D.bAt : D.wAt, rows = kind === 'bat' ? D.bRows : D.wRows, m = kind === 'bat' ? D.bM : D.wM;
-  for (let k = at[id]; k < at[id + 1]; k++) n[D.mFmt[m[rows[k]]]]++;
-  return n;
-}
+export const counts = (id: number, kind: Kind): number[] => innings(D, id, kind);
 
 /** Opens the all-round page. The opening pair of the site hardly bowled, so it gives way to two who did both. */
 export function openBoth() {

@@ -42,7 +42,7 @@ export function Stage() {
           if (minimal && o) return null;
           const cfg = { ...DEFAULTS, fmt: b.fmt }, ids = [names.get(b.a)!, names.get(b.b)!] as const, p = pair(cfg, b.kind, ...ids), v = verdicts(cfg, b.kind, ...ids), s = shortNames(...ids);
           if (!p || !v) return null;
-          const f = (w: 'raw' | 'lev') => `${num(stat(p.a, b.m, w), digits(b.kind, b.m))} v ${num(stat(p.b, b.m, w), digits(b.kind, b.m))}`;
+          const f = (w: 'raw' | 'lev') => <><span class="na">{num(stat(p.a, b.m, w), digits(b.kind, b.m))}</span> <i>v</i> <span class="nb">{num(stat(p.b, b.m, w), digits(b.kind, b.m))}</span></>;
           return (
             <article class={`tile ${b.cls}${o ? '' : ' on'}`} inert={o !== 0} aria-hidden={o !== 0} style={{ '--o': o, '--ab': Math.min(2, Math.abs(o)), '--dx': `${dx}px` } as never} onClick={() => o === 0 && open(b)}>
               <div class="t-copy">

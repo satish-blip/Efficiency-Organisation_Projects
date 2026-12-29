@@ -1,7 +1,8 @@
 import type { ComponentChildren, RefObject } from 'preact';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { D, counts, getState, size, useStore, type Kind } from './store.ts';
-import { brief } from './words.ts';
+import { brief, int } from './words.ts';
+import { LISTED, listed } from '../core/board.ts';
 import { FMT_NAMES, type Fmt } from '../core/data.ts';
 
 export type Kids = { children?: ComponentChildren };
@@ -60,17 +61,18 @@ export function Advanced({ label = 'Advanced options', children }: Kids & { labe
 export const Next = ({ children }: Kids) => (useStore().minimal ? <aside class="next" aria-label="Your next step"><b>Your next step</b><span>{children}</span></aside> : null);
 
 const fold = (s: string) => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-let index: { id: number; key: string; n: number }[] | null = null;
+let everyone = false;
+let index: { id: number; key: string; n: number; in: boolean }[] | null = null;
 function search(q: string, kind: Kind, fmt: Fmt) {
-  index ??= D.players.filter((p) => p.name !== 'Name not recorded').map((p) => ({ id: p.id, key: fold(p.name), n: size(p.id) }));
+  index ??= D.players.filter((p) => p.name !== 'Name not recorded').map((p) => ({ id: p.id, key: fold(p.name), n: size(p.id), in: listed(D, p.id) }));
   const w = fold(q).split(/\s+/).filter(Boolean);
-  return index.filter((p) => w.every((x) => p.key.includes(x))).map((p) => ({ ...p, c: counts(p.id, kind) }))
+  return index.filter((p) => (everyone || p.in) && w.every((x) => p.key.includes(x))).map((p) => ({ ...p, c: counts(p.id, kind) }))
     .sort((a, b) => Number(b.c[fmt] > 0) - Number(a.c[fmt] > 0) || Number(b.key.split(' ').some((t) => t.startsWith(w[0] ?? ''))) - Number(a.key.split(' ').some((t) => t.startsWith(w[0] ?? ''))) || b.n - a.n).slice(0, 8);
 }
 /** The name is a button. It opens a search over every player: a panel under the cards on a wide screen, a sheet on a phone. */
 export function Picker({ side, id, onPick }: { side: 'a' | 'b'; id: number; onPick: (id: number) => void }) {
   const { kind, cfg } = getState(), p = D.players[id], which = side === 'a' ? 'first' : 'second';
-  const [q, setQ] = useState<string | null>(null), [at, setAt] = useState(0), list = useId(), box = useRef<HTMLDialogElement>(null), open = q !== null;
+  const [q, setQ] = useState<string | null>(null), [at, setAt] = useState(0), [all, setAll] = useState(everyone), list = useId(), box = useRef<HTMLDialogElement>(null), open = q !== null;
   const hits = q === null ? [] : search(q, kind, cfg.fmt);
   const pick = (i: number) => { onPick(i); box.current?.close(); };
   useLayoutEffect(() => {
@@ -109,7 +111,8 @@ export function Picker({ side, id, onPick }: { side: 'a' | 'b'; id: number; onPi
                 </li>
               ))}
             </ul>
-            {!hits.length && <p class="none" role="status">No player matches that spelling.</p>}
+            {!hits.length && <p class="none" role="status">{all ? 'No player matches that spelling.' : 'Nobody on the list matches. Try showing everyone.'}</p>}
+            <p class="who-in"><span>{all ? `All ${int(index?.length ?? 0)} players.` : `${int(index?.filter((p) => p.in).length ?? 0)} players with ${LISTED[0]} Test, ${LISTED[1]} ODI or ${LISTED[2]} T20I innings.`}</span><button type="button" class="ghost" aria-pressed={all} onClick={() => { everyone = !all; setAll(everyone); setAt(0); }}>{all ? 'Show the shorter list' : 'Show everyone'}</button></p>
           </div>
         </dialog>
       )}
