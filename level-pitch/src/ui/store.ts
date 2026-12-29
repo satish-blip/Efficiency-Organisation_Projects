@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import packed from '../data/scorecards.bin.gz';
 import { DEFAULTS, FIRST_YEAR, LAST_FULL_YEAR, type Config } from '../core/config.ts';
-import { decode, FMT_KEYS, type Data, type Fmt, type Player } from '../core/data.ts';
+import { decode, rowsOf, FMT_KEYS, type Data, type Fmt, type Player } from '../core/data.ts';
 import { buildLevels, levelYears, type Levels } from '../core/levels.ts';
 import { innings } from '../core/board.ts';
 import { career, type Career } from '../core/career.ts';
@@ -10,7 +10,7 @@ import { verdict, type Metric, type Verdict } from '../core/compare.ts';
 
 export type Kind = 'bat' | 'bowl';
 export type View = 'home' | 'compare' | 'both' | 'eras' | 'board' | 'method';
-export interface State { view: View; kind: Kind; a: number; b: number; cfg: Config; minimal: boolean; mode: 'light' | 'dark'; drawer: boolean; ready: boolean; metric: Metric; deep: Deep; land: number; from: number; to: number }
+export interface State { view: View; kind: Kind; a: number; b: number; cfg: Config; minimal: boolean; mode: 'light' | 'dark'; drawer: boolean; ready: boolean; metric: Metric; deep: Deep; land: number; from: number; to: number; min: number; sum: boolean }
 export type Deep = 'careers' | 'stress' | 'working';
 const DEEP: readonly Deep[] = ['careers', 'stress', 'working'];
 
@@ -21,7 +21,7 @@ const listeners = new Set<() => void>();
 const store = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* storage is optional */ } };
 const read = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 
-let state: State = { view: 'home', kind: 'bat', a: 0, b: 0, cfg: DEFAULTS, minimal: 'minimal' in document.documentElement.dataset, mode: document.documentElement.dataset.mode === 'dark' ? 'dark' : 'light', drawer: false, ready: false, metric: 'avg', deep: 'careers', land: -1, from: 0, to: 0 };
+let state: State = { view: 'home', kind: 'bat', a: 0, b: 0, cfg: DEFAULTS, minimal: 'minimal' in document.documentElement.dataset, mode: document.documentElement.dataset.mode === 'dark' ? 'dark' : 'light', drawer: false, ready: false, metric: 'avg', deep: 'careers', land: -1, from: 0, to: 0, min: 0, sum: false };
 export const getState = () => state;
 export function useStore(): State {
   const [, tick] = useState(0);
@@ -32,6 +32,8 @@ export function useStore(): State {
 }
 export function set(p: Partial<State>, how: 'push' | 'replace' | 'none' = 'replace') {
   const was = state;
+  // a minimum belongs to one ranking, so a new one starts from its usual
+  if (state.ready && p.min === undefined && ((p.kind && p.kind !== was.kind) || (p.cfg && p.cfg.fmt !== was.cfg.fmt) || p.land !== undefined || p.from !== undefined)) p = { ...p, min: 0 };
   state = { ...state, ...p };
   if (p.minimal !== undefined) { if (p.minimal) document.documentElement.dataset.minimal = ''; else delete document.documentElement.dataset.minimal; store('level-pitch-summary', p.minimal ? '1' : '0'); }
   if (p.mode) { document.documentElement.dataset.mode = p.mode; store('level-pitch-mode', p.mode); }
@@ -57,7 +59,7 @@ export function hashOf(s: State): string {
   const q = new URLSearchParams();
   for (const k of Object.keys(DEFAULTS) as (keyof Config)[]) if (k !== 'fmt' && s.cfg[k] !== DEFAULTS[k]) q.set(k, String(s.cfg[k]));
   if (s.view === 'compare' && s.deep !== 'careers') q.set('panel', s.deep);
-  if (s.view === 'board') { if (s.land >= 0) q.set('country', slug(D.teams[s.land])); if (s.from) { q.set('from', String(s.from)); q.set('to', String(s.to)); } if (s.metric !== 'avg') q.set('by', s.metric); }
+  if (s.view === 'board') { if (s.land >= 0) q.set('country', slug(D.teams[s.land])); if (s.from) { q.set('from', String(s.from)); q.set('to', String(s.to)); } if (s.sum) q.set('by', 'total'); else if (s.metric !== 'avg') q.set('by', s.metric); if (s.min) q.set('min', String(s.min)); }
   const base = s.view === 'home' ? '#/' : s.view === 'compare' ? `#/compare/${FMT_KEYS[s.cfg.fmt]}/${s.kind}/${names[s.a]}/${names[s.b]}` : s.view === 'both' ? `#/both/${FMT_KEYS[s.cfg.fmt]}/${names[s.a]}/${names[s.b]}` : s.view === 'method' ? '#/method' : `#/${s.view}/${FMT_KEYS[s.cfg.fmt]}/${s.kind}`;
   return base + (q.size && s.view !== 'home' && s.view !== 'method' ? `?${q}` : '');
 }
@@ -81,7 +83,8 @@ export function parseHash(h: string): Partial<State> {
   if (view === 'board') {
     const a = Number(q.get('from')), b = Number(q.get('to')), by = q.get('by') as Metric;
     out.land = D.teams.findIndex((t) => slug(t) === q.get('country')); [out.from, out.to] = Number.isInteger(a) && a >= FIRST_YEAR[cfg.fmt] && b >= a && b <= LAST_FULL_YEAR ? [a, b] : [0, 0];
-    out.metric = metricsOf(out.kind!).includes(by) ? by : 'avg';
+    out.metric = metricsOf(out.kind!).includes(by) ? by : 'avg'; out.sum = q.get('by') === 'total';
+    const n = Number(q.get('min')); out.min = Number.isInteger(n) && n >= 1 && n <= 20000 ? n : 0;
   }
   if (view === 'compare') out.deep = DEEP.find((x) => x === q.get('panel')) ?? 'careers';
   if (view === 'compare' || view === 'both') { out.a = slugs.get(a) ?? state.a; out.b = slugs.get(b) ?? state.b; }
@@ -99,6 +102,8 @@ export function levelsFor(cfg: Config): Levels {
 export interface Pair { L: Levels; a: Career; b: Career; ref: Ref }
 /** Par as it was played, over the years these careers cover or over every year, and the years themselves. */
 export interface Ref { par: Rates; years: string }
+/** Runs or wickets in every match of a format, whoever they came against. */
+export const careerTotal = (pid: number, fmt: Fmt, kind: Kind) => rowsOf(D, pid, fmt, kind).reduce((n, r) => n + (kind === 'bat' ? D.bRuns[r] : D.wWkts[r]), 0);
 export function refOf(L: Levels, cs: Career[], out: number[]): Ref {
   const spans: Span[] = L.cfg.parYears === 'all' ? [[levelYears(L)[0], LAST_FULL_YEAR]] : union(cs.map((c) => [c.years[0].year, c.years.at(-1)!.year]));
   return { par: periodPar(D, L, cs[0].kind, spans, out, L.cfg.byType && cs[0].kind === 'bowl' ? D.players[cs[0].pid].type : 0), years: spanText(spans) };

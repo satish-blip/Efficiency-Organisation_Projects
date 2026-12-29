@@ -4,7 +4,7 @@ import type { Fmt } from '../core/data.ts';
 import { FMT_NAMES } from '../core/data.ts';
 import type { Verdict } from '../core/compare.ts';
 import { D, metricsOf, pair, playIntro, set, setCfg, useLever, useStore, verdicts, type Kind, type Pair } from './store.ts';
-import { Shift, ShiftAxis, levelPar, mix, scaleOf, ticks } from './charts.tsx';
+import { Haul, Shift, ShiftAxis, levelPar, mix, scaleOf, ticks } from './charts.tsx';
 import { Big, Dock, ParNote, ParYears, Swap } from './arena.tsx';
 import { Info, Next, Panel, Picker, Seg, useWidth } from './kit.tsx';
 import { INFO, code, describe, int, num, shortNames, signed } from './words.ts';
@@ -42,7 +42,7 @@ function Plane({ bat, bowl, names }: { bat: Pair; bowl: Pair; names: [string, st
   );
 }
 export function Both() {
-  const { cfg, a, b } = useStore(), names = shortNames(a, b), bat = pair(cfg, 'bat', a, b), bowl = pair(cfg, 'bowl', a, b), off = describe(cfg), [more, setMore] = useState(false);
+  const { minimal, cfg, a, b } = useStore(), names = shortNames(a, b), bat = pair(cfg, 'bat', a, b), bowl = pair(cfg, 'bowl', a, b), off = describe(cfg), [more, setMore] = useState(false);
   const scale = scaleOf([['bat', bat, verdicts(cfg, 'bat', a, b)], ['bowl', bowl, verdicts(cfg, 'bowl', a, b)]]);
   const vb = verdicts(cfg, 'bat', a, b), vw = verdicts(cfg, 'bowl', a, b), any = !!(bat || bowl);
   useLayoutEffect(() => { if (any) playIntro(); }, [any]);
@@ -64,7 +64,7 @@ export function Both() {
             <div class="stats"><div class="bigs">
               {x ? <Big c={x} m="avg" kind="bat" side={side} label="Batting average" /> : <div class="metric"><b class="na">none</b><span>Batting average</span></div>}
               {y ? <Big c={y} m="avg" kind="bowl" side={side} label="Bowling average" /> : <div class="metric"><b class="na">none</b><span>Bowling average</span></div>}</div>
-              <dl class="facts"><div><dt>Runs</dt><dd>{x?.kind === 'bat' ? int(x.raw.runs) : '0'}</dd></div><div><dt>Wickets</dt><dd>{y?.kind === 'bowl' ? int(y.raw.wkts) : '0'}</dd></div></dl></div>
+              <dl class="facts"><div class="vol"><dt>Runs</dt><dd>{x?.kind === 'bat' ? int(x.raw.runs) : '0'}</dd></div><div class="vol"><dt>Wickets</dt><dd>{y?.kind === 'bowl' ? int(y.raw.wkts) : '0'}</dd></div></dl></div>
           </div>); })}
         <Swap />
       </section>
@@ -83,6 +83,7 @@ export function Both() {
             guide="Batting and bowling share one scale: how far a figure sits from par, in per cent. Right is always better. The numbers beside the dots are the real figures. The hollow ring is the record books, read against par over the years played. The solid dot is the same record on level, read against par in the level year. An arrow beside a number means it lies off the scale. The pale bar is where the levelled figure could plausibly sit. The full view adds the yearly river, the stress test, the working and the Excel file.">
             {metricsOf(k).filter((_, j) => more || j < 2).map((m) => <Shift p={p} kind={k} m={m} names={names} v={v[m]} scale={scale} />)}
             <ShiftAxis scale={scale} />
+            {k === 'bowl' && !minimal && <Haul p={p} kind={k} names={names} />}
             <ParNote p={p} />
             {k === 'bowl' && <button type="button" class="ghost more" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Hide bowling strike rate' : 'Show bowling strike rate'}</button>}
           </Panel>))}

@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { WorkedExample } from './example.tsx';
 import { FMT_NAMES } from '../core/data.ts';
-import { innings, listed, LISTED, QUALIFY } from '../core/board.ts';
+import { innings, listed, LISTED, OUTS, QUALIFY } from '../core/board.ts';
 import { D, once, set, still } from './store.ts';
 import { EVIDENCE, type Metric } from '../core/compare.ts';
 import { EVID, INFO, METRIC, int } from './words.ts';
@@ -57,13 +57,14 @@ export function Method() {
         </ul></H>
       <H k="The list" t="Who you can choose, and who is ranked">
         <p>Two or three innings can produce a strike rate of 400 and mean nothing. So a player is listed only after enough cricket in at least one format.</p>
-        <table class="yrs"><thead><tr><th scope="col">Format</th><th scope="col">To be listed</th><th scope="col">Batters</th><th scope="col">Bowlers</th><th scope="col">To be ranked</th></tr></thead>
-          <tbody>{FMT_NAMES.map((f, i) => <tr><th scope="row">{f}</th><td>{LISTED[i]} innings</td><td>{int(tally.bat[i])}</td><td>{int(tally.bowl[i])}</td><td>{QUALIFY.bat[i]} outs or {QUALIFY.bowl[i]} wickets</td></tr>)}</tbody></table>
+        <table class="yrs"><thead><tr><th scope="col">Format</th><th scope="col">To be listed</th><th scope="col">Batters</th><th scope="col">Bowlers</th><th scope="col">Batters ranked</th><th scope="col">Bowlers ranked</th></tr></thead>
+          <tbody>{FMT_NAMES.map((f, i) => <tr><th scope="row">{f}</th><td>{LISTED[i]} innings</td><td>{int(tally.bat[i])}</td><td>{int(tally.bowl[i])}</td><td>{int(QUALIFY.bat[i])} runs</td><td>{QUALIFY.bowl[i]} wickets</td></tr>)}</tbody></table>
         <ul class="plain">
           <li><b>One format is enough.</b> That leaves {int(tally.any)} of {int(tally.all)} players. Asking for all three would lose Tendulkar, McGrath, Bradman and Warne.</li>
           <li><b>Innings, not matches.</b> A batter’s count is innings batted and a bowler’s is innings bowled. A match spent waiting in the pavilion does not count.</li>
-          <li><b>The all-time tables ask for more.</b> A ranking needs a steadier average than a list does, so it also sets a minimum of dismissals or wickets.</li>
-          <li><b>A shorter period needs less.</b> Choose a period on All-time and only the innings inside it count. The {LISTED[0]}, {LISTED[1]} or {LISTED[2]} innings must all fall in those years, and half the usual dismissals or wickets will do.</li>
+          <li><b>The all-time tables ask for more.</b> A good hundred wickets can sit above a great eight hundred, so a ranking also needs a minimum of runs or wickets. Batters need {OUTS.join(', ')} dismissals too, because an average divides by them. You can change the minimum on the page.</li>
+          <li><b>The minimum counts what the ranking counts.</b> With “v pool teams” on, runs and wickets against weaker sides are left out. Muralidaran took 800 Test wickets, of which 628 count there. The table shows both numbers.</li>
+          <li><b>A shorter period needs less.</b> Choose a period on All-time and only the innings inside it count. The {LISTED[0]}, {LISTED[1]} or {LISTED[2]} innings must all fall in those years. Twenty years or more ask for the full minimum, ten years for half of it, and so on. One country alone asks for half of that. The page always shows the minimum in use.</li>
           <li><b>A country’s line uses all its players.</b> The country chart pools every innings by its top seven batters, or by all its bowlers, whether or not they are ranked. A player counts for one country, but a country’s line counts whoever wore its colours that day.</li>
           <li><b>Par still uses everyone.</b> The limits decide who is listed. They never change a par, a factor or a result. “Show everyone” in the player search brings the rest back.</li>
         </ul></H>

@@ -10,10 +10,11 @@ import type { Metric } from '../core/compare.ts';
 import { D, levelsFor, once, set, setCfg, useStore, type Kind } from './store.ts';
 import { Axis, better, parOf, place, scaleTicks, type Scale } from './charts.tsx';
 import { Info, Panel, Seg, useWidth } from './kit.tsx';
-import { INFO, METRIC, code, digits, num } from './words.ts';
+import { INFO, MADE, METRIC, code, digits, int, num } from './words.ts';
 
-export function Filters({ world }: { world: Row[] }) {
-  const { cfg, land, from, to } = useStore(), first = FIRST_YEAR[cfg.fmt], [own, setOwn] = useState(from > 0 && (from % 10 !== 0 || to !== Math.min(LAST_FULL_YEAR, from + 9)));
+const STEPS = { bat: [200, 500, 1000, 1500, 2000, 3000, 4000, 5000, 7500, 10000], bowl: [15, 25, 50, 75, 100, 150, 200, 250, 300, 400] };
+export function Filters({ world, normal }: { world: Row[]; normal: number }) {
+  const { cfg, kind, land, from, to, min } = useStore(), first = FIRST_YEAR[cfg.fmt], [own, setOwn] = useState(from > 0 && (from % 10 !== 0 || to !== Math.min(LAST_FULL_YEAR, from + 9)));
   const decades = Array.from({ length: Math.floor(LAST_FULL_YEAR / 10) - Math.floor(first / 10) + 1 }, (_, i) => (Math.floor(LAST_FULL_YEAR / 10) - i) * 10);
   const tally = new Map<number, number>(); for (const r of world) { const t = D.players[r.pid].team; tally.set(t, (tally.get(t) ?? 0) + 1); }
   if (land >= 0 && !tally.has(land)) tally.set(land, 0);
@@ -26,7 +27,8 @@ export function Filters({ world }: { world: Row[] }) {
         <option value="">All years</option>{decades.map((y) => <option value={String(y)}>{`${y}s`}</option>)}<option value="own">Choose the years</option></select></label>
       {own && from > 0 && <><label class="pick"><span>From</span><select value={String(from)} onChange={(e) => { const y = num4(e); set({ from: y, to: Math.max(y, to) }); }}>{years.map((y) => <option value={String(y)}>{y}</option>)}</select></label>
         <label class="pick"><span>To</span><select value={String(to)} onChange={(e) => { const y = num4(e); set({ to: y, from: Math.min(y, from) }); }}>{years.map((y) => <option value={String(y)}>{y}</option>)}</select></label></>}
-      {(land >= 0 || from > 0) && <button type="button" class="ghost" onClick={() => { setOwn(false); set({ land: -1, from: 0, to: 0 }); }}>Clear</button>}
+      <label class="pick least"><span>At least</span><select value={String(min)} onChange={(e) => set({ min: num4(e) })}><option value="0">{`${int(normal)} ${MADE[kind][1]} (usual)`}</option>{[...new Set([...STEPS[kind], ...(min ? [min] : [])])].filter((n) => n !== normal || n === min).sort((a, b) => a - b).map((n) => <option value={String(n)}>{`${int(n)} ${MADE[kind][1]}`}</option>)}</select></label>
+      {(land >= 0 || from > 0 || min > 0) && <button type="button" class="ghost" onClick={() => { setOwn(false); set({ land: -1, from: 0, to: 0, min: 0 }); }}>Clear</button>}
     </div>
   );
 }

@@ -15,7 +15,7 @@ const L = V.buildLevels(d, c), r = (x: number) => Math.round(x * 1000) / 1000;
 if (cmd === 'levels') {
   for (let y = V.Y0; y <= V.Y1; y++) if (L.matches[y - V.Y0]) console.log(JSON.stringify({ y, matches: L.matches[y - V.Y0], avg: r(V.parAverage(L, y)), sr: r(V.parStrike(L, y)), econ: r(V.parEconomy(L, y)), bowlSR: r(V.parBowlSR(L, y)), balls: r(V.parBalls(L, y)), pool: L.pool[y - V.Y0].map((t) => d.teams[t]).join(',') }));
 } else if (cmd === 'board') {
-  board(d, L, a[0] as 'bat', a[1] as 'avg').slice(0, Number(a[2] ?? 40)).forEach((x) => console.log(x.rank, d.players[x.pid].name, r(x.raw), `(${x.rawRank})`, r(x.lev), x.size, `${x.from}-${x.to}`));
+  board(d, L, a[0] as 'bat', a[1] as 'avg', undefined, a[3] ? Number(a[3]) : undefined).slice(0, Number(a[2] ?? 40)).forEach((x) => console.log(x.rank, d.players[x.pid].name, r(x.raw), `(${x.rawRank})`, r(x.lev), `${x.made}/${x.total}`, `${x.from}-${x.to}`));
 } else {
   const find = (n: string) => {
     const p = d.players.filter((q) => q.name === n).sort((x, y) => (d.bAt[y.id + 1] - d.bAt[y.id]) - (d.bAt[x.id + 1] - d.bAt[x.id]))[0];

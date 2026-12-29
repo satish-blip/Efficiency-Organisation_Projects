@@ -6,7 +6,7 @@ import { DEFAULTS, type Config } from '../src/core/config.ts';
 import { buildLevels, parAverage, parBalls, parBowlAvg, parBowlSR, parEconomy, parStrike, Y0 } from '../src/core/levels.ts';
 import { batCareer, bowlCareer, type Career } from '../src/core/career.ts';
 import { enough, verdict } from '../src/core/compare.ts';
-import { board, innings, listed, LISTED, QUALIFY, ranked } from '../src/core/board.ts';
+import { board, innings, listed, LISTED, QUALIFY, ranked, usual } from '../src/core/board.ts';
 import { countries, periodPar, spanText, union } from '../src/core/period.ts';
 import { workedExample } from '../src/core/example.ts';
 import { comparisonBook } from '../src/core/excel.ts';
@@ -154,7 +154,7 @@ describe('who is listed', () => {
   it('keeps the greats and leaves out the one-innings wonders', () => {
     for (const p of [S, K, M, B, DON]) expect(listed(d, p)).toBe(true);
     for (const [f, k, m] of [[0, 'bat', 'sr'], [1, 'bat', 'sr'], [2, 'bat', 'sr'], [0, 'bowl', 'avg'], [2, 'bowl', 'econ']] as const)
-      for (const r of board(d, buildLevels(d, cfg({ fmt: f })), k, m).slice(0, 50)) { expect(innings(d, r.pid, k)[f]).toBeGreaterThanOrEqual(LISTED[f]); expect(r.size).toBeGreaterThanOrEqual(QUALIFY[k][f]); }
+      for (const r of board(d, buildLevels(d, cfg({ fmt: f })), k, m).slice(0, 50)) { expect(innings(d, r.pid, k)[f]).toBeGreaterThanOrEqual(LISTED[f]); expect(r.made).toBeGreaterThanOrEqual(QUALIFY[k][f]); expect(r.total).toBeGreaterThanOrEqual(r.made); }
   });
 });
 
@@ -177,7 +177,7 @@ describe('par over the years played, and periods', () => {
   });
   it('a period board counts only what happened inside it', () => {
     const rows = board(d, L0(), 'bat', 'avg', [1990, 1999]); expect(rows.length).toBeGreaterThan(40);
-    for (const r of rows) { expect(r.from).toBeGreaterThanOrEqual(1990); expect(r.to).toBeLessThanOrEqual(1999); expect(r.size).toBeGreaterThanOrEqual(20); }
+    for (const r of rows) { expect(r.from).toBeGreaterThanOrEqual(1990); expect(r.to).toBeLessThanOrEqual(1999); expect(r.made).toBeGreaterThanOrEqual(1500); }
     const s = rows.find((r) => r.pid === S)!; let n = 0, o = 0; for (const r of rowsOf(d, S, 0, 'bat')) if (d.mYear[d.bM[r]] >= 1990 && d.mYear[d.bM[r]] <= 1999) { n += d.bRuns[r]; o += d.bOut[r]; }
     expect(o).toBeGreaterThan(80); expect(Math.abs(s.raw - n / o)).toBeLessThan(4);
     const ind = ranked(rows.filter((r) => d.players[r.pid].team === d.teams.indexOf('India')), 'bat'); expect(ind[0].rank).toBe(1); expect(ind.map((r) => r.rank)).toEqual(ind.map((_, i) => i + 1));
@@ -186,5 +186,22 @@ describe('par over the years played, and periods', () => {
     const L = buildLevels(d, cfg({ fmt: 1 })), t = d.teams.indexOf('India'), c = countries(d, L, 'bowl', [2010, 2019], false).find((x) => x.team === t)!; let a = 0, w = 0;
     for (let r = 0; r < d.nW; r++) { const m = d.wM[r]; if (d.mFmt[m] === 1 && d.wTeam[r] === t && d.mYear[m] >= 2010 && d.mYear[m] <= 2019) { a += d.wRuns[r]; w += d.wWkts[r]; } }
     expect(c.raw.avg).toBeCloseTo(a / w, 9); expect(c.lev.avg).toBeCloseTo((c.lev.econ * c.lev.sr) / 6, 9);
+  });
+});
+
+describe('the minimum on the all-time tables', () => {
+  it('is 3,000 / 2,000 / 1,000 runs or 200 / 150 / 50 wickets, in proportion for a period or a country', () => {
+    expect([0, 1, 2].map((f) => usual('bat', f))).toEqual([3000, 2000, 1000]); expect([0, 1, 2].map((f) => usual('bowl', f))).toEqual([200, 150, 50]);
+    expect(usual('bowl', 0, [1990, 1999])).toBe(100); expect(usual('bowl', 0, [1980, 2009])).toBe(200); expect(usual('bowl', 0, [1990, 1999], true)).toBe(50); expect(usual('bat', 0, [2005, 2005])).toBe(200); expect(usual('bowl', 2, [2024, 2024])).toBe(15);
+  });
+  it('keeps short careers from sitting above Muralidaran', () => {
+    const mur = id('Muthiah Muralidaran'), at = (onlyPool: boolean, min?: number) => board(d, buildLevels(d, cfg({ fmt: 0, onlyPool })), 'bowl', 'avg', undefined, min).find((r) => r.pid === mur)!;
+    expect(at(true)).toMatchObject({ made: 628, total: 800 }); expect(at(false)).toMatchObject({ made: 800, total: 800 });
+    expect(at(true).rank).toBeLessThan(at(true, 100).rank); expect(at(false).rank).toBe(7);
+  });
+  it('ranked by total, the most wickets and the most runs come first', () => {
+    const L = buildLevels(d, cfg({ fmt: 0 })), w = board(d, L, 'bowl', 'sum'), b = board(d, L, 'bat', 'sum');
+    expect(d.players[w.find((r) => r.rawRank === 1)!.pid].name).toBe('Muthiah Muralidaran'); expect(b.find((r) => r.rawRank === 1)!.pid).toBe(S);
+    for (const t of [w, b]) for (let i = 1; i < t.length; i++) expect(t[i - 1].lev).toBeGreaterThanOrEqual(t[i].lev);
   });
 });

@@ -50,7 +50,9 @@ export const EVID: Record<Evidence, [string, string]> = {
   mixed: ['Mixed evidence', 'Some tests favour levelling this figure and some do not. Read it as standing within an era.'],
   convention: ['Convention only', 'We could not show that a player’s own figure moves with this par. The levelled number is a fair way to express standing within an era, and no more than that.'],
 };
+export const MADE: Record<Kind, [string, string]> = { bat: ['Runs', 'runs'], bowl: ['Wickets', 'wickets'] };
 export const INFO = {
+  haul: { bat: 'Runs as played, then the same innings at the scoring level of the level year.', bowl: 'Wickets as played, then what the same deliveries would bring at the wicket rate of the level year. Wickets come faster in some years than others. No extra matches are added.' },
   par: 'What was normal that year: the combined average, strike rate or economy in matches between the strongest teams. Batting par uses the top seven in the order. Every player is measured against the par of the years they played.',
   parYears: 'Figures as played are read against par over the years these players actually played, counting every innings once. If their careers do not overlap, the gap between them is left out. “All years” uses the whole history of the format instead. On level, every year’s par has been moved to the level year, so there is only one par and this choice does not matter. It never changes a levelled figure or a verdict.',
   factor: 'Par in the level year divided by par in the year of the innings. If par rose from 30 to 36, the factor is 1.2, so 50 runs count as 60. Dismissals never change.',

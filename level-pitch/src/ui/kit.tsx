@@ -61,10 +61,12 @@ export function Advanced({ label = 'Advanced options', children }: Kids & { labe
 export const Next = ({ children }: Kids) => (useStore().minimal ? <aside class="next" aria-label="Your next step"><b>Your next step</b><span>{children}</span></aside> : null);
 
 const fold = (s: string) => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+/** Other spellings people type. */
+const ALSO: Record<string, string> = { 'Muttiah Muralidaran': ' muralitharan murlidharan', 'Muthiah Muralidaran': ' muralitharan murlidharan', 'Muttiah Muralitharan': ' muralidaran murlidharan' };
 let everyone = false;
 let index: { id: number; key: string; n: number; in: boolean }[] | null = null;
 function search(q: string, kind: Kind, fmt: Fmt) {
-  index ??= D.players.filter((p) => p.name !== 'Name not recorded').map((p) => ({ id: p.id, key: fold(p.name), n: size(p.id), in: listed(D, p.id) }));
+  index ??= D.players.filter((p) => p.name !== 'Name not recorded').map((p) => ({ id: p.id, key: fold(p.name) + (ALSO[p.name] ?? ''), n: size(p.id), in: listed(D, p.id) }));
   const w = fold(q).split(/\s+/).filter(Boolean);
   return index.filter((p) => (everyone || p.in) && w.every((x) => p.key.includes(x))).map((p) => ({ ...p, c: counts(p.id, kind) }))
     .sort((a, b) => Number(b.c[fmt] > 0) - Number(a.c[fmt] > 0) || Number(b.key.split(' ').some((t) => t.startsWith(w[0] ?? ''))) - Number(a.key.split(' ').some((t) => t.startsWith(w[0] ?? ''))) || b.n - a.n).slice(0, 8);

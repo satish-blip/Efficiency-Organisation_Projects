@@ -7,9 +7,9 @@ import { FMT_NAMES, dateOf, type Fmt } from '../core/data.ts';
 import type { Metric } from '../core/compare.ts';
 import { comparisonBook } from '../core/excel.ts';
 import { D, getLever, glide, levelsFor, metricsOf, pair, set, setCfg, setLever, playIntro, slugOf, takeHold, useLever, useStore, verdicts, type Deep, type Kind } from './store.ts';
-import { Burst, River, Shift, Stress, alternatives, mix } from './charts.tsx';
+import { Burst, Haul, River, Shift, Stress, alternatives, mix } from './charts.tsx';
 import { Advanced, Info, Next, Panel, Picker, Seg, save } from './kit.tsx';
-import { INFO, METRIC, code, describe, digits, headline, int, num, ownYear, possessive, shortNames, signed, stat } from './words.ts';
+import { MADE, INFO, METRIC, code, describe, digits, headline, int, num, ownYear, possessive, shortNames, signed, stat } from './words.ts';
 
 const hero = (k: Kind): Metric[] => (k === 'bat' ? ['avg', 'sr'] : ['avg', 'econ']);
 
@@ -68,7 +68,7 @@ export function Arena() {
             <Picker side={side} id={id} onPick={(x) => swap({ [side]: x })} />
             <p class="bio"><span class="lg">{D.teams[D.players[id].team]}{c ? `, ${FMT_NAMES[cfg.fmt]}s ${ownYear(c)}` : ''}</span><span class="sm">{code(D.teams[D.players[id].team])}{c ? ` · ${c.years[0].year}–${c.years.at(-1)!.year}` : ''}</span></p>
             {c && <div class="stats"><div class="bigs">{hero(kind).map((x) => <Big c={c} m={x} kind={kind} side={side} />)}</div>
-              <dl class="facts"><div><dt>Matches</dt><dd>{int(c.raw.matches)}</dd></div><div><dt>Innings</dt><dd>{int(c.raw.inns)}</dd></div><div><dt>{c.kind === 'bat' ? 'Runs' : 'Wickets'}</dt><dd>{int(c.kind === 'bat' ? c.raw.runs : c.raw.wkts)}</dd></div></dl></div>}
+              <dl class="facts"><div><dt>Matches</dt><dd>{int(c.raw.matches)}</dd></div><div><dt>Innings</dt><dd>{int(c.raw.inns)}</dd></div><div class="vol"><dt>{MADE[c.kind][0]}</dt><dd>{int(c.kind === 'bat' ? c.raw.runs : c.raw.wkts)}</dd></div></dl></div>}
           </div>
         ))}
         <Swap />
@@ -81,6 +81,7 @@ export function Arena() {
         <Panel k="01 The shift" title="From the books to the level" tools={<ParYears />} guide="Every row uses the same scale: how far a figure sits from par, in per cent. Equal distances mean equal amounts, par is one straight line, and right is always better. The numbers beside the dots are the real figures. The hollow ring is the record books, read against par over the years played. The solid dot is the same record on level, read against par in the level year. An arrow beside a number means it lies off the scale. The pale bar is where the levelled figure could plausibly sit.">
           {metricsOf(kind).map((x) => <Shift p={p} kind={kind} m={x} names={names} v={v[x]} scale={scale} />)}
           <ShiftAxis scale={scale} />
+          <Haul p={p} kind={kind} names={names} />
           <ParNote p={p} />
         </Panel>
         <Panel k="02 The river" title={cfg.fmt === 0 ? 'What was normal kept moving' : 'What was normal kept rising'} tools={<Seg small label="Statistic" value={m} options={metricsOf(kind).map((x) => [x, METRIC[kind][x]] as const)} onPick={(x) => set({ metric: x })} />}

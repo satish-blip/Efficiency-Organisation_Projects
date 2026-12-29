@@ -6,8 +6,8 @@ import { EVIDENCE } from '../core/compare.ts';
 import { FMT_NAMES } from '../core/data.ts';
 import { parAverage, parBowlAvg, parBowlSR, parEconomy, parStrike, type Levels } from '../core/levels.ts';
 import type { Config } from '../core/config.ts';
-import { D, getState, metricsOf, once, pair, pairKey, useLever, type Kind, type Pair } from './store.ts';
-import { CALL, EVID, INFO, METRIC, UNIT, describe, digits, int, num, stat } from './words.ts';
+import { D, careerTotal, getState, metricsOf, once, pair, pairKey, useLever, type Kind, type Pair } from './store.ts';
+import { CALL, EVID, INFO, MADE, METRIC, UNIT, describe, digits, int, num, stat } from './words.ts';
 import { Info, useWidth } from './kit.tsx';
 
 export const mix = (a: number, b: number, t: number) => (a > 0 && b > 0 ? a * (b / a) ** t : a + (b - a) * t);
@@ -88,6 +88,19 @@ export function Shift({ p, kind, m, names, v, scale }: { p: Pair; kind: Kind; m:
         )}
       </div>
       {!hidden && <dl class="sh-vals">{cs.map((c, i) => <div class={i ? 'b' : 'a'}><dt>{names[i]}</dt><dd><s>{num(stat(c, m, 'raw'), dg)}</s><i aria-hidden="true">→</i><b>{num(stat(c, m, 'lev'), dg)}</b></dd></div>)}</dl>}
+    </article>
+  );
+}
+
+/** How much of it there was: runs or wickets, both players on one scale that starts at nothing. */
+export function Haul({ p, kind, names }: { p: Pair; kind: Kind; names: [string, string] }) {
+  const t = useLever(), cs: Career[] = [p.a, p.b], all = cs.map((c) => careerTotal(c.pid, p.L.cfg.fmt, kind));
+  const q = cs.map((c, i) => { const [raw, lev] = c.kind === 'bat' ? [c.raw.runs, c.lev.runs] : [c.raw.wkts, c.lev.wkts]; return { raw, lev, matches: c.raw.matches, all: all[i] }; }), top = Math.max(...q.flatMap((x) => [x.raw, x.lev]), 1), [Made] = MADE[kind];
+  return (
+    <article class="shift haul">
+      <div class="sh-head"><h3>{Made}</h3><p>in all <Info title={`${Made} on level`}>{INFO.haul[kind]}</Info></p>{q.some((x) => x.all !== x.raw) && <p>counted here, of {int(q[0].all)} and {int(q[1].all)} in full careers</p>}</div>
+      <div class="sh-plot"><ul>{q.map((x, i) => <li class={i ? 'b' : 'a'}><i style={`--f:${(mix(x.raw, x.lev, t) / top).toFixed(4)}`} /><b>{int(mix(x.raw, x.lev, t))}</b><span>{num(mix(x.raw, x.lev, t) / x.matches, 1)} a match</span></li>)}</ul></div>
+      <dl class="sh-vals">{q.map((x, i) => <div class={i ? 'b' : 'a'}><dt>{names[i]}</dt><dd><s>{int(x.raw)}</s><i aria-hidden="true">→</i><b>{int(x.lev)}</b></dd></div>)}</dl>
     </article>
   );
 }
