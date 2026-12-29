@@ -300,7 +300,7 @@ For everything else, press **How to use** on the Flowcharts page, or read [the f
 
 Settings → Finances adds a page for your money (`G J`). It is off until you switch it on, and switching it off again keeps your records.
 
-**The lock.** The first time, you choose a master password and get a recovery key. Everything on the page is encrypted with them on your device: the database, backups, restore points and the Sync Folder hold nothing readable. Sundial cannot reset the password, so keep the recovery key somewhere safe. The page locks itself after some minutes without a key or a click. *Finance choices* changes the password, makes a new recovery key, or erases everything.
+**The lock.** The first time, you choose a master password and get a recovery key. Everything on the page is encrypted with them on your device: the database, backups, restore points and the Sync Folder hold nothing readable. Sundial cannot reset the password, so keep the recovery key somewhere safe. The page locks itself after five minutes without a key or a click (Settings → Finances changes that). *Finance choices* changes the password, makes a new recovery key, or erases everything.
 
 **Payments.** Download a statement from your bank or card as Excel or CSV and drop it on the page. Sundial finds the columns, shows what it found, and checks the lines against the balance before anything is saved. The same payment is never added twice, so overlapping statements are fine. If the columns are wrong, press *Something looks wrong* and point at them. PDF statements and files locked with a password cannot be read.
 

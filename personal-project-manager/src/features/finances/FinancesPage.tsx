@@ -38,7 +38,6 @@ const TABS: { value: FinanceTab; label: string }[] = [
 
 export default function FinancesPage({ tab }: { tab: string | null }) {
   const on = useSettings((s) => s.finances);
-  const open = financeVault.use((s) => s.current !== null);
   if (!on)
     return (
       <div>
@@ -59,12 +58,9 @@ export default function FinancesPage({ tab }: { tab: string | null }) {
       </div>
     );
   return (
-    <>
-      {!open && <PageHeader icon={<PiggyBank />} title="Finances" />}
-      <LockGate vault={financeVault} intro="Your statements, accounts and plans are encrypted on this device before they are saved. Choose a master password for them. It is apart from the one for Passwords, so you can share a screen of one without opening the other.">
-        <Inside tab={TABS.some((t) => t.value === tab) ? (tab as FinanceTab) : 'overview'} />
-      </LockGate>
-    </>
+    <LockGate vault={financeVault} intro="Your statements, accounts and plans are encrypted on this device before they are saved. Choose a master password for them. It is apart from the one for Passwords, so you can share a screen of one without opening the other.">
+      <Inside tab={TABS.some((t) => t.value === tab) ? (tab as FinanceTab) : 'overview'} />
+    </LockGate>
   );
 }
 
