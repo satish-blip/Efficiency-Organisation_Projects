@@ -343,3 +343,12 @@ A full security, malware/supply-chain, data-leak, architecture, and scaling audi
 - **Reported:** going to Notes while the recovery key was on screen lost it for good. Passwords and Finances alike, at set-up and with **New recovery key**.
 - **Fixed:** until the person says it is saved, the key is kept in the keyring row, sealed with the vault's data key (`unsaved`), and `LockGate` shows it after another page, a reload or a lock (unlock first). Confirming deletes it. No schema change.
 - **Tests:** `tests/vault.test.mjs`, and the `passwords` and `finances` parts of `tests/e2e-interactivity.test.mjs`.
+
+## 2026-12-29 — `Sundial-v2.14.0`: Finances Sorts by Kind of Bill, Leaves Out Repeats and Reports by Month and Year
+- **Asked:** one payee can hold a loan and other bills; the arrow in front of a payee should open its payments; overlapping statements should be cleaned and the person told; each category by month, its movement, and a yearly summary, simple and as a balance sheet.
+- **Sorting:** `tagging.ts` splits a payment app by the address that was paid (`billPart`) and any payee by an amount that comes back monthly; `TagRule.amount` holds such a rule. Guesses from words are only offered (`suggestTags`), never applied by themselves. `Sorter.tsx` has views and ticking; a payee's name opens `PayeePanel` above the payments, with changes for all, one amount, one kind of bill or one payment.
+- **Repeats:** `repeats.ts` matches by bank reference, then date, amount and balance, then similar text. The import dialog lists what it left out, and an `import` row keeps the count. A payment that was read with the wrong sign before is corrected on the next import.
+- **Reports:** `reports.ts` and `Reports.tsx` (`#/finances/reports`).
+- **Fixed:** `statement.ts` read a taken-back withdrawal as money out; a page with five tabs was 7px too wide on a phone.
+- **Schema:** none. New rows and fields in `finance` are additive, and stay sealed.
+- **Tests:** `tests/finance.test.mjs` and the `finances` part of `tests/e2e-interactivity.test.mjs`, with made-up statements.

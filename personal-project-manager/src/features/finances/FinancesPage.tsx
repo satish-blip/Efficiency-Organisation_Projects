@@ -19,19 +19,22 @@ import { exampleRecords } from '@/lib/finance/example';
 import { financeVault } from '@/lib/finance/vault';
 import { cn, formatDate, pluralize } from '@/lib/utils';
 import { updateSettings, useSettings } from '@/store/settings';
+import { createStore, useStore } from '@/store/createStore';
 import { toast } from '@/store/toast';
 import { Choices } from './Choices';
 import { ImportDialog } from './ImportDialog';
 import { Overview } from './Overview';
 import { ItemDialog, OwnAndOwe, type Editing } from './OwnAndOwe';
 import { toggleHidden, useHidden, usePicture } from './parts';
-import { Payments } from './Payments';
+import { Payments, type PaymentFilter } from './Payments';
 import { Plan } from './Plan';
+import { Reports } from './Reports';
 
-export type FinanceTab = 'overview' | 'payments' | 'own' | 'plan';
+export type FinanceTab = 'overview' | 'payments' | 'reports' | 'own' | 'plan';
 const TABS: { value: FinanceTab; label: string }[] = [
   { value: 'overview', label: 'Overview' },
   { value: 'payments', label: 'Payments' },
+  { value: 'reports', label: 'Reports' },
   { value: 'own', label: 'Own and owe' },
   { value: 'plan', label: 'Plan' },
 ];
@@ -66,6 +69,9 @@ export default function FinancesPage({ tab }: { tab: string | null }) {
 
 const go = (t: FinanceTab) => navigate('finances', t === 'overview' ? null : t);
 
+/** What a button on another tab asked to see: some payments, or one category's months. Kept here because every tab is a page of its own; only ids and months, never an amount or a name. */
+const looking = createStore<{ payments: PaymentFilter; category: string }>({ payments: {}, category: '' });
+
 function Inside({ tab }: { tab: FinanceTab }) {
   const vaults = financeVault.use((s) => s.open.length);
   // Again after another device's vault is joined: its records can be opened now.
@@ -81,6 +87,15 @@ function Open({ tab }: { tab: FinanceTab }) {
   const [importing, setImporting] = useState<{ file: File | null } | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [choosing, setChoosing] = useState(false);
+  const look = useStore(looking, (l) => l);
+  const seePayments = (payments: PaymentFilter) => {
+    looking.set({ payments });
+    go('payments');
+  };
+  const seeCategory = (category: string) => {
+    looking.set({ category });
+    go('reports');
+  };
   const [over, setOver] = useState(false);
   const last = useMemo(() => txns.reduce((a, t) => (t.date > a ? t.date : a), ''), [txns]);
   const onImport = (file?: File) => setImporting({ file: file ?? null });
@@ -110,7 +125,7 @@ function Open({ tab }: { tab: FinanceTab }) {
         guide="Drop a bank statement anywhere on this page to import it. Everything here is encrypted on this device."
         actions={
           <>
-            <Segmented value={tab} onChange={go} options={TABS} />
+            <Segmented value={tab} onChange={(t) => { looking.set({ payments: {}, category: '' }); go(t); }} options={TABS} />
             <Button size="sm" variant={tab === 'payments' && txns.length ? 'default' : 'outline'} onClick={() => onImport()}><Upload /> Import</Button>
             <Button size="icon-sm" variant="outline" aria-pressed={hidden} aria-label={hidden ? 'Show amounts' : 'Hide amounts'} title={hidden ? 'Show amounts' : 'Hide amounts'} onClick={toggleHidden}>{hidden ? <EyeOff /> : <Eye />}</Button>
             <Button size="icon-sm" variant="outline" aria-label="Finance choices" title="Finance choices" onClick={() => setChoosing(true)}><SlidersHorizontal /></Button>
@@ -130,12 +145,14 @@ function Open({ tab }: { tab: FinanceTab }) {
           <Overview
             p={p}
             go={go}
+            onCategory={seeCategory}
             onImport={() => onImport()}
             onAdd={() => setEditing({ side: 'own', item: null })}
             onExample={() => void saveFinance('show the example', exampleRecords(new Date(), getFinance().prefs, financeRecord as never)).then(() => toast('Example added', { description: 'Clear it whenever you like.' }))}
           />
         )}
-        {tab === 'payments' && <Payments p={p} onImport={onImport} />}
+        {tab === 'payments' && <Payments key={JSON.stringify(look.payments)} p={p} start={look.payments} onImport={onImport} />}
+        {tab === 'reports' && <Reports p={p} start={look.category} onPayments={seePayments} onImport={() => onImport()} />}
         {tab === 'own' && <OwnAndOwe p={p} onEdit={setEditing} />}
         {tab === 'plan' && <Plan p={p} />}
       </div>

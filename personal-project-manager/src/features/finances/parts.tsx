@@ -7,7 +7,7 @@ import { createStore, useStore } from '@/store/createStore';
 import { cn } from '@/lib/utils';
 import { allTags, type Tag } from '@/lib/finance/categories';
 import { HIDDEN, money, moneyExact, moneyShort, typedAmount } from '@/lib/finance/money';
-import { tagAll, type Tagged } from '@/lib/finance/tagging';
+import { holderNames, PART, tagAll, type Tagged } from '@/lib/finance/tagging';
 import { average, monthlyFlows, standing, wholeMonths, type Average, type MonthFlow, type Standing } from '@/lib/finance/sums';
 
 const HIDE_KEY = 'orbit:ui:finance-hidden';
@@ -54,12 +54,14 @@ export interface Picture {
   flows: MonthFlow[];
   /** The newest whole months, up to three. */
   recent: MonthFlow[];
+  /** Months the statements cover from start to end. */
+  whole: Set<string>;
   usual: Average | null;
 }
 
 /** Everything the tabs show, worked out once per change. */
 export function usePicture(): Picture {
-  const { own, owe, txns, rules, tags: custom } = useFinance((d) => d);
+  const { own, owe, txns, rules, tags: custom, prefs } = useFinance((d) => d);
   const now = useMemo(() => standing(own, owe), [own, owe]);
   const tags = useMemo(() => allTags(custom), [custom]);
   const tagById = useMemo(() => new Map(tags.map((t) => [t.id, t])), [tags]);
@@ -67,11 +69,13 @@ export function usePicture(): Picture {
     const cards = new Set(owe.map((i) => i.id));
     return (id: string) => cards.has(id);
   }, [owe]);
-  const tagged = useMemo(() => tagAll(txns, rules, isCard, (id) => tagById.has(id)), [txns, rules, isCard, tagById]);
+  const holders = useMemo(() => [...(prefs.names ?? []), ...holderNames(txns)], [prefs.names, txns]);
+  const tagged = useMemo(() => tagAll(txns, rules, isCard, (id) => tagById.has(id), holders), [txns, rules, isCard, tagById, holders]);
   const flows = useMemo(() => monthlyFlows(tagged, tagById, isCard), [tagged, tagById, isCard]);
   const recent = useMemo(() => wholeMonths(flows, tagged), [flows, tagged]);
+  const whole = useMemo(() => new Set(wholeMonths(flows, tagged, Infinity).map((f) => f.month)), [flows, tagged]);
   const usual = useMemo(() => average(recent), [recent]);
-  return { now, tags, tagById, isCard, tagged, flows, recent, usual };
+  return { now, tags, tagById, isCard, tagged, flows, recent, whole, usual };
 }
 
 /** An amount box: "12.5 lakh", "45k" and "12,50,000" all work. */
@@ -106,6 +110,12 @@ export function SplitBar({ parts, label, className }: { parts: { key: string; va
       {total > 0 && parts.filter((p) => p.value > 0).map((p) => <span key={p.key} title={p.title} className="h-full min-w-1 first:rounded-l-full last:rounded-r-full" style={{ width: `${(p.value / total) * 100}%`, background: p.color }} />)}
     </div>
   );
+}
+
+/** "GOOGLE INDIA DIGITAL · Loan EMIs": the kind of bill stands lighter behind the name. */
+export function PayeeName({ payee }: { payee: string }) {
+  const [name, part] = payee.split(PART);
+  return part ? <>{name} <span className="font-normal text-muted-foreground">{PART.trim()} {part}</span></> : <>{name}</>;
 }
 
 export function Dot({ color, className }: { color: string; className?: string }) {

@@ -14,7 +14,7 @@ import { toSort } from '@/lib/finance/tagging';
 import { BarRow, Dot, monthLabel, SplitBar, useMoney, type Picture } from './parts';
 import type { FinanceTab } from './FinancesPage';
 
-export function Overview({ p, go, onImport, onAdd, onExample }: { p: Picture; go: (t: FinanceTab) => void; onImport: () => void; onAdd: () => void; onExample: () => void }) {
+export function Overview({ p, go, onCategory, onImport, onAdd, onExample }: { p: Picture; go: (t: FinanceTab) => void; onCategory: (tag: string) => void; onImport: () => void; onAdd: () => void; onExample: () => void }) {
   const { snaps, prefs, own, owe, txns } = useFinance((d) => d);
   const m = useMoney();
   const month = todayISO().slice(0, 7);
@@ -120,7 +120,7 @@ export function Overview({ p, go, onImport, onAdd, onExample }: { p: Picture; go
         </div>
       </div>
 
-      {usual && usual.byTag.some((t) => t.amount > 0) && <WhereItGoes p={p} go={go} />}
+      {usual && usual.byTag.some((t) => t.amount > 0) && <WhereItGoes p={p} go={go} onCategory={onCategory} />}
     </div>
   );
 }
@@ -177,7 +177,7 @@ function NetLine({ line }: { line: ReturnType<typeof history> }) {
   );
 }
 
-function WhereItGoes({ p, go }: { p: Picture; go: (t: FinanceTab) => void }) {
+function WhereItGoes({ p, go, onCategory }: { p: Picture; go: (t: FinanceTab) => void; onCategory: (tag: string) => void }) {
   const m = useMoney();
   const usual = p.usual!;
   const spending = usual.byTag.map((t) => ({ ...t, tag: p.tagById.get(t.tag)! })).filter((t) => t.tag && (t.tag.group === 'needs' || t.tag.group === 'wants') && t.amount > 0);
@@ -192,11 +192,14 @@ function WhereItGoes({ p, go }: { p: Picture; go: (t: FinanceTab) => void }) {
         <CardTitle>
           Where it goes <span className="font-normal text-muted-foreground">in a usual month ({m.short(usual.spent)})</span>
         </CardTitle>
-        <ChartLegend items={[{ label: 'Needs', color: GROUP_COLOR.needs }, { label: 'Wants', color: GROUP_COLOR.wants }]} />
+        <div className="flex items-center gap-3">
+          <ChartLegend items={[{ label: 'Needs', color: GROUP_COLOR.needs }, { label: 'Wants', color: GROUP_COLOR.wants }]} />
+          <Button variant="ghost" size="sm" className="-my-1" onClick={() => onCategory('')}>Month by month</Button>
+        </div>
       </CardHeader>
       <CardContent className="grid gap-x-8 sm:grid-cols-2">
         {top.map((t) => (
-          <BarRow key={t.tag.id} label={t.tag.name} value={t.amount} most={most} color={GROUP_COLOR[t.tag.group]} amount={m.short(t.amount)} />
+          <BarRow key={t.tag.id} label={t.tag.name} value={t.amount} most={most} color={GROUP_COLOR[t.tag.group]} amount={m.short(t.amount)} onClick={() => onCategory(t.tag.id)} />
         ))}
         {rest > 0 && <BarRow label={`${spending.length - fits} smaller categories`} value={rest} most={most} color={GROUP_COLOR.move} amount={m.short(rest)} />}
         {usual.unsorted > 0 && <BarRow label="Not sorted yet" value={usual.unsorted} most={most} color={GROUP_COLOR.unsorted} amount={m.short(usual.unsorted)} onClick={() => go('payments')} />}

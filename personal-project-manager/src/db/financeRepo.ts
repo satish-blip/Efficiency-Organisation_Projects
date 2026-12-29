@@ -13,7 +13,7 @@ import { packSheet, sheetKey, unpackSheet } from '@/lib/finance/sheets';
 import { DEFAULT_PREFS, standing } from '@/lib/finance/sums';
 import { guessCurrency } from '@/lib/finance/money';
 import { nowISO, todayISO, uid } from '@/lib/utils';
-import type { CustomTag, FinancePrefs, FinanceRecord, FinanceRow, OweItem, OwnItem, Pot, Snapshot, StoredSheet, TagRule, Txn } from '@/types/finance';
+import type { CustomTag, FinancePrefs, FinanceRecord, FinanceRow, ImportNote, OweItem, OwnItem, Pot, Snapshot, StoredSheet, TagRule, Txn } from '@/types/finance';
 
 export interface FinanceData {
   /** False until the first read after unlocking. */
@@ -25,13 +25,15 @@ export interface FinanceData {
   tags: CustomTag[];
   pots: Pot[];
   snaps: Snapshot[];
+  /** Statements brought in, oldest first. */
+  imports: ImportNote[];
   prefs: FinancePrefs;
   /** Rows sealed with another lock, or damaged: kept as they are, never shown. */
   unreadable: number;
 }
 
 const freshPrefs = (): FinancePrefs => ({ id: '', createdAt: '', currency: guessCurrency(), ...DEFAULT_PREFS });
-const empty = (): FinanceData => ({ loaded: false, own: [], owe: [], txns: [], rules: [], tags: [], pots: [], snaps: [], prefs: freshPrefs(), unreadable: 0 });
+const empty = (): FinanceData => ({ loaded: false, own: [], owe: [], txns: [], rules: [], tags: [], pots: [], snaps: [], imports: [], prefs: freshPrefs(), unreadable: 0 });
 const store = createStore<FinanceData>(empty());
 export const useFinance = <S,>(select: (d: FinanceData) => S): S => useStore(store, select);
 export const getFinance = (): FinanceData => store.get();
@@ -65,6 +67,7 @@ function arrange(all: AllOpened): FinanceData {
     else if (r.kind === 'tag') d.tags.push(r);
     else if (r.kind === 'pot') d.pots.push(r);
     else if (r.kind === 'snap') snaps.set(r.month, r);
+    else if (r.kind === 'import') d.imports.push(r);
     else if (r.kind === 'prefs') d.prefs = { ...freshPrefs(), ...r };
   }
   for (let i = list.length - 1; i >= 0; i--) {
@@ -80,7 +83,7 @@ function arrange(all: AllOpened): FinanceData {
   }
   d.snaps = [...snaps.values()];
   const made = (a: { createdAt: string; id: string }, b: { createdAt: string; id: string }) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id);
-  for (const l of [d.own, d.owe, d.tags, d.pots]) l.sort(made);
+  for (const l of [d.own, d.owe, d.tags, d.pots, d.imports]) l.sort(made);
   // Newest first; lines of one day keep the order of the statement, newest at the top.
   d.txns.sort((a, b) => b.date.localeCompare(a.date) || made(b, a));
   return d;
