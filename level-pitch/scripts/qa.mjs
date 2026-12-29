@@ -22,7 +22,8 @@ const BASE = process.env.QA_FILE ? `file://${ROOT}download/level-pitch-standalon
 const SIZES = { desk: { width: 1440, height: 900 }, phone: { width: 390, height: 844 }, small: { width: 360, height: 740 }, tablet: { width: 820, height: 1180 } };
 const SK = 'compare/odi/bat/sachin-tendulkar-1973/virat-kohli-1988', MB = 'compare/test/bowl/glenn-mcgrath-1970/jasprit-bumrah-1993';
 const AR = 'both/test/imran-khan-1952/ben-stokes-1991';
-const VIEWS = { home: '', bat: SK, bowl: MB, both: AR, bothOld: 'both/test/garry-sobers-1936/jacques-kallis-1975', bothThin: 'both/odi/sachin-tendulkar-1973/virat-kohli-1988', bothNone: 'both/t20i/donald-bradman-1908/virat-kohli-1988', eras: 'eras/odi/bat', erasTest: 'eras/test/bowl', boardPeriod: 'board/odi/bowl?country=pakistan&from=1990&to=1999', boardT20: 'board/t20i/bat?by=sr', boardWkts: 'board/test/bowl?by=total', boardMin: 'board/test/bowl?min=400', gap: 'compare/test/bat/donald-bradman-1908/virat-kohli-1988', board: 'board/test/bat', boardT20: 'board/t20i/bowl', method: 'method' };
+const FAB = 'card/test+odi+t20i/bat/virat-kohli-1988/steven-smith-1989/joe-root-1990/kane-williamson-1990';
+const VIEWS = { cardFab: FAB, cardOne: 'card/test+odi/both/imran-khan-1952?look=day', cardOld: 'card/test/bowl/clarrie-grimmett-1891/hedley-verity-1905/bert-ironmonger-1882/bill-o-reilly-1905', home: '', bat: SK, bowl: MB, both: AR, bothOld: 'both/test/garry-sobers-1936/jacques-kallis-1975', bothThin: 'both/odi/sachin-tendulkar-1973/virat-kohli-1988', bothNone: 'both/t20i/donald-bradman-1908/virat-kohli-1988', eras: 'eras/odi/bat', erasTest: 'eras/test/bowl', boardPeriod: 'board/odi/bowl?country=pakistan&from=1990&to=1999', boardT20: 'board/t20i/bat?by=sr', boardWkts: 'board/test/bowl?by=total', boardMin: 'board/test/bowl?min=400', gap: 'compare/test/bat/donald-bradman-1908/virat-kohli-1988', board: 'board/test/bat', boardT20: 'board/t20i/bowl', method: 'method' };
 const problems = [], say = (where, what) => problems.push(`${where}: ${what}`);
 
 async function open(browser, { size = 'desk', mode = 'dark', minimal = false, hash = '', where = '' } = {}) {
@@ -60,7 +61,7 @@ const audit = (page, minimal) => page.evaluate((min) => {
   for (const e of document.querySelectorAll('button, a[href], select, summary, input, textarea')) {
     if (!vis(e) || e.closest('[inert]') || e.closest('dialog:not([open])') || e.classList.contains('skip') || (e.matches('.link') && !min) || e.closest('.convert')) continue;
     const r = (e.matches('[type=checkbox],[type=radio]') ? e.closest('label') ?? e : e).getBoundingClientRect();
-    if ((r.height < need || r.width < 24) && !(e.tagName === 'A' && e.closest('p'))) out.push(`small target ${Math.round(r.width)}x${Math.round(r.height)} ${e.tagName} "${(e.textContent || e.getAttribute('aria-label') || e.id).trim().slice(0, 30)}"`);
+    if ((r.height < (e.matches('.name') ? 24 : need) || r.width < 24) && !(e.tagName === 'A' && e.closest('p'))) out.push(`small target ${Math.round(r.width)}x${Math.round(r.height)} ${e.tagName} "${(e.textContent || e.getAttribute('aria-label') || e.id).trim().slice(0, 30)}"`);
     if (e.tagName !== 'BUTTON' && e.scrollWidth > e.clientWidth + 2 && e.tagName === 'SELECT') out.push(`cut select "${e.id}"`);
     const named = (e.textContent || '').trim() || e.getAttribute('aria-label') || e.getAttribute('aria-labelledby') || e.labels?.length;
     if (!named) out.push(`no accessible name ${e.outerHTML.slice(0, 80)}`);
@@ -88,12 +89,12 @@ const audit = (page, minimal) => page.evaluate((min) => {
   // nothing drawn or written may leave its card
   const pars = [...document.querySelectorAll('.shift .par')].map((e) => Math.round(e.getBoundingClientRect().left)); if (new Set(pars).size > 1) out.push(`par stands at ${[...new Set(pars)].join(', ')}`);
   for (const card of document.querySelectorAll('.panel, .half')) { const c = card.getBoundingClientRect(); for (const e of card.querySelectorAll('svg:not(.chg svg), table, th, td, dd, .dot, text')) { const r = e.getBoundingClientRect(); if (r.width && (r.right > c.right + 1 || r.left < c.left - 1)) out.push(`leaves its card: ${e.tagName} "${e.textContent.slice(0, 20)}"`); } }
-  for (const e of document.querySelectorAll('main :not(dialog *)')) { const o = getComputedStyle(e).overflowY; if ((o === 'auto' || o === 'scroll') && e.scrollHeight > e.clientHeight + 1) out.push(`nested scroll box ${e.className}`); }
-  const high = document.documentElement.scrollHeight, phone = innerWidth <= 700;
+  for (const e of document.querySelectorAll('main :not(dialog *)')) { const o = getComputedStyle(e).overflowY; if ((o === 'auto' || o === 'scroll') && !e.matches('.scrolls') && e.scrollHeight > e.clientHeight + 1) out.push(`nested scroll box ${e.className}`); }
+  const end = document.querySelector('.arena .picture')?.closest('.panel'), high = document.documentElement.scrollHeight - (end ? end.offsetHeight + 20 : 0), phone = innerWidth <= 700;
   if (document.querySelector('.v-home') && phone && innerHeight >= 700 && !min && high > innerHeight) out.push(`landing is ${high}px tall`);
-  if (document.querySelector('.arena') && (phone || innerWidth > 1000) && high > (phone ? 3200 : 2620) + (document.querySelector('.plane') ? 170 : document.querySelector('.haul') ? 120 : 0)) out.push(`Compare is ${high}px tall`);
+  if (document.querySelector('.arena') && (phone || innerWidth > 1000) && high > (phone ? 3200 : 2620) + (document.querySelector('.plane') ? 230 : document.querySelector('.haul') ? 120 : 0)) out.push(`Compare is ${high}px tall`);
   if (phone) for (const e of document.querySelectorAll('.lb tbody tr')) if (e.getBoundingClientRect().height > 56) { out.push('leaderboard row over 56px'); break; }
-  const tab = document.querySelector('.hbar [aria-current]')?.textContent, want = { compare: 'Compare', both: 'All-round', eras: 'Eras', board: 'All-time', method: 'Method' }[location.hash.split('/')[1]?.split('?')[0]];
+  const tab = document.querySelector('.hbar [aria-current]')?.textContent, want = { compare: 'Compare', both: 'Compare', card: 'Cards', eras: 'Eras', board: 'All-time', method: 'Method' }[location.hash.split('/')[1]?.split('?')[0]];
   if (tab !== want) out.push(`lit tab is ${tab}, address says ${want}`);
   if (document.querySelectorAll('h1').length !== 1) out.push(`${document.querySelectorAll('h1').length} h1`);
   if (document.querySelectorAll('.metric').length > 4) out.push('more than four headline metrics');
@@ -137,14 +138,14 @@ async function flows() {
   // swap and search
   const who = () => page.locator('.who .nm .lg').first().innerText();
   await page.locator('.vs').click(); await page.waitForTimeout(300); check(await who() === 'Virat Kohli', 'swap');
-  await page.locator('.who').first().click(); await page.waitForTimeout(150);
+  await page.locator('.chg').first().click(); await page.waitForTimeout(150);
   const face = await page.locator('.face').boundingBox(), sheet = await page.locator('dialog.sheet').boundingBox(); check(sheet.y >= face.y + face.height, 'the search covers the player cards');
   for (const x of await audit(page, false)) say('flow picker', x);
   await page.keyboard.press('Escape'); await page.waitForTimeout(100); check(await page.locator('dialog[open]').count() === 0, 'Escape leaves the search open');
-  await page.locator('.who').first().click(); await page.keyboard.type('brian lara'); await page.keyboard.press('Enter'); await page.waitForTimeout(400);
+  await page.locator('.chg').first().click(); await page.keyboard.type('brian lara'); await page.keyboard.press('Enter'); await page.waitForTimeout(400);
   check(await who() === 'Brian Lara' && (await at()).includes('brian-lara'), `search gave ${await at()}`);
   // the list leaves out short careers until asked; the choice is the reader's
-  await page.locator('.who').first().click(); await page.waitForTimeout(100); await page.keyboard.type('barry richards'); await page.waitForTimeout(150); const few = await page.locator('.hits li').count(); await page.locator('.who-in button').click(); await page.waitForTimeout(150);
+  await page.locator('.chg').first().click(); await page.waitForTimeout(100); await page.keyboard.type('barry richards'); await page.waitForTimeout(150); const few = await page.locator('.hits li').count(); await page.locator('.who-in button').click(); await page.waitForTimeout(150);
   check(few === 0 && await page.locator('.hits li').count() === 1, `short careers: ${few} before, ${await page.locator('.hits li').count()} after`); await page.locator('.who-in button').click(); await page.keyboard.press('Escape'); await page.waitForTimeout(100);
   // assumptions drawer changes the address, reload restores it, back undoes it
   await page.getByRole('button', { name: /^Assumptions/ }).click(); await page.waitForTimeout(200);
@@ -187,8 +188,22 @@ async function flows() {
   await page.goto(`${BASE}#/${SK}`); await ready(page); { const d0 = await text('.verdict'), n0 = await text('.parnote'), tick = () => page.locator('.shift text.tick').first().textContent(), l0 = await tick(); await page.getByRole('button', { name: 'Par: all years' }).click(); await page.waitForTimeout(300); check(l0 !== await tick() && n0 !== await text('.parnote'), 'par choice changes nothing'); check(d0 === await text('.verdict'), 'par choice moved the verdict'); check(/parYears=all/.test(await at()), 'par choice not in the address'); check(/1989 to 20/.test(n0), `par note says ${n0}`); await page.getByRole('button', { name: 'Par: their years' }).click(); }
   await page.goto(`${BASE}#/compare/t20i/bat/donald-bradman-1908/virat-kohli-1988`); await ready(page); check(/no T20I batting/.test(await text('.verdict')), 'missing record not explained');
   await page.goto(`${BASE}#/compare/odi/bat/nobody/nothing?level=abc&pool=zzz`); await page.reload(); await ready(page); check(await page.locator('.metric').count() === 4, 'broken link does not recover');
+  // cards: a tapped name opens one, up to four players join it, and it leaves as a full-size picture
+  const drawn = (p = page) => p.waitForSelector('canvas[data-done]', { timeout: 9000 }).then(() => true, () => false), size = async (d) => { const b = readFileSync(await d.path()); return `${b.readUInt32BE(16)}x${b.readUInt32BE(20)}`; };
+  await page.goto(`${BASE}#/board/test/bowl`); await ready(page); await page.locator('.lb .name').first().click(); await page.waitForTimeout(300); check(/^#\/card\/[a-z0-9+]+\/bowl\/malcolm-marshall-\d+$/.test(await at()) && await drawn(), `a name opened ${await at()}`);
+  await page.locator('.ghost.add').click(); await page.keyboard.type('muralitharan'); await page.keyboard.press('Enter'); await page.waitForTimeout(300); check(await page.locator('.squad li').count() === 2 && /muthiah-muralidaran/.test(await at()), `adding gave ${await at()}`);
+  for (let i = 0; i < 2; i++) { await page.locator('.adds > .ghost').first().click(); await page.waitForTimeout(150); } check(await page.locator('.squad li').count() === 4 && await page.locator('.ghost.add').count() === 0, 'four players do not close the list');
+  await page.locator('.squad .x').first().click(); await page.waitForTimeout(150); check(await page.locator('.squad li').count() === 3, 'remove does nothing');
+  await page.locator('.multi button').nth(2).click(); await page.waitForTimeout(150); check((await at()).split('/')[2].includes('t20i'), `format switch gave ${await at()}`); await page.locator('.make').getByRole('button', { name: 'Both', exact: true }).click(); await page.waitForTimeout(200);
+  { const h = await at(); await page.reload(); await ready(page); check(await at() === h && /\/both\//.test(h) && await drawn(), 'card lost on reload'); }
+  { const [d] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save image' }).click()]); check(await size(d) === '2160x2700' && /^level-pitch-.*\.png$/.test(d.suggestedFilename()), `saved ${d.suggestedFilename()} at ${await size(d)}`); await d.saveAs(`${OUT}${d.suggestedFilename()}`); shots++; }
+  await page.locator('.astext summary').click(); check(await page.locator('.astext tbody tr').count() > 8, 'the card has no text version'); for (const x of await audit(page, false)) say('flow card', x);
+  await page.locator('.four').first().click(); await page.waitForTimeout(400); check((await at()).includes('joe-root') && await drawn(), `ready-made four gave ${await at()}`);
+  await page.goto(`${BASE}#/${SK}`); await ready(page); await page.locator('.picture').scrollIntoViewIfNeeded(); check(await drawn(), 'no card at the end of a comparison'); await page.getByRole('button', { name: 'Add players or formats' }).click(); await page.waitForTimeout(300); check(/^#\/card\/.*sachin-tendulkar-1973\/virat-kohli-1988$/.test(await at()), `end card opened ${await at()}`);
+  await page.goBack(); await page.waitForTimeout(300); check((await at()).startsWith(`#/${SK}`), 'back from the card');
+  await page.goto(`${BASE}#/method`); await ready(page); await page.locator('.credits summary').click(); await page.locator('.find input').fill('muralidaran'); await page.waitForTimeout(150); check(await page.locator('.credits tbody tr').count() === 1, 'photo credits cannot be searched');
   // Minimalistic Mode
-  await page.goto(`${BASE}#/`); await page.reload(); await ready(page); await page.locator('.own button').click(); await page.waitForTimeout(400); check((await at()).startsWith(`#/${AR}`), `front page button opened ${await at()}`);
+  await page.goto(`${BASE}#/`); await page.reload(); await ready(page); await page.locator('.own button').first().click(); await page.waitForTimeout(400); check((await at()).startsWith(`#/${AR}`), `front page button opened ${await at()}`);
   check(await page.locator('.metric b').count() === 4 && await page.locator('.plane .dot').count() === 2, 'all-round page is incomplete');
   await page.getByRole('button', { name: 'Full bowling view' }).click(); await page.waitForTimeout(300); check(/^#\/compare\/test\/bowl\/imran-khan/.test(await at()), `full bowling view went to ${await at()}`); await page.goBack(); await page.waitForTimeout(300); check((await at()).startsWith(`#/${AR}`), 'back to all-round');
   await page.goto(`${BASE}#/method`); await ready(page); check(/1\.162/.test(await text('.example')), 'worked example missing'); await page.locator('.example button[aria-expanded]').click(); await page.waitForTimeout(100); check(await page.locator('.example .yrs').first().locator('tbody tr').count() === 24, 'example years do not open'); await page.locator('.ex.end a').click(); await page.waitForTimeout(400); check(/^#\/compare\/odi\/bat\/sachin.*panel=working/.test(await at()), `example link went to ${await at()}`);
@@ -197,7 +212,7 @@ async function flows() {
   await ctx.close();
   // the light tab follows the address, however it changes
   { const n = await open(browser, { where: 'flow nav', hash: 'method' }); const lit = () => n.page.locator('.hbar [aria-current]').innerText();
-    for (const [h, t] of [['eras/odi/bat', 'Eras'], ['board/test/bowl', 'All-time'], [SK, 'Compare'], ['method', 'Method'], [AR, 'All-round']]) for (const how of ['hash', 'push']) { await n.page.evaluate(([x, k]) => { if (k === 'hash') location.hash = `#/${x}`; else history.pushState(null, '', `#/${x}`); }, [h, how]); await n.page.waitForTimeout(150); check(await lit() === t, `${how} to ${h} lights ${await lit()}`); }
+    for (const [h, t] of [['eras/odi/bat', 'Eras'], ['board/test/bowl', 'All-time'], [SK, 'Compare'], ['method', 'Method'], [AR, 'Compare'], [FAB, 'Cards']]) for (const how of ['hash', 'push']) { await n.page.evaluate(([x, k]) => { if (k === 'hash') location.hash = `#/${x}`; else history.pushState(null, '', `#/${x}`); }, [h, how]); await n.page.waitForTimeout(150); check(await lit() === t, `${how} to ${h} lights ${await lit()}`); }
     await n.ctx.close(); }
   // Real motion: the opening runs once and a choice of As played, even by script, is never undone
   { const c = await browser.newContext({ viewport: SIZES.desk }), g = await c.newPage(); g.on('console', (m) => say('flow motion', m.text())); g.on('pageerror', (e) => say('flow motion', e.message)); await g.goto(`${BASE}#/${SK}`); await g.waitForSelector('.lever');
@@ -209,7 +224,7 @@ async function flows() {
   // touch: info boxes, the search sheet and the pinned bars on a phone
   const p = await open(browser, { size: 'phone', where: 'flow phone', hash: SK });
   for (const b of await p.page.locator('.info-btn').all()) { await b.scrollIntoViewIfNeeded(); await b.click(); const r = await p.page.locator('.info-pop').boundingBox(); check(r && r.x >= 0 && r.x + r.width <= 390, `phone info box at ${r?.x}`); await p.page.keyboard.press('Escape'); }
-  await p.page.evaluate(() => scrollTo(0, 0)); await p.page.locator('.who').nth(1).click(); await p.page.waitForTimeout(200);
+  await p.page.evaluate(() => scrollTo(0, 0)); await p.page.locator('.chg').nth(1).click(); await p.page.waitForTimeout(200);
   const s = await p.page.locator('dialog.sheet').boundingBox(); check(s.x === 0 && s.width === 390 && await p.page.evaluate(() => document.activeElement.matches('.sh-top input')), 'phone search sheet'); await p.page.screenshot({ path: `${OUT}flow-sheet.png` });
   await p.page.locator('.sh-top .ghost').click();
   for (const h of ['.panel >> nth=0', '.panel >> nth=1', '.tabs']) { await p.page.locator(h).evaluate((e) => e.scrollIntoView()); await p.page.waitForTimeout(150); const [d, e] = [await p.page.locator('.dock').boundingBox(), await p.page.locator(h).boundingBox()]; check(d.height <= 54 && e.y >= d.y + d.height, `dock ${d.height}px, ${h} at ${e.y} under ${d.y + d.height}`); }

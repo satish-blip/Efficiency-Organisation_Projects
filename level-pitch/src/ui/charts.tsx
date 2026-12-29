@@ -8,7 +8,7 @@ import { parAverage, parBowlAvg, parBowlSR, parEconomy, parStrike, type Levels }
 import type { Config } from '../core/config.ts';
 import { D, careerTotal, getState, metricsOf, once, pair, pairKey, useLever, type Kind, type Pair } from './store.ts';
 import { CALL, EVID, INFO, MADE, METRIC, UNIT, describe, digits, int, num, stat } from './words.ts';
-import { Info, useWidth } from './kit.tsx';
+import { Info, Name, useWidth } from './kit.tsx';
 
 export const mix = (a: number, b: number, t: number) => (a > 0 && b > 0 ? a * (b / a) ** t : a + (b - a) * t);
 export const parOf = (L: Levels, kind: Kind, m: Metric, y: number, type = 0) =>
@@ -87,7 +87,7 @@ export function Shift({ p, kind, m, names, v, scale }: { p: Pair; kind: Kind; m:
           </svg>
         )}
       </div>
-      {!hidden && <dl class="sh-vals">{cs.map((c, i) => <div class={i ? 'b' : 'a'}><dt>{names[i]}</dt><dd><s>{num(stat(c, m, 'raw'), dg)}</s><i aria-hidden="true">→</i><b>{num(stat(c, m, 'lev'), dg)}</b></dd></div>)}</dl>}
+      {!hidden && <dl class="sh-vals">{cs.map((c, i) => <div class={i ? 'b' : 'a'}><dt><Name id={cs[i].pid}>{names[i]}</Name></dt><dd><s>{num(stat(c, m, 'raw'), dg)}</s><i aria-hidden="true">→</i><b>{num(stat(c, m, 'lev'), dg)}</b></dd></div>)}</dl>}
     </article>
   );
 }
@@ -100,7 +100,7 @@ export function Haul({ p, kind, names }: { p: Pair; kind: Kind; names: [string, 
     <article class="shift haul">
       <div class="sh-head"><h3>{Made}</h3><p>in all <Info title={`${Made} on level`}>{INFO.haul[kind]}</Info></p>{q.some((x) => x.all !== x.raw) && <p>counted here, of {int(q[0].all)} and {int(q[1].all)} in full careers</p>}</div>
       <div class="sh-plot"><ul>{q.map((x, i) => <li class={i ? 'b' : 'a'}><i style={`--f:${(mix(x.raw, x.lev, t) / top).toFixed(4)}`} /><b>{int(mix(x.raw, x.lev, t))}</b><span>{num(mix(x.raw, x.lev, t) / x.matches, 1)} a match</span></li>)}</ul></div>
-      <dl class="sh-vals">{q.map((x, i) => <div class={i ? 'b' : 'a'}><dt>{names[i]}</dt><dd><s>{int(x.raw)}</s><i aria-hidden="true">→</i><b>{int(x.lev)}</b></dd></div>)}</dl>
+      <dl class="sh-vals">{q.map((x, i) => <div class={i ? 'b' : 'a'}><dt><Name id={cs[i].pid}>{names[i]}</Name></dt><dd><s>{int(x.raw)}</s><i aria-hidden="true">→</i><b>{int(x.lev)}</b></dd></div>)}</dl>
     </article>
   );
 }
@@ -175,7 +175,7 @@ export function Burst({ c, side, name }: { c: Career; side: 'a' | 'b'; name: str
         <text class="big" x="170" y="168" text-anchor="middle">{n}</text><text class="tick in" x="170" y="195" text-anchor="middle">innings</text>
       </svg>
       <figcaption>
-        <b>{name}</b><span class="sm">{int(n)} innings. </span>
+        <b><Name id={c.pid}>{name}</Name></b><span class="sm">{int(n)} innings. </span>
         {c.kind === 'bat' ? (T20 ? <span>{c.raw.hundreds} hundreds and {c.raw.fifties} fifties made. T20I hundreds are too rare to level.</span>
           : <span>{c.raw.hundreds} hundreds made, as rare as about <strong>{c.lev.hundreds}</strong> in {getState().cfg.level}{rg && rg[0] !== rg[1] ? ` (${rg[0]} to ${rg[1]})` : ''} <Info title="Hundreds by rarity">{INFO.rarity}</Info></span>)
           : <span>{c.raw.fives} five-wicket hauls, best {c.raw.best}. <strong>{num(c.raw.wpm, 2)}</strong> wickets a match as played, <strong>{num(c.lev.wpm, 2)}</strong> on level.</span>}

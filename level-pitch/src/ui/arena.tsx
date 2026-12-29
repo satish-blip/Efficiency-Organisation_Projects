@@ -7,6 +7,7 @@ import { FMT_NAMES, dateOf, type Fmt } from '../core/data.ts';
 import type { Metric } from '../core/compare.ts';
 import { comparisonBook } from '../core/excel.ts';
 import { D, getLever, glide, levelsFor, metricsOf, pair, set, setCfg, setLever, playIntro, slugOf, takeHold, useLever, useStore, verdicts, type Deep, type Kind } from './store.ts';
+import { EndCard } from './cards.tsx';
 import { Burst, Haul, River, Shift, Stress, alternatives, mix } from './charts.tsx';
 import { Advanced, Info, Next, Panel, Picker, Seg, save } from './kit.tsx';
 import { MADE, INFO, METRIC, code, describe, digits, headline, int, num, ownYear, possessive, shortNames, signed, stat } from './words.ts';
@@ -58,7 +59,7 @@ export function Arena() {
   return (
     <main class="arena" id="main">
       <div class="bar">
-        <Seg label="Discipline" value={kind} options={[['bat', 'Batting'], ['bowl', 'Bowling']] as const} onPick={(k) => set({ kind: k, metric: 'avg' })} />
+        <Seg label="Discipline" value={kind as Kind | 'both'} options={[['bat', 'Batting'], ['bowl', 'Bowling'], ['both', 'Both']] as const} onPick={(k) => (k === 'both' ? set({ view: 'both' }, 'push') : set({ kind: k, metric: 'avg' }))} />
         <Seg label="Format" value={cfg.fmt} options={[[0, 'Test'], [1, 'ODI'], [2, 'T20I']] as const} onPick={(f) => setCfg({ fmt: f as Fmt })} />
         <button type="button" class="ghost" onClick={() => set({ drawer: true })}>Assumptions{off.length ? <em>{off.length} changed</em> : <em>defaults</em>}</button>
       </div>
@@ -101,6 +102,7 @@ export function Arena() {
             {s.deep === 'working' && <Ledger a={p.a} b={p.b} names={names} m={m} />}
           </div>
         </Advanced>
+        <EndCard ids={[a, b]} show={kind} k="The card" />
       </> : <p class="under">Try another format, or pick a different player above.</p>}
     </main>
   );

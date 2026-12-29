@@ -1,3 +1,5 @@
+import { useMemo, useState } from 'preact/hooks';
+import { credits, drawn } from './art.ts';
 import type { ComponentChildren } from 'preact';
 import { WorkedExample } from './example.tsx';
 import { FMT_NAMES } from '../core/data.ts';
@@ -29,9 +31,16 @@ const FOUND: [string, string][] = [
 /** How many players pass, for each format and discipline. */
 const count = () => { const people = D.players.filter((p) => p.name && p.name !== 'Name not recorded'), of = (k: Kind) => { const n = [0, 0, 0]; for (const p of people) innings(D, p.id, k).forEach((x, f) => { if (x >= LISTED[f]) n[f]++; }); return n; }; return { bat: of('bat'), bowl: of('bowl'), any: people.filter((p) => listed(D, p.id)).length, all: people.length }; };
 const slug = (k: string) => k.toLowerCase().replaceAll(' ', '-');
-const TOC = ['The example', 'The par', 'The list', 'The limit', 'The evidence', 'The debate', 'The review', 'The data', 'The words'];
+const TOC = ['The example', 'The par', 'The list', 'The limit', 'The evidence', 'The debate', 'The review', 'The data', 'The pictures', 'The words'];
 const jump = (k: string) => { const e = document.getElementById(slug(k))!; e.scrollIntoView({ behavior: still() ? 'auto' : 'smooth' }); e.focus({ preventScroll: true }); };
 const H = ({ k, t, children }: { k: string; t: string; children: ComponentChildren }) => <section class="mh" id={slug(k)} tabIndex={-1}><div><p class="k">{k}</p><h2>{t}</h2></div><div>{children}</div></section>;
+function Credits() {
+  const [q, setQ] = useState(''), all = useMemo(() => credits(), []), w = q.trim().toLowerCase(), hits = w ? all.filter((c) => `${c.slug.replaceAll('-', ' ')} ${c.by} ${c.file}`.toLowerCase().includes(w)) : all;
+  return <details class="credits"><summary>All {int(all.length)} photo credits</summary>
+    <label class="find"><span>Find a player or photographer</span><input type="text" value={q} spellcheck={false} onInput={(e) => setQ((e.target as HTMLInputElement).value)} /></label>
+    <div class="scrolls"><table class="yrs"><thead><tr><th scope="col">Player</th><th scope="col">Photo by</th><th scope="col">Licence</th><th scope="col">File</th></tr></thead>
+      <tbody>{hits.map((c) => <tr><th scope="row">{c.name}</th><td>{c.by}</td><td>{c.lic}</td><td><a href={`https://commons.wikimedia.org/wiki/File:${encodeURIComponent(c.file.replaceAll(' ', '_'))}`} rel="noreferrer" target="_blank">on Commons</a></td></tr>)}</tbody></table></div></details>;
+}
 export function Method() {
   const tally = once('listed', count);
   const cell = (k: Kind, m: Metric, f: number) => { const e = EVIDENCE[k][m][f]; return <td><span class={`evid ${e}`}>{EVID[e][0]}</span></td>; };
@@ -88,6 +97,10 @@ export function Method() {
           <li>Bowlers were not charged for wides and no-balls until 1983. Because player and par follow the same rule, this moves levelled averages by at most a quarter of one percent.</li>
           <li>Women’s internationals are not included yet. They need pars of their own.</li>
         </ul></H>
+      <H k="The pictures" t="How the portraits were drawn, and from whose photos">
+        <p>{int(drawn)} players have a drawn portrait. Each began as a photo on Wikimedia Commons that its author released for reuse. A program traced the main lines, cut the light into four flat tones, and pushed the features that differ most from an average face a little further, as a caricaturist would. Every drawing was looked at, and poor or doubtful ones were thrown away. Players without a usable free photo carry their initials instead.</p>
+        <p>Each drawing keeps the licence of its photo. If you share a card, the credits at its foot should stay on it. A few old photos have no known author. The players had no part in this site and do not endorse it.</p>
+        <Credits /></H>
       <H k="The words" t="What “leans” and “clearly” are worth"><p>In simulated careers where the better player was known, a call of “leans” was right 86% of the time and “clearly” 97%. Between two great players the gaps are smaller, and those fall to 75% and 91%. A tie means the record cannot separate them. It does not mean they were equal.</p><p><button type="button" class="solid" onClick={() => set({ view: 'compare' }, 'push')}>Try it on two players</button></p></H>
     </main>
   );

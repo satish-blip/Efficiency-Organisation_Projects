@@ -4,6 +4,7 @@ import type { Fmt } from '../core/data.ts';
 import { FMT_NAMES } from '../core/data.ts';
 import type { Verdict } from '../core/compare.ts';
 import { D, metricsOf, pair, playIntro, set, setCfg, useLever, useStore, verdicts, type Kind, type Pair } from './store.ts';
+import { EndCard } from './cards.tsx';
 import { Haul, Shift, ShiftAxis, levelPar, mix, scaleOf, ticks } from './charts.tsx';
 import { Big, Dock, ParNote, ParYears, Swap } from './arena.tsx';
 import { Info, Next, Panel, Picker, Seg, useWidth } from './kit.tsx';
@@ -52,6 +53,7 @@ export function Both() {
   return (
     <main class="arena both" id="main">
       <div class="bar">
+        <Seg label="Discipline" value={'both' as Kind | 'both'} options={[['bat', 'Batting'], ['bowl', 'Bowling'], ['both', 'Both']] as const} onPick={(k) => { if (k !== 'both') set({ view: 'compare', kind: k, metric: 'avg' }, 'push'); }} />
         <Seg label="Format" value={cfg.fmt} options={[[0, 'Test'], [1, 'ODI'], [2, 'T20I']] as const} onPick={(f) => setCfg({ fmt: f as Fmt })} />
         <ParYears />
         <button type="button" class="ghost" onClick={() => set({ drawer: true })}>Assumptions{off.length ? <em>{off.length} changed</em> : <em>defaults</em>}</button>
@@ -87,6 +89,7 @@ export function Both() {
             <ParNote p={p} />
             {k === 'bowl' && <button type="button" class="ghost more" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Hide bowling strike rate' : 'Show bowling strike rate'}</button>}
           </Panel>))}
+        <EndCard ids={[a, b]} show="both" k="The card" />
       </>}
     </main>
   );

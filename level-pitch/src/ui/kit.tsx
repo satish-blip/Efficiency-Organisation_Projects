@@ -1,6 +1,6 @@
 import type { ComponentChildren, RefObject } from 'preact';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { D, counts, getState, size, useStore, type Kind } from './store.ts';
+import { D, counts, getState, openCard, size, useStore, type Kind } from './store.ts';
 import { brief, int } from './words.ts';
 import { LISTED, listed } from '../core/board.ts';
 import { FMT_NAMES, type Fmt } from '../core/data.ts';
@@ -71,16 +71,18 @@ function search(q: string, kind: Kind, fmt: Fmt) {
   return index.filter((p) => (everyone || p.in) && w.every((x) => p.key.includes(x))).map((p) => ({ ...p, c: counts(p.id, kind) }))
     .sort((a, b) => Number(b.c[fmt] > 0) - Number(a.c[fmt] > 0) || Number(b.key.split(' ').some((t) => t.startsWith(w[0] ?? ''))) - Number(a.key.split(' ').some((t) => t.startsWith(w[0] ?? ''))) || b.n - a.n).slice(0, 8);
 }
-/** The name is a button. It opens a search over every player: a panel under the cards on a wide screen, a sheet on a phone. */
-export function Picker({ side, id, onPick }: { side: 'a' | 'b'; id: number; onPick: (id: number) => void }) {
-  const { kind, cfg } = getState(), p = D.players[id], which = side === 'a' ? 'first' : 'second';
+/** A player’s name, anywhere on the site, opens their card. */
+export const Name = ({ id, class: cls = '', children }: { id: number; class?: string; children?: ComponentChildren }) => <button type="button" class={`name ${cls}`} title={`Open ${D.players[id].name}’s card`} onClick={(e) => { e.stopPropagation(); openCard([id]); }}>{children ?? <><span class="lg">{D.players[id].name}</span><span class="sm">{brief(id, 16)}</span></>}</button>;
+/** “Change” opens a search over every player: a panel under the cards on a wide screen, a sheet on a phone. */
+export function Picker({ side, id, onPick, add }: { side: 'a' | 'b'; id: number; onPick: (id: number) => void; add?: boolean }) {
+  const { kind, cfg } = getState(), p = D.players[id], which = add ? 'next' : side === 'a' ? 'first' : 'second';
   const [q, setQ] = useState<string | null>(null), [at, setAt] = useState(0), [all, setAll] = useState(everyone), list = useId(), box = useRef<HTMLDialogElement>(null), open = q !== null;
   const hits = q === null ? [] : search(q, kind, cfg.fmt);
   const pick = (i: number) => { onPick(i); box.current?.close(); };
   useLayoutEffect(() => {
     const d = box.current; if (!open || !d || d.open) return;
     if (innerWidth > 640) {
-      const face = d.closest('.face')!.getBoundingClientRect(), half = d.closest('.half')!.getBoundingClientRect(), top = Math.max(12, Math.min(face.bottom + 10, innerHeight - 380));
+      const face = d.closest('.face,.squad')!.getBoundingClientRect(), own = d.closest('.half,.squad')!.getBoundingClientRect(), half = { left: own.left, width: Math.min(own.width, 640) }, top = Math.max(12, Math.min(face.bottom + 10, innerHeight - 380));
       d.style.cssText = `left:${half.left}px;top:${top}px;width:${half.width}px;max-height:${innerHeight - top - 12}px`;
     } else d.style.cssText = '';
     d.showModal(); d.querySelector('input')!.focus();
@@ -88,9 +90,9 @@ export function Picker({ side, id, onPick }: { side: 'a' | 'b'; id: number; onPi
   useEffect(() => { document.getElementById(`${list}-${at}`)?.scrollIntoView({ block: 'nearest' }); }, [at]);
   return (
     <div class={`picker ${side}`}>
-      <button type="button" class="who" aria-haspopup="dialog" aria-label={`Change the ${which} player, now ${p.name}`} onClick={() => { setAt(0); setQ(''); }}>
-        <span class="nm"><span class="lg">{p.name}</span><span class="sm">{brief(id, 16)}</span></span><span class="chg" aria-hidden="true"><span class="lg">Change </span><svg width="10" height="7" viewBox="0 0 10 7"><path d="M1 1l4 4 4-4" /></svg></span>
-      </button>
+      {add ? <button type="button" class="ghost add" aria-haspopup="dialog" onClick={() => { setAt(0); setQ(''); }}><span aria-hidden="true">+</span> Add a player</button> : <div class="who">
+        <Name id={id} class="nm" /><button type="button" class="chg" aria-haspopup="dialog" aria-label={`Change the ${which} player, now ${p.name}`} onClick={() => { setAt(0); setQ(''); }}><span class="lg">Change </span><svg width="10" height="7" viewBox="0 0 10 7" aria-hidden="true"><path d="M1 1l4 4 4-4" /></svg></button>
+      </div>}
       {open && (
         <dialog class="sheet" ref={box} aria-label={`Choose the ${which} player`} onClose={() => setQ(null)} onClick={(e) => { if (e.target === box.current) box.current!.close(); }}>
           <div class="sh-in">

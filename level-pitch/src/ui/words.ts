@@ -12,8 +12,8 @@ export const int = (x: number) => (Number.isFinite(x) ? Math.round(x).toLocaleSt
 export const signed = (x: number, d = 1) => (Number.isFinite(x) ? `${Number(x.toFixed(d)) === 0 ? '' : x > 0 ? '+' : '−'}${num(Math.abs(x), d)}` : 'n/a');
 
 const NOBLE = /^(de|van|von|du|le|al|ul)$/i;
-/** Khans go by their first names, as they did on the scoreboard. */
-export const surname = (id: number) => { const p = D.players[id].name.split(' '); if (p.length > 1 && p.at(-1) === 'Khan') return p[0]; const i = p.findIndex((x, k) => k > 0 && NOBLE.test(x)); return i > 0 ? p.slice(i).join(' ') : p.at(-1)!; };
+/** Khans go by their first names, and Kapil Dev by both, as they did on the scoreboard. */
+export const surname = (id: number) => { const p = D.players[id].name.split(' '); if (p.length > 1 && p.at(-1) === 'Khan') return p[0]; if (p.join(' ') === 'Kapil Dev') return 'Kapil Dev'; const i = p.findIndex((x, k) => k > 0 && NOBLE.test(x)); return i > 0 ? p.slice(i).join(' ') : p.at(-1)!; };
 /** Fits a narrow column: long names keep the surname and shorten the rest to initials. */
 export const brief = (id: number, max = 17) => { const n = D.players[id].name, s = n.endsWith(' Khan') ? 'Khan' : surname(id), rest = n.slice(0, n.length - s.length).trim(); return n.length <= max || !rest ? n : `${rest.split(/\s+/).map((x) => x[0]).join('')} ${s}`; };
 const CODES: Record<string, string> = { India: 'IND', Australia: 'AUS', England: 'ENG', Pakistan: 'PAK', 'West Indies': 'WI', 'South Africa': 'SA', 'New Zealand': 'NZ', 'Sri Lanka': 'SL', Bangladesh: 'BAN', Zimbabwe: 'ZIM', Afghanistan: 'AFG', Ireland: 'IRE', Scotland: 'SCO', Netherlands: 'NED', Kenya: 'KEN', 'United Arab Emirates': 'UAE', 'United States of America': 'USA', Nepal: 'NEP', Namibia: 'NAM', Oman: 'OMA', Canada: 'CAN', 'Papua New Guinea': 'PNG', 'Hong Kong': 'HK' };

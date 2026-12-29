@@ -2,8 +2,10 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { DEFAULTS, type Config } from '../core/config.ts';
 import type { Fmt } from '../core/data.ts';
-import { find, openBoth, pair, set, still, useStore, verdicts, type Kind } from './store.ts';
+import { FAB } from '../core/fours.ts';
+import { find, openBoth, openCard, pair, set, still, useStore, verdicts, type Kind } from './store.ts';
 import { Art } from './charts.tsx';
+import { Name } from './kit.tsx';
 import { INFO, headline, num, shortNames, stat, digits } from './words.ts';
 import { FMT_NAMES } from '../core/data.ts';
 import type { Metric } from '../core/compare.ts';
@@ -47,7 +49,7 @@ export function Stage() {
             <article class={`tile ${b.cls}${o ? '' : ' on'}`} inert={o !== 0} aria-hidden={o !== 0} style={{ '--o': o, '--ab': Math.min(2, Math.abs(o)), '--dx': `${dx}px` } as never} onClick={() => o === 0 && open(b)}>
               <div class="t-copy">
                 <p class="t-k"><span>{`0${k + 1}`}</span>{FMT_NAMES[b.fmt]} {b.kind === 'bat' ? 'batting' : 'bowling'}</p>
-                <h2><span class="na">{s[0]}</span> <i>v</i> <span class="nb">{s[1]}</span></h2>
+                <h2><Name id={ids[0]} class="na">{s[0]}</Name> <i>v</i> <Name id={ids[1]} class="nb">{s[1]}</Name></h2>
                 <p class="t-line">{b.line}</p>
                 <dl class="t-res"><div><dt>{b.m === 'avg' ? 'Average' : 'Strike rate'} as played</dt><dd>{f('raw')}</dd></div><div class="lv"><dt>On level, {cfg.level}</dt><dd>{f('lev')}</dd></div></dl>
                 <p class="t-say">{headline(b.kind, v, s)}</p>
@@ -64,7 +66,7 @@ export function Stage() {
         <button type="button" class="arrow" aria-label="Next match-up" onClick={() => { setHold(true); go(i + 1); }}>→</button>
         {!minimal && <button type="button" class="arrow" aria-pressed={hold} aria-label={hold ? 'Resume auto-move' : 'Pause auto-move'} onClick={() => setHold(!hold)}>{hold ? '▶' : 'Ⅱ'}</button>}
       </nav>
-      <p class="own"><button type="button" class="solid" onClick={openBoth}>Choose your own two players</button><span>Any two, with bat and ball</span></p>
+      <p class="own"><button type="button" class="solid" onClick={openBoth}><span class="lg">Choose your own two players</span><span class="sm">Pick two players</span></button><button type="button" class="ghost" onClick={() => openCard(FAB.map((n) => find(n).id), 'bat')}><span class="lg">Make a shareable card</span><span class="sm">Make a card</span></button></p>
       <p class="limit"><span class="lg">{INFO.limit}</span><span class="sm">This shows how far players stood above their contemporaries, not who would win.</span> </p>
     </main>
   );
