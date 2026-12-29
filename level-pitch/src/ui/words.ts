@@ -1,0 +1,72 @@
+import { D, metricsOf, type Kind } from './store.ts';
+import type { Config } from '../core/config.ts';
+import type { Evidence, Metric, Verdict } from '../core/compare.ts';
+import type { Career } from '../core/career.ts';
+
+export const METRIC: Record<Kind, Record<Metric, string>> = { bat: { avg: 'Average', sr: 'Strike rate', econ: '' }, bowl: { avg: 'Average', econ: 'Economy', sr: 'Strike rate' } };
+export const UNIT: Record<Kind, Record<Metric, string>> = { bat: { avg: 'runs per dismissal', sr: 'runs per 100 balls', econ: '' }, bowl: { avg: 'runs per wicket, lower is better', econ: 'runs per over, lower is better', sr: 'balls per wicket, lower is better' } };
+export const stat = (c: Career, m: Metric, w: 'raw' | 'era' | 'lev') => (c[w] as unknown as Record<Metric, number>)[m];
+export const digits = (k: Kind, m: Metric) => (m === 'econ' ? 2 : k === 'bat' && m === 'sr' ? 1 : 1);
+export const num = (x: number, d = 1) => (Number.isFinite(x) ? x.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }) : 'n/a');
+export const int = (x: number) => (Number.isFinite(x) ? Math.round(x).toLocaleString('en-GB') : 'n/a');
+export const signed = (x: number, d = 1) => (Number.isFinite(x) ? `${x > 0 ? '+' : x < 0 ? '−' : ''}${num(Math.abs(x), d)}` : 'n/a');
+
+/** Surname where that is enough to tell the two apart. */
+export function shortNames(a: number, b: number): [string, string] {
+  const f = (id: number) => { const p = D.players[id].name.split(' '); const i = p.findIndex((x, k) => k > 0 && /^(de|van|von|du|le|al|ul)$/i.test(x)); return i > 0 ? p.slice(i).join(' ') : p.at(-1)!; };
+  const x = f(a), y = f(b);
+  return x === y ? [D.players[a].name, D.players[b].name] : [x, y];
+}
+export const ownYear = (c: Career) => `${c.years[0].year} to ${c.years.at(-1)!.year}`;
+export const possessive = (n: string) => `${n}’${n.endsWith('s') ? '' : 's'}`;
+
+const LEAD: Record<Kind, Record<Metric, string>> = { bat: { avg: 'on average', sr: 'on scoring rate', econ: '' }, bowl: { avg: 'on average', econ: 'on economy', sr: 'on strike rate' } };
+const join = (x: string[]) => (x.length < 2 ? (x[0] ?? '') : `${x.slice(0, -1).join(', ')} and ${x.at(-1)}`);
+/** The answer in one sentence, never stronger than the evidence. */
+export function headline(kind: Kind, v: Record<Metric, Verdict>, [a, b]: [string, string]): string {
+  const ms = metricsOf(kind);
+  if (ms.every((m) => v[m].call === 'none')) return 'There is too little cricket on record to separate them.';
+  const said = ms.filter((m) => v[m].call === 'lean' || v[m].call === 'clear');
+  if (!said.length) return `${a} and ${b} finish level. The record cannot separate them.`;
+  const by = (s: 'a' | 'b') => said.filter((m) => v[m].ahead === s), part = (s: 'a' | 'b', n: string) => {
+    const clear = by(s).filter((m) => v[m].call === 'clear').map((m) => LEAD[kind][m]), lean = by(s).filter((m) => v[m].call === 'lean').map((m) => LEAD[kind][m]);
+    if (clear.length && lean.length) return `${n} is clearly ahead ${join(clear)}, and shades it ${join(lean)}`;
+    return clear.length ? `${n} is clearly ahead ${join(clear)}` : `${n} shades it ${join(lean)}`;
+  };
+  const x = by('a').length ? part('a', a) : '', y = by('b').length ? part('b', b) : '';
+  return x && y ? `${x}. ${y}.` : `${x || y}.`;
+}
+export const CALL: Record<Verdict['call'], string> = { none: 'Too little cricket', tie: 'Too close to call', lean: 'Leans to', clear: 'Clearly' };
+export const EVID: Record<Evidence, [string, string]> = {
+  proven: ['Proven', 'Inside single careers, players’ own figures moved almost in step with this par. Levelling clearly describes a player better than the raw number.'],
+  supported: ['Supported', 'Inside single careers, players’ own figures did move with this par, though by less than in full or with more noise.'],
+  mixed: ['Mixed evidence', 'Some tests favour levelling this figure and some do not. Read it as standing within an era.'],
+  convention: ['Convention only', 'We could not show that a player’s own figure moves with this par. The levelled number is a fair way to express standing within an era, and no more than that.'],
+};
+export const INFO = {
+  par: 'What was normal that year: the combined average, strike rate or economy in matches between the strongest teams. Batting par uses the top seven in the order. Every player is measured against the par of the years they played.',
+  factor: 'Par in the level year divided by par in the year of the innings. If par rose from 30 to 36, the factor is 1.2, so 50 runs count as 60. Dismissals never change.',
+  pool: 'The teams that set the par: by default, the eight with the best results over the latest four years. Performances against other teams still count in a career, and can flatter it. Switch them off to check.',
+  own: 'A great player raises the par they are judged against. We take the figures of both players out first, in their playing years and in the level year, so a figure can move slightly when you change the other player. For Bradman this matters; for most players it barely shows.',
+  smooth: 'One year can be odd: few matches, or unusual pitches. So each par blends seven years, with the year itself counting most and years further away counting less. Real sudden changes therefore appear slightly softened.',
+  rarity: 'Hundreds are more common in some years than others. We find the score that was as rare then as 100 is in the level year, and count innings that reached it. It measures rarity. It does not claim those innings would have become hundreds.',
+  sure: 'We redraw each player’s series 1,000 times and allow for error in the par. The bar holds the middle 90% of results. If neither player leads in at least 84% of redraws, we call it a tie.',
+  opposition: 'Each innings is scaled by the strength of the side faced, measured over five years and fitted for batting and bowling together. The pool’s total is unchanged each year, so nothing is counted twice.',
+  limit: 'This site shows how far each player stood above their own contemporaries. It cannot tell you whether those contemporaries were better or worse than today’s, or who would win if the two met.',
+};
+export const describe = (c: Config): string[] => {
+  const o: string[] = [];
+  if (c.pool !== 8) o.push(c.pool === 'all' ? 'Every team sets the par' : 'Top 10 teams');
+  if (c.peers !== 'top7') o.push('All eleven batters set the par');
+  if (c.smooth !== 'wide') o.push(c.smooth === 'raw' ? 'Single years, no smoothing' : 'Three-year smoothing');
+  if (c.own !== 'out') o.push('Own record left in the par');
+  if (c.opposition) o.push('Adjusted for opposition');
+  if (c.onlyPool) o.push('Pool opponents only');
+  if (c.strikeRate !== 'ratio') o.push('Strike rate by points');
+  if (c.economy !== 'ratio') o.push('Compressed economy edge');
+  if (c.byType) o.push('Pace and spin apart');
+  if (!c.workload) o.push('Overs per match as bowled');
+  if (c.wickets !== 'level') o.push('Wickets as bowled');
+  if (c.sameLength) o.push('Same number of innings');
+  return o;
+};

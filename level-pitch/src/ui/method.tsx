@@ -1,0 +1,61 @@
+import type { ComponentChildren } from 'preact';
+import { D, set } from './store.ts';
+import { EVIDENCE, type Metric } from '../core/compare.ts';
+import { EVID, INFO, METRIC, int } from './words.ts';
+import { metricsOf, type Kind } from './store.ts';
+
+const VOTES: [string, number, string, string][] = [
+  ['Smooth each par over seven years, nearest years counting most', 5, '5 of 10 preferred a faster decay', 'A tie. It was settled this way because the author of the rival rule changed sides after a harder test that held out whole tours.'],
+  ['Leave opposition strength off by default, and offer a switch', 7, '3 wanted it on', 'It improves predictions a little, but it moves careers by less than their own luck does, and it can swap the order of two players who are really tied.'],
+  ['Move strike rate by ratio', 6, '4 preferred points', 'The points rule was withdrawn by its own author, who found his test ran only from old to new.'],
+  ['Move economy by ratio, with a compressed option', 10, 'unanimous', 'The spread between bowlers grows more slowly than par, so the ratio may flatter the most economical bowlers of the past.'],
+  ['Take the players’ own records out of the par', 7, '3 wanted it in some cases only', 'Bradman raised the par of his own time by about 4%.'],
+  ['Let the eight strongest teams set the par', 9, '1 would also drop other opponents', 'In 2024 the T20I batting average was 20.1 across a hundred teams and 25.1 among the top eight.'],
+  ['Count hundreds by rarity', 10, 'unanimous', 'Multiplying old scores gives only 75% to 88% of the ODI hundreds that are really made now.'],
+  ['Bring a bowler’s overs per match to the level year', 10, 'unanimous', 'Modern strike rates on 1955 workloads would give a Test side 23 wickets a match. The maximum is 20.'],
+  ['Treat the latest full year as today', 10, 'unanimous', 'The panel’s data stopped in March 2026, so it chose 2025. Results now run to 21 December, so the same rule gives 2026.'],
+];
+const FOUND: [string, string][] = [
+  ['Afghanistan held a top-eight place in 2025 with no matches on file, pushing England out.', 'A team now needs a match on file that year to help set par. Tendulkar’s Test average on level fell from 51.5 to about 51.'],
+  ['Each player was measured against a slightly different target.', 'Both players now leave the par together, so the gap between them no longer depends on the level year.'],
+  ['A batter with one good match could be called “clearly” better than Tendulkar.', 'Below ten matches, or ten dismissals or wickets, the site says there is too little cricket.'],
+  ['Test strike rates before 1985 read 2.8% high, because few balls were recorded.', 'The stand-in, taken from bowling figures, was re-measured and corrected.'],
+  ['For wickets, nobody could show that a bowler’s own strike rate moves with par.', 'Every statistic now carries a label for how strong its evidence is, and bowlers have a “wickets as bowled” switch.'],
+  ['The error bars resampled matches, but matches in one series share conditions.', 'They now resample whole series. The bars grew.'],
+];
+const H = ({ k, t, children }: { k: string; t: string; children: ComponentChildren }) => <section class="mh"><div><p class="k">{k}</p><h2>{t}</h2></div><div>{children}</div></section>;
+export function Method() {
+  const cell = (k: Kind, m: Metric, f: number) => { const e = EVIDENCE[k][m][f]; return <td><span class={`evid ${e}`}>{EVID[e][0]}</span></td>; };
+  return (
+    <main class="page method" id="main">
+      <div class="lead"><p class="k">Method</p><h1>On-levelling, <em>borrowed from pricing</em></h1><p>An actuary cannot price next year with last decade’s premiums until both sit on today’s rates. Cricket has the same problem. A strike rate of 85 in 1995 and in 2026 are different things with the same name.</p></div>
+      <ol class="flow">
+        <li><b>1</b><h3>Set a par</h3><p>For every year and format, pool the runs, dismissals, balls and wickets of matches between the strongest teams.</p></li>
+        <li><b>2</b><h3>Find the factor</h3><p>Par in the level year over par in the year played.</p><code>factor = par(level) ÷ par(year)</code></li>
+        <li><b>3</b><h3>Move every innings</h3><p>Runs and wickets are multiplied by their own year’s factor. Dismissals and balls stay as they were.</p><code>average = Σ runs × factor ÷ Σ outs</code></li>
+        <li><b>4</b><h3>Ask how sure</h3><p>Redraw each career 1,000 times, add the error in par, and only then name a leader.</p></li>
+      </ol>
+      <H k="The limit" t="What this cannot tell you"><p class="lede">{INFO.limit}</p><p>The panel tried to measure whether the average player has improved, by following the same players from year to year. It gave a rise of 52% a decade. A simulated world with no improvement at all gave 45% to 57%, so the method was measuring form and selection, not progress. We left the question open, because the data cannot close it.</p></H>
+      <H k="The evidence" t="Which numbers have earned their factor">
+        <p>For each statistic the reviewers asked whether a player’s own figures move with par during one career. If they do, levelling is describing something real. If not, the levelled figure is only a fair way to express standing within an era.</p>
+        <div class="scroll" tabIndex={0} role="region" aria-label="Evidence by statistic"><table class="evt"><thead><tr><th scope="col">Statistic</th><th scope="col">Test</th><th scope="col">ODI</th><th scope="col">T20I</th></tr></thead><tbody>{(['bat', 'bowl'] as const).flatMap((k) => metricsOf(k).map((m) => <tr><th scope="row">{k === 'bat' ? 'Batting' : 'Bowling'} {METRIC[k][m].toLowerCase()}</th>{[0, 1, 2].map((f) => cell(k, m, f))}</tr>))}</tbody></table></div>
+      </H>
+      <H k="The debate" t="Nine rules, ten votes each"><p>Five analysts worked on batting and five on bowling, each with one assumption to test. They then read one another’s work and voted. The analysts and reviewers were AI agents, working from the same scorecards you see here.</p>
+        <ul class="votes">{VOTES.map(([t, n, other, why]) => <li><div class="pips" role="img" aria-label={`${n} of 10 in favour`}>{Array.from({ length: 10 }, (_, i) => <i class={i < n ? 'y' : ''} />)}</div><h3>{t}</h3><p><b>{n === 10 ? 'Unanimous' : `${n} of 10`}</b>{n < 10 && `; ${other}`}. {why}</p></li>)}</ul></H>
+      <H k="The review" t="What five reviewers broke, and the repair"><p>Five more agents who had built nothing were told to break it. One rebuilt the engine from the written rules alone. Once both used the same pool, the largest gap across 16 players was 0.036%, outside two optional settings.</p>
+        <ol class="found">{FOUND.map(([a, b]) => <li><p>{a}</p><p class="fix">{b}</p></li>)}</ol></H>
+      <H k="The data" t="What it is built on">
+        <p>{int(D.nM)} men’s internationals, {int(D.nB)} batting innings and {int(D.nW)} bowling innings, from the first Test in March 1877 to 21 December 2026. Nothing is fetched while you use the site.</p>
+        <ul class="plain">
+          <li>Scorecards to early 2024 come from a public Hugging Face dataset compiled by Bhuvanesh Prasad (with a later ODI copy by Faizan Ali), whose identifiers show it was gathered from ESPNcricinfo. No licence is stated there.</li>
+          <li>Matches after that come from <b>Cricsheet</b>, used under the Open Data Commons Attribution License (opendatacommons.org/licenses/by/1.0).</li>
+          <li>Where the two overlap, 99.97% of 101,230 batting innings have identical runs, and all 66,623 bowling spells have identical wickets.</li>
+          <li>Missing: Afghanistan’s matches after early 2024, which Cricsheet withholds, and a small number of others. Kohli’s T20I runs, for example, are 53 short of the official 4,188.</li>
+          <li>Balls faced were often not written down in Tests before 1985. Where under half are known, no strike rate is shown.</li>
+          <li>Bowlers were not charged for wides and no-balls until 1983. Because player and par follow the same rule, this moves levelled averages by at most a quarter of one percent.</li>
+          <li>Women’s internationals are not included yet. They need pars of their own.</li>
+        </ul></H>
+      <H k="The words" t="What “leans” and “clearly” are worth"><p>In simulated careers where the better player was known, a call of “leans” was right 86% of the time and “clearly” 97%. Between two great players the gaps are smaller, and those fall to 75% and 91%. A tie means the record cannot separate them. It does not mean they were equal.</p><p><button type="button" class="solid" onClick={() => set({ view: 'compare' }, 'push')}>Try it on two players</button></p></H>
+    </main>
+  );
+}

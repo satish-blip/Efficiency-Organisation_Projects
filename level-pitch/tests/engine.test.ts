@@ -1,0 +1,129 @@
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { describe, expect, it } from 'vitest';
+import { decode, rowsOf, type Fmt } from '../src/core/data.ts';
+import { DEFAULTS, type Config } from '../src/core/config.ts';
+import { buildLevels, parAverage, parBalls, parBowlAvg, parBowlSR, parEconomy, parStrike, Y0 } from '../src/core/levels.ts';
+import { batCareer, bowlCareer, type Career } from '../src/core/career.ts';
+import { enough, verdict } from '../src/core/compare.ts';
+import { board } from '../src/core/board.ts';
+import { comparisonBook } from '../src/core/excel.ts';
+
+const z = gunzipSync(readFileSync(new URL('../src/data/scorecards.bin.gz', import.meta.url)));
+const d = decode(z.buffer.slice(z.byteOffset, z.byteOffset + z.byteLength) as ArrayBuffer);
+const cfg = (p: Partial<Config> = {}): Config => ({ ...DEFAULTS, ...p });
+const id = (n: string) => d.players.filter((p) => p.name === n).sort((x, y) => d.bAt[y.id + 1] - d.bAt[y.id] - (d.bAt[x.id + 1] - d.bAt[x.id]))[0].id;
+const S = id('Sachin Tendulkar'), K = id('Virat Kohli'), M = id('Glenn McGrath'), B = id('Jasprit Bumrah'), DON = id('Donald Bradman');
+const pairOf = (c: Config, kind: 'bat' | 'bowl', a: number, b: number) => { const L = buildLevels(d, c), f = (p: number) => (kind === 'bat' ? batCareer : bowlCareer)(d, L, p, { out: [a, b] })! as Career; return { L, a: f(a), b: f(b) }; };
+
+describe('scorecards match the record books', () => {
+  it.each([
+    ['Sachin Tendulkar', 0, 15921, 53.78], ['Sachin Tendulkar', 1, 18426, 44.83], ['Donald Bradman', 0, 6996, 99.94], ['Viv Richards', 1, 6721, 47.0], ['Virat Kohli', 0, 9230, 46.85],
+  ] as const)('%s, format %i: %i runs', (n, f, runs, avg) => {
+    const c = batCareer(d, buildLevels(d, cfg({ fmt: f as Fmt })), id(n))!;
+    expect(c.raw.runs).toBe(runs); expect(c.raw.avg).toBeCloseTo(avg, 1);
+  });
+  it.each([['Glenn McGrath', 563, 21.64], ['Shane Warne', 708, 25.41], ['Muthiah Muralidaran', 800, 22.72], ['James Anderson', 704, 26.45]] as const)('%s: %i Test wickets', (n, w, avg) => {
+    const c = bowlCareer(d, buildLevels(d, cfg({ fmt: 0 })), id(n))!;
+    expect(c.raw.wkts).toBe(w); expect(c.raw.avg).toBeCloseTo(avg, 1);
+  });
+});
+
+describe('pars', () => {
+  const T = buildLevels(d, cfg({ fmt: 0 })), O = buildLevels(d, cfg({ fmt: 1 }));
+  it('bowling average is economy times strike rate over six', () => { for (const y of [1930, 1965, 1999, 2025]) expect(parBowlAvg(T, y)).toBeCloseTo(parEconomy(T, y) * parBowlSR(T, y) / 6, 8); });
+  it('ODI strike rate has climbed', () => { expect(parStrike(O, 1985)).toBeLessThan(75); expect(parStrike(O, 2023)).toBeGreaterThan(88); });
+  it('only teams that played a match that year can set par', () => {
+    for (const L of [T, O]) for (let y = 1990; y <= 2026; y++) for (const t of L.pool[y - Y0]) {
+      let n = 0; for (let m = 0; m < d.mYear.length; m++) if (d.mYear[m] === y && d.mFmt[m] === L.cfg.fmt) n++;
+      expect(n).toBeGreaterThan(0); expect(L.inPool[(y - Y0) * d.teams.length + t]).toBe(1);
+    }
+  });
+  it('the raw 1996 ODI par equals a direct sum over the scorecards', () => {
+    const L = buildLevels(d, cfg({ fmt: 1, smooth: 'raw' })), nT = d.teams.length, i = (1996 - Y0) * nT; let r = 0, o = 0;
+    for (let k = 0; k < d.bRuns.length; k++) if (d.mFmt[d.bM[k]] === 1 && d.mYear[d.bM[k]] === 1996 && d.bPos[k] <= 7 && L.inPool[i + d.bTeam[k]] && L.inPool[i + d.bOpp[k]]) { r += d.bRuns[k]; o += d.bOut[k]; }
+    expect(parAverage(L, 1996)).toBeCloseTo(r / o, 8);
+  });
+});
+
+describe('levelling', () => {
+  it('an innings in the level year is unchanged', () => {
+    const { a } = pairOf(cfg({ level: 1998 }), 'bat', S, K); if (a.kind !== 'bat') throw 0;
+    const x = a.inns.filter((q) => q.year === 1998); expect(x.length).toBe(33);
+    for (const q of x) { expect(q.lRuns).toBeCloseTo(q.runs, 9); expect(q.fS).toBeCloseTo(1, 9); }
+  });
+  it('every innings carries the factor of its own year and never changes the dismissal', () => {
+    const { a } = pairOf(cfg(), 'bat', S, K); if (a.kind !== 'bat') throw 0;
+    const y = new Map(a.years.map((q) => [q.year, q.parL / q.par]));
+    for (const q of a.inns) expect(q.lRuns).toBeCloseTo(q.runs * y.get(q.year)!, 8);
+    expect(a.lev.outs).toBe(a.raw.outs);
+  });
+  it('the gap between two players does not depend on the level year', () => {
+    for (const [k, p, q, f] of [['bat', S, K, 1], ['bowl', M, B, 0]] as const) {
+      const r = [1960, 1985, 2003, 2025].filter((y) => f === 0 || y >= 1975).map((level) => { const x = pairOf(cfg({ fmt: f, level }), k, p, q); return x.a.lev.avg / x.b.lev.avg; });
+      for (const v of r) expect(v).toBeCloseTo(r[0], 6);
+    }
+  });
+  it('bowling identity survives levelling', () => { for (const p of [M, B]) { const c = bowlCareer(d, buildLevels(d, cfg({ fmt: 0 })), p)!; expect(c.lev.avg).toBeCloseTo(c.lev.econ * c.lev.sr / 6, 8); } });
+  it('overs per match move with the workload switch only', () => {
+    const on = bowlCareer(d, buildLevels(d, cfg({ fmt: 0 })), M)!, off = bowlCareer(d, buildLevels(d, cfg({ fmt: 0, workload: false })), M)!;
+    expect(off.lev.balls).toBeCloseTo(off.raw.balls, 6); expect(on.lev.avg).toBeCloseTo(off.lev.avg, 0); expect(parBalls(buildLevels(d, cfg({ fmt: 0 })), 1960)).toBeGreaterThan(0);
+  });
+  it('taking Bradman out of his own par raises his levelled average', () => {
+    const L = (own: 'in' | 'out') => batCareer(d, buildLevels(d, cfg({ fmt: 0, own })), DON)!.lev.avg; expect(L('out')).toBeGreaterThan(L('in') + 1);
+  });
+  it('headline results hold', () => {
+    const o = pairOf(cfg(), 'bat', S, K); expect(o.a.lev.avg).toBeCloseTo(50.8, 0); expect(o.b.lev.avg).toBeCloseTo(58.9, 0); expect(o.a.lev.sr).toBeCloseTo(107.3, 0);
+    const t = pairOf(cfg({ fmt: 0 }), 'bowl', M, B); expect(t.a.lev.avg).toBeCloseTo(20.3, 0); expect(t.b.lev.avg).toBeCloseTo(20.1, 0);
+  });
+  it('no setting yields a missing or negative number', () => {
+    const alt: Partial<Config>[] = [{ pool: 10 }, { pool: 'all' }, { peers: 'all' }, { smooth: 'raw' }, { smooth: 'near' }, { own: 'in' }, { opposition: true }, { onlyPool: true }, { strikeRate: 'points' }, { economy: 'compressed' }, { byType: true }, { workload: false }, { wickets: 'asBowled' }];
+    for (const f of [0, 1] as const) for (const a of alt) for (const [k, p, q] of [['bat', S, K], ['bowl', M, B]] as const) {
+      const x = pairOf(cfg({ fmt: f, ...a }), k, p, q); for (const c of [x.a, x.b]) for (const m of ['avg', 'sr'] as const) { expect(c.lev[m]).toBeGreaterThan(0); expect(Number.isFinite(c.lev[m])).toBe(true); }
+    }
+  }, 60000);
+});
+
+describe('verdicts never outrun the evidence', () => {
+  it('a player against themself is a tie at even odds', () => { const x = pairOf(cfg(), 'bat', S, S), v = verdict(x.a, x.b, x.L, 'avg'); expect(v.call).toBe('tie'); expect(v.p).toBeCloseTo(0.5, 1); });
+  it('swapping the two players swaps the answer', () => {
+    const x = pairOf(cfg(), 'bat', S, K), v = verdict(x.a, x.b, x.L, 'sr'), w = verdict(x.b, x.a, x.L, 'sr');
+    expect(v.call).toBe('clear'); expect(w.call).toBe('clear'); expect(v.ahead).toBe('a'); expect(w.ahead).toBe('b');
+  });
+  it('a handful of matches gets no verdict', () => {
+    const L = buildLevels(d, cfg({ fmt: 0 })), p = d.players.find((q) => { const c = rowsOf(d, q.id, 0, 'bat'); return c.length === 3; })!;
+    const c = batCareer(d, L, p.id)!; expect(enough(c, 'avg')).toBe(false); expect(verdict(c, batCareer(d, L, S)!, L, 'avg').call).toBe('none');
+  });
+  it('the band holds the point estimate', () => { const x = pairOf(cfg(), 'bat', S, K), v = verdict(x.a, x.b, x.L, 'avg'); expect(v.a.lo).toBeLessThan(x.a.lev.avg); expect(v.a.hi).toBeGreaterThan(x.a.lev.avg); });
+  it('weakly evidenced bowling figures a decade apart are never "clear"', () => { const x = pairOf(cfg({ fmt: 1 }), 'bowl', id('Joel Garner'), id('Jason Holder')), v = verdict(x.a, x.b, x.L, 'sr'); expect(v.call).not.toBe('clear'); });
+});
+
+it('the board is ordered, finite and led by Bradman', () => {
+  const r = board(d, buildLevels(d, cfg({ fmt: 0 })), 'bat', 'avg');
+  expect(d.players[r[0].pid].name).toBe('Donald Bradman');
+  for (let i = 1; i < r.length; i++) { expect(Number.isFinite(r[i].lev)).toBe(true); expect(r[i].lev).toBeLessThanOrEqual(r[i - 1].lev); }
+});
+
+describe('Excel workbook', () => {
+  /** Recalculates every formula from the inputs alone, using the uncached workbook. */
+  const recalc = (bytes: Uint8Array) => {
+    const txt = new TextDecoder('latin1').decode(bytes), sheets = [...txt.matchAll(/<sheetData>([\s\S]*?)<\/sheetData>/g)].map((m) => m[1]);
+    const book = sheets.map((s) => new Map([...s.matchAll(/<c r="([A-Z]+\d+)"[^>]*?(?:\/>|>([\s\S]*?)<\/c>)/g)].map((m) => [m[1], m[2] ?? ''])));
+    const names = [...txt.matchAll(/<sheet name="([^"]+)"/g)].map((m) => m[1]);
+    const val = (s: number, a: string): number => {
+      const c = book[s].get(a) ?? '', f = /<f>([\s\S]*?)<\/f>/.exec(c);
+      if (!f) return Number(/<v>([\s\S]*?)<\/v>/.exec(c)?.[1] ?? 0);
+      let e = f[1].replaceAll('&apos;', "'").replaceAll('&#39;', "'").replaceAll('$', '');
+      e = e.replace(/SUM\(([A-Z]+)(\d+):[A-Z]+(\d+)\)/g, (_, col, x, y) => { let t = 0; for (let i = +x; i <= +y; i++) t += val(s, col + i); return `(${t})`; });
+      e = e.replace(/'([^']+)'!([A-Z]+\d+)/g, (_, n, r) => `(${val(names.indexOf(n), r)})`).replace(/\b([A-Z]+\d+)\b/g, (r) => `(${val(s, r)})`);
+      if (/[^0-9eE+\-*/(). ]/.test(e)) throw new Error(`cannot read ${e}`);
+      return Function(`return ${e}`)() as number;
+    };
+    return { book, val };
+  };
+  it.each([['bat', S, K, 1, {}], ['bowl', M, B, 0, {}], ['bat', S, K, 1, { strikeRate: 'points', opposition: true }], ['bowl', M, B, 0, { economy: 'compressed', opposition: true, workload: false }]] as const)('%s formulas reproduce the engine (%#)', (k, p, q, fmt, extra) => {
+    const x = pairOf(cfg({ fmt, ...extra } as Partial<Config>), k, p, q), { val } = recalc(comparisonBook(x.a, x.b, ['One', 'Two'], x.L.cfg, [], false));
+    const want = k === 'bat' ? ['raw.avg', 'lev.avg', 'raw.sr', 'lev.sr'] : ['raw.avg', 'lev.avg', 'raw.econ', 'lev.econ', 'raw.sr', 'lev.sr'];
+    want.forEach((w, i) => { const [s, m] = w.split('.') as ['raw', 'avg']; expect(val(0, `B${5 + i}`)).toBeCloseTo(x.a[s][m], 5); expect(val(0, `C${5 + i}`)).toBeCloseTo(x.b[s][m], 5); });
+  });
+});
