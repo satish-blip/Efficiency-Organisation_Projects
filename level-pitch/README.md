@@ -1,8 +1,10 @@
 # Level Pitch
 
+**Moved.** The site is at https://wayofstats.github.io/level-pitch/ and its source at https://github.com/WayOfStats/level-pitch. The old address forwards there, saved links included. This folder is the copy as of 30 December 2026 and is no longer updated.
+
 Put two cricketers from different eras on the same pitch. The site works out what was normal in every year of men's international cricket, then brings each innings to a year you choose, the way an actuary brings old premiums to current rates.
 
-Use it online at https://satish-blip.github.io/Efficiency-Organisation_Projects/level-pitch/, or open `download/level-pitch-standalone.html`. That is one file, works offline and sends nothing anywhere. To host the site, upload `dist/`.
+Use it online at https://wayofstats.github.io/level-pitch/, or open `download/level-pitch-standalone.html`. That is one file, works offline and sends nothing anywhere. To host the site, upload `dist/`.
 
 ## What is in it
 
