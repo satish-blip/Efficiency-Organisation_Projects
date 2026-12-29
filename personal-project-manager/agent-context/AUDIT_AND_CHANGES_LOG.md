@@ -310,13 +310,26 @@ A full security, malware/supply-chain, data-leak, architecture, and scaling audi
 - **Find:** `Ctrl/⌘ F` in a flowchart, or the Find button: names, details, notes, comments, arrows and groups, with options for names only, type, status and person.
 - **Fixed:** Tidy up treated a Reference arrow back to the start as part of the order; in lanes, arrows ran behind steps.
 
-## 2026-12-29 — Unreleased: a Shortcut for Everything in Sight
+## 2026-12-29 — `Sundial-v2.13.0`: a Shortcut for Everything in Sight
 - **Ask:** Command or Ctrl should show the shortcuts of all visible options, from anywhere in the app. About two controls in three had none, and letters did not work while writing or in a dialog.
 - **Built:** `src/lib/keyTargets.ts` finds every control in sight and gives those without `data-keys` one or two letters. `KeyHints.tsx` takes the letters and presses the control. New sections take part without extra work.
 - **Flow Studio:** `Canvas.tsx` captures the pointer only for a real press, so a step can be chosen by its letters.
 - **Tests:** the `hints` part now counts controls and badges on 22 pages.
 
-## 2026-12-29 — Next release: Nothing Under the Full Screen Bar
+## 2026-12-29 — `Sundial-v2.13.0`: Nothing Under the Full Screen Bar
 - **Reported:** in full screen, the floating Plan / Notes / Team / Exit bar covered **How to use** in Flowcharts. With Team on it covered buttons on nearly every page.
 - **Fixed:** `AppShell` measures the bar, and rules at the end of `index.css` start every page below it. A `PageHeader` on a wide window ends beside it, so no space is lost. New pages need nothing of their own.
 - **Tests:** the `layouts` part of `tests/e2e-interactivity.test.mjs` opens every page in full screen at three widths and fails if the bar covers a button, link, field or heading.
+
+## 2026-12-29 — `Sundial-v2.13.0`: Passwords
+- **Ask:** save and encrypt logins, and make passwords that can be remembered and that modern sites accept; "extremely secure".
+- **Built:** the **Passwords** page (`G V`), on by default with a switch in Settings, on the vault in `src/lib/vault`. How it is protected, and what it cannot do: `docs/passwords.md`.
+- **Data:** tables `keyring` and `logins` (schema version 6, additive). Backups, snapshots, Sync Folder and Undo hold ciphertext only, and a restore or merge never deletes a login.
+- **Desktop apps:** copied passwords are cleared natively and kept out of clipboard histories. The web builds now carry a content security policy.
+- **Tests:** `tests/vault.test.mjs` and the `passwords` part of `tests/e2e-interactivity.test.mjs`. No outside security audit.
+
+## 2026-12-29 — `Sundial-v2.13.0`: Finances
+- **Ask:** an optional financial planning section: statement import and easy tagging, assets and liabilities, savings structure and visuals.
+- **Built:** the **Finances** page (`G J`), off by default (Settings), with a master password of its own. Bank and card statements come in from Excel or CSV files. Not included: PDF statements, currency conversion, tax.
+- **Data:** table `finance` (schema version 7, additive), sealed rows only. Always go through `src/db/financeRepo.ts`. The Excel export is the one unencrypted output, and says so.
+- **Tests:** `tests/finance.test.mjs` and the `finances` part of `tests/e2e-interactivity.test.mjs`.
