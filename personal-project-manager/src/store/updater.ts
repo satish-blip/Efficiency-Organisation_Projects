@@ -96,6 +96,12 @@ export function closeUpdateDialog(): void {
   updaterStore.set({ dialogOpen: false });
 }
 
+/** Nothing could be reached. A check in the background stays quiet; one the user asked for says why. */
+function checkFailed(e: unknown, interactive: boolean): undefined {
+  if (interactive) updaterStore.set({ status: 'error', error: e instanceof Error ? e.message : String(e) });
+  return undefined;
+}
+
 export async function checkUpdatesNow(interactive = true): Promise<DesktopUpdateInfo | null> {
   const cur = updaterStore.get();
   if (cur.status === 'backing-up' || cur.status === 'downloading' || cur.status === 'installing') {
@@ -104,7 +110,8 @@ export async function checkUpdatesNow(interactive = true): Promise<DesktopUpdate
   if (interactive) updaterStore.set({ status: 'checking', error: null });
 
   if (isDesktop) {
-    const next = await checkForUpdate();
+    const next = await checkForUpdate().catch((e: unknown) => checkFailed(e, interactive));
+    if (next === undefined) return null;
     updaterStore.set({
       status: next ? 'available' : 'up-to-date',
       update: next,
@@ -126,7 +133,8 @@ export async function checkUpdatesNow(interactive = true): Promise<DesktopUpdate
   }
 
   // Standalone HTML or non-SW web build: check GitHub Releases on explicit request
-  const next = await checkForUpdate({ includeWeb: true });
+  const next = await checkForUpdate({ includeWeb: true }).catch((e: unknown) => checkFailed(e, interactive));
+  if (next === undefined) return null;
   updaterStore.set({
     status: next ? 'available' : 'up-to-date',
     update: next,

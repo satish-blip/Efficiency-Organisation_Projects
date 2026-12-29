@@ -288,6 +288,8 @@ export interface DesktopUpdateInfo {
   pubDate: string | null;
   url: string;
   canAutoInstall: boolean;
+  /** Why the signed updater could not be reached, when the version came from the releases list instead. */
+  checkError?: string;
 }
 
 export interface UpdateProgress {
@@ -378,15 +380,21 @@ export function compareVersions(a: string, b: string): number {
 
 /**
  * Check for a newer release.
- * On desktop: tries the signed Tauri updater first (`canAutoInstall: true`), then falls back to
- * GitHub Releases API (`canAutoInstall: false`).
+ * On desktop: asks the signed updater, twice if need be, then the GitHub releases list. A version
+ * found in the list can still be installed in place when it has an update file, because installing
+ * asks the signed updater again; `checkError` says why the first two tries failed.
+ * Throws when nothing could be reached, so that is never shown as "up to date".
  * On standalone HTML: pass `{ includeWeb: true }` from an explicit user click.
  */
 export async function checkForUpdate(opts?: { includeWeb?: boolean }): Promise<DesktopUpdateInfo | null> {
   if (!isDesktop && !opts?.includeWeb) return null;
+  let checkError: string | undefined;
   if (isDesktop) {
     try {
-      const native = await checkNativeUpdater();
+      const native = await checkNativeUpdater().catch(async () => {
+        await new Promise((done) => setTimeout(done, 1500));
+        return checkNativeUpdater();
+      });
       if (native && compareVersions(native.version, APP_VERSION) > 0) {
         return {
           version: native.version,
@@ -399,19 +407,19 @@ export async function checkForUpdate(opts?: { includeWeb?: boolean }): Promise<D
       }
       // Native updater succeeded and confirmed we are up to date — skip redundant API call.
       return null;
-    } catch {
-      /* Fall back to GitHub Releases API only if latest.json failed or timed out. */
+    } catch (e) {
+      checkError = e instanceof Error ? e.message : String(e);
     }
   }
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 12_000);
   try {
     const res = await fetch(RELEASES_API, { headers: { Accept: 'application/vnd.github+json' }, signal: ctrl.signal });
-    if (!res.ok) return null;
+    if (!res.ok) throw new Error(`GitHub answered ${res.status}`);
     const found = newestRelease((await res.json()) as GitHubRelease[], APP_VERSION, isDesktop ? installerName : null);
-    return found && { version: found.version, currentVersion: APP_VERSION, notes: found.release.body ?? '', pubDate: found.release.published_at ?? null, url: found.url, canAutoInstall: false };
-  } catch {
-    return null;
+    return found && { version: found.version, currentVersion: APP_VERSION, notes: found.release.body ?? '', pubDate: found.release.published_at ?? null, url: found.url, canAutoInstall: isDesktop && !!found.release.assets?.some((a) => a.name === 'latest.json'), checkError };
+  } catch (e) {
+    throw new Error(checkError ?? (e instanceof Error ? e.message : String(e)));
   } finally {
     clearTimeout(timer);
   }

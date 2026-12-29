@@ -980,6 +980,7 @@ function UpdatesSection() {
   const s = useSettings((x) => x);
   const status = useUpdater((x) => x.status);
   const update = useUpdater((x) => x.update);
+  const updateError = useUpdater((x) => x.error);
   const legacyApp = useUpdater((x) => x.legacyApp);
   const pwaNeedRefresh = useUpdater((x) => x.pwaNeedRefresh);
   const pwaApply = useUpdater((x) => x.pwaApply);
@@ -1004,6 +1005,8 @@ function UpdatesSection() {
         ? `Version ${update.version} is available.`
         : pwaNeedRefresh
           ? 'A newer web version is ready to reload.'
+          : status === 'error' && !update
+            ? `Could not check for updates (${updateError}).`
           : status === 'up-to-date'
             ? `You are on the latest version (v${__APP_VERSION__}).`
             : `Current version: v${__APP_VERSION__} (${runtimeLabel}).`;
@@ -1022,6 +1025,7 @@ function UpdatesSection() {
           onClick={() =>
             void checkUpdatesNow(true).then((next) => {
               if (next) toast(`Version ${next.version} is available`, { tone: 'success' });
+              else if (updaterStore.get().status === 'error') toast('Could not check for updates', { tone: 'error', description: updaterStore.get().error ?? undefined });
               else if (updaterStore.get().pwaNeedRefresh) toast('A newer version is ready to reload', { tone: 'success' });
               else toast(`You are up to date (v${__APP_VERSION__})`, { tone: 'success' });
             })
@@ -1051,9 +1055,11 @@ function UpdatesSection() {
           <div className="min-w-0 flex-1">
             <p className="font-medium">Version {update.version} is ready</p>
             <p className="text-[0.72rem] text-muted-foreground">
-              {update.canAutoInstall
+              {update.checkError && update.canAutoInstall
+                ? `The update server did not answer the first time (${update.checkError}). Update now tries again. Your data stays.`
+                : update.canAutoInstall
                 ? 'Saves a pre-update backup to disk, installs the signed update in place, and restarts automatically.'
-                : 'One-click update could not be reached just now. Check again in a few minutes, or download the installer. Your data stays.'}
+                : 'This version has no in-app update. Download the installer. Your data stays.'}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
