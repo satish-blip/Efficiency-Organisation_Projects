@@ -235,7 +235,12 @@ export async function paint(canvas: HTMLCanvasElement, spec: Spec, scale: number
   { let x = M; if (some) { star(x + 8, f0 + 21, 9, ink); x += 24; x += text('ahead of the others by more than luck.', x, f0 + 27, `400 16.5px ${SANS}`, dim) + 10; } text(single ? 'A figure shows standing among contemporaries, not who would win.' : 'Standing among contemporaries, not who would win.', x, f0 + 27, `400 16.5px ${SANS}`, dim, 'left', W - M - x); }
   text('satish-blip.github.io/Efficiency-Organisation_Projects/level-pitch', M, f0 + 59, `400 18.5px ${MONO}`, ink, 'left', inner);
   const cr = spec.ids.filter((_, i) => faces[i]).map((p) => { const q = creditOf(p)!; return `${surname(p)}: ${q.by.length > 34 ? `${q.by.slice(0, 32)}…` : q.by}, ${q.lic}`; });
-  text('Data: Cricsheet and public scorecards.', M, f0 + (cr.length ? 105 : 86), `400 14px ${SANS}`, dim);
-  if (cr.length) text(`Drawn from photos on Wikimedia Commons. ${cr.join('; ')}.`, M, f0 + 86, `400 14px ${SANS}`, dim, 'left', inner);
+  const note = `Data: Cricsheet and public scorecards.${cr.length ? ` Drawn from photos on Wikimedia Commons. ${cr.join('; ')}.` : ''}`.split(' ');
+  for (let px = 14; px >= 10; px -= 0.5) {
+    g.font = `400 ${px}px ${SANS}`; g.letterSpacing = '0px';
+    const lines = ['']; for (const w of note) { const t = lines.at(-1) ? `${lines.at(-1)} ${w}` : w; if (g.measureText(t).width <= inner) lines[lines.length - 1] = t; else lines.push(w); }
+    if (lines.length > 2 && px > 10) continue;
+    lines.slice(0, 2).forEach((t, k) => text(t, M, f0 + 86 + 19 * k, `400 ${px}px ${SANS}`, dim)); break;
+  }
   return true;
 }
