@@ -288,8 +288,10 @@ The person's rule: tighten every page so there is more room to work.
 - **Page gaps** are `gap-3` and `space-y-3`; cards use `px-4`.
 - **Outlines stay inside** a scrolling list or `overflow-hidden` box, which trims anything drawn past its edge: use `ring-inset`, or a negative `outline-offset`. The `edges` part of the browser test checks this.
 
-### 5.19 Shortcuts on Screen (`KeyHints.tsx`)
-- A button with a shortcut carries `data-keys` (`"G D"`, `"mod K"`, `"alt M"`, `"shift D"`). The badge is drawn above the page, so no panel or bar can cut it off.
-- Show only keys that work at that moment: none of the letter keys while typing or in a dialog.
-- Badges sit at the right end of long rows and on the lower edge of small buttons, clear of the label. `data-keys-inset` keeps room for another control in the row.
+### 5.19 Shortcuts on Screen (`KeyHints.tsx`, `keyTargets.ts`)
+- The person's rule: Command or Ctrl shows a shortcut for every visible option, from anywhere in the app.
+- Any real control (`button`, link, field, or an element with a `role`) takes part by itself. Never make a bare `div` clickable. A canvas card needs its attribute in `CONTROLS`.
+- A button with a lasting shortcut also carries `data-keys` (`"G D"`, `"mod K"`, `"alt M"`, `"shift D"`): a filled badge. Letters given for the moment are outlined.
+- Badges are drawn above the page, never on each other or off screen. `data-keys-inset` keeps room for another control in the row.
 - A shortcut with no button goes in the strip at the bottom.
+- The `hints` part of `tests/e2e-interactivity.test.mjs` checks every page: add new pages to its list.

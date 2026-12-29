@@ -367,7 +367,8 @@ export function Canvas() {
     const at = local(e);
     if (s.editing) (document.activeElement as HTMLElement | null)?.blur?.();
     root.current!.focus({ preventScroll: true });
-    root.current!.setPointerCapture(e.pointerId);
+    // A press sent by Sundial's shortcuts on screen has no pointer to capture.
+    if (e.nativeEvent.isTrusted) root.current!.setPointerCapture(e.pointerId);
     pointers.current.set(e.pointerId, at);
     if (pointers.current.size === 2) {
       studio.cancel();
