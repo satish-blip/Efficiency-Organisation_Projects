@@ -324,7 +324,7 @@ Settings → Finances adds a page for your money (`G J`). It is off until you sw
 - *Sort many at once.* Use the buttons *Suggested*, *Every month*, *People*, *Shops* and *Under ₹500*, tick the payees, and choose one category for all of them. Suggestions are only used when you press the button.
 - *Correct a payment.* Press its category, then choose whether the change is for all from this payee, only this amount, or only this payment. The tick button above the list changes several payments together.
 
-**Reports.** *Each month* shows how much goes to one category, or to all of them, with the usual month as a line; press a bar to see its payments. *How every category moves* sets the months side by side, as amounts or as the change from the month before. *Year by year* has a simple summary and a balance sheet: money in on one side, money out on the other, and under them what you own and owe at the end of the year. Years can run from January or from April. The sheet button saves the table as an Excel file, which is not encrypted.
+**Reports.** *Each month* shows how much goes to one category, or to all of them, with the usual month as a line; press a bar to see its payments. *How every category moves* sets the months side by side, as amounts or as the change from the month before. *By year* has a simple summary and a balance sheet: money in on one side, money out on the other, and under them what you own and owe at the end of the year. Years can run from January or from April. The sheet button saves the table as an Excel file, which is not encrypted.
 
 **Own and owe.** Accounts, deposits, funds, shares, gold, retirement money, property; loans and cards. The Overview shows your savings in three parts: ready to use, growing, and for later life.
 
