@@ -309,3 +309,8 @@ A full security, malware/supply-chain, data-leak, architecture, and scaling audi
 - **One text:** `actuarial-flow-studio/src/studio/guide/content.ts` is shown in both apps; `npm run docs` there writes `docs/flowcharts.md` here, and never edit that file by hand.
 - **Find:** `Ctrl/⌘ F` in a flowchart, or the Find button: names, details, notes, comments, arrows and groups, with options for names only, type, status and person.
 - **Fixed:** Tidy up treated a Reference arrow back to the start as part of the order; in lanes, arrows ran behind steps.
+
+## 2026-12-29 — Next release: Nothing Under the Full Screen Bar
+- **Reported:** in full screen, the floating Plan / Notes / Team / Exit bar covered **How to use** in Flowcharts. With Team on it covered buttons on nearly every page.
+- **Fixed:** `AppShell` measures the bar, and rules at the end of `index.css` start every page below it. A `PageHeader` on a wide window ends beside it, so no space is lost. New pages need nothing of their own.
+- **Tests:** the `layouts` part of `tests/e2e-interactivity.test.mjs` opens every page in full screen at three widths and fails if the bar covers a button, link, field or heading.

@@ -983,6 +983,32 @@ const parts = {
     check((await page.locator('[data-immersive=true]').count()) === 0, 'Escape leaves it');
     await finish(page, 'Shortcuts');
 
+    // Full screen: nothing of a page sits under the floating Plan / Notes / Team / Exit bar.
+    for (const width of [1360, 1100, 390]) {
+      const full = await open({ data, width, settings: { teamMode: true, wellness: true, advanced: true } });
+      await full.keyboard.press('Alt+f');
+      await full.waitForSelector('[data-immersive=true]');
+      const covered = [];
+      for (const route of [...routes, 'flowcharts', 'flowcharts/guide', 'editor']) {
+        if (route === 'editor') {
+          await go(full, 'flowcharts');
+          await full.click('.fs-starters button:has-text("Task and approval")');
+          await full.waitForSelector('.fs-canvas');
+        } else await go(full, route);
+        await full.waitForTimeout(250);
+        const under = await full.evaluate(() => {
+          const bar = document.querySelector('[data-corner-bar]').getBoundingClientRect();
+          return [...document.querySelectorAll('main button, main a, main input, main select, main h1')].filter((e) => {
+            const r = e.getBoundingClientRect();
+            return r.width && e.checkVisibility() && r.left < bar.right && r.right > bar.left && r.top < bar.bottom && r.bottom > bar.top;
+          }).map((e) => (e.getAttribute('aria-label') ?? e.textContent).trim().slice(0, 30));
+        });
+        if (under.length) covered.push(`${route}: ${under.join(', ')}`);
+      }
+      check(covered.length === 0, `Full screen ${width}px: the floating bar covers nothing`, covered.join(' | '));
+      await finish(full, `Full screen ${width}px`);
+    }
+
     const phone = await open({ data, width: 390 });
     await phone.locator('[aria-label="Open navigation"]').click();
     await phone.waitForTimeout(350);
