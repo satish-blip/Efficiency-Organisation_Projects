@@ -67,6 +67,8 @@ export interface Settings {
   meId: string | null;
   /** Wellness page: meals with approximate macros and activity. Private, never in team views. */
   wellness: boolean;
+  /** The Finances page. Its records are kept, encrypted, when it is off. */
+  finances: boolean;
   /** The Passwords page. Saved logins are kept, encrypted, when it is off. */
   passwords: boolean;
   /** Minutes without a key or click before an open vault locks itself. */
@@ -149,6 +151,7 @@ export const DEFAULT_SETTINGS: Settings = {
   teamMode: false,
   meId: null,
   wellness: false,
+  finances: false,
   passwords: true,
   vaultLockMinutes: 5,
   kcalTarget: 0,

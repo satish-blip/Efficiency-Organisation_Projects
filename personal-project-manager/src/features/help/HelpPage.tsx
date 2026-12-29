@@ -83,6 +83,7 @@ const SECTIONS = [
   { id: 'pages', label: 'Where things are' },
   { id: 'team', label: 'Team mode' },
   { id: 'wellness', label: 'Wellness' },
+  { id: 'finances', label: 'Finances' },
   { id: 'faq', label: 'Questions' },
   { id: 'feedback', label: 'Share feedback' },
 ] as const;
@@ -125,6 +126,7 @@ export default function HelpPage() {
         <PageMap />
         <TeamModeGuide />
         <WellnessGuide />
+        <FinancesGuide />
         <Faq />
         <Section id="feedback" title="Share feedback" intro="Tell us what would make Sundial better, or what went wrong. Write it here, then send it on GitHub. You need a free GitHub account.">
           <FeedbackForm />
@@ -1059,6 +1061,41 @@ function WellnessGuide() {
   );
 }
 
+function FinancesGuide() {
+  const on = useSettings((s) => s.finances);
+  const steps = [
+    { title: 'Import a statement', text: 'Drop the Excel or CSV file from your bank or card on the page. Sundial finds the columns, checks the lines against the balance, and never adds a payment twice. PDF statements cannot be read: most banks offer Excel or CSV next to them.' },
+    { title: 'Sort the few it does not know', text: 'Most payments are sorted for you. The rest wait as a short list of payees, biggest first. One press sorts every payment from that payee, now and in later statements.' },
+    { title: 'Add what you own and owe', text: 'Accounts, funds, gold, retirement money, loans. Three answers are enough: what it is, its name and the amount. Net worth and your savings, in their categories, follow from it.' },
+    { title: 'Look ahead', text: 'Plan shows how your money is split, how long your cushion lasts, whether each savings goal is on track, and where your savings may be in the years ahead, in today’s money.' },
+  ];
+  return (
+    <Section id="finances" title="Finances: your money in one place" intro="An optional page for statements, savings and plans. It is for you alone: encrypted on this device, and never part of Team mode.">
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Panel>
+          <ol className="space-y-3">
+            {steps.map((s, i) => (
+              <li key={s.title} className="flex gap-3 text-[0.8rem]">
+                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">{i + 1}</span>
+                <span><b className="block">{s.title}</b><span className="text-muted-foreground">{s.text}</span></span>
+              </li>
+            ))}
+          </ol>
+        </Panel>
+        <Panel>
+          <ul className="space-y-2.5 text-[0.8rem] text-muted-foreground">
+            <li><b className="text-foreground">A lock of its own.</b> You choose a master password for Finances and get a recovery key once. Lose both and nobody can open it, not even Sundial.</li>
+            <li><b className="text-foreground">Locks itself</b> after some minutes without a key or a click, and with the lock button. Amounts can also be covered with the eye button.</li>
+            <li><b className="text-foreground">Backups and the Sync Folder</b> hold only the encrypted records. After a restore, the same master password opens them.</li>
+            <li><b className="text-foreground">Excel export is not encrypted.</b> Keep that file somewhere safe.</li>
+            <li><b className="text-foreground">Sums, not advice.</b> The years ahead are an estimate from the growth you set. Taxes are left out.</li>
+          </ul>
+        </Panel>
+      </div>
+      <div className="mt-3">{on ? <TryIt onClick={() => navigate('finances')}>Open Finances</TryIt> : <TryIt onClick={() => updateSettings({ finances: true })}>Switch on Finances</TryIt>}</div>
+    </Section>
+  );
+}
 
 /* ----------------------------------------------------- New v2.2 Animated Guides */
 

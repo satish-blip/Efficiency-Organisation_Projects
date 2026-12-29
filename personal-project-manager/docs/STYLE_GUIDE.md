@@ -151,7 +151,7 @@ Any layout works with any design theme. Minimalistic Mode always forces `classic
 - `start`: `dashboard` (Home)
 - `plan`: `today`, `planner`, `calendar`, `timeline`
 - `work`: `tasks`, `projects`, `goals`, `team` *(when `teamMode` on)*
-- `personal`: `notes`, `wellness` *(when `wellness` on)*
+- `personal`: `notes`, `wellness` *(when `wellness` on)*, `finances` *(when `finances` on)*
 - `review`: `review` (Look back)
 - **Foot (`FOOT_ITEMS`):** `help` (`Help!`), `settings`
 
